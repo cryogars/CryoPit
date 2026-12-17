@@ -14,11 +14,11 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage9-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "stage9.db")
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-attachments-"))
+os.environ["CRYOPIT_DB_PATH"] = str(TMP / "attachments.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 
-PKG = "_cryopit_stage9_test"
+PKG = "_cryopit_attachments_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg
@@ -95,7 +95,7 @@ def manifest(data, category="pitwall", filename="wall.jpg", top=None, bottom=Non
             "sha256": hashlib.sha256(data).hexdigest(), "top_cm": top, "bottom_cm": bottom}
 
 
-def archive_one(data=b"\xff\xd8\xffSTAGE9", item=None):
+def archive_one(data=b"\xff\xd8\xffCONSISTENCY", item=None):
     item = item or manifest(data)
     result = lifecycle.archive_payload(payload(manifest=[item]), None, render_ok)
     assert result["ok"]

@@ -1,9 +1,9 @@
 /* ============================================================
-   STAGE 13 — FIELD-READY INTERFACE REFINEMENT
+   FIELD-READY INTERFACE
 
    Presentation only. Scientific fields, calculations, archive semantics and
-   API behaviour remain unchanged. This module deliberately sits after the
-   mature Stage 12 stylesheet so the redesign is an auditable override layer.
+   API behaviour remain unchanged. This module deliberately sits after
+   00_base.css so the redesign is an auditable override layer.
    ============================================================ */
 
 :root{
@@ -34,9 +34,9 @@ body{
     var(--bg);
 }
 
-/* The field app must remain visually complete without a network connection.
-   Stage 13 therefore uses the platform UI/mono stacks above and removes the
-   previous remote font request from base.html. */
+/* The field app must remain visually complete without a network connection,
+   so it uses the platform UI/mono stacks above and base.html requests no
+   remote fonts. */
 
 /* ---------- command bar ---------- */
 .topbar{

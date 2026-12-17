@@ -11,12 +11,12 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage10-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "stage10.db")
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-saved-pits-"))
+os.environ["CRYOPIT_DB_PATH"] = str(TMP / "saved_pits.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 os.environ["CRYOPIT_SAVED_PITS_LIMIT"] = "2"
 
-PKG = "_cryopit_stage10_test"
+PKG = "_cryopit_saved_pits_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg

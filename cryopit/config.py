@@ -75,8 +75,8 @@ PORT           = _int("CRYOPIT_PORT", os.getenv("CRYOPIT_API_PORT", "8502"), 1, 
 # Bind address. Default 127.0.0.1 = local only (safe). Set 0.0.0.0 to accept
 # connections from other machines within network.
 HOST           = os.getenv("CRYOPIT_HOST", "127.0.0.1")
-# Number of concurrent requests Waitress will serve. Stage 5 deliberately keeps
-# eight as the default: expensive HEIC/profile work is bounded independently,
+# Number of concurrent requests Waitress will serve. Eight is deliberately the
+# default: expensive HEIC/profile work is bounded independently,
 # while those requests still occupy HTTP threads while active (and while waiting
 # for their operation-specific semaphore). A shared deployment should therefore
 # lower this only after representative load testing rather than using thread
@@ -110,8 +110,7 @@ SAVED_PITS_LIMIT = _int("CRYOPIT_SAVED_PITS_LIMIT", 10, 1, 50)
 DEV_USER         = os.getenv("CRYOPIT_DEV_USER", "local")
 
 # Resolution of the PNG written into each pit's figures/ folder. The on-screen
-# preview is always 150 and is not affected. Stage 0 resource measurements
-# showed that 600+ DPI rasters can consume more than a GiB for a complex pit,
+# preview is always 150 and is not affected. Resource measurements showed that 600+ DPI rasters can consume more than a GiB for a complex pit,
 # while every archive already includes a vector PDF. Keep the raster bounded:
 # 300 DPI is the highest supported PNG setting; use the PDF when a publication
 # workflow needs arbitrary scaling.
@@ -119,7 +118,7 @@ FIGURE_DPI       = _int("CRYOPIT_FIGURE_DPI", 150, 72, 300)
 # Full server-side Matplotlib figures are another genuinely memory-intensive
 # path. Bound them separately from HTTP threads, just as HEIC conversion is
 # bounded separately. Two concurrent 40-layer 150-DPI renders were ~1.16 GiB
-# in the Stage 4 baseline container, leaving routine requests available while
+# in the baseline test container, leaving routine requests available while
 # preventing all eight Waitress threads from rasterizing at once.
 PROFILE_CONCURRENCY = _int("CRYOPIT_PROFILE_CONCURRENCY", 2, 1, 16)
 AUTH_HEADER      = os.getenv("CRYOPIT_AUTH_HEADER", "X-Remote-User").strip()
@@ -141,7 +140,7 @@ ATTACHMENT_MAX_MB = _int("CRYOPIT_ATTACHMENT_MAX_MB", 10, 1, 512)
 # HEIC decoding expands compressed phone photos into large pixel buffers. Keep
 # conversion concurrency separate from HTTP worker concurrency so routine form
 # requests are not throttled merely to bound this expensive path. The default
-# of one preserves CryoPit's pre-Stage-3 effective serialization; tune only
+# of one converts one photo at a time, as CryoPit always has; tune only
 # after representative HEIC benchmarking on the deployment host.
 HEIC_CONCURRENCY = _int("CRYOPIT_HEIC_CONCURRENCY", 1, 1, 32)
 

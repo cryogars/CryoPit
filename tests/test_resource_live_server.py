@@ -50,8 +50,8 @@ def _pit(layers=10):
                       "hardness": "1F", "wetness": "D", "gsize": "1"})
         density.append({"top": top, "bottom": bottom, "a": 230, "b": 235})
     return {
-        "meta": {"pit_id": "STAGE6LIVE", "total_depth": depth,
-                 "date": "2026-01-01", "campaign": "stage6"},
+        "meta": {"pit_id": "LIVETEST", "total_depth": depth,
+                 "date": "2026-01-01", "campaign": "live"},
         "stratigraphy": strat,
         "density": density,
         "temperature": [{"height": depth, "temp": -10}, {"height": 0, "temp": -0.5}],
@@ -79,9 +79,9 @@ def _profile(url, token, payload):
 
 
 def main():
-    tmp = Path(tempfile.mkdtemp(prefix="cryopit-stage6-live-"))
+    tmp = Path(tempfile.mkdtemp(prefix="cryopit-live-"))
     port = _port()
-    secret = "stage6-live-secret-0123456789-abcdefghijklmnopqrstuvwxyz"
+    secret = "live-test-secret-0123456789-abcdefghijklmnopqrstuvwxyz"
     env = os.environ.copy()
     env.update({
         "PYTHONPATH": str(ROOT),
@@ -89,7 +89,7 @@ def main():
         "CRYOPIT_PORT": str(port),
         "CRYOPIT_DB_PATH": str(tmp / "cryopit.db"),
         "CRYOPIT_EXPORT_DIR": str(tmp / "exports"),
-        "CRYOPIT_DEV_USER": "stage6",
+        "CRYOPIT_DEV_USER": "live",
         "CRYOPIT_SECRET_KEY": secret,
         "CRYOPIT_THREADS": "8",
         "CRYOPIT_HEIC_CONCURRENCY": "1",
@@ -125,7 +125,7 @@ def main():
         assert not (tmp / "exports" / ".download-staging" / "download-crash.zip.part").exists()
         assert not (tmp / "exports" / ".upload-staging" / "upload-crash.upload.part").exists()
 
-        token = issue_csrf_token("stage6", secret)
+        token = issue_csrf_token("live", secret)
         payload = _pit(10)
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
             profile_futures = [pool.submit(_profile, base, token, payload) for _ in range(2)]

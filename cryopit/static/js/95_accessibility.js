@@ -1,4 +1,4 @@
-// Stage 13 presentation/accessibility enhancement --------------------------
+// Accessibility and presentation enhancement -------------------------------
 // This module does not collect, validate, calculate, archive or upload data.
 // It gives the existing controls dependable accessible names and adds a
 // visual "has a value" state to field cards without changing form values.

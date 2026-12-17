@@ -1039,7 +1039,7 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
 .post-archive button:hover{border-color:var(--acc);color:var(--acc)}
 
 /* ============================================================
-   STAGE 11 WORKSPACE
+   HOME PAGE (the workspace in the code)
    A compact operational landing page. It is part of the same single-page
    field app, so moving between the workspace, finder and form preserves the
    current record, finder filters and browser photo outbox in memory.

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 // dies on load. Unknown tokens become null, which is a defined value the VM can
 // run.
 const KNOWN_PLACEHOLDERS = {
-  __CSRF_TOKEN__: "stage12-test-token",
+  __CSRF_TOKEN__: "csrf-test-token",
   __ENABLE_EDIT__: "true",
   __SHOW_EXAMPLE_PLACEHOLDERS__: "false",
 };
@@ -34,7 +34,7 @@ vm.runInContext(source, context, {filename: '00_core.js'});
 async function testUnsafeRequestsCarryToken(){
   await context.apiFetch('/api/archive', {method: 'POST', headers: {'Content-Type': 'application/json'}});
   const call = calls.at(-1);
-  if(call.options.headers['X-CryoPit-CSRF'] !== 'stage12-test-token'){
+  if(call.options.headers['X-CryoPit-CSRF'] !== 'csrf-test-token'){
     throw new Error('unsafe request did not carry rendered CSRF token');
   }
 }
@@ -51,7 +51,7 @@ async function testHeadersObjectIsSupported(){
   const headers = new Headers({'Accept': 'application/json'});
   await context.apiFetch('/api/attach/site', {method: 'DELETE', headers});
   const call = calls.at(-1);
-  if(call.options.headers.get('X-CryoPit-CSRF') !== 'stage12-test-token'){
+  if(call.options.headers.get('X-CryoPit-CSRF') !== 'csrf-test-token'){
     throw new Error('Headers instance did not receive CSRF token');
   }
 }

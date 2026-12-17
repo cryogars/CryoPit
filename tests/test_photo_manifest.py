@@ -22,11 +22,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage8-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "stage8.db")
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-photo-manifest-"))
+os.environ["CRYOPIT_DB_PATH"] = str(TMP / "photo_manifest.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 
-PKG = "_cryopit_stage8_test"
+PKG = "_cryopit_photo_manifest_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg
@@ -328,7 +328,7 @@ def test_queue_id_cannot_be_reused_for_different_file_metadata():
         conn.close()
 
 
-def test_existing_stage7_database_gets_manifest_table_on_startup():
+def test_database_from_before_photo_manifests_gets_table_on_startup():
     reset()
     conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
     conn.execute("DROP TABLE attachment_uploads")

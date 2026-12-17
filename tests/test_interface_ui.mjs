@@ -37,7 +37,7 @@ const document={
 class MutationObserver{constructor(fn){this.fn=fn;}observe(){}}
 const context={document,MutationObserver,queueMicrotask,globalThis:null,console};context.globalThis=context;
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/95_stage13_ui.js',import.meta.url),'utf8'),context);
+vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/95_accessibility.js',import.meta.url),'utf8'),context);
 
 check(label.id==='field-label-1','field labels receive stable IDs');
 check(control.attrs['aria-labelledby']==='field-label-1','unlabelled field receives aria-labelledby');

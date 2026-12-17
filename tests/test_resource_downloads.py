@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-resource-stage1-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-resource-downloads-"))
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 sys.path.insert(0, str(ROOT))
 

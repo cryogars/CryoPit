@@ -1170,7 +1170,7 @@ def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
 
 
 def workspace_summary(recent_limit=3):
-    """Compact owner-scoped data for the Stage 11 landing workspace.
+    """Compact owner-scoped data for the Home page (the workspace).
 
     The authenticated owner predicate is applied inside the repository. The
     browser cannot request another owner's summary. Browser-local IndexedDB

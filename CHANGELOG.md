@@ -207,6 +207,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - The "Hosted CryoPit is designed to use your institution's SSO identity"
   note appears only behind institutional sign-in. On a laptop there is no
   sign-in and every pit appears, so the note was misleading there.
+- Development-stage names are gone from the code: `95_stage13.css` is now
+  `95_interface.css`, `95_stage13_ui.js` is now `95_accessibility.js`, and
+  comments that cited internal milestones ("Stage 11", "pre-Stage-3") now
+  say what they mean. Field-transfer inspection of an uninitialized database
+  no longer reports that it "is not initialized for Stage 14".
 
 ### Removed
 

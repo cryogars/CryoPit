@@ -11,9 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = (ROOT / "cryopit/templates/base.html").read_text(encoding="utf-8")
 WORKSPACE = (ROOT / "cryopit/templates/workspace.html").read_text(encoding="utf-8")
-CSS = (ROOT / "cryopit/static/css/95_stage13.css").read_text(encoding="utf-8")
+CSS = (ROOT / "cryopit/static/css/95_interface.css").read_text(encoding="utf-8")
 CSS_BASE = (ROOT / "cryopit/static/css/00_base.css").read_text(encoding="utf-8")
-JS = (ROOT / "cryopit/static/js/95_stage13_ui.js").read_text(encoding="utf-8")
+JS = (ROOT / "cryopit/static/js/95_accessibility.js").read_text(encoding="utf-8")
 UI_JS = (ROOT / "cryopit/static/js/40_ui.js").read_text(encoding="utf-8")
 SECTIONS = list((ROOT / "cryopit/templates/sections").glob("*.html"))
 

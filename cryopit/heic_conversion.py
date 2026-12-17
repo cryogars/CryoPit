@@ -4,7 +4,7 @@ HEIC decoding is one of CryoPit's genuinely memory-intensive paths because the
 compressed source must become a full pixel buffer before Pillow can encode the
 JPEG derivative.  This module keeps the avoidable pieces off the heap:
 
-* input is opened directly from the Stage 2 upload scratch file;
+* input is opened directly from the upload scratch file (``upload_staging``);
 * JPEG output is written directly to another scratch file;
 * SHA-256 is computed from that file in bounded chunks; and
 * a process-local semaphore caps simultaneous conversions.
@@ -102,8 +102,8 @@ def _convert_heic_to_jpeg_file(source_path: str | os.PathLike[str], *,
                     converted = image.convert("RGB")
                     target = converted
                 # Write directly to the securely-created scratch descriptor.
-                # quality/subsampling intentionally match the pre-Stage-3
-                # converter so scientific/photo behavior is unchanged.
+                # quality/subsampling intentionally match the converter this
+                # replaced, so scientific/photo behavior is unchanged.
                 target.save(handle, format="JPEG", quality=95, subsampling=0,
                             optimize=True)
                 handle.flush()

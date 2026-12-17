@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage12-storage-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-storage-"))
 os.environ["CRYOPIT_DB_PATH"] = str(TMP / "storage.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 

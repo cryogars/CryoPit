@@ -1,7 +1,8 @@
 """SQLite schema, initialization, connections, and legacy identity migration.
 
 The current schema gives every pit an immutable UUID ``site_id``.  Databases
-created by pre-Stage-1 builds used the editable ``pit_id`` as the primary key.
+created by early builds, before ``site_id`` existed, used the editable
+``pit_id`` as the primary key.
 That change cannot be expressed safely as a chain of ALTER TABLE statements,
 so startup upgrades a legacy file by constructing a complete replacement next
 to it and atomically swapping the file only after every row has copied.
@@ -343,8 +344,8 @@ def _migrate(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_attachments_site_storage ON attachments(site_id, storage_status, pending_delete)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_sites_current_revision ON sites(current_revision_id)")
 
-    # Stage 14: one persistent installation UUID and a revision-1 backfill for
-    # every pre-existing pit. The schema script creates the history tables;
+    # One persistent installation UUID and a revision-1 backfill for every pit
+    # archived before revision history existed. The schema script creates the history tables;
     # this additive migration fills them without changing the scientific data.
     from .revisions import backfill_revisions
     backfill_revisions(conn)

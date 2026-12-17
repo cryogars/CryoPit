@@ -1,4 +1,4 @@
-# CryoPit Stage 14 release-candidate dependency lock.
+# CryoPit release-candidate dependency lock.
 # Supported interpreter: Python 3.11 to 3.14 (no 3.15 builds of these pins).
 # Regenerate and execute the full suite before changing these pins.
 Flask==3.1.3

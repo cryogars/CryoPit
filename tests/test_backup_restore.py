@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 from cryopit.ops import (BackupError, MAINTENANCE_FILENAME, create_backup,
                          restore_backup, verify_backup)
 
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage12-ops-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-ops-"))
 
 
 def source_dataset(name="source"):

@@ -108,7 +108,7 @@ def _pit(n: int):
                         "a": 220 + (i % 10) * 5, "b": 225 + (i % 10) * 5})
     return {
         "meta": {"pit_id": f"RESOURCE{n}", "total_depth": depth,
-                 "date": "2026-01-01", "campaign": "stage6"},
+                 "date": "2026-01-01", "campaign": "benchmark"},
         "stratigraphy": strat,
         "density": density,
         "temperature": [{"height": depth, "temp": -12},
@@ -139,7 +139,7 @@ def main():
     profile_layers = 40 if qualification else 10
     heic_mp = 48 if qualification else 12
 
-    tmp = Path(tempfile.mkdtemp(prefix="cryopit-stage6-benchmark-"))
+    tmp = Path(tempfile.mkdtemp(prefix="cryopit-benchmark-"))
     export = tmp / "exports"
     export.mkdir()
     os.environ["CRYOPIT_EXPORT_DIR"] = str(export)

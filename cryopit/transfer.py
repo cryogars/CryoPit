@@ -936,7 +936,7 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
                     "SELECT name FROM sqlite_master WHERE type='table'")}
                 if not {"sites", "site_revisions", "attachments", "attachment_uploads"} <= required:
                     raise TransferError(
-                        "Destination database is not initialized for Stage 14; start CryoPit once before inspection."
+                        "Destination database is not initialized for this CryoPit version; start CryoPit once with it before inspection."
                     )
                 for site_id, record in verified["records"].items():
                     result, message = _classify_record(conn, record, destination_owner, root)

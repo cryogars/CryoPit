@@ -24,14 +24,14 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage12-flask-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-flask-"))
 os.environ.update({
     "CRYOPIT_DB_PATH": str(TMP / "security.db"),
     "CRYOPIT_EXPORT_DIR": str(TMP / "exports"),
     "CRYOPIT_ENABLE_EDIT": "true",
     "CRYOPIT_TRUST_PROXY_AUTH": "true",
     "CRYOPIT_AUTH_HEADER": "X-Remote-User",
-    "CRYOPIT_SECRET_KEY": "stage12-test-secret-0123456789-abcdefghijklmnopqrstuvwxyz",
+    "CRYOPIT_SECRET_KEY": "flask-test-secret-0123456789-abcdefghijklmnopqrstuvwxyz",
     "CRYOPIT_MAX_BODY_MB": "4",
     "CRYOPIT_ATTACHMENT_MAX_MB": "1",
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000",
@@ -43,11 +43,11 @@ from cryopit import make_app  # noqa: E402
 import cryopit.web as web  # noqa: E402
 
 # Keep boundary tests fast and deterministic; plotting has its own suite.
-web._render_figures = lambda payload: (b"stage12-png", b"stage12-pdf")
+web._render_figures = lambda payload: (b"test-png", b"test-pdf")
 app = make_app()
 app.config["TESTING"] = True
 
-@app.get("/api/stage12-boom")
+@app.get("/api/test-boom")
 def _boom():
     raise RuntimeError("/srv/secret/cryopit.db should never be returned")
 
@@ -221,7 +221,7 @@ def test_page_renderer_substitutes_owner_specific_csrf_before_return():
 def test_maintenance_mode_blocks_writes_and_readiness():
     marker = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".cryopit-maintenance"
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text("stage12 test", encoding="utf-8")
+    marker.write_text("maintenance test", encoding="utf-8")
     try:
         assert client.get("/readyz").status_code == 503
         response = client.post(
@@ -244,7 +244,7 @@ def test_malformed_identity_fails_closed():
 
 
 def test_attachment_upload_streaming_route_stores_and_cleans_inbound_scratch():
-    good = b"\xff\xd8\xff" + b"stage2-photo" * 1000
+    good = b"\xff\xd8\xff" + b"test-photo" * 1000
     bad = b"not-a-real-jpeg" * 100
     good_q = str(uuid.uuid4())
     bad_q = str(uuid.uuid4())
@@ -288,7 +288,7 @@ def test_oversized_body_and_internal_errors_are_safe():
     assert response.status_code == 413
 
     with patch.object(app.logger, "exception") as expected_log:
-        boom = client.get("/api/stage12-boom", headers=headers("alice-subject"))
+        boom = client.get("/api/test-boom", headers=headers("alice-subject"))
     expected_log.assert_called_once()
     text = boom.get_data(as_text=True)
     assert boom.status_code == 500

@@ -120,7 +120,7 @@ def record_revision(conn, site_id, owner, payload, *,
 
 
 def backfill_revisions(conn) -> int:
-    """Give pre-Stage-14 pits a revision-1 identity, idempotently."""
+    """Give pits archived before revision history existed a revision-1 identity, idempotently."""
     installation_id = ensure_installation_id(conn)
     rows = conn.execute(
         """SELECT site_id,owner,raw_json,created_at,updated_at,current_revision_id

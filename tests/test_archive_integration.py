@@ -18,11 +18,11 @@ from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage6-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "stage6.db")
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-archive-"))
+os.environ["CRYOPIT_DB_PATH"] = str(TMP / "archive.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 
-PKG = "_cryopit_stage6_test"
+PKG = "_cryopit_archive_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg

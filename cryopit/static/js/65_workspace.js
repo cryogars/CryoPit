@@ -2,9 +2,9 @@
    the CSRF-aware implementation from 00_core.js. */
 if(typeof apiFetch==='undefined'){var apiFetch=(path,options)=>fetch((typeof API==='undefined'?'':API)+path,options);}
 
-// Stage 11 operational workspace -------------------------------------------
+// Home page (the workspace) ------------------------------------------------
 // The workspace and field form live in the same page. Switching views never
-// destroys the form, the Stage 10 finder state, or the IndexedDB photo outbox.
+// destroys the form, the Saved Pits finder state, or the IndexedDB photo outbox.
 let _workspaceSummary=null;
 let _workspaceLoading=false;
 let _workspacePhotoTimer=null;

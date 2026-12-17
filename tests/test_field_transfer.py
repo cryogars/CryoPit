@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage14-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-transfer-"))
 
 if "flask" not in sys.modules:
     flask_stub = types.ModuleType("flask")
@@ -45,7 +45,7 @@ def load_instance(name, db_path, export_dir):
 
 SRC_DB = TMP / "source.db"
 SRC_EXPORTS = TMP / "source-exports"
-SRC = load_instance("_cryopit_stage14_source", SRC_DB, SRC_EXPORTS)
+SRC = load_instance("_cryopit_transfer_source", SRC_DB, SRC_EXPORTS)
 
 
 def payload(pid="FIELD-1", density=250, date="2026-02-10"):
@@ -66,7 +66,7 @@ def payload(pid="FIELD-1", density=250, date="2026-02-10"):
 
 
 def render_ok(_payload):
-    return b"\x89PNG\r\n\x1a\nSTAGE14", b"%PDF-1.4\nSTAGE14"
+    return b"\x89PNG\r\n\x1a\nTRANSFER", b"%PDF-1.4\nTRANSFER"
 
 
 def reset_source():
@@ -385,7 +385,7 @@ def test_multiple_field_databases_converge_into_one_central_database():
     b1 = TMP / "multi-a.zip"; bundle_for(b1)
 
     db2 = TMP / "source2.db"; exp2 = TMP / "source2-exports"
-    SRC2 = load_instance("_cryopit_stage14_source2", db2, exp2)
+    SRC2 = load_instance("_cryopit_transfer_source2", db2, exp2)
     SRC2.db.init_db()
     two = SRC2.archive_lifecycle.archive_payload(payload("LAPTOP-B", density=330), None, render_ok)
     assert two["ok"]
@@ -417,7 +417,7 @@ def test_different_site_with_same_human_pit_id_is_conflict():
                                  export_dir=dst_exports)
 
     db2 = TMP / "collision-source2.db"; exp2 = TMP / "collision-source2-exports"
-    SRC2 = load_instance("_cryopit_stage14_collision2", db2, exp2)
+    SRC2 = load_instance("_cryopit_transfer_collision2", db2, exp2)
     SRC2.db.init_db(); second = SRC2.archive_lifecycle.archive_payload(payload("COLLIDE"), None, render_ok)
     assert second["ok"]
     b2 = TMP / "collide-b.zip"

@@ -11,12 +11,12 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-stage12-security-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-security-"))
 os.environ["CRYOPIT_DB_PATH"] = str(TMP / "security.db")
 os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
 os.environ["CRYOPIT_TRUST_PROXY_AUTH"] = "false"
 
-PKG = "_cryopit_stage12_security"
+PKG = "_cryopit_security_core"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg
