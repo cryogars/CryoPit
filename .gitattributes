@@ -4,3 +4,5 @@
 *.bat.template text eol=crlf
 *.sh text eol=lf
 *.command text eol=lf
+*.sh.template text eol=lf
+*.command.template text eol=lf

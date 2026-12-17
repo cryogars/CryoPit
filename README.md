@@ -48,7 +48,7 @@ again so the launchers point to the new place.
 
 If a Mac says the installer "could not be executed because you do not have
 appropriate access privileges", the download lost its permissions: in
-Terminal, run `chmod +x install/macOS/*.command install/install.sh` from the
+Terminal, run `chmod +x "install/macOS/Install CryoPit.command"` from the
 CryoPit folder, then try again.
 
 ## Requirements

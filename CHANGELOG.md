@@ -162,6 +162,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   `install/Linux/install.sh` find Python 3.11 to 3.14 (3.12 first), install the
   pinned packages, and create a `CryoPit-data` folder with **Start CryoPit**
   and **Back up CryoPit** launchers. Safe to re-run; data is never touched.
+  `install/` holds only the three OS folders, each self-contained: its
+  installer and the two launcher templates it writes. An app folder whose path
+  contains `&` (such as `R&D`) is written into the launchers intact.
   Tested end to end on macOS and in a clean Linux container; the Windows
   installer is not yet tested on Windows. The README leads with it; the manual
   steps remain below.

@@ -1,13 +1,12 @@
 #!/bin/bash
-# Start CryoPit. Double-click this file (Mac) or run it (Linux); it opens
-# CryoPit in your browser. To stop CryoPit, close this terminal window (or
-# press Control-C).
+# Start CryoPit: run this file. It opens CryoPit in your browser. To stop
+# CryoPit, close this terminal window (or press Control-C).
 #
 # The data lives in this folder (cryopit.db and exports/). The paths are set
 # here, not in a .env file in the app folder, so running the app's test suite
 # can never touch real field data. Keep this folder out of synced folders
-# (iCloud Desktop/Documents, Dropbox, OneDrive): syncing a live database can
-# lock or damage it.
+# (Dropbox, Nextcloud, network drives): syncing a live database can lock or
+# damage it.
 
 APP="__APP__"
 DATA="$(cd "$(dirname "$0")" && pwd)"
@@ -22,7 +21,7 @@ up() { "$APP/.venv/bin/python" -c "import sys,urllib.request; urllib.request.url
 # Already running? Just open it.
 if up; then
   echo "CryoPit is already running. Opening $URL"
-  [ "$(uname -s)" = Darwin ] && open "$URL" || xdg-open "$URL" >/dev/null 2>&1
+  xdg-open "$URL" >/dev/null 2>&1
   exit 0
 fi
 
@@ -36,7 +35,7 @@ echo
 
 # Open the browser once the server answers.
 ( for _ in $(seq 1 60); do
-    up && { if [ "$(uname -s)" = Darwin ]; then open "$URL"; else xdg-open "$URL" >/dev/null 2>&1; fi; exit 0; }
+    up && { xdg-open "$URL" >/dev/null 2>&1; exit 0; }
     sleep 0.5
   done ) &
 
