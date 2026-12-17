@@ -28,6 +28,9 @@ const context={
   async fetch(url,opts){cancelCalls.push({url,opts});return{ok:cancelOk,status:cancelOk?200:503,async json(){return cancelOk?{ok:true,cancelled:true}:{ok:false,msg:'server unavailable'};}};},
 };
 vm.createContext(context);
+// 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
+// the stubbed fetch, looked up at call time so a test can swap it.
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
 vm.runInContext(fs.readFileSync('cryopit/static/js/84_attachment_outbox.js','utf8'),context,{filename:'84_attachment_outbox.js'});
 await context.initAttachmentOutbox();
 const file=new File([new Uint8Array([1,2,3,4])],'layer.jpg',{type:'image/jpeg'});
@@ -85,6 +88,7 @@ const apiContext={
   document:{getElementById(){return null;}},window:{},localStorage:{},location:{},
 };
 vm.createContext(apiContext);
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',apiContext);
 vm.runInContext(fs.readFileSync('cryopit/static/js/60_api.js','utf8'),apiContext,{filename:'60_api.js'});
 apiContext.validate=()=>({p:{meta:{pit_id:'P'}},e:[]});
 apiContext._archive=p=>{sent=p;};
@@ -112,6 +116,7 @@ const uiContext={
   },window:{addEventListener(){}},
 };
 vm.createContext(uiContext);
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',uiContext);
 vm.runInContext(fs.readFileSync('cryopit/static/js/85_attachments.js','utf8'),uiContext,{filename:'85_attachments.js'});
 vm.runInContext(`_attachInfo={counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20},uploads:[{
   queue_id:'11111111-1111-4111-8111-111111111111',category:'pitwall',filename:'lost.jpg',status:'pending'

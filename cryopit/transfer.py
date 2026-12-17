@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import hashlib
 import json
 import os
 import shutil
@@ -34,7 +33,7 @@ from .attachment_storage import target_relpath
 from .auth import normalize_identity
 from .config import DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
-from .export import _safe_name
+from .fileutil import safe_name, sha256_file, zip_member_digest
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
@@ -49,24 +48,6 @@ MAX_UNCOMPRESSED = 50 * 1024 * 1024 * 1024
 
 class TransferError(RuntimeError):
     pass
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for block in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
-def _zip_member_digest(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
-    h = hashlib.sha256()
-    size = 0
-    with zf.open(info, "r") as src:
-        for block in iter(lambda: src.read(1024 * 1024), b""):
-            size += len(block)
-            h.update(block)
-    return size, h.hexdigest()
 
 
 def _safe_member(info: zipfile.ZipInfo) -> bool:
@@ -150,7 +131,7 @@ def _bundle_capacity_error(record):
 def _desired_folder(payload):
     m = payload.get("meta") or {}
     dstr = (m.get("date") or "").replace("-", "")
-    return _safe_name(
+    return safe_name(
         f"{campaign_for(m)}_{m.get('pit_id') or 'pit'}_{dstr}", "pit"
     )
 
@@ -193,7 +174,7 @@ def _source_attachment_rows(conn, site_id, folder: Path):
         path = folder / rel
         if not path.is_file():
             raise TransferError(f"Pit {site_id} is missing stored attachment {rel}.")
-        actual = _sha256_file(path)
+        actual = sha256_file(path)
         if actual != digest:
             raise TransferError(f"Pit {site_id} attachment checksum mismatch: {rel}.")
         item = {
@@ -435,7 +416,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                 if path.is_file():
                     rel = path.relative_to(stage).as_posix()
                     files.append({"path": rel, "size": path.stat().st_size,
-                                  "sha256": _sha256_file(path)})
+                                  "sha256": sha256_file(path)})
             manifest = {
                 "format": FORMAT, "bundle_id": bundle_id,
                 "created_at": datetime.now(timezone.utc).isoformat(),
@@ -515,7 +496,7 @@ def verify_transfer(bundle):
             raise TransferError("Transfer contains undeclared or missing files.")
         for name, item in declared.items():
             info = zf.getinfo(name)
-            size, digest = _zip_member_digest(zf, info)
+            size, digest = zip_member_digest(zf, info)
             if size != item.get("size") or digest != item.get("sha256"):
                 raise TransferError(f"Transfer checksum mismatch: {name}")
 
@@ -695,7 +676,7 @@ def verify_transfer(bundle):
                 + ", ".join(sorted(unsupported)[:3])
             )
     return {"manifest": manifest, "records": records,
-            "bundle_sha256": _sha256_file(bundle)}
+            "bundle_sha256": sha256_file(bundle)}
 
 
 def _destination_attachment_keys(conn, site_id):
@@ -1035,7 +1016,7 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
                 path = base / rel
                 if not path.exists():
                     continue
-                if not path.is_file() or _sha256_file(path) != item["sha256"]:
+                if not path.is_file() or sha256_file(path) != item["sha256"]:
                     raise TransferError(
                         f"Destination attachment path contains different bytes: {rel}"
                     )
@@ -1217,7 +1198,7 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
             continue
         source = stage / entry["item"]["relpath"]
         target = final / entry["relpath"]
-        if not source.is_file() or _sha256_file(source) != entry["item"]["sha256"]:
+        if not source.is_file() or sha256_file(source) != entry["item"]["sha256"]:
             raise TransferError(f"Staged attachment is missing or damaged: {entry['item']['relpath']}")
         _copy_file_durable(source, target)
     if stage.exists():
@@ -1316,7 +1297,7 @@ def _apply_verified_import(bundle, verified, plan, destination_owner,
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with zf.open(info) as src, target.open("wb") as dst:
                     shutil.copyfileobj(src, dst, length=1024 * 1024)
-        if _sha256_file(Path(bundle)) != bundle_sha:
+        if sha256_file(Path(bundle)) != bundle_sha:
             raise TransferError(
                 "Transfer bundle changed while it was being imported; no data was applied."
             )

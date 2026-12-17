@@ -172,7 +172,7 @@ def test_archive_registers_expected_photos_but_not_in_raw_json():
         assert "attachment_manifest" not in raw
     finally:
         conn.close()
-    listed = repository.list_pits(10)[0]
+    listed = repository.search_pits(limit=10, sort="updated")["pits"][0]
     assert listed["pending_photos"] == 1
 
 
@@ -366,7 +366,7 @@ def test_interrupted_archive_keeps_expected_manifest_through_recovery():
 
     recovered = lifecycle.recover_pending(site_id, render_ok)
     assert recovered["ok"] and recovered["photo_uploads"]["pending"] == 1
-    listed = repository.list_pits(10)
+    listed = repository.search_pits(limit=10, sort="updated")["pits"]
     assert listed and listed[0]["site_id"] == site_id and listed[0]["pending_photos"] == 1
 
 

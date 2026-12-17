@@ -13,7 +13,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import shutil
@@ -27,6 +26,7 @@ from pathlib import Path, PurePosixPath
 from . import __version__
 from .config import DB_PATH, EXPORT_DIR
 from .db import open_readonly
+from .fileutil import sha256_file, zip_member_digest
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
 from .storage_lifecycle import (durable_replace, durable_unlink, fsync_file,
@@ -40,14 +40,6 @@ EXPORT_PREFIX = "exports/"
 
 class BackupError(RuntimeError):
     pass
-
-
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def _safe_members(zf: zipfile.ZipFile):
@@ -122,7 +114,7 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
     files = []
     db_copy = stage / "database" / "cryopit.db"
     files.append({"path": DB_ARCHIVE_NAME, "size": db_copy.stat().st_size,
-                  "sha256": _sha256(db_copy)})
+                  "sha256": sha256_file(db_copy)})
     export_copy = stage / "exports"
     if export_copy.exists():
         for path in sorted(export_copy.rglob("*")):
@@ -131,7 +123,7 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
             if path.is_file():
                 rel = EXPORT_PREFIX + path.relative_to(export_copy).as_posix()
                 files.append({"path": rel, "size": path.stat().st_size,
-                              "sha256": _sha256(path)})
+                              "sha256": sha256_file(path)})
     manifest = {
         "format": "cryopit-backup-v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -235,16 +227,6 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
         durable_unlink(marker, missing_ok=True)
 
 
-def _zip_member_digest(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> tuple[int, str]:
-    h = hashlib.sha256()
-    size = 0
-    with zf.open(info, "r") as src:
-        for chunk in iter(lambda: src.read(1024 * 1024), b""):
-            size += len(chunk)
-            h.update(chunk)
-    return size, h.hexdigest()
-
-
 def _extract_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path):
     target.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(info, "r") as src, target.open("wb") as dst:
@@ -282,7 +264,7 @@ def verify_backup(bundle) -> dict:
                 info = zf.getinfo(name)
             except KeyError as exc:
                 raise BackupError(f"Backup file is missing: {name}") from exc
-            size, digest = _zip_member_digest(zf, info)
+            size, digest = zip_member_digest(zf, info)
             if size != item.get("size"):
                 raise BackupError(f"Backup size mismatch: {name}")
             if digest != item.get("sha256"):

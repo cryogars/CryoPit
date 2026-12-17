@@ -29,6 +29,9 @@ const context={
 };
 context.window=context;
 vm.createContext(context);
+// 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
+// the stubbed fetch, looked up at call time so a test can swap it.
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
 let attach=fs.readFileSync('cryopit/static/js/85_attachments.js','utf8')
   .replace('__LIM_JSON__','{"pitwall":6,"sheet":3,"stratigraphy":20}')
   .replace('__LIM_TOTAL__','150').replace('__LIM_STRAT__','20').replace('__LIM_BYTES__',String(10*1024*1024));

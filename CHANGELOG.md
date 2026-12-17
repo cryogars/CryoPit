@@ -223,6 +223,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   `40_ui.js` and `85_attachments.js`.
 - Test-only resource warnings: tests now close the files, images and child
   process pipes they open.
+- Duplicated helpers. `_safe_name()` (in `db.py` and `export.py`), the
+  file SHA-256 (in `ops.py`, `transfer.py` and `attachment_storage.py`) and
+  the ZIP-member digest (in `ops.py` and `transfer.py`) were identical
+  copies; each now exists once in `fileutil.py`. `web.py`'s `_layer_folder()`
+  duplicated `attachment_storage.layer_folder()`.
+- Test scaffolding in the app: a fallback `apiFetch` at the top of four JS
+  modules existed only for tests that load a module on its own (they now
+  supply it), and `repository.list_pits()` was used only by tests.
 
 ### Known issues
 

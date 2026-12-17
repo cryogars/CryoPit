@@ -21,12 +21,13 @@ from .db import get_conn
 from .density import DensityValidationError
 from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
                                stream_staged_zip)
-from .export import export_from_payload, write_zip_to_path, _fname, _safe_name
+from .export import export_from_payload, write_zip_to_path, _fname
+from .fileutil import safe_name
 from .archive_lifecycle import archive_payload, recover_pending
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
-from .attachment_storage import (adopt_staged_file, attachment_lock, begin_delete, reconcile_site,
-                                 recover_upload, remove_relpath, target_relpath)
+from .attachment_storage import (adopt_staged_file, attachment_lock, begin_delete, layer_folder,
+                                 reconcile_site, recover_upload, remove_relpath, target_relpath)
 from .security import issue_csrf_token
 from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
@@ -475,25 +476,6 @@ def _num_or_none(v):
         return None
 
 
-def _layer_key(top_cm, bottom_cm):
-    """Stable key for one layer's photos. Same rule as the folder name, so the
-    UI count and the folder on disk can never disagree."""
-    return _layer_folder(top_cm, bottom_cm)
-
-
-def _layer_folder(top_cm, bottom_cm):
-    """Depth-interval folder name, zero-padded so it sorts sensibly.
-
-    `062-045cm` rather than `layer2`. The ordinal shifts the moment anyone
-    inserts a layer above it; the interval is a measurement and does not.
-    """
-    if top_cm is None:
-        return ""
-    if bottom_cm is None:
-        return f"{int(round(top_cm)):03d}cm"
-    return f"{int(round(top_cm)):03d}-{int(round(bottom_cm)):03d}cm"
-
-
 def _pit_subfolder(m):
     dstr = (m.get("date") or "").replace("-", "")
     return f"{campaign_for(m)}_{m.get('pit_id')}_{dstr}"
@@ -658,7 +640,10 @@ def api_attachments(site_id):
     for _aid, c, _f, _u, top, bot, _status, _error in rows:
         counts[c] = counts.get(c, 0) + 1
         if c == "stratigraphy" and top is not None:
-            per_layer[_layer_key(top, bot)] = per_layer.get(_layer_key(top, bot), 0) + 1
+            # Keyed by the folder name, so the UI count and the folder on disk
+            # can never disagree.
+            key = layer_folder(top, bot)
+            per_layer[key] = per_layer.get(key, 0) + 1
     uploads = list_attachment_uploads(site_id)
     return jsonify({"attachments": [
         {"attachment_id": aid, "category": c, "filename": f, "uploaded_at": u,
@@ -914,7 +899,7 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
                    target_relpath=NULL,server_sha256=?,updated_at=datetime('now')
                    WHERE queue_id=?""", (already[0], digest, queue_id))
             conn.execute("COMMIT")
-            where = _layer_folder(top_cm, bottom_cm)
+            where = layer_folder(top_cm, bottom_cm)
             return jsonify({"ok": True, "duplicate": True, "queue_id": queue_id,
                             "attachment_id": already[0], "filename": already[1],
                             "category": category, "layer": where,
@@ -922,7 +907,7 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
                                     else f"Already attached as {already[1]}")
                                    + ", so it was not added again."})
 
-        sub = _safe_name(_pit_subfolder(m), "pit")
+        sub = safe_name(_pit_subfolder(m), "pit")
         used = {r[0] for r in conn.execute(
             "SELECT filename FROM attachments WHERE site_id=? AND category=?",
             (site_id, category))}

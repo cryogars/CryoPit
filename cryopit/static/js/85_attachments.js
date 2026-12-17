@@ -1,7 +1,3 @@
-/* Lightweight unit tests load modules independently; the assembled app gets
-   the CSRF-aware implementation from 00_core.js. */
-if(typeof apiFetch==='undefined'){var apiFetch=(path,options)=>fetch((typeof API==='undefined'?'':API)+path,options);}
-
 // -------------------------------------------------------------------------
 // Attachments (§9): pit sheet (always) + pit-wall / stratigraphy photos
 // (enabled only when their checklist rows are Y). Uploads require the pit to

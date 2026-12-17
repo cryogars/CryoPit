@@ -17,12 +17,12 @@ Missing values are written as NO_DATA (-9999), the SnowEx convention.
 import csv
 import io
 import os
-import re
 import zipfile
 
 from .density import (DEPTH_GRID_DZ_CM, METHOD_DEPTH_GRID_AVERAGING,
                       analyze, column_value_over)
 from .config import NO_DATA, campaign_for
+from .fileutil import safe_name
 
 
 def _c(v):
@@ -75,23 +75,12 @@ def _csv(rows):
     return buf.getvalue()
 
 
-_SAFE = re.compile(r"[^A-Za-z0-9_\-]+")
-
-
-def _safe_name(s, fallback="unnamed"):
-    """Filename/foldername component: alphanumerics, _ and - only. Everything
-    else (separators, dots, spaces) collapses to _, so no component can carry
-    a path traversal ('..') or separator into a filesystem path."""
-    s = _SAFE.sub("_", (s or "").strip()).strip("_")
-    return s or fallback
-
-
 def _fname(m, kind):
     """{CAMPAIGN}_{PitID}_{YYYYMMDD}_{parameter}_v01_0.csv — the SnowEx-style
     convention documented in docs/STRUCTURE.md (restored from the original)."""
-    camp = _safe_name(campaign_for(m), "campaign")
-    pid = _safe_name(m.get("pit_id"), "pit")
-    dstr = _safe_name((m.get("date") or "").replace("-", ""), "nodate")
+    camp = safe_name(campaign_for(m), "campaign")
+    pid = safe_name(m.get("pit_id"), "pit")
+    dstr = safe_name((m.get("date") or "").replace("-", ""), "nodate")
     return f"{camp}_{pid}_{dstr}_{kind}_v01_0.csv"
 
 
@@ -384,8 +373,8 @@ def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
     Writing to a file path rather than ``io.BytesIO`` keeps ZIP payload size
     from becoming Python-process memory usage. Returns ``(zipname, byte_size)``.
     """
-    camp = _safe_name(campaign_for(m), "campaign")
-    pid = _safe_name((m or {}).get("pit_id"), "pit")
+    camp = safe_name(campaign_for(m), "campaign")
+    pid = safe_name((m or {}).get("pit_id"), "pit")
     with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as z:
         for name, text in csvs.items():
             z.writestr(f"csv/{name}", text.encode("utf-8-sig"))
@@ -406,7 +395,7 @@ def save_csvs_at_folder(csvs, folder):
     os.makedirs(csvdir, exist_ok=True)
     n = 0
     for name, text in csvs.items():
-        safe = _safe_name(os.path.splitext(name)[0], "file") + ".csv"
+        safe = safe_name(os.path.splitext(name)[0], "file") + ".csv"
         with open(os.path.join(csvdir, safe), "w", encoding="utf-8-sig", newline="") as f:
             f.write(text)
         n += 1

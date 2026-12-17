@@ -1207,11 +1207,6 @@ def workspace_summary(recent_limit=3):
         conn.close()
 
 
-def list_pits(limit):
-    """Backward-compatible recent-pits helper used by lifecycle tests."""
-    return search_pits(limit=limit, sort="updated")["pits"]
-
-
 def list_owner_campaigns():
     """Campaign filters available to the current owner, with pit counts."""
     conn = get_conn()

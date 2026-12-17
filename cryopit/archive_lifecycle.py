@@ -15,7 +15,8 @@ import shutil
 from pathlib import Path
 
 from .config import EXPORT_DIR, campaign_for
-from .export import _fname, _safe_name, export_from_payload, save_csvs_at_folder
+from .export import _fname, export_from_payload, save_csvs_at_folder
+from .fileutil import safe_name
 from .repository import (_validate_payload, attachment_upload_summary, finalize_export,
                          get_site_state, save_pit)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
@@ -34,7 +35,7 @@ class ArchiveIntegrityError(RuntimeError):
 def derive_export_folder(payload):
     m = payload.get("meta") or {}
     dstr = (m.get("date") or "").replace("-", "")
-    return _safe_name(
+    return safe_name(
         f"{campaign_for(m)}_{m.get('pit_id') or 'pit'}_{dstr}", "pit")
 
 
@@ -57,7 +58,7 @@ def _stage(site_id):
 
 def _path(folder):
     # Folder values are database-recorded safe single components.
-    safe = _safe_name(folder, "pit")
+    safe = safe_name(folder, "pit")
     if safe != folder:
         raise ArchiveIntegrityError(f"Unsafe recorded export folder: {folder!r}")
     return _root() / safe

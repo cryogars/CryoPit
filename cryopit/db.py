@@ -11,16 +11,15 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sqlite3
 import tempfile
 import uuid
 
 from .config import DB_PATH, DEV_USER, campaign_for
+from .fileutil import safe_name
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCHEMA_SQL = os.path.join(_HERE, "schema.sql")
-_SAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 def _load_schema():
@@ -28,15 +27,10 @@ def _load_schema():
         return f.read()
 
 
-def _safe_name(value, fallback="unnamed"):
-    value = _SAFE.sub("_", (value or "").strip()).strip("_")
-    return value or fallback
-
-
 def _derived_folder(meta):
     dstr = (meta.get("date") or "").replace("-", "")
     raw = f"{campaign_for(meta)}_{meta.get('pit_id') or 'pit'}_{dstr}"
-    return _safe_name(raw, "pit")
+    return safe_name(raw, "pit")
 
 
 def _tables(conn):

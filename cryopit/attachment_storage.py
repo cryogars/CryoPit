@@ -7,13 +7,13 @@ interrupted state detectable and retryable.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import time
 import uuid
 from pathlib import Path
 
 from .config import EXPORT_DIR
 from .db import get_conn
+from .fileutil import sha256_file
 from .storage_lifecycle import (durable_replace, durable_unlink, ensure_directory,
                                 fsync_handle, storage_lock)
 
@@ -27,6 +27,11 @@ class AttachmentIntegrityError(RuntimeError):
 
 
 def layer_folder(top_cm, bottom_cm):
+    """Depth-interval folder name, zero-padded so it sorts sensibly.
+
+    `062-045cm` rather than `layer2`. The ordinal shifts the moment anyone
+    inserts a layer above it; the interval is a measurement and does not.
+    """
     if top_cm is None:
         return ""
     if bottom_cm is None:
@@ -175,14 +180,6 @@ def remove_relpath(export_folder, relpath):
         pass
 
 
-def _sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for block in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def _site_row(conn, site_id, owner=None):
     sql = "SELECT export_folder,pending_export_folder FROM sites WHERE site_id=?"
     args = [site_id]
@@ -249,11 +246,11 @@ def recover_upload(queue_id, owner=None):
                 ensure_directory(target.parent)
                 durable_replace(staged, target)
             elif staged_exists and target_exists:
-                if _sha256_file(staged) != digest or _sha256_file(target) != digest:
+                if sha256_file(staged) != digest or sha256_file(target) != digest:
                     raise AttachmentConflict("Both staged and final attachment files exist with different bytes.")
                 durable_unlink(staged, missing_ok=True)
             elif not staged_exists and target_exists:
-                if _sha256_file(target) != digest:
+                if sha256_file(target) != digest:
                     raise AttachmentConflict("Published attachment checksum does not match its journal.")
             else:
                 conn.execute("BEGIN IMMEDIATE")
@@ -389,7 +386,7 @@ def recover_delete(site_id, attachment_id, owner=None):
                 ensure_directory(trash.parent)
                 durable_replace(original, trash)
             elif original_exists and trash_exists:
-                if _sha256_file(original) != _sha256_file(trash):
+                if sha256_file(original) != sha256_file(trash):
                     raise AttachmentConflict("Both live and trashed attachment files exist with different bytes.")
                 durable_unlink(original, missing_ok=True)
             # If neither exists, deletion intent still wins: removing the stale

@@ -45,6 +45,9 @@ const context={
   async fetch(){return{ok:true,status:200,async json(){return{ok:true,absent:true};}};},
 };
 vm.createContext(context);
+// 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
+// the stubbed fetch, looked up at call time so a test can swap it.
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
 vm.runInContext(fs.readFileSync('cryopit/static/js/84_attachment_outbox.js','utf8'),context,{filename:'84_attachment_outbox.js'});
 
 await context.initAttachmentOutbox();

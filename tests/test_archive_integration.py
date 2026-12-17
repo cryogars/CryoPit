@@ -219,13 +219,13 @@ def test_first_archive_is_hidden_until_publication_finishes():
     assert result["ok"] is False and result["pending"] is True
     sid, _, export_folder, pending = one_site()
     assert export_folder is None and pending == "WY2026_PENDING_20260210"
-    assert repository.list_pits(10) == []
+    assert repository.search_pits(limit=10, sort="updated")["pits"] == []
     assert repository.list_pending_pits()[0]["site_id"] == sid
 
     recovered = lifecycle.recover_pending(sid, render_ok)
     assert recovered["ok"] and Path(recovered["folder"]).is_dir()
     assert repository.list_pending_pits() == []
-    assert repository.list_pits(10)[0]["site_id"] == sid
+    assert repository.search_pits(limit=10, sort="updated")["pits"][0]["site_id"] == sid
 
 
 def test_first_archive_publishes_complete_folder_then_finalizes_db():
@@ -277,7 +277,7 @@ def test_rearchive_collision_stays_pending_and_does_not_guess():
     result = lifecycle.archive_payload(payload("COLLIDE", "NEW", "2026-02-11"), sid, render_ok)
     assert result["ok"] is False and result["pending"] is True
     assert "Both recorded and desired" in result["msg"]
-    assert repository.list_pits(10) == []
+    assert repository.search_pits(limit=10, sort="updated")["pits"] == []
     assert repository.list_pending_pits()[0]["site_id"] == sid
 
 

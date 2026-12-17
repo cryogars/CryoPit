@@ -37,6 +37,9 @@ const context={
   fetch:async url=>{fetched=url;return {json:async()=>({ok:true,site_id:'site-9',pit_id:'PIT-9',pit:{meta:{pit_id:'PIT-9'}}})};},
 };
 vm.createContext(context);
+// 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
+// the stubbed fetch, looked up at call time so a test can swap it.
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
 const source=fs.readFileSync(new URL('../cryopit/static/js/60_api.js',import.meta.url),'utf8');
 vm.runInContext(source,context,{filename:'60_api.js'});
 

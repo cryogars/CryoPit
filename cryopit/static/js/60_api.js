@@ -1,7 +1,3 @@
-/* Lightweight unit tests load modules independently; the assembled app gets
-   the CSRF-aware implementation from 00_core.js. */
-if(typeof apiFetch==='undefined'){var apiFetch=(path,options)=>fetch((typeof API==='undefined'?'':API)+path,options);}
-
 function validate(){
   const p=collect();const e=[];
   // Whitespace alone is blank: the server refuses it, so the form must too.

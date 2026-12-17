@@ -73,6 +73,9 @@ const context={
   downloadZip(){},URL:{createObjectURL(){return'x';},revokeObjectURL(){}},
 };
 vm.createContext(context);
+// 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
+// the stubbed fetch, looked up at call time so a test can swap it.
+vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
 vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/60_api.js',import.meta.url),'utf8'),context,{filename:'60_api.js'});
 
 const defaultQuery=context.savedPitsQuery(0);

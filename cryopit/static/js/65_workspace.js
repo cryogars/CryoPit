@@ -1,7 +1,3 @@
-/* Lightweight unit tests load modules independently; the assembled app gets
-   the CSRF-aware implementation from 00_core.js. */
-if(typeof apiFetch==='undefined'){var apiFetch=(path,options)=>fetch((typeof API==='undefined'?'':API)+path,options);}
-
 // Home page (the workspace) ------------------------------------------------
 // The workspace and field form live in the same page. Switching views never
 // destroys the form, the Saved Pits finder state, or the IndexedDB photo outbox.

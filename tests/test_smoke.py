@@ -25,7 +25,7 @@ os.environ["CRYOPIT_ENABLE_EDIT"] = "1"
 
 from cryopit import make_app                                    # noqa: E402
 from cryopit.attachment_limits import ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER  # noqa: E402
-from cryopit.web import _layer_folder                           # noqa: E402
+from cryopit.attachment_storage import layer_folder             # noqa: E402
 
 _pass = _fail = 0
 
@@ -312,9 +312,9 @@ check(ok == STRAT_PER_LAYER,
 ok2 = sum(1 for i in range(3)
           if attach_layer("SMOKE20260210", uniq(JPEG, 60 + i), f"t{i}.jpg", 62, 45).get("ok"))
 check(ok2 == 3, f"a second layer starts fresh (got {ok2})")
-check(_layer_folder(62, 45) == "062-045cm",
-      f"folders are named by interval, zero-padded (got {_layer_folder(62, 45)})")
-check(_layer_folder(None, None) == "", "an unassigned photo has no layer folder")
+check(layer_folder(62, 45) == "062-045cm",
+      f"folders are named by interval, zero-padded (got {layer_folder(62, 45)})")
+check(layer_folder(None, None) == "", "an unassigned photo has no layer folder")
 
 ok = sum(1 for i in range(ATTACH_PIT_LIMITS["pitwall"] + 1)
          if attach("SMOKE20260210", "pitwall", uniq(JPEG, i), f"p{i}.jpg").get("ok"))
