@@ -16,7 +16,7 @@ means a green pipeline.
 | `node tests/test_density_exact_parity.mjs` | Python + Node | live rail and backend give the same bulk density to 1e-6 for all three methods on 300+ whole-centimetre and fractional pits (thin samples, ice lenses, overlaps, gaps) |
 | `python3 tests/test_instrument_state.py` | nothing | Y / N / unanswered persistence, CSV export, re-archive and contradiction validation |
 | `python3 tests/test_archive_integration.py` | nothing | cumulative site identity, legacy migration, staged first archive, recovery, re-archive renaming, attachment preservation, duplicate-ID and instrument-state behavior |
-| `python3 tests/test_photo_manifest.py` | nothing | expected-photo schema/migration, archive registration, recovery, explicit cancellation, limits, queue-ID identity and idempotent server upload |
+| `python3 tests/test_photo_manifest.py` | nothing | expected-photo schema/migration, archive registration, recovery, explicit cancellation, limits (including a raised `CRYOPIT_ATTACHMENT_MAX_MB`), queue-ID identity and idempotent server upload |
 | `python3 tests/test_attachment_consistency.py` | nothing | staged publication, crash recovery, DB-failure compensation, missing/orphan reconciliation, stale-temp cleanup, safe deletion, ownership, and legacy attachment-schema migration |
 | `python3 tests/test_saved_pits.py` | nothing | owner-scoped Saved Pits search, campaign/date filters, sort order, pagination, recovery separation, status counts, API validation, and indexes |
 | `python3 tests/test_workspace.py` | nothing | owner-scoped workspace summary, recovery/photo counts, API identity boundary, and assembled initial view |
@@ -24,7 +24,7 @@ means a green pipeline.
 | `python3 tests/test_backup_restore.py` | nothing | consistent backup, manifest verification, traversal/tamper rejection, restore, and rollback copies |
 | `python3 tests/test_storage_lifecycle.py` | nothing | shared archive/attachment lock, stale-folder rejection, degraded-lock warnings, and rename durability |
 | `python3 tests/test_interface_contract.py` | nothing | offline font independence, workspace hierarchy, section subtitles, responsive/contrast/print modes, and explicit attachment-state styling |
-| `python3 tests/test_field_transfer.py` | nothing | installation/revision identities, one-way bundles, dry-run, owner mapping, idempotency, fast-forward updates, multiple field databases, attachment transfer, recovery resume, tamper rejection, conflicts, and audit rows |
+| `python3 tests/test_field_transfer.py` | nothing | installation/revision identities, one-way bundles, dry-run, owner mapping, idempotency, fast-forward updates, multiple field databases, attachment transfer (pit-wall and stratigraphy photos), recovery resume, tamper rejection, conflicts, and audit rows |
 | `python3 tests/test_resource_downloads.py` | nothing | disk-backed download ZIP contents, normal/interrupted cleanup, and startup stale-file recovery |
 | `python3 tests/test_resource_uploads.py` | nothing | bounded upload-stream staging, incremental digest/header checks, rejection cleanup, and startup stale-file recovery |
 | `python3 tests/test_resource_heic.py` | Pillow | HEIC conversion semaphore, failure-safe permit release, disk-backed JPEG staging, crash cleanup, and conversion-before-storage-lock ordering |

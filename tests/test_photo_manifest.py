@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import types
@@ -281,6 +282,32 @@ def test_manifest_enforces_category_and_sheet_limits_before_upload():
     image = manifest_row(data, category="sheet", filename="sheet.jpg")
     result = lifecycle.archive_payload(payload(pid="MIX", manifest=[pdf, image]), None, render_ok)
     assert result["ok"] is False and "never a mix" in result["msg"]
+
+
+def test_manifest_file_cap_follows_configured_attachment_limit():
+    # The manifest once kept a hardcoded 10 MB cap after the upload route
+    # began honouring CRYOPIT_ATTACHMENT_MAX_MB: with the setting raised, a
+    # 15 MB photo passed the browser and upload checks but refused Archive.
+    # Config is read at import, so check in a process started with it set.
+    script = """
+import sys
+from cryopit.repository import _attachment_manifest
+row = {"queue_id": "00000000-0000-4000-8000-000000000001", "category": "pitwall",
+       "filename": "wall.jpg", "size_bytes": int(sys.argv[1])}
+try:
+    _attachment_manifest({"attachment_manifest": [row]})
+    print("accepted")
+except ValueError as exc:
+    print(exc)
+"""
+    env = {**os.environ, "CRYOPIT_ATTACHMENT_MAX_MB": "20", "CRYOPIT_MAX_BODY_MB": "32"}
+    mb = 1024 * 1024
+    out = {size: subprocess.run([sys.executable, "-c", script, str(size)], cwd=ROOT, env=env,
+                                capture_output=True, text=True, check=True).stdout.strip()
+           for size in (15 * mb, 20 * mb, 20 * mb + 1)}
+    assert out[15 * mb] == "accepted", out
+    assert out[20 * mb] == "accepted", out
+    assert out[20 * mb + 1] == "Photo manifest row 1 exceeds the 20 MB limit.", out
 
 
 def test_queue_id_cannot_be_reused_for_different_file_metadata():

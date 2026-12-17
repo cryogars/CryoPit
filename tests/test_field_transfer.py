@@ -93,7 +93,8 @@ def archive_source(p=None, site_id=None):
     return result
 
 
-def add_source_attachment(site_id, data=b"field photo", *, pending=False):
+def add_source_attachment(site_id, data=b"field photo", *, pending=False,
+                          category="pitwall", top_cm=None, bottom_cm=None):
     digest = hashlib.sha256(data).hexdigest()
     qid = str(uuid.uuid4())
     conn = sqlite3.connect(SRC_DB)
@@ -101,22 +102,22 @@ def add_source_attachment(site_id, data=b"field photo", *, pending=False):
         folder = conn.execute("SELECT export_folder FROM sites WHERE site_id=?",
                               (site_id,)).fetchone()[0]
         filename = "wall.jpg"
-        rel = SRC.attachment_storage.target_relpath("pitwall", None, None, filename)
+        rel = SRC.attachment_storage.target_relpath(category, top_cm, bottom_cm, filename)
         path = SRC_EXPORTS / folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         att_id = conn.execute(
             """INSERT INTO attachments
-               (site_id,category,filename,sha256,storage_status,pending_delete)
-               VALUES (?,'pitwall',?,?, 'stored',0)""",
-            (site_id, filename, digest),
+               (site_id,category,filename,sha256,top_cm,bottom_cm,storage_status,pending_delete)
+               VALUES (?,?,?,?,?,?, 'stored',0)""",
+            (site_id, category, filename, digest, top_cm, bottom_cm),
         ).lastrowid
         conn.execute(
             """INSERT INTO attachment_uploads
                (queue_id,site_id,category,original_filename,mime_type,size_bytes,
-                client_sha256,status,attachment_id)
-               VALUES (?,?,'pitwall',?,'image/jpeg',?,?, 'stored',?)""",
-            (qid, site_id, filename, len(data), digest, att_id),
+                client_sha256,top_cm,bottom_cm,status,attachment_id)
+               VALUES (?,?,?,?,'image/jpeg',?,?,?,?, 'stored',?)""",
+            (qid, site_id, category, filename, len(data), digest, top_cm, bottom_cm, att_id),
         )
         pending_qid = None
         if pending:
@@ -451,6 +452,28 @@ def test_attachments_and_pending_expectations_transfer_by_stable_identity():
     finally:
         conn.close()
 
+
+def test_stratigraphy_photo_transfers_into_its_layer_folder():
+    # Bundle verification once checked categories against the per-pit caps,
+    # which have no "stratigraphy" entry, so any pit with a layer photo was
+    # refused as "invalid attachment metadata".
+    reset_source(); first = archive_source()
+    _qid, _pending, digest = add_source_attachment(
+        first["site_id"], b"layer photo", category="stratigraphy", top_cm=62, bottom_cm=45)
+    bundle = TMP / "stratigraphy.zip"; bundle_for(bundle)
+    dst_db, dst_exports = new_destination("stratigraphy")
+    result = SRC.transfer.import_transfer(
+        bundle, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
+    assert result["summary"] == {"imported": 1}, result
+    conn = sqlite3.connect(dst_db)
+    try:
+        site = conn.execute("SELECT export_folder FROM sites").fetchone()[0]
+        row = conn.execute("SELECT category,top_cm,bottom_cm,sha256 FROM attachments").fetchone()
+    finally:
+        conn.close()
+    assert row == ("stratigraphy", 62, 45, digest), row
+    photo = dst_exports / site / "uploads/stratigraphy/062-045cm/wall.jpg"
+    assert hashlib.sha256(photo.read_bytes()).hexdigest() == digest
 
 
 def test_same_revision_imports_new_and_progressed_photo_queue_state():

@@ -15,8 +15,10 @@ import unicodedata
 import uuid
 from datetime import date as _date
 
+from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
+                                ATTACH_TOTAL, STRAT_PER_LAYER)
 from .auth import current_user
-from .config import campaign_for
+from .config import ATTACHMENT_MAX_MB, campaign_for
 from .db import get_conn
 from .density import DEFAULT_DENSITY_METHOD, DENSITY_METHODS
 from .revisions import record_revision
@@ -26,11 +28,6 @@ GROUND_PROBE_MIN_CM = -10.0
 # depth: HS is measured at one spot and the surface along a pit wall is rarely
 # flat (drifts, sastrugi, slope). The form warns; beyond this it is a typo.
 TEMP_ABOVE_SURFACE_CM = 10.0
-_ATTACH_CATEGORIES = {"sheet", "pitwall", "stratigraphy"}
-_ATTACH_LIMITS = {"sheet": 3, "pitwall": 6}
-_ATTACH_TOTAL = 150
-_STRAT_PER_LAYER = 20
-_ATTACH_MAX_BYTES = 10 * 1024 * 1024
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 _TASK_CHECKLIST_NAMES = {
@@ -135,8 +132,8 @@ def _attachment_manifest(payload):
         return []
     if not isinstance(raw, list):
         raise ValueError("attachment_manifest must be a list")
-    if len(raw) > 150:
-        raise ValueError("attachment_manifest exceeds the 150-file pit limit")
+    if len(raw) > ATTACH_TOTAL:
+        raise ValueError(f"attachment_manifest exceeds the {ATTACH_TOTAL}-file pit limit")
     out, seen = [], set()
     for i, item in enumerate(raw, 1):
         if not isinstance(item, dict):
@@ -146,7 +143,7 @@ def _attachment_manifest(payload):
             raise ValueError(f"Photo manifest repeats queue_id {qid}.")
         seen.add(qid)
         category = (item.get("category") or "").strip()
-        if category not in _ATTACH_CATEGORIES:
+        if category not in ATTACH_CATEGORIES:
             raise ValueError(f"Photo manifest row {i} has an invalid category.")
         filename = (item.get("filename") or "").strip()
         if not filename or len(filename) > 255:
@@ -155,8 +152,8 @@ def _attachment_manifest(payload):
         if size is not None:
             if isinstance(size, bool) or not isinstance(size, int) or size < 0:
                 raise ValueError(f"Photo manifest row {i} has an invalid size.")
-            if size > _ATTACH_MAX_BYTES:
-                raise ValueError(f"Photo manifest row {i} exceeds the 10 MB limit.")
+            if size > ATTACH_MAX_BYTES:
+                raise ValueError(f"Photo manifest row {i} exceeds the {ATTACHMENT_MAX_MB} MB limit.")
         digest = (item.get("sha256") or "").lower() or None
         if digest and not _SHA256_RE.fullmatch(digest):
             raise ValueError(f"Photo manifest row {i} has an invalid SHA-256.")
@@ -188,8 +185,8 @@ def _assert_manifest_capacity(conn, site_id, item):
     pending_total = conn.execute(
         "SELECT COUNT(*) FROM attachment_uploads WHERE site_id=? AND status='pending'",
         (site_id,)).fetchone()[0]
-    if stored_total + pending_total >= _ATTACH_TOTAL:
-        raise ValueError("Expected photographs exceed the 150-file pit limit.")
+    if stored_total + pending_total >= ATTACH_TOTAL:
+        raise ValueError(f"Expected photographs exceed the {ATTACH_TOTAL}-file pit limit.")
 
     category = item["category"]
     if category == "stratigraphy":
@@ -202,8 +199,8 @@ def _assert_manifest_capacity(conn, site_id, item):
                WHERE site_id=? AND status='pending' AND category='stratigraphy'
                  AND top_cm IS ? AND bottom_cm IS ?""",
             (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
-        if stored + pending >= _STRAT_PER_LAYER:
-            raise ValueError(f"Expected photographs exceed the {_STRAT_PER_LAYER}-photo limit for this layer.")
+        if stored + pending >= STRAT_PER_LAYER:
+            raise ValueError(f"Expected photographs exceed the {STRAT_PER_LAYER}-photo limit for this layer.")
         return
 
     stored = conn.execute(
@@ -212,8 +209,8 @@ def _assert_manifest_capacity(conn, site_id, item):
     pending = conn.execute(
         "SELECT COUNT(*) FROM attachment_uploads WHERE site_id=? AND category=? AND status='pending'",
         (site_id, category)).fetchone()[0]
-    if stored + pending >= _ATTACH_LIMITS[category]:
-        raise ValueError(f"Expected photographs exceed the {_ATTACH_LIMITS[category]}-file {category} limit.")
+    if stored + pending >= ATTACH_PIT_LIMITS[category]:
+        raise ValueError(f"Expected photographs exceed the {ATTACH_PIT_LIMITS[category]}-file {category} limit.")
 
     if category == "sheet":
         stored_pdf = conn.execute(

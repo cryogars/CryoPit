@@ -23,6 +23,8 @@ from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
                                stream_staged_zip)
 from .export import export_from_payload, write_zip_to_path, _fname, _safe_name
 from .archive_lifecycle import archive_payload, recover_pending
+from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
+                                ATTACH_TOTAL, STRAT_PER_LAYER)
 from .attachment_storage import (adopt_staged_file, attachment_lock, begin_delete, reconcile_site,
                                  recover_upload, remove_relpath, target_relpath)
 from .security import issue_csrf_token
@@ -217,18 +219,18 @@ def _render_form(user=None):
                 .replace("__CAMPAIGN__", CAMPAIGN)
                 .replace("__ENABLE_EDIT__", "true" if ENABLE_EDIT else "false")
                 .replace("__SHOW_EXAMPLE_PLACEHOLDERS__", "true" if SHOW_EXAMPLE_PLACEHOLDERS else "false")
-                # Limits are written into the page from _ATTACH_LIMITS rather than
+                # Limits are written into the page from attachment_limits rather than
                 # typed into the template. They were hardcoded in three places
                 # (server, client default, and this label) and the labels still read
                 # "max 5" after the caps moved to 3/6/20 — the exact drift this
                 # substitution removes.
-                .replace("__LIM_JSON__", json.dumps(_ATTACH_LIMITS, sort_keys=True))
-                .replace("__LIM_SHEET__", str(_ATTACH_LIMITS["sheet"]))
-                .replace("__LIM_PITWALL__", str(_ATTACH_LIMITS["pitwall"]))
-                .replace("__LIM_STRAT__", str(_ATTACH_LIMITS["stratigraphy"]))
-                .replace("__LIM_TOTAL__", str(_ATTACH_TOTAL))
-                .replace("__LIM_MB__", str(_ATTACH_MAX_BYTES // (1024 * 1024)))
-                .replace("__LIM_BYTES__", str(_ATTACH_MAX_BYTES))
+                .replace("__LIM_JSON__", json.dumps(_FORM_LIMITS, sort_keys=True))
+                .replace("__LIM_SHEET__", str(ATTACH_PIT_LIMITS["sheet"]))
+                .replace("__LIM_PITWALL__", str(ATTACH_PIT_LIMITS["pitwall"]))
+                .replace("__LIM_STRAT__", str(STRAT_PER_LAYER))
+                .replace("__LIM_TOTAL__", str(ATTACH_TOTAL))
+                .replace("__LIM_MB__", str(ATTACHMENT_MAX_MB))
+                .replace("__LIM_BYTES__", str(ATTACH_MAX_BYTES))
                 .replace("__SAVED_PITS_SECTION__", _SAVED_PITS_SECTION if ENABLE_EDIT else "")
                 # Only true behind institutional sign-in. On a laptop there is
                 # no sign-in and every pit appears, so the note would mislead.
@@ -604,21 +606,10 @@ def api_profile():
 # metadata + sha256 only. Uploads are decoupled from archiving on purpose —
 # a stalled photo upload can never fail the pit's data.
 # ---------------------------------------------------------------------------
-# Per-category caps. The sheet's cap counts IMAGES; a PDF is presumed to be the
-# whole scanned sheet, so it is always exactly one and excludes images entirely.
-_ATTACH_LIMITS = {"sheet": 3, "pitwall": 6, "stratigraphy": 20}
-# Stratigraphy is counted PER LAYER, not per pit: a 15-layer pit under a
-# 20-photo pit-wide cap averages 1.3 photos a layer, which is no budget at all
-# when you want a wide shot and a crystal-card shot of each.
-_STRAT_PER_LAYER = 20
-# Whole-pit cap. Kept at the sum of the per-category caps so it stays a pure
-# abuse guard and never silently blocks a category that is still under its own
-# limit — with 3 + 6 + 20 a hardcoded 12 would have cut stratigraphy off at
-# roughly its sixth photo.
-# Whole-pit ceiling. Not rationing — it is the point beyond which the download
-# path cannot assemble the result. Sized so normal work never meets it.
-_ATTACH_TOTAL = 150
-_ATTACH_MAX_BYTES = ATTACHMENT_MAX_MB * 1024 * 1024
+# Limits live in attachment_limits.py. The form lists the stratigraphy cap
+# beside the per-pit ones, so the page and /api/attachments get it as one more
+# entry; the upload route still counts it per layer.
+_FORM_LIMITS = {**ATTACH_PIT_LIMITS, "stratigraphy": STRAT_PER_LAYER}
 _MAGIC = ((b"\xff\xd8\xff", "jpg"), (b"\x89PNG", "png"), (b"%PDF", "pdf"))
 
 
@@ -676,8 +667,8 @@ def api_attachments(site_id):
         for aid, c, f, u, top, bot, status, error in rows],
         "counts": counts, "per_layer": per_layer,
         "uploads": uploads, "upload_summary": attachment_upload_summary(site_id),
-        "recovery": recovery, "limits": _ATTACH_LIMITS, "strat_per_layer": _STRAT_PER_LAYER,
-        "total_limit": _ATTACH_TOTAL})
+        "recovery": recovery, "limits": _FORM_LIMITS, "strat_per_layer": STRAT_PER_LAYER,
+        "total_limit": ATTACH_TOTAL})
 
 
 @bp.post("/api/attachment-queue/<site_id>/<queue_id>/cancel")
@@ -726,13 +717,13 @@ def _api_attach(site_id):
         queue_id = normalize_queue_id(request.form.get("queue_id"))
     except ValueError as exc:
         return jsonify({"ok": False, "msg": str(exc)}), 400
-    if category not in _ATTACH_LIMITS:
+    if category not in ATTACH_CATEGORIES:
         return jsonify({"ok": False, "msg": "Unknown attachment category."}), 400
     f = request.files.get("file")
     if f is None:
         return jsonify({"ok": False, "msg": "No file in request."}), 400
     try:
-        inbound = stage_upload_stream(f.stream, max_bytes=_ATTACH_MAX_BYTES)
+        inbound = stage_upload_stream(f.stream, max_bytes=ATTACH_MAX_BYTES)
     except EmptyUpload:
         return jsonify({"ok": False, "msg": "Empty file."}), 400
     except UploadTooLarge:
@@ -889,15 +880,15 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
                 "SELECT COUNT(*) FROM attachments WHERE site_id=? AND category='stratigraphy' "
                 "AND pending_delete=0 AND top_cm IS ? AND bottom_cm IS ?",
                 (site_id, top_cm, bottom_cm)).fetchone()[0]
-            if n_here - (1 if repairing_missing else 0) >= _STRAT_PER_LAYER:
+            if n_here - (1 if repairing_missing else 0) >= STRAT_PER_LAYER:
                 conn.execute("ROLLBACK")
                 return jsonify({"ok": False,
-                                "msg": f"Limit reached for this layer ({_STRAT_PER_LAYER} photos)."}), 409
-        elif counts.get(category, 0) - (1 if repairing_missing else 0) >= _ATTACH_LIMITS[category]:
+                                "msg": f"Limit reached for this layer ({STRAT_PER_LAYER} photos)."}), 409
+        elif counts.get(category, 0) - (1 if repairing_missing else 0) >= _FORM_LIMITS[category]:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False,
-                            "msg": f"Limit reached for {category} ({_ATTACH_LIMITS[category]} files)."}), 409
-        if sum(counts.values()) - (1 if repairing_missing else 0) >= _ATTACH_TOTAL:
+                            "msg": f"Limit reached for {category} ({_FORM_LIMITS[category]} files)."}), 409
+        if sum(counts.values()) - (1 if repairing_missing else 0) >= ATTACH_TOTAL:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "msg": "Attachment limit reached for this pit."}), 409
         if category == "sheet" and counts.get("sheet", 0) >= 1:

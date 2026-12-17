@@ -139,6 +139,17 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   selection buttons are gone, and each §3 group says **Choose one.** or
   **Select all that apply.**
 
+- **Pits with stratigraphy photos could not be field-transferred.** Bundle
+  verification checked each photo's category against the per-pit caps, which
+  have no stratigraphy entry (it is capped per layer), so creating a bundle
+  for any pit with a layer photo stopped with "invalid attachment metadata".
+- **Raising `CRYOPIT_ATTACHMENT_MAX_MB` could block Archive.** The upload
+  route and the form honoured the setting, but the archive's photo manifest
+  kept a hardcoded 10 MB cap, so a larger photo was accepted into the queue
+  and then refused the whole pit. The attachment limits are now defined once
+  (`attachment_limits.py`) instead of separately in `web.py` and
+  `repository.py`.
+
 ### Added
 
 - **One-click install.** `install/macOS/Install CryoPit.command` (double-click),

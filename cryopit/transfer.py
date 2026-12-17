@@ -29,13 +29,13 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from . import __version__
+from .attachment_limits import ATTACH_CATEGORIES, ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER
 from .attachment_storage import target_relpath
 from .auth import normalize_identity
 from .config import DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
 from .export import _safe_name
-from .repository import (_ATTACH_LIMITS, _ATTACH_TOTAL, _STRAT_PER_LAYER,
-                         _site_values, _validate_payload, _write_children)
+from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 durable_unlink, ensure_directory, fsync_file,
@@ -124,9 +124,9 @@ def _bundle_capacity_error(record):
         if upload.get("status") == "pending"
     ]
     items = stored + pending
-    if len(items) > _ATTACH_TOTAL:
-        return f"Attachment manifest exceeds the {_ATTACH_TOTAL}-file pit limit."
-    for category, limit in _ATTACH_LIMITS.items():
+    if len(items) > ATTACH_TOTAL:
+        return f"Attachment manifest exceeds the {ATTACH_TOTAL}-file pit limit."
+    for category, limit in ATTACH_PIT_LIMITS.items():
         count = sum(1 for item in items if item.get("category") == category)
         if count > limit:
             return f"Attachment manifest exceeds the {limit}-file {category} limit."
@@ -135,8 +135,8 @@ def _bundle_capacity_error(record):
         for item in items if item.get("category") == "stratigraphy"
     )
     for interval, count in intervals.items():
-        if count > _STRAT_PER_LAYER:
-            return (f"Attachment manifest exceeds the {_STRAT_PER_LAYER}-file "
+        if count > STRAT_PER_LAYER:
+            return (f"Attachment manifest exceeds the {STRAT_PER_LAYER}-file "
                     f"stratigraphy limit for interval {interval}.")
     sheets = [item for item in items if item.get("category") == "sheet"]
     pdfs = [item for item in sheets if
@@ -632,7 +632,7 @@ def verify_transfer(bundle):
             if not isinstance(attachments, list) or summary.get("attachments") != len(attachments):
                 raise TransferError(f"Pit {site_id} attachment summary is inconsistent.")
             for item in attachments:
-                if not isinstance(item, dict) or item.get("category") not in _ATTACH_LIMITS:
+                if not isinstance(item, dict) or item.get("category") not in ATTACH_CATEGORIES:
                     raise TransferError(f"Pit {site_id} has invalid attachment metadata.")
                 digest = item.get("sha256")
                 if not isinstance(digest, str) or len(digest) != 64 or \
@@ -748,9 +748,9 @@ def _capacity_error(conn, record):
             })
             pending_ids.add(upload["queue_id"])
 
-    if len(stored) + len(pending) > _ATTACH_TOTAL:
-        return f"Combined attachment set exceeds the {_ATTACH_TOTAL}-file pit limit."
-    for category, limit in _ATTACH_LIMITS.items():
+    if len(stored) + len(pending) > ATTACH_TOTAL:
+        return f"Combined attachment set exceeds the {ATTACH_TOTAL}-file pit limit."
+    for category, limit in ATTACH_PIT_LIMITS.items():
         count = sum(1 for item in stored + pending if item["category"] == category)
         if count > limit:
             return f"Combined {category} set exceeds the {limit}-file limit."
@@ -759,8 +759,8 @@ def _capacity_error(conn, record):
         for item in stored + pending if item["category"] == "stratigraphy"
     )
     for interval, count in intervals.items():
-        if count > _STRAT_PER_LAYER:
-            return (f"Combined stratigraphy photographs exceed the {_STRAT_PER_LAYER}-file "
+        if count > STRAT_PER_LAYER:
+            return (f"Combined stratigraphy photographs exceed the {STRAT_PER_LAYER}-file "
                     f"limit for interval {interval}.")
     sheets = [item for item in stored + pending if item["category"] == "sheet"]
     sheet_pdfs = [item for item in sheets if

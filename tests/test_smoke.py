@@ -24,7 +24,8 @@ os.environ["CRYOPIT_EXPORT_DIR"] = os.path.join(_TMP, "exports")
 os.environ["CRYOPIT_ENABLE_EDIT"] = "1"
 
 from cryopit import make_app                                    # noqa: E402
-from cryopit.web import _ATTACH_LIMITS, _ATTACH_TOTAL, _STRAT_PER_LAYER, _layer_folder           # noqa: E402
+from cryopit.attachment_limits import ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER  # noqa: E402
+from cryopit.web import _layer_folder                           # noqa: E402
 
 _pass = _fail = 0
 
@@ -265,8 +266,8 @@ check(len([n for n in names if n.endswith(".csv")]) == 7,
 # The whole-pit ceiling is NOT the sum any more: stratigraphy is counted per
 # layer, so the sum is unbounded by pit. 150 is the point beyond which the
 # download path cannot assemble the result, sized so normal work never meets it.
-check(_ATTACH_TOTAL == 150, f"whole-pit ceiling is 150 (got {_ATTACH_TOTAL})")
-check(_STRAT_PER_LAYER == 20, f"stratigraphy allows 20 per layer (got {_STRAT_PER_LAYER})")
+check(ATTACH_TOTAL == 150, f"whole-pit ceiling is 150 (got {ATTACH_TOTAL})")
+check(STRAT_PER_LAYER == 20, f"stratigraphy allows 20 per layer (got {STRAT_PER_LAYER})")
 
 
 def _register_upload(pid, cat, data, fname, top=None, bottom=None):
@@ -303,10 +304,10 @@ def attach_layer(pid, data, fname, top, bottom):
                   content_type="multipart/form-data").get_json()
 
 
-ok = sum(1 for i in range(_STRAT_PER_LAYER + 1)
+ok = sum(1 for i in range(STRAT_PER_LAYER + 1)
          if attach_layer("SMOKE20260210", uniq(JPEG, i), f"s{i}.jpg", 100, 62).get("ok"))
-check(ok == _STRAT_PER_LAYER,
-      f"one layer accepts exactly {_STRAT_PER_LAYER} photos (got {ok})")
+check(ok == STRAT_PER_LAYER,
+      f"one layer accepts exactly {STRAT_PER_LAYER} photos (got {ok})")
 # ... and a DIFFERENT layer has its own budget
 ok2 = sum(1 for i in range(3)
           if attach_layer("SMOKE20260210", uniq(JPEG, 60 + i), f"t{i}.jpg", 62, 45).get("ok"))
@@ -315,10 +316,10 @@ check(_layer_folder(62, 45) == "062-045cm",
       f"folders are named by interval, zero-padded (got {_layer_folder(62, 45)})")
 check(_layer_folder(None, None) == "", "an unassigned photo has no layer folder")
 
-ok = sum(1 for i in range(_ATTACH_LIMITS["pitwall"] + 1)
+ok = sum(1 for i in range(ATTACH_PIT_LIMITS["pitwall"] + 1)
          if attach("SMOKE20260210", "pitwall", uniq(JPEG, i), f"p{i}.jpg").get("ok"))
-check(ok == _ATTACH_LIMITS["pitwall"],
-      f"pitwall accepts exactly {_ATTACH_LIMITS['pitwall']} (got {ok})")
+check(ok == ATTACH_PIT_LIMITS["pitwall"],
+      f"pitwall accepts exactly {ATTACH_PIT_LIMITS['pitwall']} (got {ok})")
 
 # --- a layer photo keeps its depths across a re-archive --------------------
 # top_cm/bottom_cm are what make a photograph a LAYER photo rather than a
