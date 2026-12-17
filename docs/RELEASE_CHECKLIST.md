@@ -4,7 +4,7 @@
 
 - [ ] Build from a clean source tree.
 - [ ] Confirm Python 3.11 to 3.14 and install `requirements.lock` in a fresh virtual or Conda environment.
-- [ ] Run `npm ci` for the browser test harness.
+- [ ] Run `npm ci --prefix tests` for the browser test harness.
 - [ ] Run `tests/run_all.sh` with no skipped suites.
 - [ ] Confirm the DOM suite reports at least 300 executed assertions, not merely exit code 0.
 - [ ] Confirm the release ZIP checksum and clean-extraction comparison.

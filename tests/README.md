@@ -61,7 +61,7 @@ means a green pipeline.
 | `python3 tests/test_plot.py` | matplotlib | profile figure geometry; every form grain code has a bundled glyph and every glyph is used; tall glyphs never overlap |
 | `python3 tests/test_smoke.py` | flask, matplotlib | end-to-end: archive -> load -> download, the seven CSVs + PNG, attachment limits, the pit-sheet PDF/image rule |
 | `node tests/test_coords.mjs` | nothing | UTM/WGS84 converter vs PROJ ground truth |
-| `node tests/test_dom.mjs` | `npm ci`, **and Python** | loads the real assembled page in a DOM and checks runtime behaviour |
+| `node tests/test_dom.mjs` | `npm ci --prefix tests`, **and Python** | loads the real assembled page in a DOM and checks runtime behaviour |
 
 `test_dom.mjs` shells out to Python to assemble the page, so it needs both
 runtimes — it is not a pure-JS suite.
@@ -114,7 +114,7 @@ checks that it opened.
 
 CryoPit supports Python 3.11 and newer. CI installs `requirements.lock` across the supported Python matrix and also runs the full dependency-backed suite in a Python 3.11 Conda environment. A separate floating-dependency job installs `requirements.txt` to detect future compatibility drift.
 
-The scientific, cumulative integration, operations, security-core, and lightweight JavaScript suites do not require Flask or jsdom. The end-to-end and route-isolation suites require the Python dependencies in `requirements.lock`; the DOM suite requires `npm ci`. A syntax-only pass is not reported as a runtime pass when those dependencies are unavailable. A release candidate is not production-ready until the full dependency-backed suite passes in the target build environment. The interface also receives a real-browser layout/runtime check at representative desktop, tablet, and mobile widths; screenshot review supplements but does not replace the DOM assertions.
+The scientific, cumulative integration, operations, security-core, and lightweight JavaScript suites do not require Flask or jsdom. The end-to-end and route-isolation suites require the Python dependencies in `requirements.lock`; the DOM suite requires `npm ci --prefix tests`. A syntax-only pass is not reported as a runtime pass when those dependencies are unavailable. A release candidate is not production-ready until the full dependency-backed suite passes in the target build environment. The interface also receives a real-browser layout/runtime check at representative desktop, tablet, and mobile widths; screenshot review supplements but does not replace the DOM assertions.
 
 ### DOM placeholder guard
 

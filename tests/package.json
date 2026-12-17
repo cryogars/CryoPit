@@ -1,0 +1,8 @@
+{
+  "name": "cryopit-tests",
+  "private": true,
+  "description": "Dev-only. CryoPit ships no JS build step; this pins jsdom for the DOM tests. Install with: npm ci --prefix tests",
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

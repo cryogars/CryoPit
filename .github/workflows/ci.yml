@@ -49,8 +49,9 @@ jobs:
         with:
           node-version: "20"
           cache: npm
+          cache-dependency-path: tests/package-lock.json
       - run: python -m pip install -r requirements.lock
-      - run: npm ci
+      - run: npm ci --prefix tests
       - name: Run every suite
         run: ./tests/run_all.sh
 
@@ -63,6 +64,7 @@ jobs:
         with:
           node-version: "20"
           cache: npm
+          cache-dependency-path: tests/package-lock.json
       - uses: conda-incubator/setup-miniconda@v3
         with:
           activate-environment: cryopit
@@ -73,7 +75,7 @@ jobs:
         run: |
           python --version
           python -c "import flask, waitress, matplotlib, dotenv, pillow_heif; print('Conda Python dependencies OK')"
-          npm ci
+          npm ci --prefix tests
       - name: Run every suite under Conda
         shell: bash -el {0}
         run: ./tests/run_all.sh
@@ -87,6 +89,7 @@ jobs:
         with:
           node-version: "20"
           cache: npm
+          cache-dependency-path: tests/package-lock.json
       # test_dom.mjs shells out to Python to assemble the real page, so this
       # job needs BOTH runtimes — it is not a pure-JS suite.
       - uses: actions/setup-python@v5
@@ -94,7 +97,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -r requirements.lock
-      - run: npm ci
+      - run: npm ci --prefix tests
       - name: Coordinate transform
         run: node tests/test_coords.mjs
       - name: DOM behaviour

@@ -111,13 +111,16 @@ python --version
 ```
 
 No additional pip install is required inside the supported Conda environment.
+Start and Back up CryoPit use the installer's environment, so with Conda run
+the two commands below instead.
 
 ## Run CryoPit locally
 
 For a simple local run:
 
 ```bash
-python -m cryopit          # add --open to open it in the browser too
+python -m cryopit              # add --open to open it in the browser too
+python -m cryopit.ops backup   # what Back up CryoPit runs
 ```
 
 Then open <http://localhost:8502>. However it is started, CryoPit keeps its

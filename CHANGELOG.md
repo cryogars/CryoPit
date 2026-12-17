@@ -213,6 +213,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The top of the CryoPit folder holds only what users and GitHub expect.**
+  The test-only `package.json` and `package-lock.json` (they pin jsdom for the
+  DOM tests) moved into `tests/`; install with `npm ci --prefix tests`. Their
+  `npm test` script, which ran 2 of the 24 JavaScript suites, is gone:
+  `tests/run_all.sh` runs everything. The one-file `deploy/` folder's Nginx
+  example moved to `docs/nginx-auth-request.conf`.
 - **One setting places all data: `CRYOPIT_DATA_DIR`, default `CryoPit-data` in
   the home folder.** It holds `cryopit.db`, `exports/` and `backups/`. It
   replaces `CRYOPIT_DB_PATH` and `CRYOPIT_EXPORT_DIR`, whose default was the

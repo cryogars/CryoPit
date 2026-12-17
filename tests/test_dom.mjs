@@ -1,7 +1,7 @@
 // CryoPit DOM smoke test — loads the ACTUAL assembled page in jsdom,
 // executes the inline scripts, and checks the behaviors that must work:
 // instrument Y/N toggles, checklist, live rail, layer-density toggle,
-// attachments UI. Run:  node tests/test_dom.mjs  (needs `npm i jsdom`)
+// attachments UI. Run:  node tests/test_dom.mjs  (needs `npm ci --prefix tests`)
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execSync } from "child_process";
 

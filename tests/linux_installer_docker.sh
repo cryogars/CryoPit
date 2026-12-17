@@ -20,7 +20,7 @@ export DEBIAN_FRONTEND=noninteractive
 fail() { echo "FAIL: $*"; exit 1; }
 useradd -m field
 mkdir /home/field/CryoPit
-tar -C /src --exclude=./.venv --exclude=./node_modules --exclude=./.git -cf - . |
+tar -C /src --exclude=./.venv --exclude=./node_modules --exclude=./tests/node_modules --exclude=./.git -cf - . |
   tar -C /home/field/CryoPit -xf -
 chown -R field:field /home/field/CryoPit
 # BROWSER: Python's webbrowser runs this instead of a browser, so the test

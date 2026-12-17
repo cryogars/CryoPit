@@ -25,7 +25,7 @@ venv/
 env/
 .pytest_cache/
 
-# ── Node (dev-only DOM test harness; npm ci restores it) ──
+# ── Node (dev-only DOM test harness in tests/; npm ci --prefix tests restores it) ──
 node_modules/
 
 # ── OS / editor cruft ──

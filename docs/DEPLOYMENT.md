@@ -133,7 +133,7 @@ cryopit.example.edu {
 
 Start from `.env.production.example` and replace every `CHANGE_ME` value: CryoPit refuses to start while any `CRYOPIT_*` setting still begins with `CHANGE_ME`, and names each one (the secret-key placeholder is long enough to pass the length rule, so this is what stops it). Set `CRYOPIT_TRUST_PROXY_AUTH=true`, provide a stable random `CRYOPIT_SECRET_KEY` of at least 32 characters, and keep the CryoPit listener private. With those controls, each verified identity sees and edits only its own pits. Missing identity fails closed. Use an immutable institutional subject rather than a display name or mutable email.
 
-A fuller Nginx example is provided in `deploy/nginx-auth-request.conf`, and the acceptance boundary is documented in `docs/SECURITY.md`. The first-generation product intentionally stops at owner-scoped access; supervisor roles, campaign memberships, and cross-owner UI access remain future work.
+A fuller Nginx example is provided in `docs/nginx-auth-request.conf`, and the acceptance boundary is documented in `docs/SECURITY.md`. The first-generation product intentionally stops at owner-scoped access; supervisor roles, campaign memberships, and cross-owner UI access remain future work.
 
 ### Worker-process and export-filesystem requirement
 
