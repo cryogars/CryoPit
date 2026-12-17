@@ -224,6 +224,21 @@ def _upgrade_legacy_file(path):
             src.close()
 
 
+def _replace_index(conn, name, create_sql):
+    """Create index `name` as `create_sql`, replacing an older definition of
+    it. One that already matches is left alone: these two used to be dropped
+    and rebuilt on every start, which rewrote the database file each time, so
+    Back up saw a change when nothing had been entered."""
+    def norm(sql):
+        return " ".join((sql or "").replace("IF NOT EXISTS", "").split())
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
+                       (name,)).fetchone()
+    if row and norm(row[0]) == norm(create_sql):
+        return
+    conn.execute(f"DROP INDEX IF EXISTS {name}")
+    conn.execute(create_sql)
+
+
 def _migrate(conn):
     """Idempotent additive migrations for current-site-id development DBs."""
     cols = set(_columns(conn, "sites"))
@@ -316,16 +331,15 @@ def _migrate(conn):
                 GROUP BY site_id, category, sha256,
                          COALESCE(top_cm,-999), COALESCE(bottom_cm,-999))
     """)
-    conn.execute("DROP INDEX IF EXISTS idx_attachments_identity")
-    conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_attachments_identity
-                    ON attachments(site_id, category, sha256,
-                                   COALESCE(top_cm,-999), COALESCE(bottom_cm,-999))""")
+    _replace_index(conn, "idx_attachments_identity", """
+        CREATE UNIQUE INDEX idx_attachments_identity
+            ON attachments(site_id, category, sha256,
+                           COALESCE(top_cm,-999), COALESCE(bottom_cm,-999))""")
     # Multiple queue operations may legitimately converge on the same byte-
     # identical attachment, so this lookup index must not be UNIQUE.
-    conn.execute("DROP INDEX IF EXISTS idx_attachment_uploads_attachment")
-    conn.execute("""CREATE INDEX IF NOT EXISTS idx_attachment_uploads_attachment
-                    ON attachment_uploads(attachment_id)
-                    WHERE attachment_id IS NOT NULL""")
+    _replace_index(conn, "idx_attachment_uploads_attachment", """
+        CREATE INDEX idx_attachment_uploads_attachment
+            ON attachment_uploads(attachment_id) WHERE attachment_id IS NOT NULL""")
     conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_uploads_target
                     ON attachment_uploads(site_id, target_relpath)
                     WHERE target_relpath IS NOT NULL AND status='pending'""")

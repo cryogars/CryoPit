@@ -145,6 +145,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   the package, the rerun reused it and stopped with "could not update pip;
   check the internet connection". An environment without pip is now rebuilt
   (all three installers; Windows hits this when pip was left out of Python).
+- **Every start rewrote the database.** The instrument seed (`INSERT OR
+  IGNORE`) advanced the row counter by 17 on each start, and an upgrade step
+  dropped and rebuilt two attachment indexes each time. No data changed, but
+  the file did, so Back up could not tell an untouched dataset from a changed
+  one. Starting CryoPit now leaves an up-to-date database byte-for-byte
+  unchanged; older index definitions are still upgraded.
 - **Start CryoPit could open the wrong address.** The Start files worked the
   port out for themselves: the Windows one always used 8502, and none read
   `.env`. With `CRYOPIT_PORT` set in `.env`, CryoPit served one port while Start
@@ -217,6 +223,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - **`python -m cryopit.ops backup` needs no arguments** and verifies what it
   writes: the ZIP goes to `backups/` in the data folder unless `--output` says
   otherwise, and "Backup created and verified" is printed only after the check.
+- **Back up no longer makes a duplicate.** When nothing changed since the
+  newest backup in `backups/` (every file's checksum matches, and that backup
+  still verifies), it says so and keeps no new ZIP. A crew backing up before
+  a session no longer copies the previous crew's backup.
 - **A temperature up to 10 cm above total depth now warns instead of
   blocking**: total depth is measured at one spot and the pit-wall surface is
   rarely flat. More than 10 cm above still blocks. Form and server agree.

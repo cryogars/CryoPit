@@ -15,7 +15,12 @@ python -m cryopit.ops backup
 
 The ZIP goes to `backups/cryopit-<date-time>.zip` in the data folder, or to
 `--output /path/to/backup.zip`. The command verifies the ZIP (below) before it
-reports success.
+reports success. Into `backups/` it keeps the new ZIP only when something
+changed: when every file matches the newest backup there, and that backup
+still verifies, it says "Nothing has changed since the last backup" and keeps
+just that one. Each ZIP is complete on its own, and older ones are never
+removed; delete old ones yourself once newer ones are safely copied off the
+computer. `--output` always writes its file.
 
 The command creates `.cryopit-maintenance` in the export directory, then waits
 for the shared archive/attachment lifecycle lock. That blocks behind storage

@@ -313,8 +313,13 @@ CREATE INDEX IF NOT EXISTS idx_ssa_calibration_pit ON ssa_calibration(site_id);
 -- which are selected per-pit rather than checked off. A calibration or LWC
 -- save must never fail because its instrument row is missing; get_or_create
 -- at save time is the backstop for anything new.
+-- Only missing names are inserted. INSERT OR IGNORE used to skip existing rows
+-- but still advance the AUTOINCREMENT counter (sqlite_sequence) by 17 on every
+-- start, so starting CryoPit rewrote the database and Back up saw a change
+-- when nothing had been entered.
 -- ---------------------------------------------------------------------------
-INSERT OR IGNORE INTO instruments (name, model) VALUES
+INSERT INTO instruments (name, model)
+SELECT column1, column2 FROM (VALUES
     ('Digital LWC', 'Digital LWC meter (Snow Fork / Denoth)'),
     ('Lyte Probe', 'Lyte Probe'),
     ('SMP', 'SnowMicroPen'),
@@ -331,4 +336,5 @@ INSERT OR IGNORE INTO instruments (name, model) VALUES
     ('Pit pictures', 'Pit wall photographs'),
     ('IceCube', 'IceCube SSA (1310 nm sphere)'),
     ('IRIS', 'IRIS SSA instrument'),
-    ('IRIS2', 'IRIS2 SSA instrument');
+    ('IRIS2', 'IRIS2 SSA instrument'))
+WHERE column1 NOT IN (SELECT name FROM instruments);

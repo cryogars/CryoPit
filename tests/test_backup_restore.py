@@ -1,9 +1,12 @@
 """Backup, verify, and restore tests."""
 from __future__ import annotations
 
+import os
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -267,6 +270,123 @@ def test_backup_refuses_output_inside_export_tree():
         assert "outside" in str(exc)
     else:
         raise AssertionError("recursive backup destination was accepted")
+
+
+# A session as the real app runs it, in its own process: start CryoPit (which
+# opens the database and sweeps its folders) and optionally archive a pit.
+_SESSION = """
+import sys
+import cryopit.web as web
+from cryopit import make_app
+web._render_figures = lambda payload: (b"png", b"pdf")
+client = make_app().test_client()
+for pit_id in sys.argv[1:]:
+    token = client.get("/api/csrf-token").get_json()["token"]
+    pit = {"meta": {"pit_id": pit_id, "campaign": "WY2026", "date": "2026-02-10",
+                    "location": "Grand Mesa", "site": "Upper Ridge", "total_depth": 100,
+                    "recorded_by": "A", "surveyors": "B",
+                    "no_instruments": True, "no_tasks": True},
+           "weather": {}, "ground": {}, "lwc": [], "ssa": [], "ssa_calibration": {},
+           "temperature": [{"height": 100, "temp": -8}, {"height": 0, "temp": -2}],
+           "density": [{"top": 100, "bottom": 0, "a": 250, "b": 260, "c": None}],
+           "stratigraphy": [], "instruments": []}
+    reply = client.post("/api/archive", json=pit, headers={"X-CryoPit-CSRF": token})
+    assert reply.status_code == 200, reply.get_json()
+# Look around as a crew does before entering anything: the form, Home, Saved
+# Pits, and opening each saved pit with its photos.
+for path in ("/", "/api/workspace", "/readyz", "/api/pits"):
+    assert client.get(path).status_code == 200, path
+for pit in client.get("/api/pits").get_json()["pits"]:
+    for path in (f"/api/load/{pit['site_id']}", f"/api/attachments/{pit['site_id']}"):
+        assert client.get(path).status_code == 200, path
+"""
+
+
+def _cryopit(data, *args):
+    env = {**os.environ, "CRYOPIT_DATA_DIR": str(data), "PYTHONPATH": str(ROOT)}
+    run = subprocess.run([sys.executable, *args], cwd=ROOT, env=env,
+                         capture_output=True, text=True, timeout=120)
+    out = run.stdout + run.stderr
+    assert run.returncode == 0, out
+    return out
+
+
+def test_back_up_keeps_a_new_zip_only_when_something_changed():
+    data = TMP / "field-laptop"
+    backups = data / "backups"
+    def back_up():
+        time.sleep(1.1)   # a new name each time, as on separate days
+        return _cryopit(data, "-m", "cryopit.ops", "backup", "--quiesce-seconds", "0")
+    def zips():
+        return sorted(backups.glob("cryopit-*.zip"))
+
+    _cryopit(data, "-c", _SESSION, "DAY1-PIT")             # day 1: a session...
+    assert "Backup created and verified" in back_up()      # ...then Back up
+    day1 = zips()
+    assert len(day1) == 1
+
+    # Day 2: the next crew starts CryoPit, looks around, and clicks Back up
+    # before entering anything. Starting and looking are not changes.
+    _cryopit(data, "-c", _SESSION)
+    out = back_up()
+    assert "Nothing has changed since the last backup" in out and str(day1[0]) in out, out
+    assert zips() == day1
+
+    # Day 2's session adds a pit: a second ZIP, and day 1's is kept.
+    _cryopit(data, "-c", _SESSION, "DAY2-PIT")
+    out = back_up()
+    assert "Backup created and verified" in out, out
+    assert len(zips()) == 2 and day1[0] in zips()
+    newest = zips()[-1]
+    with zipfile.ZipFile(newest) as zf:
+        assert any("DAY1-PIT" in n for n in zf.namelist())   # each ZIP is complete
+        assert any("DAY2-PIT" in n for n in zf.namelist())
+
+    # A damaged newest backup is never trusted as "unchanged": a fresh one is made.
+    raw = bytearray(newest.read_bytes())
+    raw[len(raw) // 3] ^= 0xFF
+    newest.write_bytes(bytes(raw))
+    os.utime(newest)
+    assert "Backup created and verified" in back_up()
+    assert len(zips()) == 3
+
+    # An explicit --output (scripts, servers) always gets its file.
+    target = TMP / "scheduled.zip"
+    out = _cryopit(data, "-m", "cryopit.ops", "backup", "--quiesce-seconds", "0",
+                   "--output", str(target))
+    assert "Backup created and verified" in out and target.is_file(), out
+    assert len(zips()) == 3
+
+
+def test_a_start_rewrites_nothing_but_still_upgrades_old_indexes():
+    import hashlib
+    from cryopit.db import init_db
+    db = TMP / "starts" / "cryopit.db"
+    init_db(db)
+    digest = lambda: hashlib.sha256(db.read_bytes()).hexdigest()
+    first = digest()
+    init_db(db)
+    init_db(db)
+    assert digest() == first, "starting CryoPit rewrote an up-to-date database"
+
+    # Older definitions of the two indexes are still replaced on start.
+    conn = sqlite3.connect(db)
+    conn.execute("DROP INDEX idx_attachment_uploads_attachment")
+    conn.execute("CREATE UNIQUE INDEX idx_attachment_uploads_attachment ON attachment_uploads(attachment_id)")
+    conn.execute("DROP INDEX idx_attachments_identity")
+    conn.execute("CREATE UNIQUE INDEX idx_attachments_identity ON attachments(site_id, category, sha256)")
+    conn.commit()
+    conn.close()
+    init_db(db)
+    conn = sqlite3.connect(db)
+    try:
+        sql = dict(conn.execute("SELECT name, sql FROM sqlite_master WHERE type='index'"))
+        unique = {name: u for _, name, u, *_ in conn.execute("PRAGMA index_list(attachment_uploads)")}
+    finally:
+        conn.close()
+    assert "COALESCE(top_cm,-999)" in sql["idx_attachments_identity"]
+    assert "WHERE attachment_id IS NOT NULL" in sql["idx_attachment_uploads_attachment"]
+    assert unique["idx_attachment_uploads_attachment"] == 0
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]

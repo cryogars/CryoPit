@@ -11,8 +11,10 @@ Usage:
     python -m cryopit.ops verify /backups/cryopit-20260805.zip
     python -m cryopit.ops restore /backups/cryopit-20260805.zip --force
 
-`backup` always verifies the ZIP it wrote. Each command works on the data
-folder set by CRYOPIT_DATA_DIR (default ~/CryoPit-data), or on --data-dir.
+`backup` always verifies the ZIP it wrote. Into backups/ it keeps a new ZIP
+only when something changed since the newest one there. Each command works on
+the data folder set by CRYOPIT_DATA_DIR (default ~/CryoPit-data), or on
+--data-dir.
 """
 from __future__ import annotations
 
@@ -365,6 +367,20 @@ def _parser():
     return parser
 
 
+def _contents(manifest):
+    return {(f["path"], f["size"], f["sha256"]) for f in manifest["files"]}
+
+
+def _unchanged_since(previous, manifest):
+    """True when the backup `previous` holds exactly the files in `manifest`
+    and is itself still intact. A damaged or unreadable one never counts, so
+    a fresh backup is kept instead of trusting it."""
+    try:
+        return _contents(verify_backup(previous)) == _contents(manifest)
+    except (BackupError, OSError, zipfile.BadZipFile, KeyError, TypeError, ValueError):
+        return False
+
+
 def main(argv=None):
     args = _parser().parse_args(argv)
     data = Path(args.data_dir).expanduser().resolve()
@@ -374,15 +390,31 @@ def main(argv=None):
         if args.command == "backup":
             if not db_path.is_file():
                 raise SystemExit(f"No CryoPit data yet in {data}; nothing to back up.")
-            stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
-            output = Path(args.output or data / Path(BACKUP_DIR).name / f"cryopit-{stamp}.zip")
-            output = output.expanduser().resolve()
+            previous = None
+            if args.output:
+                output = Path(args.output).expanduser().resolve()
+            else:
+                # Into backups/: compare with the newest backup there, and
+                # never reuse a name (two clicks within one second).
+                backups = data / Path(BACKUP_DIR).name
+                existing = sorted(backups.glob("cryopit-*.zip"), key=lambda p: p.stat().st_mtime)
+                previous = existing[-1] if existing else None
+                stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+                output, n = backups / f"cryopit-{stamp}.zip", 1
+                while output.exists():
+                    n += 1
+                    output = backups / f"cryopit-{stamp}-{n}.zip"
             try:
                 manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
                                          quiesce_seconds=args.quiesce_seconds)
                 verify_backup(output)
             except BackupError as exc:
                 raise SystemExit(f"BACKUP FAILED: {exc}\nDo not rely on it; keep these messages.") from exc
+            if previous is not None and _unchanged_since(previous, manifest):
+                output.unlink()
+                print(f"Nothing has changed since the last backup:\n  {previous}")
+                print("It was checked again and is intact, so no new backup was made.")
+                return
             print(f"Backup created and verified: {output}")
             print(f"Files: {len(manifest['files'])}")
             print("Copy it off this computer too (external drive or institutional storage).")

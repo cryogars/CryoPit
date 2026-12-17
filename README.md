@@ -33,8 +33,9 @@ CryoPit** in the CryoPit folder. It never touches your data.
 browser; close its window to stop it. Linux: `./start-cryopit.sh`.
 
 **3. Back up CryoPit** (after each session). Saves the database, pits and
-photos in one verified ZIP in `CryoPit-data/backups`; copy that ZIP off the
-computer too. Linux: `./backup-cryopit.sh`.
+photos in one verified ZIP in `CryoPit-data/backups`, or says nothing has
+changed since the last one; copy the newest ZIP off the computer too. Linux:
+`./backup-cryopit.sh`.
 
 Your data lives in **CryoPit-data** in your home folder. To keep it elsewhere,
 copy `.env.example` to `.env` in the CryoPit folder and set `CRYOPIT_DATA_DIR`
