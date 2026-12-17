@@ -48,6 +48,19 @@ def test_launcher_templates_point_at_the_app_and_keep_data_separate():
     assert "curl -" not in (INSTALL / "templates/start.sh").read_text()   # minimal Linux has no curl
 
 
+def test_launchers_follow_cryopit_port_and_name_no_one_platform():
+    # The Windows launcher hardcoded 8502, so with CRYOPIT_PORT set it waited
+    # on and opened the wrong address. The shared bash launchers run on Linux
+    # too, so they must not tell the reader "this Mac".
+    win = (INSTALL / "Windows/Start CryoPit.bat.template").read_text()
+    assert "8502/" not in win and "8502'" not in win, "Windows launcher hardcodes the port"
+    assert 'if defined CRYOPIT_PORT set "CP_PORT=%CRYOPIT_PORT%"' in win
+    assert "127.0.0.1:%CP_PORT%/healthz" in win and "localhost:%CP_PORT%" in win
+    assert "${CRYOPIT_PORT:-8502}" in (INSTALL / "templates/start.sh").read_text()
+    for name in ("start.sh", "backup.sh"):
+        assert "this Mac" not in (INSTALL / "templates" / name).read_text(), name
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

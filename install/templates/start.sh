@@ -1,11 +1,13 @@
 #!/bin/bash
-# Start CryoPit on this Mac. Double-click this file (Mac) or run it (Linux); it opens CryoPit in your
-# browser. To stop CryoPit, close this Terminal window (or press Control-C).
+# Start CryoPit. Double-click this file (Mac) or run it (Linux); it opens
+# CryoPit in your browser. To stop CryoPit, close this terminal window (or
+# press Control-C).
 #
 # The data lives in this folder (cryopit.db and exports/). The paths are set
 # here, not in a .env file in the app folder, so running the app's test suite
-# can never touch real field data. Keep this folder out of iCloud-synced
-# Desktop/Documents: syncing a live database can lock or damage it.
+# can never touch real field data. Keep this folder out of synced folders
+# (iCloud Desktop/Documents, Dropbox, OneDrive): syncing a live database can
+# lock or damage it.
 
 APP="__APP__"
 DATA="$(cd "$(dirname "$0")" && pwd)"

@@ -139,6 +139,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   selection buttons are gone, and each §3 group says **Choose one.** or
   **Select all that apply.**
 
+- **The Windows Start launcher ignored `CRYOPIT_PORT`.** It always waited
+  for and opened port 8502, so with another port set the browser never
+  opened. It now follows `CRYOPIT_PORT` as the macOS/Linux launcher does,
+  and prints the address it opens. The shared macOS/Linux launchers no
+  longer say "this Mac" when run on Linux.
 - **Pits with stratigraphy photos could not be field-transferred.** Bundle
   verification checked each photo's category against the per-pit caps, which
   have no stratigraphy entry (it is capped per layer), so creating a bundle

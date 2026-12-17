@@ -3,9 +3,9 @@
 # verified ZIP in the backups/ folder next to this file. Safe while CryoPit is
 # open: saving pauses for the few seconds the copy takes.
 #
-# Run it after each field-day entry session. Copy the newest ZIP off this Mac
-# too (external drive or institutional storage): a backup on the same disk
-# does not survive losing the Mac.
+# Run it after each field-day entry session. Copy the newest ZIP off this
+# computer too (external drive or institutional storage): a backup on the same
+# disk does not survive losing the computer.
 
 APP="__APP__"
 DATA="$(cd "$(dirname "$0")" && pwd)"
