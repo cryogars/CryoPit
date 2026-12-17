@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import io
 import importlib
-import json
 import os
 import shutil
 import sqlite3

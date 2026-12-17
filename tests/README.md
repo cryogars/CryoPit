@@ -11,8 +11,9 @@ means a green pipeline.
 
 | suite | needs | covers |
 |---|---|---|
-| `python3 tests/test_density.py` | nothing | backend gap-fill and edge-extension rules |
+| `python3 tests/test_density.py` | nothing | backend gap-fill and edge-extension rules; depth-grid handling of thin samples, fractional boundaries and odd-length gaps |
 | `node tests/test_density_rail_parity.mjs` | Node | live-rail edge-gap parity with the backend, including gaps larger than 25% of HS |
+| `node tests/test_density_exact_parity.mjs` | Python + Node | live rail and backend give the same bulk density to 1e-6 for all three methods on 300+ whole-centimetre and fractional pits (thin samples, ice lenses, overlaps, gaps) |
 | `python3 tests/test_instrument_state.py` | nothing | Y / N / unanswered persistence, CSV export, re-archive and contradiction validation |
 | `python3 tests/test_archive_integration.py` | nothing | cumulative site identity, legacy migration, staged first archive, recovery, re-archive renaming, attachment preservation, duplicate-ID and instrument-state behavior |
 | `python3 tests/test_photo_manifest.py` | nothing | expected-photo schema/migration, archive registration, recovery, explicit cancellation, limits, queue-ID identity and idempotent server upload |
@@ -35,18 +36,27 @@ means a green pipeline.
 | `python3 tests/test_weather_multiselect.py` | nothing | canonical weather arrays, legacy scalar compatibility, validation, normalized reporting columns, and CSV export |
 | `node tests/test_interface_ui.mjs` | nothing | automatic accessible field names and non-invasive populated-field presentation state |
 | `node tests/test_table_enter_navigation.mjs` | nothing | Enter moves vertically through existing Temperature, Density, LWC, and Stratigraphy rows without adding rows or submitting |
-| `node tests/test_clearable_radios.mjs` | nothing | optional native-radio clear action, accessible naming, idempotent setup, and no-scroll focus return |
+| `node tests/test_toggle_radios.mjs` | Python + jsdom | every pill group unselects by tapping the selected pill again (pick-one radios as well as checkboxes), by pointer and by Space; arrows still move the choice; restored choices unselect on the first tap; the unanswered state reaches collect() and the draft; "Choose one." / "Select all that apply." hints |
+| `node tests/test_topbar_home.mjs` | Python + jsdom | top bar order (CryoPit name, Home, pit ID, actions); the logo and name also go Home; the pit ID chip is hidden on Home; Home has no small card labels, and Needs attention / Photo queue appear only when they have something |
+| `python3 tests/test_installers.py` | nothing | installer and launcher scripts are executable with the right line endings (LF for macOS/Linux, CRLF for Windows), accept only Python 3.11 to 3.14 preferring 3.12, and keep data paths separate |
 | `node tests/test_weather_multiselect.mjs` | nothing | native checkbox coexistence, precipitation None exclusivity, array collection, and legacy/new restore behavior |
 | `python3 tests/test_flask_security.py` | flask, matplotlib | real route-level CSRF, headers, health/readiness, size limits, generic errors, and Alice/Bob isolation |
+| `python3 tests/test_server_validation.py` | flask, matplotlib | every blocking form rule is also refused by `/api/archive` and `/api/download`: required identity fields, ISO date, HHMM times, ranges, and field types (numbers sent as text, booleans, NaN, malformed rows) return 400 and archive nothing; `/api/profile` checks types only and still previews unfinished pits; malformed input to any of the three is never a 500; site-measurement limits and dropdown values are enforced, and the server's grain/hardness/wetness lists match the form's |
+| `python3 tests/test_campaign.py` | flask | a pit with no campaign is archived under its own date's water year in the folder name, CSV header and Saved Pits; with `CRYOPIT_CAMPAIGN` set, under that name (re-runs itself with it set) |
 | `node tests/test_csrf_ui.mjs` | nothing | browser API helper sends CSRF only on unsafe requests |
 | `node tests/test_instrument_ui.mjs` | nothing | lightweight real-function checks for collect() and Y/N/unanswered button state |
 | `node tests/test_record_workflow_ui.mjs` | nothing | lightweight execution of edit mode, pending recovery state, Start New Pit, and site_id-based loading |
+| `node tests/test_draft_restore_ui.mjs` | Python + jsdom | a draft holding data in any single section (density, LWC, SSA, weather, ground, instruments, comments) is restored after reload and survives the startup autosave; a blank draft is not announced; every saved-form field autosaves when edited on its own |
+| `node tests/test_site_limits_ui.mjs` | Python + jsdom | §1 limits (depth above 1200 cm or negative, slope, latitude, longitude, elevation) block live and on Archive with the server's exact wording; boundaries are accepted; depth above 500 cm only warns |
+| `node tests/test_validation_audit.mjs` | Python + jsdom | every documented warning and blocker, created by typing into the real page: the section box, header glyph, sidebar pip, and §12 checklist agree; blockers stop Archive and the server refuses the form's payload; warnings do neither; form-impossible §9 and weather combinations stay impossible |
+| `node tests/test_csrf_refresh.mjs` | Python + jsdom | against a real server: an open tab archives after CryoPit restarts with a new secret (one renewal, one resend), an old token is renewed before the write, CryoPit restarts on the same port at once while a genuine second instance is refused; scripted: other 403s are not retried, a failed renewal does not loop, concurrent writes share one renewal |
+| `node tests/test_campaign_ui.mjs` | Python + jsdom | the Campaign box follows the pit's Date (water-year edges), never overwrites a typed campaign, refreshes an auto-filled one on load, ignores a stale auto campaign when deciding whether a draft is blank, is fixed when `CRYOPIT_CAMPAIGN` is set; form and server rules agree |
 | `node tests/test_attachment_outbox.mjs` | nothing | durable queue persistence, restore, draft-to-site binding, quota failure, duplicate selection, and explicit discard |
 | `node tests/test_attachment_flush.mjs` | nothing | failed upload retention, confirmed upload cleanup, duplicate confirmation, and network retry state |
 | `node tests/test_attachment_manifest_ui.mjs` | nothing | archive manifest handoff, cancellation safety, server-only expectations, and stored-attachment deletion controls |
 | `node tests/test_saved_pits_ui.mjs` | nothing | finder query construction, status cards, campaign facets, recovery separation, and load-more accumulation |
 | `node tests/test_workspace_ui.mjs` | nothing | workspace navigation, current-record awareness, recent/recovery actions, finder-state preservation, and all-context photo-queue summary |
-| `python3 tests/test_plot.py` | matplotlib | profile figure geometry |
+| `python3 tests/test_plot.py` | matplotlib | profile figure geometry; every form grain code has a bundled glyph and every glyph is used; tall glyphs never overlap |
 | `python3 tests/test_smoke.py` | flask, matplotlib | end-to-end: archive -> load -> download, the seven CSVs + PNG, attachment limits, the pit-sheet PDF/image rule |
 | `node tests/test_coords.mjs` | nothing | UTM/WGS84 converter vs PROJ ground truth |
 | `node tests/test_dom.mjs` | `npm ci`, **and Python** | loads the real assembled page in a DOM and checks runtime behaviour |

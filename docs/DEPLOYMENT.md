@@ -1,6 +1,6 @@
 # Deploying CryoPit
 
-How to run CryoPit beyond a personal laptop. For plain local use, the README covers everything. CryoPit requires Python 3.11 or newer. Production and release-candidate builds should install `requirements.lock`, not resolve broad dependency ranges at deployment time.
+How to run CryoPit beyond a personal laptop. For plain local use, the README covers everything. CryoPit requires Python 3.11 to 3.14 (3.15 is not supported by the pinned packages yet). Production and release-candidate builds should install `requirements.lock`, not resolve broad dependency ranges at deployment time.
 
 ## 1. Docker
 
@@ -54,7 +54,7 @@ docker build -t cryopit . && docker stop cryopit && docker rm cryopit
 
 ## 2. LAN deployment without Docker
 
-On the host that will serve the team, create a dedicated Python 3.11+ environment and install the locked dependencies:
+On the host that will serve the team, create a dedicated Python 3.11 to 3.14 environment and install the locked dependencies:
 
 ```bash
 python3 --version   # must be 3.11 or newer
@@ -133,7 +133,7 @@ cryopit.example.edu {
 }
 ```
 
-Set `CRYOPIT_TRUST_PROXY_AUTH=true`, provide a stable random `CRYOPIT_SECRET_KEY` of at least 32 characters, and keep the CryoPit listener private. With those controls, each verified identity sees and edits only its own pits. Missing identity fails closed. Use an immutable institutional subject rather than a display name or mutable email.
+Start from `.env.production.example` and replace every `CHANGE_ME` value: CryoPit refuses to start while any `CRYOPIT_*` setting still begins with `CHANGE_ME`, and names each one (the secret-key placeholder is long enough to pass the length rule, so this is what stops it). Set `CRYOPIT_TRUST_PROXY_AUTH=true`, provide a stable random `CRYOPIT_SECRET_KEY` of at least 32 characters, and keep the CryoPit listener private. With those controls, each verified identity sees and edits only its own pits. Missing identity fails closed. Use an immutable institutional subject rather than a display name or mutable email.
 
 A fuller Nginx example is provided in `deploy/nginx-auth-request.conf`, and the acceptance boundary is documented in `docs/SECURITY.md`. The first-generation product intentionally stops at owner-scoped access; supervisor roles, campaign memberships, and cross-owner UI access remain future work.
 
@@ -176,7 +176,7 @@ reminded.
 
 1. Upload `cryopit.zip`, then in a Bash console: `unzip cryopit.zip -d cryopit`
    and `python -m pip install --user -r cryopit/requirements.lock`.
-2. Web tab → Add a new web app → **Manual configuration** using Python 3.11 or newer.
+2. Web tab → Add a new web app → **Manual configuration** using Python 3.11 to 3.14.
 3. Edit the WSGI file to exactly:
 
 ```python

@@ -148,7 +148,7 @@ on `localhost` on a field laptop.
 The lifecycle is:
 
 ```
-selected -> saving locally -> safely queued -> uploading -> server confirmed
+selected -> saving locally -> queued -> uploading -> server confirmed
                                                            |
                                                            +-> delete local copy
 ```
@@ -158,10 +158,12 @@ in IndexedDB. Pressing Archive again retries it. If the browser closes while an
 item says saving or uploading, the next page load restores it as queued rather
 than assuming the previous attempt completed.
 
-CryoPit asks the browser for persistent storage where supported and displays
-whether the queue is persistent or best effort. The browser can still remove
-best-effort data under severe storage pressure, and a user can always erase it
-by clearing site data. CryoPit therefore deletes a queue item only after the
+CryoPit asks the browser for persistent storage where supported. Normal durable
+queueing is intentionally quiet in the interface; CryoPit shows status text while
+a file is still saving/uploading, waiting to retry, failed, or retained only in
+memory because durable browser storage is unavailable. The browser can still
+remove best-effort data under severe storage pressure, and a user can always
+erase it by clearing site data. CryoPit therefore deletes a queue item only after the
 server confirms the attachment was stored, or confirms that identical bytes
 were already attached.
 

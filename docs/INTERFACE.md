@@ -12,12 +12,31 @@ with gloves. The interface therefore favors legible labels, explicit units,
 large touch targets, restrained density, visible record state, and actions that
 remain distinguishable in both light and dark themes.
 
-The command bar exposes the current workflow: Workspace, New pit, Download,
-Archive or Archive Changes, theme, and server status. The workspace presents the
-two primary paths—start a new record or find an existing one—before secondary
-status cards for recent pits, recovery, and photo queues.
+The command bar reads left to right: the CryoPit name, **Home**, the current
+pit's ID, then New pit, Download, Archive or Archive Changes, theme, and server
+status. The logo and name also go Home. The pit ID and the pit actions appear
+only in the pit form, not on Home, as does the ☰ section-list button on
+narrow screens. The Home page presents the
+two primary paths—start a new record or find an existing one—then Recent pits.
+**Needs attention** (an interrupted archive, missing attachment files) and
+**Photo queue** (photos queued or expected, or browser storage unable to keep
+them) appear only when they have something; on a normal day neither is shown. Its footer credits
+CryoPit's designers (the CryoGARS group at Boise State University, linked to
+cryogars.com). Behind institutional sign-in (`CRYOPIT_TRUST_PROXY_AUTH=true`)
+it also notes that only the signed-in identity's pits appear; on a laptop,
+where there is no sign-in and every pit appears, that note is left out.
 The current-work card names its return action by lifecycle state: **Continue
 draft** for unarchived work and **Continue record** for a loaded archived pit.
+
+**Drafts.** Every edit in any section is saved to the browser half a second
+after typing stops, so a refresh, crash, or closed tab never loses work. On the
+next load the draft is restored if it differs from a blank form in any field
+(the configured campaign and other defaults do not count) and the form shows
+*"● draft restored — not saved"*. A draft is browser-local until **Archive**;
+it is cleared by Archive or **New pit**. If the browser refuses to save a
+draft (storage full, or blocked by its privacy settings), an error message says
+so once, so nobody relies on a refresh being safe; another message says when
+saving works again.
 Primary accent controls use a theme-specific foreground token so their labels
 remain readable at rest, on hover, and under keyboard focus.
 
@@ -54,7 +73,7 @@ scrolling for primary form use.
   usable accessible name is absent.
 - Table inputs receive a column-and-row name.
 - In Temperature, Density, LWC/Permittivity, and Stratigraphy tables, Enter moves to the same editable input in the next existing row. It never creates a row or submits the form; Tab and Shift+Tab retain native horizontal navigation.
-- Optional single-select groups keep native radio semantics. After a choice is made, an explicit **Clear selection** action returns the group to unanswered; clicking the selected radio again does not act as a non-standard toggle.
+- Every pill group follows one rule: tap to select, tap the selected pill again to unselect. Pick-one groups (native radios, hint **Choose one.**) are enhanced to do this, since a native radio cannot be unselected; pick-several groups (native checkboxes, hint **Select all that apply.**) do it natively. With the keyboard, arrow keys move a pick-one choice and Space on the selected pill unselects it.
 - Keyboard focus is visible and is not represented by colour alone.
 - Attachment states combine text, shape, and colour.
 - `prefers-contrast: more` strengthens boundaries and focus treatment.
@@ -84,6 +103,5 @@ Weather, ground-observation, vegetation, and density-cutter options retain nativ
 
 Weather uses native checkboxes because conditions can change during one pit.
 Every checked precipitation-rate, precipitation-type, sky, and wind value is
-recorded. `None` is exclusive within precipitation rate and type. Optional
-single-select radio groups elsewhere retain the explicit **Clear selection**
-action.
+recorded. `None` is exclusive within precipitation rate and type. Like every
+pill, a selected one is unselected by tapping it again.

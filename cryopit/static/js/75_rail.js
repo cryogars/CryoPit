@@ -1,6 +1,117 @@
 // Live core rail — miniature of the snowpack, redrawn as you type ------
 let _miniT=null;
 function scheduleMini(){clearTimeout(_miniT);_miniT=setTimeout(drawMini,300);}
+
+const DENSITY_GRID_DZ_CM=1;
+function _densityBulk(column){
+  if(!column.length)return{bulk:null,swe:null};
+  let rt=0,t=0;
+  column.forEach(r=>{const th=r.top-r.bottom;if(th>1e-9){rt+=r.rho*th;t+=th;}});
+  return t>1e-9?{bulk:rt/t,swe:rt/100}:{bulk:null,swe:null};
+}
+function _neighborFillExact(column,hs){
+  const col=column.map(r=>({...r})).sort((a,b)=>b.top-a.top);
+  if(!col.length||!hs)return{column:[],filledCm:0};
+  let filledCm=0;
+  if(hs-col[0].top>1e-9){filledCm+=hs-col[0].top;col[0].top=hs;}
+  const full=[];
+  for(let i=0;i<col.length;i++){
+    full.push(col[i]);
+    if(i+1<col.length){
+      const gap=col[i].bottom-col[i+1].top;
+      if(gap>1e-9){full.push({top:col[i].bottom,bottom:col[i+1].top,
+        rho:(col[i].rho+col[i+1].rho)/2});filledCm+=gap;}
+    }
+  }
+  const last=col[col.length-1];
+  if(last.bottom>1e-9){filledCm+=last.bottom;last.bottom=0;}
+  return{column:full,filledCm};
+}
+function _intervalAverageMeasured(meas){
+  const bounds=[...new Set(meas.flatMap(r=>[r.top,r.bottom]))].sort((a,b)=>b-a);
+  const out=[];
+  for(let i=0;i+1<bounds.length;i++){
+    const top=bounds[i],bottom=bounds[i+1];
+    if(top-bottom<=1e-9)continue;
+    const covers=meas.filter(r=>r.top>=top-1e-9&&r.bottom<=bottom+1e-9);
+    if(!covers.length)continue;
+    out.push({top,bottom,rho:covers.reduce((s,r)=>s+r.rho,0)/covers.length});
+  }
+  return out;
+}
+// The 1 cm grid refined at every sample boundary and gap midpoint, so no cell
+// straddles one: thin samples count at their true thickness, fractional
+// boundaries are kept, and a gap splits exactly halfway. Mirrors
+// _refined_grid_edges() in cryopit/density.py.
+function _refinedGridEdges(meas,hs){
+  const dz=DENSITY_GRID_DZ_CM,n=Math.floor(hs/dz),edges=[];
+  for(let i=0;i<=n;i++)edges.push(i*dz);
+  if(!edges.length)edges.push(0);
+  if(hs-edges[edges.length-1]>1e-9)edges.push(hs);
+  else edges[edges.length-1]=hs;
+  const spans=meas.map(r=>[Math.max(0,r.bottom),Math.min(hs,r.top)])
+    .filter(([lo,hi])=>hi-lo>1e-9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  spans.forEach(([lo,hi])=>edges.push(lo,hi));
+  const merged=[];
+  spans.forEach(([lo,hi])=>{
+    if(merged.length&&lo<=merged[merged.length-1][1]+1e-9)
+      merged[merged.length-1][1]=Math.max(merged[merged.length-1][1],hi);
+    else merged.push([lo,hi]);
+  });
+  for(let i=0;i+1<merged.length;i++)edges.push((merged[i][1]+merged[i+1][0])/2);
+  const out=[];
+  edges.filter(e=>e>=-1e-9&&e<=hs+1e-9).sort((a,b)=>a-b)
+    .forEach(e=>{if(!out.length||e-out[out.length-1]>1e-9)out.push(e);});
+  return out;
+}
+function _gridResolve(meas,hs){
+  if(!meas.length||!hs)return{column:[],filledCm:0};
+  const edges=_refinedGridEdges(meas,hs);
+  const cells=[];
+  for(let i=0;i+1<edges.length;i++){
+    const bottom=edges[i],top=edges[i+1],z=(top+bottom)/2;
+    const covers=meas.filter(r=>z>=r.bottom&&z<r.top);
+    cells.push({top,bottom,z,rho:covers.length?
+      covers.reduce((sum,r)=>sum+r.rho,0)/covers.length:null,measured:covers.length>0});
+  }
+  const good=cells.map((c,i)=>c.rho!=null?i:-1).filter(i=>i>=0);
+  if(!good.length)return{column:[],filledCm:0};
+  let filledCm=0;
+  cells.forEach((c,i)=>{
+    if(c.rho!=null)return;
+    // distance to the populated cell's nearest EDGE (see density.py)
+    const dist=j=>Math.max(0,cells[j].bottom-c.z,c.z-cells[j].top);
+    let best=good[0],bestD=dist(best);
+    good.slice(1).forEach(j=>{const d=dist(j);
+      if(d<bestD-1e-12||(Math.abs(d-bestD)<=1e-12&&j<best)){best=j;bestD=d;}});
+    c.rho=cells[best].rho;c.measured=false;filledCm+=c.top-c.bottom;
+  });
+  return{column:cells.map(({top,bottom,rho})=>({top,bottom,rho})),filledCm};
+}
+function resolveDensityLive(measurements,hs,method='interval_precedence'){
+  const meas=(measurements||[]).map(r=>({...r})).sort((a,b)=>b.top-a.top||b.bottom-a.bottom);
+  const calcHS=hs||Math.max(0,...meas.map(r=>r.top));
+  if(!meas.length||!calcHS)return{column:[],bulk:null,swe:null,filledCm:0};
+  let result;
+  if(method==='interval_averaging'){
+    result=_neighborFillExact(_intervalAverageMeasured(meas),calcHS);
+  }else if(method==='depth_grid_averaging'){
+    result=_gridResolve(meas,calcHS);
+  }else{
+    // Historical interval precedence: resolve against the last interval that
+    // actually survived clipping. A swallowed interval must not constrain the
+    // next measurement (mirrors cryopit/density.py clean_intervals()).
+    const clipped=[];
+    meas.forEach(src=>{
+      const r={...src};
+      if(clipped.length&&r.top>clipped[clipped.length-1].bottom+1e-9)
+        r.top=clipped[clipped.length-1].bottom;
+      if(r.top>r.bottom+1e-9)clipped.push(r);
+    });
+    result=_neighborFillExact(clipped,calcHS);
+  }
+  return{...result,..._densityBulk(result.column)};
+}
 function drawMini(){
   const el=document.getElementById('mini-core');
   if(!el)return;
@@ -9,67 +120,27 @@ function drawMini(){
   const strat=(p.stratigraphy||[]).filter(l=>l.top!=null&&l.bottom!=null);
   document.getElementById('mc-hs').textContent=HS?HS+' cm':'—';
   document.getElementById('mc-lay').textContent=strat.length;
-  // Bulk density and SWE per the documented CryoPit density rules
-  // (docs/DENSITY.md): sort surface->ground, clip overlaps (upper
-  // interval wins), per-interval mean of measured profiles, then vertical
-  // gap filling — middle gap = mean of neighbours; each edge gap extends
-  // the nearest measured interval all the way to the surface or ground.
-  // Only DENSITY is inferred for gaps; every centimetre of depth is real.
+  // Bulk density and SWE use the pit's selected density-resolution method.
+  // The backend implementation in cryopit/density.py is authoritative; this
+  // browser mirror exists so the rail updates immediately while data are typed.
   if(typeof densityWarnings==='function')densityWarnings();
-  // rows that fail geometry bounds (negative bottoms, tops beyond HS) are
-  // typos-in-progress: they block archive, so the live numbers must not use
-  // them either
   const inBounds=d=>d.bottom>=0&&(!HS||d.top<=HS+0.51);
   let meas=(p.density||[])
     .filter(d=>d.top!=null&&d.bottom!=null&&d.top>d.bottom&&inBounds(d)&&[d.a,d.b,d.c].some(x=>x!=null&&x>0))
-    .map(d=>{const v=[d.a,d.b,d.c].filter(x=>x!=null&&x>0);
-      return{top:d.top,bottom:d.bottom,rho:v.reduce((a,b)=>a+b)/v.length};})
-    .sort((a,b)=>b.top-a.top);
-  // agreed fallback: interval densities (§5) always win; per-layer densities
-  // (§7) step in ONLY when no interval densities exist at all
+    .map((d,i)=>{const v=[d.a,d.b,d.c].filter(x=>x!=null&&x>0);
+      return{top:d.top,bottom:d.bottom,rho:v.reduce((a,b)=>a+b)/v.length,rowId:i};});
   let fromLayers=false;
   if(!meas.length){
     meas=(p.stratigraphy||[])
       .filter(l=>l.top!=null&&l.bottom!=null&&l.top>l.bottom&&inBounds(l)&&l.layer_density!=null&&l.layer_density>0)
-      .map(l=>({top:l.top,bottom:l.bottom,rho:l.layer_density}))
-      .sort((a,b)=>b.top-a.top);
+      .map((l,i)=>({top:l.top,bottom:l.bottom,rho:l.layer_density,rowId:i}));
     fromLayers=meas.length>0;
   }
-  for(let i=1;i<meas.length;i++){                 // clip overlaps, upper wins
-    if(meas[i].top>meas[i-1].bottom)meas[i].top=meas[i-1].bottom;
-  }
-  const dcol=meas.filter(x=>x.top>x.bottom);
-  let sumRT=0,sumT=0;
-  dcol.forEach(x=>{const t=x.top-x.bottom;sumRT+=x.rho*t;sumT+=t;});
-  const wmean=sumT>0?sumRT/sumT:null;
-  let swe_mm=null,bulk=null,filledCm=0;
-  if(dcol.length&&HS){
-    const full=[];
-    const gapTop=HS-dcol[0].top;
-    if(gapTop>0.001){
-      dcol[0].top=HS;
-      filledCm+=gapTop;  // extension applies density to unmeasured cm — counts as interp
-    }
-    for(let i=0;i<dcol.length;i++){
-      full.push(dcol[i]);
-      if(i+1<dcol.length){
-        const gap=dcol[i].bottom-dcol[i+1].top;
-        if(gap>0.001){full.push({top:dcol[i].bottom,bottom:dcol[i+1].top,
-          rho:(dcol[i].rho+dcol[i+1].rho)/2});filledCm+=gap;}
-      }
-    }
-    const last=dcol[dcol.length-1];
-    if(last.bottom>0.001){
-      // Extending the edge density applies it to unmeasured centimetres, so
-      // those centimetres count toward the gap-filled coverage label.
-      filledCm+=last.bottom;
-      last.bottom=0;
-    }
-    let sRT=0;full.forEach(x=>sRT+=x.rho*(x.top-x.bottom));
-    swe_mm=sRT/100;bulk=sRT/HS;
-  }else if(dcol.length){bulk=wmean;swe_mm=sumRT/100;}
+  const method=p.meta.density_resolution_method||'interval_precedence';
+  const resolved=resolveDensityLive(meas,HS,method);
+  const bulk=resolved.bulk,swe_mm=resolved.swe,filledCm=resolved.filledCm;
 
-    document.getElementById('mc-den').textContent = bulk!=null ? Math.round(bulk)+' kg/m³' : '—';
+  document.getElementById('mc-den').textContent = bulk!=null ? Math.round(bulk)+' kg/m³' : '—';
   document.getElementById('mc-swe').textContent = swe_mm!=null ? Math.round(swe_mm)+' mm' : '—';
   // Coverage / honesty line: say explicitly that DENSITY (not depth) was filled.
   if(swe_mm!=null && HS){

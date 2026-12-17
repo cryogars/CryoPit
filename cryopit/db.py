@@ -14,9 +14,8 @@ import re
 import sqlite3
 import tempfile
 import uuid
-from pathlib import Path
 
-from .config import CAMPAIGN, DB_PATH, DEV_USER
+from .config import DB_PATH, DEV_USER, campaign_for
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCHEMA_SQL = os.path.join(_HERE, "schema.sql")
@@ -35,7 +34,7 @@ def _safe_name(value, fallback="unnamed"):
 
 def _derived_folder(meta):
     dstr = (meta.get("date") or "").replace("-", "")
-    raw = f"{meta.get('campaign') or CAMPAIGN}_{meta.get('pit_id') or 'pit'}_{dstr}"
+    raw = f"{campaign_for(meta)}_{meta.get('pit_id') or 'pit'}_{dstr}"
     return _safe_name(raw, "pit")
 
 
@@ -144,7 +143,7 @@ def _upgrade_legacy_file(path):
                             campaign_name = crow[0] if crow else None
                         if not campaign_name and "campaign" in src_site_cols:
                             campaign_name = row["campaign"]
-                        meta["campaign"] = campaign_name or CAMPAIGN
+                        meta["campaign"] = campaign_name or campaign_for(meta)
 
                     values = {c: row[c] for c in site_payload_cols}
                     values["owner"] = owner
@@ -250,11 +249,35 @@ def _migrate(conn):
         "swe_melt_evidence": "TEXT",
         "export_folder": "TEXT",
         "pending_export_folder": "TEXT",
+        "density_resolution_method": "TEXT DEFAULT 'interval_precedence'",
+        "utm_hemisphere": "TEXT CHECK (utm_hemisphere IN ('N','S') OR utm_hemisphere IS NULL OR utm_hemisphere='')",
     }
     for col, typ in add.items():
         if col not in cols:
             conn.execute(f'ALTER TABLE sites ADD COLUMN "{col}" {typ}')
     conn.execute("UPDATE sites SET owner=? WHERE owner IS NULL", (DEV_USER,))
+    conn.execute("UPDATE sites SET density_resolution_method='interval_precedence' "
+                 "WHERE density_resolution_method IS NULL OR density_resolution_method='' ")
+
+    # Pre-release coordinate cleanup: older CryoPit builds stored UTM latitude
+    # bands (C..X) in utm_zone_letter. The public model is zone number + N/S
+    # hemisphere. Migrate the normalized value before removing the old column.
+    # Flags belonged to an obsolete pit sheet and are removed entirely from the
+    # normalized schema. Historical revision JSON remains immutable.
+    cols = set(_columns(conn, "sites"))
+    if "utm_zone_letter" in cols:
+        conn.execute("""UPDATE sites
+                           SET utm_hemisphere = CASE
+                               WHEN upper(utm_zone_letter) BETWEEN 'C' AND 'M' THEN 'S'
+                               WHEN upper(utm_zone_letter) BETWEEN 'N' AND 'X' THEN 'N'
+                               ELSE utm_hemisphere END
+                         WHERE (utm_hemisphere IS NULL OR utm_hemisphere='')
+                           AND utm_zone_letter IS NOT NULL
+                           AND utm_zone_letter != ''""")
+        conn.execute('ALTER TABLE sites DROP COLUMN utm_zone_letter')
+    cols = set(_columns(conn, "sites"))
+    if "flags" in cols:
+        conn.execute('ALTER TABLE sites DROP COLUMN flags')
 
     acols = set(_columns(conn, "attachments"))
     attachment_add = {
@@ -348,6 +371,35 @@ def init_db(path=None):
         conn.commit()
     finally:
         conn.close()
+
+
+def open_readonly(db_path):
+    """Open a CryoPit database for reading, with WAL reader state initialised.
+
+    A read-only (mode=ro) connection is tried first. Some SQLite builds
+    (Apple's among them) cannot open a WAL-mode database read-only when its
+    -wal file is absent, which happens after a restore or after copying the
+    database file on its own, and fail with "unable to open database file".
+    The fallback is an ordinary connection with query_only on: it may create
+    the -wal/-shm sidecars, which are not a data change, but it cannot write.
+    """
+    src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    try:
+        # sqlite3.connect() is lazy; the first real read initialises the
+        # WAL/SHM reader state (and may create the sidecars). Callers such as
+        # the backup measure a baseline after this returns.
+        src.execute("PRAGMA schema_version").fetchone()
+        return src
+    except sqlite3.OperationalError:
+        src.close()
+    src = sqlite3.connect(db_path)
+    try:
+        src.execute("PRAGMA query_only=ON")
+        src.execute("PRAGMA schema_version").fetchone()
+    except BaseException:
+        src.close()
+        raise
+    return src
 
 
 def get_conn(path=None):

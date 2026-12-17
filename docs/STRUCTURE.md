@@ -57,15 +57,17 @@ which of the recorded and desired folders actually exists before continuing; it
 never guesses when both or neither exists.
 
 The normal finder is owner-scoped at the repository layer. It searches Pit ID,
-site, location, campaign, date, recorder, and normalized observers; filters by
+site, location, campaign, date, recorder, and normalized observers, ignoring
+letter case in every alphabet ("émilie" finds "Émilie"); filters by
 campaign and date range; and returns bounded pages ordered by observation date
 (newest first) by default, update time, or Pit ID. Attachment-status counts are calculated from the
 server manifest and attachment rows, not inferred from the filesystem.
 
-The workspace is the initial application view. It requests a compact
+The Home page (called the workspace in the code) is the initial application
+view. It requests a compact
 owner-scoped summary from `/api/workspace`, shows recent pits and recovery work,
 and combines server-side expected-photo counts with the current browser's
-IndexedDB outbox summary. The workspace and field form remain in one assembled
+IndexedDB outbox summary. Home and the field form remain in one assembled
 page, so opening the finder or returning to a record preserves finder filters,
 form state, and local photo-queue contexts.
 

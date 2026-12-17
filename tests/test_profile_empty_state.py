@@ -7,7 +7,8 @@ WEB = os.path.join(ROOT, "cryopit", "web.py")
 
 
 def _load_helpers():
-    source = open(WEB, encoding="utf-8").read()
+    with open(WEB, encoding="utf-8") as fh:
+        source = fh.read()
     tree = ast.parse(source, WEB)
     wanted = {"_num_or_none", "_has_profile_data"}
     nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]

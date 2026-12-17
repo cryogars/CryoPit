@@ -161,6 +161,11 @@ input,select,textarea,button{font-family:inherit}
 
 .tb-brand{display:flex;align-items:center;gap:11px;margin-right:6px}
 .tb-brand .cryopit-logo{color:var(--chrome-ink);opacity:.94;flex-shrink:0}
+/* Logo + name as a Home link: no browser button chrome, same layout as before. */
+.tb-home-link{display:flex;align-items:center;gap:11px;padding:2px 4px;margin:-2px -4px;border:0;border-radius:6px;
+  background:none;color:inherit;font:inherit;cursor:pointer}
+.tb-home-link:hover .tb-wordmark,.tb-home-link:hover .cryopit-logo{opacity:1;color:#fff}
+.tb-home-link:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .tb-wordmark{font-size:17px;font-weight:300;color:var(--chrome-ink);letter-spacing:-.015em;line-height:1}
 .tb-wordmark strong{font-weight:700;color:var(--chrome-ink)}
 .tb-divider{color:var(--chrome-rule2);font-size:15px;font-weight:200;margin:0 1px}
@@ -467,15 +472,6 @@ body.index-collapsed .idx-collapse::before{content:'';margin-right:0}
 
 
 
-/* Optional single-select groups use an explicit clear action rather than
-   non-standard "click the selected radio again" behaviour. It appears only
-   while the group has an answer. */
-.radio-clear{align-self:flex-start;margin:-4px 13px 10px;padding:3px 0;border:0;
-  border-radius:3px;background:transparent;color:var(--ink3);font:10.5px var(--mono);
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.radio-clear:hover{color:var(--acc)}
-.radio-clear:focus-visible{outline:2px solid var(--acc);outline-offset:3px;color:var(--acc)}
-.radio-clear[hidden]{display:none!important}
 
 
 /* ============================================================
@@ -1056,7 +1052,8 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
 .workspace[hidden],.shell[hidden]{display:none}
 .workspace-inner{width:min(1040px,100%);margin:0 auto}
 .workspace-hero{max-width:720px;margin-bottom:30px}
-.workspace-kicker,.workspace-label{display:block;font-family:var(--mono);font-size:10px;
+/* Small caps label; now used only by the Continue card's "Currently editing". */
+.workspace-label{display:block;font-family:var(--mono);font-size:10px;
   line-height:1.3;letter-spacing:.17em;text-transform:uppercase;color:var(--ink3)}
 .workspace-hero h1{font-size:clamp(42px,7vw,72px);line-height:.96;letter-spacing:-.055em;
   font-weight:300;margin:9px 0 15px;color:var(--ink)}

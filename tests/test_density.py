@@ -2,7 +2,11 @@
 test framework needed:  python3 tests/test_density.py"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from cryopit.density import analyze, DensityValidationError
+from cryopit.export import export_from_payload
+from cryopit.density import (
+    METHOD_DEPTH_GRID_AVERAGING, METHOD_INTERVAL_AVERAGING,
+    METHOD_INTERVAL_PRECEDENCE, DensityValidationError, analyze,
+)
 
 MEAS = [{"top": 88, "bottom": 78, "a": 180, "b": 184},
         {"top": 78, "bottom": 68, "a": 222, "b": 228, "c": 225},
@@ -62,7 +66,9 @@ def test_large_edge_gap_carries_the_nearest_measurement():
     # and the same at the top, where the old rule was most misleading
     r2 = analyze([{"top": 40, "bottom": 20, "a": 300}], 100)
     first = r2["column"][0]
-    assert first["source"] == "measured (extended to HS)"
+    # the only row is stretched both up to HS and down to 0, and says so
+    # (it used to say only "extended to HS")
+    assert first["source"] == "measured (extended to HS and 0)", first["source"]
     assert (first["top"], first["bottom"]) == (100, 0)
 
 
@@ -105,6 +111,169 @@ def test_interval_density_beats_layers():
     r = analyze([{"top": 90, "bottom": 0, "a": 300}], 90,
                 [{"top": 90, "bottom": 0, "layer_density": 999}])
     assert r["layer_fallback"] is False and abs(r["bulk"] - 300) < 1e-9
+
+
+def test_three_resolution_methods_canonical_overlap_and_gap():
+    rows = [{"top": 100, "bottom": 70, "a": 200},
+            {"top": 80, "bottom": 50, "a": 300},
+            {"top": 40, "bottom": 20, "a": 400}]
+
+    current = analyze(rows, 100, method=METHOD_INTERVAL_PRECEDENCE)
+    assert abs(current["bulk"] - 315) < 1e-9
+    assert [(r["top"], r["bottom"], r["value"]) for r in current["column"]] == [
+        (100.0, 70.0, 200.0), (70.0, 50.0, 300.0),
+        (50.0, 40.0, 350.0), (40.0, 0.0, 400.0)]
+
+    grid = analyze(rows, 100, method=METHOD_DEPTH_GRID_AVERAGING)
+    assert abs(grid["bulk"] - 320) < 1e-9
+    assert grid["grid_spacing_cm"] == 1.0
+    assert [(r["top"], r["bottom"], r["value"], r["source"]) for r in grid["column"]] == [
+        (100.0, 80.0, 200.0, "measured"),
+        (80.0, 70.0, 250.0, "overlap-averaged"),
+        (70.0, 50.0, 300.0, "measured"),
+        (50.0, 45.0, 300.0, "gap-filled (nearest-neighbor)"),
+        (45.0, 40.0, 400.0, "gap-filled (nearest-neighbor)"),
+        (40.0, 20.0, 400.0, "measured"),
+        (20.0, 0.0, 400.0, "gap-filled (nearest-neighbor to 0)"),
+    ]
+
+    exact = analyze(rows, 100, method=METHOD_INTERVAL_AVERAGING)
+    assert abs(exact["bulk"] - 320) < 1e-9
+    assert [(r["top"], r["bottom"], r["value"], r["source"]) for r in exact["column"]] == [
+        (100.0, 80.0, 200.0, "measured"),
+        (80.0, 70.0, 250.0, "overlap-averaged"),
+        (70.0, 50.0, 300.0, "measured"),
+        (50.0, 40.0, 350.0, "gap-filled (neighbor-mean)"),
+        (40.0, 0.0, 400.0, "measured (extended to 0)"),
+    ]
+
+
+def test_clean_regular_profile_agrees_across_methods():
+    rows = [{"top": 100, "bottom": 50, "a": 200, "b": 220},
+            {"top": 50, "bottom": 0, "a": 400, "b": 420}]
+    values = [analyze(rows, 100, method=m)["bulk"] for m in
+              (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING,
+               METHOD_INTERVAL_AVERAGING)]
+    assert all(abs(v - 310) < 1e-9 for v in values), values
+
+
+def test_depth_grid_fractional_hs_still_tiles_full_column():
+    r = analyze([{"top": 100.5, "bottom": 0, "a": 300}], 100.5,
+                method=METHOD_DEPTH_GRID_AVERAGING)
+    assert abs(sum(x["top"] - x["bottom"] for x in r["column"]) - 100.5) < 1e-9
+    assert abs(r["bulk"] - 300) < 1e-9
+
+
+def test_unknown_density_method_blocks():
+    try:
+        analyze([{"top": 10, "bottom": 0, "a": 300}], 10, method="mystery")
+    except DensityValidationError:
+        return
+    raise AssertionError("unknown density resolution method was accepted")
+
+
+def _canonical_payload(method):
+    return {
+        "meta": {"pit_id": "DENSITY-METHOD", "campaign": "WY2026",
+                 "date": "2026-02-10", "total_depth": 100,
+                 "density_resolution_method": method},
+        "density": [{"top": 100, "bottom": 70, "a": 200, "b": None, "c": None},
+                    {"top": 80, "bottom": 50, "a": 300, "b": None, "c": None},
+                    {"top": 40, "bottom": 20, "a": 400, "b": None, "c": None}],
+        "stratigraphy": [], "temperature": [], "lwc": [], "ssa": [],
+        "weather": {}, "ground": {}, "instruments": [], "ssa_calibration": {},
+    }
+
+
+def test_gap_filled_csv_records_method_and_interval_representation():
+    csvs = export_from_payload(_canonical_payload(METHOD_DEPTH_GRID_AVERAGING))
+    gap = next(text for name, text in csvs.items() if "density_gap_filled" in name)
+    density_csv = next(text for name, text in csvs.items()
+                       if "_density_" in name and "gap_filled" not in name)
+    site = next(text for name, text in csvs.items() if "siteDetails" in name)
+
+    assert "# Density Resolution Method,depth_grid_averaging" in gap
+    assert "# Density Grid Spacing (cm),1.0" in gap
+    assert "# Density Resolution Method,depth_grid_averaging" in density_csv
+    assert "# Derived Bulk Density (kg/m3),320.0" in density_csv
+    assert "# Derived SWE (mm),320.0" in density_csv
+    assert "# Density Resolution Method,depth_grid_averaging" in site
+    # Grid cells are compressed back into interval rows rather than exported as
+    # one row per centimeter. Provenance boundaries remain distinct.
+    assert "50.0,45.0,300.0,300.0,gap-filled (nearest-neighbor)" in gap
+    assert "45.0,40.0,400.0,400.0,gap-filled (nearest-neighbor)" in gap
+
+    exact = export_from_payload(_canonical_payload(METHOD_INTERVAL_AVERAGING))
+    exact_gap = next(text for name, text in exact.items() if "density_gap_filled" in name)
+    assert "# Density Resolution Method,interval_averaging" in exact_gap
+    assert "50.0,40.0,350.0,350.0,gap-filled (neighbor-mean)" in exact_gap
+    assert "# Density Grid Spacing" not in exact_gap
+
+
+
+def _grid(rows, hs):
+    return analyze(rows, hs, method="depth_grid_averaging")
+
+
+def test_depth_grid_keeps_samples_thinner_than_a_cell():
+    """Samples that miss every 1 cm cell centre used to be ignored; a pit made
+    only of them got no bulk density or SWE at all."""
+    r = _grid([{"top": 70.9, "bottom": 70.6, "a": 300},
+               {"top": 30.9, "bottom": 30.6, "a": 400}], 100)
+    assert r["bulk"] is not None and abs(r["bulk"] - 350.75) < 1e-9, r["bulk"]
+    measured = [(c["top"], c["bottom"]) for c in r["column"] if c["source"] == "measured"]
+    assert measured == [(70.9, 70.6), (30.9, 30.6)], measured
+    # the gap between them splits exactly halfway, at 50.75
+    assert any(abs(c["bottom"] - 50.75) < 1e-9 for c in r["column"]), r["column"]
+
+
+def test_depth_grid_counts_a_thin_lens_at_its_true_thickness():
+    """A 0.6 cm ice lens was stretched to a full 1 cm cell (bulk 281.5). It now
+    counts as 0.6 cm, and its 0.2 cm gaps either side split halfway."""
+    rows = [{"top": 100, "bottom": 51, "a": 250},
+            {"top": 50.8, "bottom": 50.2, "a": 900},
+            {"top": 50, "bottom": 0, "a": 300}]
+    r = _grid(rows, 100)
+    lens = [c for c in r["column"] if c["value"] == 900 and c["source"] == "measured"]
+    assert [(c["top"], c["bottom"]) for c in lens] == [(50.8, 50.2)], lens
+    expected = (250 * 49.1 + 900 * 0.8 + 300 * 50.1) / 100   # 0.6 lens + half of each gap
+    assert abs(r["bulk"] - expected) < 1e-9, (r["bulk"], expected)
+
+
+def test_depth_grid_keeps_fractional_boundaries():
+    r = _grid([{"top": 12.9, "bottom": 10.3, "a": 300}], 13)
+    measured = [(c["top"], c["bottom"]) for c in r["column"] if c["source"] == "measured"]
+    assert measured == [(12.9, 10.3)], measured        # was 13-10
+
+
+def test_depth_grid_splits_an_odd_gap_exactly_halfway():
+    """A 5 cm gap used to split 2/3 cm, its middle cell a tie that went to the
+    lower sample. It now splits 2.5/2.5, like the gap's true midpoint."""
+    r = _grid([{"top": 100, "bottom": 55, "a": 200}, {"top": 50, "bottom": 0, "a": 400}], 100)
+    fills = [(c["top"], c["bottom"], c["value"]) for c in r["column"]
+             if c["source"] == "gap-filled (nearest-neighbor)"]
+    assert fills == [(55, 52.5, 200), (52.5, 50, 400)], fills
+    assert abs(r["bulk"] - 305.0) < 1e-9, r["bulk"]
+
+
+def test_depth_grid_whole_centimetre_pits_without_gaps_are_unchanged():
+    """With whole-centimetre samples and no interior gap the refinement adds no
+    edges, so the result is the plain 1 cm grid's: every cell is one sample,
+    an overlap average, or an edge fill."""
+    rows = [{"top": 90, "bottom": 70, "a": 200}, {"top": 75, "bottom": 40, "a": 300, "b": 320},
+            {"top": 40, "bottom": 10, "a": 410}]
+    r = _grid(rows, 100)
+    assert all(float(c["top"]).is_integer() and float(c["bottom"]).is_integer()
+               for c in r["column"]), r["column"]
+    # 10 cm extension at 200, 15 at 200, 5 overlap at 255, 30 at 310, 30+10 at 410
+    expected = (200 * 25 + 255 * 5 + 310 * 30 + 410 * 40) / 100
+    assert abs(r["bulk"] - expected) < 1e-9, (r["bulk"], expected)
+
+
+def test_single_interval_stretched_both_ways_has_one_label():
+    for method in ("interval_precedence", "interval_averaging"):
+        col = analyze([{"top": 40, "bottom": 20, "a": 300}], 100, method=method)["column"]
+        assert [c["source"] for c in col] == ["measured (extended to HS and 0)"], (method, col)
 
 
 if __name__ == "__main__":

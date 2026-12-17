@@ -178,7 +178,6 @@ function onPitEdit(){
 function onLoc(){const v=document.getElementById('loc').value;document.getElementById('loc-c').style.display=v==='__c'?'block':'none';updateId();tick();}
 function updateId(){
   if(_pe)return;
-  const loc=document.getElementById('loc').value;
   const site=document.getElementById('site').value.trim();
   const d=document.getElementById('date').value;
   // Pit ID is site + date. BOTH are required — without a site we'd generate a
@@ -203,55 +202,89 @@ function gcs(name){
 }
 
 
-// Optional radio groups -------------------------------------------------------
-// Native radio buttons intentionally remain native: clicking the selected
-// option again does not deselect it. Optional groups instead receive one
-// explicit, consistently named action that returns the group to unanswered.
-// Only groups marked data-clearable-radio are enhanced, so a future required
-// radio group cannot accidentally be made clearable by this generic helper.
-function refreshClearableRadioGroups(){
-  document.querySelectorAll('[data-clearable-radio]').forEach(group=>{
-    const button=group.parentElement?.querySelector(':scope > .radio-clear');
-    if(!button)return;
-    button.hidden=!group.querySelector('input[type="radio"]:checked');
-  });
-}
-function initClearableRadios(){
-  document.querySelectorAll('[data-clearable-radio]').forEach(group=>{
-    if(group.dataset.clearableReady==='1')return;
+// Pick-one groups: tap to select, tap the selected pill again to unselect ----
+// That is the same gesture that unticks a pick-several (checkbox) group, so
+// every pill in the form follows one rule. A native radio cannot be unchecked
+// by clicking it, and these groups used to show a separate "Clear selection"
+// button instead; field crews (gloves, tablets) tapped the pill again, as they
+// do for checkboxes, and nothing happened.
+//
+// Which radio was selected is noted at pointerdown/mousedown/keydown, before
+// the browser handles the click; a click on the radio that was ALREADY
+// selected unselects it. Arrow keys still move the choice (their click lands
+// on a different radio) and Space on the selected radio unselects it. The note
+// is dropped when focus leaves the group, so it can never go stale. Only
+// groups marked data-toggle-radio are enhanced, so a future required radio
+// group cannot accidentally become unselectable.
+function initToggleRadios(){
+  document.querySelectorAll('[data-toggle-radio]').forEach(group=>{
+    if(group.dataset.toggleReady==='1')return;
     const radios=[...group.querySelectorAll('input[type="radio"][name]')];
     if(!radios.length)return;
-    const name=radios[0].name;
-    if(!name||radios.some(r=>r.name!==name))return;
-    group.dataset.clearableReady='1';
-    const card=group.closest('.ri');
-    const label=(card?.querySelector(':scope > .rl')?.textContent||name)
-      .replace(/\s*\*\s*/g,' ').replace(/\s+/g,' ').trim();
-    const button=document.createElement('button');
-    button.type='button';
-    button.className='radio-clear';
-    button.textContent='Clear selection';
-    button.setAttribute('aria-label',`Clear ${label} selection`);
-    group.insertAdjacentElement('afterend',button);
-    const sync=()=>{button.hidden=!radios.some(r=>r.checked);};
-    radios.forEach(r=>r.addEventListener('change',sync));
-    button.addEventListener('click',()=>{
-      const selected=radios.find(r=>r.checked);
-      if(!selected)return;
-      selected.checked=false;
-      // Dispatch through the existing form listeners so pill styling,
-      // completion, draft autosave and the live profile all stay in sync.
-      selected.dispatchEvent(new Event('change',{bubbles:true}));
-      sync();
-      // The button disappears once the group is unanswered. Return focus to
-      // the native radio group without scrolling the field card.
-      try{radios[0].focus({preventScroll:true});}catch(e){radios[0].focus();}
-    });
-    sync();
+    group.dataset.toggleReady='1';
+    let before=null;
+    const note=()=>{before=radios.find(r=>r.checked)||null;};
+    ['pointerdown','mousedown','keydown'].forEach(t=>group.addEventListener(t,note,true));
+    group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget))before=null;});
+    radios.forEach(r=>r.addEventListener('click',()=>{
+      const wasSelected=before===r;
+      before=null;
+      if(!wasSelected)return;
+      r.checked=false;
+      // Through the existing form listeners, so pill styling, completion,
+      // draft autosave and the live profile all stay in sync.
+      r.dispatchEvent(new Event('change',{bubbles:true}));
+    }));
   });
 }
 
+function densityMethodChanged(){
+  // This is a scientific processing choice, so it participates in the same
+  // draft/live-update path as a density edit. If a profile preview is already
+  // visible, refresh it so the figure never disagrees with the rail.
+  tick();
+  const wrap=document.getElementById('profile-wrap');
+  if(wrap&&wrap.querySelector('img')&&typeof drawProfile==='function')drawProfile();
+}
+
+// CAMPAIGN follows the pit's date. Without CRYOPIT_CAMPAIGN the box shows the
+// water year of the pit's Date (Oct 1 - Sep 30, named for the year it ends),
+// so paper sheets typed up months later land in the right year; it used to
+// be today's water year as of the server's last restart. The box is refilled
+// only while it still holds the value last filled automatically (or is
+// blank), so a campaign typed by hand is never overwritten. Mirrors
+// config.campaign_for() on the server, which applies the same rule to a pit
+// that arrives with no campaign.
+function waterYearCampaign(iso){
+  const d=/^(\d{4})-(\d{2})-\d{2}$/.exec(String(iso||'').trim());
+  const now=new Date();
+  const y=d?+d[1]:now.getFullYear(), m=d?+d[2]:now.getMonth()+1;
+  return 'WY'+(m>=10?y+1:y);
+}
+function defaultCampaign(){
+  return CAMPAIGN_CONFIGURED?'__CAMPAIGN__':waterYearCampaign(gv('date'));
+}
+let _campaignAuto=null;   // the value this form last filled in by itself
+// Was this saved campaign filled in by the form rather than typed? True when
+// it is the default for the pit's own date, or, for a draft with no date yet,
+// any water-year code (it was the default on the day the draft was saved).
+function isAutoCampaign(meta){
+  const c=String((meta&&meta.campaign)||'').trim();
+  if(!c)return true;
+  if(CAMPAIGN_CONFIGURED)return c==='__CAMPAIGN__';
+  const dated=/^\d{4}-\d{2}-\d{2}/.test(String((meta&&meta.date)||'').trim());
+  return dated?c===waterYearCampaign(meta.date):/^WY\d{4}$/.test(c);
+}
+function syncCampaign(){
+  const el=document.getElementById('campaign'); if(!el)return;
+  if(_campaignAuto===null)_campaignAuto='__CAMPAIGN__';   // the rendered default
+  const want=defaultCampaign();
+  const v=el.value.trim();
+  if((v===''||v===_campaignAuto)&&el.value!==want)el.value=want;
+  _campaignAuto=want;
+}
 function tick(){
+  syncCampaign();
   const loc=document.getElementById('loc').value;
   const lok=loc&&loc!=='__c'||document.getElementById('loc-c').value.trim();
   const pid=document.getElementById('pitid').textContent.trim();

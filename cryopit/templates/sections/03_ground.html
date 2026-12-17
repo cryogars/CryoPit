@@ -4,7 +4,7 @@
   <div class="sec-body">
     <div class="row">
       <div class="ri"><div class="rl">Ground condition</div>
-        <div class="hint">Select all conditions present at the pit.</div>
+        <div class="hint">Select all that apply.</div>
         <div class="toggles" data-ground-multi>
           <label class="tog"><input type="checkbox" name="gc" value="Frozen"><span>Frozen</span></label>
           <label class="tog"><input type="checkbox" name="gc" value="Moist"><span>Moist</span></label>
@@ -12,14 +12,16 @@
         </div>
       </div>
       <div class="ri"><div class="rl">Ground roughness</div>
-        <div class="toggles" data-clearable-radio>
+        <div class="hint">Choose one.</div>
+        <div class="toggles" data-toggle-radio>
           <label class="tog"><input type="radio" name="gr" value="Smooth (&lt;5 cm)"><span>Smooth &lt;5 cm</span></label>
           <label class="tog"><input type="radio" name="gr" value="Rough (5-20 cm)"><span>Rough 5–20</span></label>
           <label class="tog"><input type="radio" name="gr" value="Rugged (&gt;20 cm)"><span>Rugged &gt;20</span></label>
         </div>
       </div>
       <div class="ri"><div class="rl">Snow cover condition</div>
-        <div class="toggles" data-clearable-radio>
+        <div class="hint">Choose one.</div>
+        <div class="toggles" data-toggle-radio>
           <label class="tog"><input type="radio" name="scc" value="Continuous"><span>Continuous</span></label>
           <label class="tog"><input type="radio" name="scc" value="Discontinuous"><span>Discontinuous</span></label>
           <label class="tog"><input type="radio" name="scc" value="Patchy"><span>Patchy</span></label>
@@ -28,7 +30,8 @@
     </div>
     <div class="row">
       <div class="ri"><div class="rl">Tree canopy</div>
-        <div class="toggles" data-clearable-radio>
+        <div class="hint">Choose one.</div>
+        <div class="toggles" data-toggle-radio>
           <label class="tog"><input type="radio" name="tc" value="No trees"><span>No trees</span></label>
           <label class="tog"><input type="radio" name="tc" value="Sparse (5-20%)"><span>Sparse 5–20%</span></label>
           <label class="tog"><input type="radio" name="tc" value="Open (20-70%)"><span>Open 20–70%</span></label>
@@ -36,7 +39,8 @@
         </div>
       </div>
       <div class="ri"><div class="rl">Standing water</div>
-        <div class="toggles" data-clearable-radio>
+        <div class="hint">Choose one.</div>
+        <div class="toggles" data-toggle-radio>
           <label class="tog"><input type="radio" name="sw" value="N/A"><span>N/A</span></label>
           <label class="tog"><input type="radio" name="sw" value="Yes"><span>Yes</span></label>
           <label class="tog"><input type="radio" name="sw" value="No"><span>No</span></label>
@@ -45,6 +49,7 @@
     </div>
     <div class="row">
       <div class="ri"><div class="rl">Vegetation</div>
+        <div class="hint">Select all that apply.</div>
         <div class="toggles">
           <label class="tog"><input type="checkbox" id="vb"><span>Bare</span></label>
           <label class="tog"><input type="checkbox" id="vg"><span>Grass</span></label>
@@ -67,7 +72,8 @@
         </table>
       </div>
       <div class="ri"><div class="rl">Evidence of melt resulting in SWE loss?</div>
-        <div class="toggles" data-clearable-radio>
+        <div class="hint">Choose one.</div>
+        <div class="toggles" data-toggle-radio>
           <label class="tog"><input type="radio" name="melt" value="Y"><span>Yes</span></label>
           <label class="tog"><input type="radio" name="melt" value="N"><span>No</span></label>
         </div>

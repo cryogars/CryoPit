@@ -378,7 +378,7 @@ async function cancelExpectedAttachment(item){
 
 function attachmentOutboxSummary(){
   const all=[..._pendingAttach.sheet,..._pendingAttach.pitwall,..._pendingAttach.stratigraphy];
-  const counts={saving:0,queued:0,uploading:0,failed:0,volatile:0};
+  const counts={saving:0,queued:0,uploading:0,waiting:0,failed:0,volatile:0};
   all.forEach(x=>{counts[x.status]!==undefined?counts[x.status]++:counts.queued++;});
   return{...counts,total:all.length,persistence:_attachmentOutboxPersistence,available:_attachmentOutboxAvailable};
 }
@@ -402,8 +402,8 @@ function renderAttachmentOutboxState(){
   if(!s.available){el.textContent='Local recovery storage unavailable · queued photos survive only while this page stays open';el.className='att-outbox-state warn';return;}
   const bits=[];
   if(s.saving)bits.push(`${s.saving} saving locally`);
-  if(s.queued)bits.push(`${s.queued} safely queued`);
   if(s.uploading)bits.push(`${s.uploading} uploading`);
+  if(s.waiting)bits.push(`${s.waiting} waiting to retry`);
   if(s.failed)bits.push(`${s.failed} failed — retry on Archive`);
   if(s.volatile)bits.push(`${s.volatile} not durably queued`);
   if(!bits.length){el.textContent='';el.className='att-outbox-state';return;}

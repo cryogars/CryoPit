@@ -120,6 +120,15 @@ uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,s
 check(listEl.innerHTML.includes('expected · unavailable here'),'server-only expected photo is visible in the attachment UI');
 check(countEl.textContent.includes('1 expected on server'),'attachment summary reports server-only expectations');
 
+vm.runInContext(`_pendingAttach.pitwall=[{file:{name:'queued.jpg'},status:'queued',key:''}];`,uiContext);
+uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
+check(listEl.innerHTML.includes('queued.jpg'),'durably queued photo remains visible as a pending chip');
+check(!listEl.innerHTML.includes('safely queued'),'normal queued chip has no redundant success label');
+vm.runInContext(`_pendingAttach.pitwall=[{file:{name:'memory.jpg'},status:'volatile',key:''}];`,uiContext);
+uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
+check(listEl.innerHTML.includes('queued in memory only'),'non-durable queue state remains explicit');
+vm.runInContext(`_pendingAttach.pitwall=[];`,uiContext);
+
 uiContext.renderAttachList({attachments:[{attachment_id:7,category:'pitwall',filename:'stored.jpg',storage_status:'stored'}],counts:{pitwall:1},limits:{sheet:3,pitwall:6,stratigraphy:20}});
 check(listEl.innerHTML.includes("deleteStoredAttachment('7','stored.jpg')"),'stored attachment renders an explicit delete control');
 await uiContext.deleteStoredAttachment('7','stored.jpg');

@@ -3,7 +3,7 @@
 ## Build
 
 - [ ] Build from a clean source tree.
-- [ ] Confirm Python 3.11+ and install `requirements.lock` in a fresh virtual or Conda environment.
+- [ ] Confirm Python 3.11 to 3.14 and install `requirements.lock` in a fresh virtual or Conda environment.
 - [ ] Run `npm ci` for the browser test harness.
 - [ ] Run `tests/run_all.sh` with no skipped suites.
 - [ ] Confirm the DOM suite reports at least 300 executed assertions, not merely exit code 0.
@@ -32,7 +32,7 @@
 
 ## Interface and accessibility
 
-- [ ] Workspace and form render without external font or asset requests.
+- [ ] Home page and form render without external font or asset requests.
 - [ ] Light and dark themes have no undeclared CSS variables or browser-default button backgrounds.
 - [ ] Current-work **Continue draft/record** text remains readable at rest, hover, and keyboard focus in both themes.
 - [ ] Desktop, tablet, and mobile layouts have no horizontal page overflow.

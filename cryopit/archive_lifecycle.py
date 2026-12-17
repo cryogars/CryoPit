@@ -14,9 +14,10 @@ import logging
 import shutil
 from pathlib import Path
 
-from .config import CAMPAIGN, EXPORT_DIR
+from .config import EXPORT_DIR, campaign_for
 from .export import _fname, _safe_name, export_from_payload, save_csvs_at_folder
-from .repository import attachment_upload_summary, finalize_export, get_site_state, save_pit
+from .repository import (_validate_payload, attachment_upload_summary, finalize_export,
+                         get_site_state, save_pit)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 fsync_file, storage_lock, sync_tree)
 _MARKER = ".cryopit-archive.json"
@@ -34,7 +35,7 @@ def derive_export_folder(payload):
     m = payload.get("meta") or {}
     dstr = (m.get("date") or "").replace("-", "")
     return _safe_name(
-        f"{m.get('campaign') or CAMPAIGN}_{m.get('pit_id') or 'pit'}_{dstr}", "pit")
+        f"{campaign_for(m)}_{m.get('pit_id') or 'pit'}_{dstr}", "pit")
 
 
 def payload_digest(payload):
@@ -266,6 +267,12 @@ def archive_payload(payload, site_id, render_figures):
                             "pit_id": prior["pit_id"],
                             "msg": "Archive recovery failed. Retry or review the server log."}
 
+        # Validate before the folder name is derived from meta: a malformed
+        # payload (e.g. a numeric date) must be a 400, not a crash here.
+        # save_pit() validates again, which also covers transfer imports.
+        err = _validate_payload(payload)
+        if err:
+            return {"ok": False, "msg": err}
         desired = derive_export_folder(payload)
         status, info = save_pit(payload, site_id=site_id,
                                 pending_export_folder=desired)

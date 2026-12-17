@@ -49,13 +49,40 @@ function toggleLayerDensity(){
   setLayerDensity(!_layerDensityOn);
 }
 
+// §1 site measurements: values that cannot be real block the archive; an
+// unusually deep pack only warns. The deepest seasonal snowpack on record is
+// about 11.8 m, so 1200 cm is a hard ceiling; anything over 500 cm is most
+// likely a unit slip (mm typed as cm). Mirrors _site_limit_error() in
+// cryopit/repository.py, wording included.
+const HS_WARN_CM=500, HS_MAX_CM=1200;
+const SITE_RANGES=[
+  ['slope','Slope',0,90,'°'],
+  ['lat','Latitude',-90,90,'°'],
+  ['lon','Longitude',-180,180,'°'],
+  ['elev','Elevation',-430,8850,' m'],
+];
+function siteChecks(){
+  const hard=[],soft=[];
+  const hs=num(gv('depth'));
+  if(hs!==null&&hs<0)hard.push(`Total depth (${hs} cm) cannot be negative`);
+  else if(hs!==null&&hs>HS_MAX_CM)
+    hard.push(`Total depth (${hs} cm) exceeds ${HS_MAX_CM} cm, deeper than any recorded seasonal snowpack`);
+  else if(hs!==null&&hs>HS_WARN_CM)
+    soft.push(`Total depth (${hs} cm) is unusually deep. Check the units (cm, not mm)`);
+  SITE_RANGES.forEach(([id,lbl,lo,hi,unit])=>{
+    const v=num(gv(id));
+    if(v!==null&&(v<lo||v>hi))hard.push(`${lbl} (${v}${unit}) must be between ${lo} and ${hi}${unit}`);
+  });
+  return{hard,soft};
+}
+
 // Validation: inverted intervals are always typos and would corrupt
 // gap-filling and SWE — block them with a named message.
 // Physical-bounds validation (client mirror of the server checks):
 // densities must be positive and cannot exceed ice (917 kg/m3); depths
 // cannot be negative or exceed the total depth.
 function _physicalBounds(){
-  const errs=[];
+  const errs=[...siteChecks().hard];
   const HS=num(document.getElementById('depth').value);
   [...document.querySelectorAll('#db tr')].forEach((tr,i)=>{
     const ins=tr.querySelectorAll('input[type=number]');
@@ -64,10 +91,7 @@ function _physicalBounds(){
       if(v!==null&&!(v>0&&v<=917))errs.push(`Density interval ${i+1} profile ${lbl}: ${v} kg/m³ is outside 1–917 (ice)`);
     });
   });
-  if(_layerDensityOn)[...document.querySelectorAll('#sb .s-den:not(.s-den-avg) input')].forEach((inp,i)=>{
-    const v=num(inp.value);
-    if(v!==null&&!(v>0&&v<=917))errs.push(`Layer ${i+1} density: ${v} kg/m³ is outside 1–917 (ice)`);
-  });
+  errs.push(..._layerDensityErrors());
   [['db','Density'],['lb','LWC'],['sb','Stratigraphy']].forEach(([id,lbl])=>{
     [...document.querySelectorAll('#'+id+' tr')].forEach((tr,i)=>{
       const ins=tr.querySelectorAll('input');
@@ -80,11 +104,30 @@ function _physicalBounds(){
     const h=num(tr.querySelector('input')?.value);
     // GROUND_MIN, not 0: a single reading below the snow-ground interface is a
     // real measurement and must not block the render.
-    if(h!==null&&(h<GROUND_MIN||(HS&&h>HS+0.51)))
-      errs.push(`Temperature row ${i+1}: height (${h}) outside ${GROUND_MIN} to ${HS||'?'} cm`);
+    if(tempHeightBand(h,HS)==='out')
+      errs.push(`Temperature row ${i+1}: height (${h}) outside ${GROUND_MIN} to ${HS?HS+TEMP_ABOVE_CM:'?'} cm`);
   });
-  // permittivity: snow sits above vacuum (1) and far below water (88);
-  // >12 is beyond even saturated slush — treat outside (1, 12] as a typo
+  errs.push(..._coldTempErrors());
+  errs.push(..._permittivityErrors());
+  return errs;
+}
+
+// Each blocking rule below is computed ONCE and read both by validate() (the
+// Archive gate) and by the section's live box, so the two cannot drift. Before
+// this, the live boxes for §6 permittivity and §7 layer density showed nothing
+// while Archive refused, and §4's "below −40 °C" box said "Blocks archive"
+// while nothing blocked. Wording mirrors repository.py.
+const TEMP_MIN_C=-40;   // mirrors repository.TEMP_MIN_C
+function _coldTempErrors(){
+  return [...document.querySelectorAll('#tb tr')].flatMap((tr,i)=>{
+    const t=num(tr.querySelectorAll('input')[1]?.value);
+    return t!==null&&t<TEMP_MIN_C?[`Temperature row ${i+1}: ${t} °C is below any plausible snow temperature`]:[];
+  });
+}
+// permittivity: snow sits above vacuum (1) and far below water (88);
+// >12 is beyond even saturated slush — treat outside (1, 12] as a typo
+function _permittivityErrors(){
+  const errs=[];
   [...document.querySelectorAll('#lb tr')].forEach((tr,i)=>{
     const ins=tr.querySelectorAll('input[type=number]');
     [['A',2],['B',3]].forEach(([lbl,ix])=>{
@@ -93,6 +136,36 @@ function _physicalBounds(){
     });
   });
   return errs;
+}
+// Numbered by ROW, like the server. It used to number by input cell, and each
+// row has two (ρA, ρB), so layer 2's ρA was reported as "Layer 3".
+function _layerDensityErrors(){
+  if(!_layerDensityOn)return[];
+  const errs=[];
+  [...document.querySelectorAll('#sb tr')].forEach((tr,i)=>{
+    tr.querySelectorAll('.s-den:not(.s-den-avg) input').forEach((inp,k)=>{
+      const v=num(inp.value);
+      if(v!==null&&!(v>0&&v<=917))errs.push(`Layer ${i+1} density ${k?'ρB':'ρA'}: ${v} kg/m³ is outside 1–917 (ice)`);
+    });
+  });
+  return errs;
+}
+// HHMM fields, per warning box. A value being typed is not yet wrong: a field
+// that still has focus and fewer than four characters is skipped, and is
+// checked again when focus leaves it (initFormAutosave listens for focusout).
+function timeErrors(boxId){
+  return TIME_FIELDS.filter(f=>f[3]===boxId).flatMap(([id,lbl])=>{
+    const el=document.getElementById(id); if(!el)return[];
+    const v=el.value;
+    if(!v||goodTime(v))return[];
+    if(v.length<4&&document.activeElement===el)return[];
+    return[`${lbl} (${v}) must be a valid 24-hour time such as 0830`];
+  });
+}
+// §8 calibration data must name its device; validate() and the §8 box share it.
+function ssaCalibrationErrors(){
+  return ((gv('ssa-spec').trim()||gv('ssa-calv').trim())&&!gv('ssa-inst'))
+    ? ['Select the SSA instrument (§8) before archiving calibration data'] : [];
 }
 
 // Live field marking + §5 blocking lines: hard violations shouldn't wait for
@@ -145,7 +218,9 @@ function liveBoundsMark(){
     const ins=tr.querySelectorAll('input');
     const h=num(ins[0]?.value), t=num(ins[1]?.value);
     // -50..HS, not 0..HS: see the ground-reading note in densityWarnings()
-    mark(ins[0],h!==null&&(h<GROUND_MIN||(HS&&h>HS+0.51)));
+    const band=tempHeightBand(h,HS);
+    mark(ins[0],band==='out');
+    if(ins[0])ins[0].classList.toggle('inp-warn',band==='soil'||band==='above');
     // The READING cell was never marked at all. Every other table points at the
     // offending cell — a density outside 1–917, an inverted interval — but a
     // temperature of -60 blocked the archive while naming only the row number,
@@ -163,6 +238,19 @@ function liveBoundsMark(){
 // legitimate): overlapping intervals, big A/B/Extra disagreement, unusual
 // but possible values.
 const GROUND_MIN=-10;   // mirrors repository.GROUND_PROBE_MIN_CM
+const TEMP_ABOVE_CM=10; // mirrors repository.TEMP_ABOVE_SURFACE_CM
+// Where a temperature height sits. Up to 10 cm below the ground is a soil
+// reading; up to 10 cm above the recorded surface is allowed because HS is
+// measured at one spot and the pit-wall surface is rarely flat. Both warn;
+// outside the band blocks. One function, so the box, the cell marking and
+// the Archive gate cannot disagree.
+function tempHeightBand(h,hs){
+  if(h===null)return'';
+  if(h<GROUND_MIN||(hs&&h>hs+TEMP_ABOVE_CM))return'out';
+  if(h<0)return'soil';
+  if(hs&&h>hs+0.51)return'above';
+  return'';
+}
 // "Started but not finished" — advisory only, and deliberately NOT counted
 // as an error: a row being typed is not a mistake. Reported once per table
 // rather than once per row, so a table half-filled does not produce a wall
@@ -210,9 +298,14 @@ function densityWarnings(){
       v:[num(ins[2]?.value),num(ins[3]?.value),num(ins[4]?.value)].filter(x=>x!==null&&x>0)};
   }).filter(r=>r.top!==null&&r.bottom!==null&&r.top>r.bottom);
   const sorted=[...rows].sort((a,b)=>b.top-a.top);
+  const densityMethod=document.getElementById('density-method')?.value||'interval_precedence';
   for(let k=1;k<sorted.length;k++){
-    if(sorted[k].top>sorted[k-1].bottom+0.001)
-      w.push(`intervals ${sorted[k-1].i} & ${sorted[k].i} overlap — export clips (upper wins)`);
+    if(sorted[k].top>sorted[k-1].bottom+0.001){
+      const handling=densityMethod==='interval_precedence'
+        ? 'interval precedence clips the lower interval'
+        : 'selected method averages the overlap';
+      w.push(`intervals ${sorted[k-1].i} & ${sorted[k].i} overlap — ${handling}`);
+    }
   }
   rows.forEach(r=>{
     if(r.v.length>=2){
@@ -238,20 +331,33 @@ function densityWarnings(){
   // Every time warning is rendered in the section that owns the field, so §1
   // shows only Pit open. §4 appends its two to the temperature box below, and
   // §8 has its own. See timeWarnings() in 20_tables.js.
+  // §1's box also carries the site-measurement limits (depth, slope,
+  // coordinates, elevation), so a bad value is flagged beside its field.
   const tmEl=document.getElementById('time-warn');
   if(tmEl){
     const tw=timeWarnings('time-warn');
-    tmEl.innerHTML=tw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`).join('<br>');
-    tmEl.className='warn-box'+(tw.length?' has-warn':'');
-    tmEl.style.display=tw.length?'':'none';
+    const site=siteChecks();
+    const hard1=[...site.hard,...timeErrors('time-warn')];
+    const lines=[...hard1.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
+                 ...site.soft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`),
+                 ...tw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
+    tmEl.innerHTML=lines.join('<br>');
+    tmEl.className='warn-box'+(hard1.length?' has-block':(lines.length?' has-warn':''));
+    tmEl.style.display=lines.length?'':'none';
   }
-  // §8 has no other live validation, so this box exists for the times alone.
+  // §8: the calibration time, the calibration device, and unfinished rows.
   const saEl=document.getElementById('ssa-warn');
   if(saEl){
-    const sw=timeWarnings('ssa-warn');
-    saEl.innerHTML=sw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`).join('<br>');
-    saEl.className='warn-box'+(sw.length?' has-warn':'');
-    saEl.style.display=sw.length?'':'none';
+    const sh=[...timeErrors('ssa-warn'),...ssaCalibrationErrors()];
+    // SSA row inputs: height, signal, reflectance, SSA. A row with a height
+    // and none of the three values is unfinished (documented in VALIDATION.md
+    // but never implemented until now).
+    const sw=[...timeWarnings('ssa-warn'),...halfTyped('ssab',0,[1,2,3],'no SSA value entered')];
+    const sl=[...sh.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
+              ...sw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
+    saEl.innerHTML=sl.join('<br>');
+    saEl.className='warn-box'+(sh.length?' has-block':(sw.length?' has-warn':''));
+    saEl.style.display=sl.length?'':'none';
   }
   const tEl=document.getElementById('t-warn');
   if(tEl){
@@ -263,17 +369,19 @@ function densityWarnings(){
       // A NEGATIVE height is legitimate here and nowhere else: the profile runs
       // down the pack (40, 30, 20, 10, 0) and a crew may take one ground
       // reading below the snow-ground interface. Mirrors GROUND_PROBE_MIN_CM.
-      if(h!==null&&(h<GROUND_MIN||(hs&&h>hs+0.51)))
-        th.push(`row ${i+1}: height (${h}) outside ${GROUND_MIN}–${hs||'?'} cm`);
-      else if(h!==null&&h<0)
+      const band=tempHeightBand(h,hs);
+      if(band==='out')
+        th.push(`row ${i+1}: height (${h}) outside ${GROUND_MIN} to ${hs?hs+TEMP_ABOVE_CM:'?'} cm`);
+      else if(band==='soil')
         ts.push(`row ${i+1}: height ${h} cm is below the snow, so it is recorded as a soil temperature (marked in the CSV header)`);
+      else if(band==='above')
+        ts.push(`row ${i+1}: height ${h} cm is above the ${hs} cm snow surface. Check the reading.`);
       // +1 rather than 0: wet snow sits AT zero and instruments read either
       // side of it, so warning above freezing fired on correct readings.
       if(t!==null&&t>1)
         ts.push(`row ${i+1}: ${t} °C is well above freezing. Check the reading.`);
-      if(t!==null&&t<-40)
-        th.push(`row ${i+1}: ${t} °C is below any plausible snow temperature`);
-      else if(t!==null&&t<-25)
+      // below TEMP_MIN_C blocks; that line comes from _coldTempErrors()
+      if(t!==null&&t>=TEMP_MIN_C&&t<-25)
         ts.push(`row ${i+1}: ${t} °C is extreme. Check the reading.`);
     });
     // COVERAGE — the temperature analogue of §7's "layers do not reach the
@@ -307,11 +415,13 @@ function densityWarnings(){
     // rather than under Identity. They are NOT prefixed "Temperature" — they
     // are about the clock, not about a reading.
     const timeW=timeWarnings('t-warn');
+    const otherHard=[..._coldTempErrors(),...timeErrors('t-warn')];
     const tl=[...hard.map(x=>`<span class="warn-block">✖ Blocks archive: Temperature ${esc(x)}</span>`),
+              ...otherHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
               ...soft.map(x=>`<span class="warn-soft">⚠ Temperature ${esc(x)}</span>`),
               ...timeW.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
     tEl.innerHTML=tl.join('<br>');
-    tEl.className='warn-box'+(hard.length?' has-block'
+    tEl.className='warn-box'+((hard.length||otherHard.length)?' has-block'
                               :((soft.length||timeW.length)?' has-warn':''));
     tEl.style.display=tl.length?'':'none';
   }
@@ -324,7 +434,7 @@ function densityWarnings(){
       .filter(tr=>{const i=tr.querySelectorAll('input');return i[0]&&i[0].value.trim()!==''});
     const declared=(typeof _checklistYes==='function')&&
       (_checklistYes('Digital LWC')||_checklistYes('Lyte Probe'));
-    const lHard=(liveBoundsMark._bySection&&liveBoundsMark._bySection.lb)||[];
+    const lHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.lb)||[]),..._permittivityErrors()];
     const show=rows.length&&!declared;
     const ll=[...lHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`)];
     if(show)ll.push('<span class="warn-soft">⚠ LWC measurements recorded, but no LWC instrument is marked Used in §9.</span>');
@@ -335,7 +445,7 @@ function densityWarnings(){
   }
   const sEl=document.getElementById('s-warn');
   if(sEl){
-    const sHard=(liveBoundsMark._bySection&&liveBoundsMark._bySection.sb)||[];
+    const sHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.sb)||[]),..._layerDensityErrors()];
     // §7's dropdowns always carry a value, so "no grain type" cannot be
     // detected — a layer is counted as started once it has a top and no bottom.
     // A stratigraphy profile describes the WHOLE pack, so it is not finished

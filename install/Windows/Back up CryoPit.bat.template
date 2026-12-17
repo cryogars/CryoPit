@@ -1,0 +1,14 @@
+@echo off
+rem Back up CryoPit: the database and every archived pit folder and photo, in
+rem one verified ZIP in the backups folder next to this file. Safe while
+rem CryoPit is open. Copy the newest ZIP off this computer too.
+set "APP=__APP__"
+set "CRYOPIT_DB_PATH=%~dp0cryopit.db"
+set "CRYOPIT_EXPORT_DIR=%~dp0exports"
+if not exist "%CRYOPIT_DB_PATH%" (echo No CryoPit database yet; nothing to back up. & pause & exit /b 1)
+for /f %%D in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd-HHmmss"') do set "STAMP=%%D"
+set "OUT=%~dp0backups\cryopit-%STAMP%.zip"
+cd /d "%APP%" || (echo CryoPit app folder not found: %APP% & pause & exit /b 1)
+echo Backing up to %OUT%
+"%APP%\.venv\Scripts\python.exe" -m cryopit.ops backup --output "%OUT%" && "%APP%\.venv\Scripts\python.exe" -m cryopit.ops verify "%OUT%" && (echo. & echo Backup created and verified: %OUT%) || (echo. & echo BACKUP FAILED. Do not rely on it; keep the messages above.)
+pause

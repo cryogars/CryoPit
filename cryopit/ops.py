@@ -26,6 +26,7 @@ from pathlib import Path, PurePosixPath
 
 from . import __version__
 from .config import DB_PATH, EXPORT_DIR
+from .db import open_readonly
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
 from .storage_lifecycle import (durable_replace, durable_unlink, fsync_file,
@@ -200,12 +201,8 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                 # those transient files part of a stable baseline rather than a
                 # false "data changed" signal. Keeping them in the fingerprint
                 # still detects a genuine concurrent WAL write.
-                src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+                src = open_readonly(db_path)
                 try:
-                    # Force SQLite to initialize any WAL/SHM reader state
-                    # before the baseline is measured. sqlite3.connect() alone
-                    # is lazy; the first real read can create the sidecars.
-                    src.execute("PRAGMA schema_version").fetchone()
                     before = _source_fingerprint(db_path, export_dir)
                     dst = sqlite3.connect(db_copy)
                     try:

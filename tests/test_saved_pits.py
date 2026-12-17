@@ -146,6 +146,29 @@ def test_searches_pit_site_campaign_date_and_observer():
     assert [p["site_id"] for p in repository.search_pits(query="%")["pits"]] == ["a-4"]
 
 
+def test_search_ignores_case_in_every_alphabet():
+    """SQLite folds only A-Z, so accented names missed in the other case."""
+    reset()
+    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    try:
+        cid = conn.execute("SELECT campaign_id FROM campaigns WHERE name='WY2026'").fetchone()[0]
+        conn.execute(
+            """INSERT INTO sites(site_id,pit_id,owner,campaign_id,date,site,location,
+                                 recorded_by,surveyors,export_folder,created_at,updated_at)
+               VALUES('a-acc','DELTA-04','alice',?,'2026-02-22','CAÑÓN Alto','Grand Mesa',
+                      'Émilie Lefèvre',?, 'WY2026_DELTA-04_20260222',
+                      '2026-02-23 08:00:00','2026-02-23 08:00:00')""",
+            (cid, "Jose\u0301 Peña"))          # accent stored as a combining mark
+        conn.commit()
+    finally:
+        conn.close()
+    for q in ("émilie", "ÉMILIE", "lefÈvre", "cañón", "Cañón alto", "JOSÉ", "josé peña"):
+        found = [p["site_id"] for p in repository.search_pits(query=q)["pits"]]
+        assert found == ["a-acc"], (q, found)
+    # plain ASCII search behaves as before
+    assert [p["site_id"] for p in repository.search_pits(query="ALPHA")["pits"]] == ["a-1"]
+
+
 def test_filters_sort_and_pagination_are_stable():
     reset()
     filtered = repository.search_pits(campaign="WY2026", date_from="2026-02-01",

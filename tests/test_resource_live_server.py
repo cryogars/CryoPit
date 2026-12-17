@@ -149,6 +149,8 @@ def main():
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
+        if proc.stdout:
+            proc.stdout.close()
 
 
 if __name__ == "__main__":

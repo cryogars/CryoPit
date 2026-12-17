@@ -4,23 +4,65 @@ const API = '';
 const CSRF_TOKEN = '__CSRF_TOKEN__';
 
 /* Same-origin request helper. Every state-changing call carries the stateless
-   token rendered into this authenticated page; GET/HEAD stay cache-friendly. */
-function apiFetch(path,options={}){
-  const opts={...options};
-  const method=String(opts.method||'GET').toUpperCase();
-  if(!['GET','HEAD','OPTIONS'].includes(method)){
-    if(typeof Headers!=='undefined'&&opts.headers instanceof Headers){
-      opts.headers.set('X-CryoPit-CSRF',CSRF_TOKEN);
-    }else{
-      opts.headers=Object.assign({},opts.headers||{},{'X-CryoPit-CSRF':CSRF_TOKEN});
-    }
+   token rendered into this authenticated page; GET/HEAD stay cache-friendly.
+
+   The token is not permanent. The server accepts it for 12-24 hours, and a
+   restart without CRYOPIT_SECRET_KEY invalidates it immediately. A field tab
+   outlives both, and Archive and photo uploads were then refused ("Missing or
+   invalid CryoPit CSRF token") until the page was reloaded. So:
+     - a token older than CSRF_REFRESH_MS is renewed BEFORE the next write,
+       so an expired token normally never reaches the server (a refused 10 MB
+       photo would otherwise be uploaded twice);
+     - if the server still refuses it as expired (it restarted), a fresh token
+       is fetched and the request is sent once more. The server refuses before
+       doing anything, so resending cannot duplicate work.
+   Concurrent writes share one refresh. If the refresh itself fails (server
+   down), the original response is returned and callers behave as before. */
+let _csrfToken=CSRF_TOKEN, _csrfAt=Date.now(), _csrfRefresh=null;
+const CSRF_REFRESH_MS=10*60*1000;
+function refreshCsrfToken(){
+  if(!_csrfRefresh){
+    _csrfRefresh=fetch(API+'/api/csrf-token',{cache:'no-store'})
+      .then(r=>r.ok?r.json():null)
+      .then(j=>{
+        if(j&&typeof j.token==='string'&&j.token){_csrfToken=j.token;_csrfAt=Date.now();return true;}
+        return false;
+      })
+      .catch(()=>false)
+      .finally(()=>{_csrfRefresh=null;});
   }
-  return fetch(API+path,opts);
+  return _csrfRefresh;
+}
+function _withCsrf(options){
+  const opts={...options};
+  if(typeof Headers!=='undefined'&&opts.headers instanceof Headers){
+    const h=new Headers(opts.headers);h.set('X-CryoPit-CSRF',_csrfToken);opts.headers=h;
+  }else{
+    opts.headers=Object.assign({},opts.headers||{},{'X-CryoPit-CSRF':_csrfToken});
+  }
+  return opts;
+}
+async function apiFetch(path,options={}){
+  const method=String(options.method||'GET').toUpperCase();
+  if(['GET','HEAD','OPTIONS'].includes(method))return fetch(API+path,options);
+  if(Date.now()-_csrfAt>CSRF_REFRESH_MS)await refreshCsrfToken();
+  const sent=_csrfToken;
+  const response=await fetch(API+path,_withCsrf(options));
+  if(!response||response.status!==403)return response;
+  let expired=false;
+  try{expired=(await response.clone().json()).error==='csrf_invalid';}catch(e){}
+  if(!expired)return response;
+  // another write may already have renewed it while this one was in flight
+  if(_csrfToken===sent&&!(await refreshCsrfToken()))return response;
+  return fetch(API+path,_withCsrf(options));
 }
 /* Whether the saved-pits/load workflow is enabled (injected from config).
    Draft autosave/restore is INDEPENDENT of this — it uses localStorage, not the
    DB, so it stays active even when edit is off. */
 const ENABLE_EDIT = __ENABLE_EDIT__;
+/* True when CRYOPIT_CAMPAIGN is set: every pit then gets that fixed campaign.
+   Otherwise the campaign follows the pit's date (syncCampaign in 40_ui.js). */
+const CAMPAIGN_CONFIGURED = __CAMPAIGN_CONFIGURED__;
 /* Presentation-only switch for sample-looking field placeholders. Real values,
    configured defaults, instructional prompts, derived values, and autofill/copy
    results never pass through this helper. */
@@ -29,10 +71,10 @@ function examplePlaceholder(value){
   return SHOW_EXAMPLE_PLACEHOLDERS?String(value):'';
 }
 const G=['PP','RG','FC','SH','MM','DF','DH','MF','IF',
-  'PPsd','PPgp','PPrm','RGwp','RGxf','RGlr',
+  'PPsd','PPgp','PPrm','DFbk','RGwp','RGxf','RGlr',
   'FCsf','FCxr','FCso',
-  'DHcp','DHpr','DHla','DHxr','SHxr',
-  'MFcl','MFsl','MFcr','IFil','IFsc','IFrc','IFbi'];
+  'DHcp','DHpr','DHch','DHla','DHxr','SHcv','SHxr',
+  'MFcl','MFsl','MFcr','IFil','IFic','IFsc','IFrc','IFbi'];
 const H=['F','4F','1F','P','K','I'];
 const W=['D','M','W','V','S'];
 // Canonical instrument checklist — derived from the field sheet. This is a

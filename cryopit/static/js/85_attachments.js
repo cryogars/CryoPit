@@ -71,7 +71,6 @@ function refreshAttachUI(){
   const box=document.getElementById('attach-box');
   if(!box)return;
   const archived=attachmentsEnabled();
-  const pend=_pendingTotal();
   if(typeof renderAttachmentOutboxState==='function')renderAttachmentOutboxState();
   // No standing banner. A queued file is already shown as a pending chip, and
   // the archive toast reports what happened ("archiving…" → "archived · N
@@ -197,11 +196,13 @@ function renderAttachList(r){
           +`<span class="att-x" role="button" tabindex="0" aria-label="Delete ${esc(f)}" title="delete attachment" onclick="deleteStoredAttachment('${esc(String(a.attachment_id))}','${esc(f)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();deleteStoredAttachment('${esc(String(a.attachment_id))}','${esc(f)}')}">×</span></span>`;}).join('')
       +pend.map((it,i)=>{const f=it.file||it,status=it.status||'queued';
         const label=status==='saving'?'saving locally':status==='uploading'?'uploading':
-          status==='failed'?'failed — retries on Archive':status==='waiting'?'waiting to retry':status==='volatile'?'queued in memory only':'safely queued';
+          status==='failed'?'failed — retries on Archive':status==='waiting'?'waiting to retry':status==='volatile'?'queued in memory only':'';
         const err=it.error?` · ${it.error}`:'';
-        return `<span class="att-chip pending ${esc(status)}" title="${esc(label+err)}">${esc(f.name)}`
+        const title=label||err?` title="${esc(label+err)}"`:'';
+        const state=label?` <span class="att-qstate">${esc(label)}</span>`:'';
+        return `<span class="att-chip pending ${esc(status)}"${title}>${esc(f.name)}`
           +`${it.key?' <span class="chip-layer">'+esc(it.key)+'</span>':''}`
-          +` <span class="att-qstate">${esc(label)}</span>`
+          +state
           +`<span class="att-x" role="button" tabindex="0" aria-label="Remove ${esc(f.name)} from the queue" title="remove from queue" onclick="removePending('${c}',${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removePending('${c}',${i})}">×</span></span>`;}).join('')
       +serverPend.map(it=>`<span class="att-chip server-pending" title="The server expects this photograph, but it is not queued in this browser.">${esc(it.filename)}`
         +` <span class="att-qstate">expected · unavailable here</span>`
@@ -284,11 +285,11 @@ async function uploadAttachment(inputId,category){
   attachMsg(`saving ${files.length} photograph${files.length===1?'':'s'} locally…`,'');
   const result=await queueAttachmentFiles(category,files,meta);
   const bits=[];
-  if(result.added.length)bits.push(`${result.added.length} safely queued`);
   if(result.duplicates.length)bits.push(`${result.duplicates.length} duplicate selection${result.duplicates.length===1?'':'s'} skipped`);
   if(result.failed.length)bits.push(`${result.failed.length} could not be queued`);
   const detail=result.failed.length?'\n'+result.failed.map(x=>`· ${x.name}: ${x.msg}`).join('\n'):'';
-  attachMsg((bits.join(' · ')||'No files queued')+detail,result.failed.length?'err':'ok');
+  if(bits.length)attachMsg(bits.join(' · ')+detail,result.failed.length?'err':'');
+  else attachMsg('','');
   refreshAttachUI();
 }
 
@@ -520,9 +521,12 @@ function toggleLayerPhotos(btn){
     ...expected.map(it=>`<span class="att-chip server-pending" title="Expected on the server but unavailable in this browser">${esc(it.filename)} <span class="att-qstate">expected · unavailable here</span>`
       +`<span class="att-x" role="button" tabindex="0" aria-label="Cancel expected photograph ${esc(it.filename)}" onclick="cancelServerExpected('${esc(it.queue_id)}')">×</span></span>`),
     ...queued.map(({it,i})=>{const status=it.status||'queued';
-      const label=status==='saving'?'saving locally':status==='uploading'?'uploading':status==='failed'?'failed — retry on Archive':status==='waiting'?'waiting to retry':'safely queued';
-      return `<span class="att-chip pending ${esc(status)}" title="${esc(label+(it.error?' · '+it.error:''))}">${esc(it.file.name)}`
-        +` <span class="att-qstate">${esc(label)}</span>`
+      const label=status==='saving'?'saving locally':status==='uploading'?'uploading':status==='failed'?'failed — retry on Archive':status==='waiting'?'waiting to retry':status==='volatile'?'queued in memory only':'';
+      const err=it.error?' · '+it.error:'';
+      const title=label||err?` title="${esc(label+err)}"`:'';
+      const state=label?` <span class="att-qstate">${esc(label)}</span>`:'';
+      return `<span class="att-chip pending ${esc(status)}"${title}>${esc(it.file.name)}`
+        +state
         +`<span class="att-x" role="button" tabindex="0" aria-label="Remove ${esc(it.file.name)} from the queue"`
         +` onclick="removeLayerPhoto(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removeLayerPhoto(${i})}">×</span></span>`;})
   ];

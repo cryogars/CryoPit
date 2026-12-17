@@ -21,7 +21,6 @@ import hashlib
 import json
 import os
 import shutil
-import sqlite3
 import tempfile
 import uuid
 import zipfile
@@ -32,8 +31,8 @@ from pathlib import Path, PurePosixPath
 from . import __version__
 from .attachment_storage import target_relpath
 from .auth import normalize_identity
-from .config import DB_PATH, DEV_USER, EXPORT_DIR
-from .db import get_conn, init_db
+from .config import DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
+from .db import get_conn, init_db, open_readonly
 from .export import _safe_name
 from .repository import (_ATTACH_LIMITS, _ATTACH_TOTAL, _STRAT_PER_LAYER,
                          _site_values, _validate_payload, _write_children)
@@ -58,10 +57,6 @@ def _sha256_file(path: Path) -> str:
         for block in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(block)
     return h.hexdigest()
-
-
-def _sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def _zip_member_digest(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
@@ -114,10 +109,6 @@ def _attachment_key(item):
     )
 
 
-def _key_json(key):
-    return json.dumps(list(key), separators=(",", ":"), ensure_ascii=False)
-
-
 def _bundle_capacity_error(record):
     """Validate one bundle's stored plus pending attachment inventory."""
     stored = list(record.get("attachments") or [])
@@ -160,7 +151,7 @@ def _desired_folder(payload):
     m = payload.get("meta") or {}
     dstr = (m.get("date") or "").replace("-", "")
     return _safe_name(
-        f"{m.get('campaign') or 'campaign'}_{m.get('pit_id') or 'pit'}_{dstr}", "pit"
+        f"{campaign_for(m)}_{m.get('pit_id') or 'pit'}_{dstr}", "pit"
     )
 
 
@@ -940,7 +931,7 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
                 })
         else:
             try:
-                conn = sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)
+                conn = open_readonly(db_file)
                 required = {r[0] for r in conn.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'")}
                 if not {"sites", "site_revisions", "attachments", "attachment_uploads"} <= required:
@@ -1090,7 +1081,7 @@ def _upsert_import_db(conn, record, owner, desired, bundle_id, attachment_plan):
     payload = record["revisions"][-1]["payload"]
     raw_json = canonical_json(payload)
     m = payload.get("meta") or {}
-    camp_name = (m.get("campaign") or "").strip() or "campaign"
+    camp_name = campaign_for(m)
     conn.execute("INSERT OR IGNORE INTO campaigns(name) VALUES(?)", (camp_name,))
     campaign_id = conn.execute("SELECT campaign_id FROM campaigns WHERE name=?",
                                (camp_name,)).fetchone()[0]
@@ -1211,7 +1202,7 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
         elif old.exists() and final.exists():
             raise TransferError(f"Both old and desired folders exist: {old_folder}, {desired}")
         else:
-            raise TransferError(f"Neither old nor desired destination folder exists.")
+            raise TransferError("Neither old nor desired destination folder exists.")
     elif not final.is_dir():
         raise TransferError(f"Destination pit folder is missing: {final}")
 

@@ -16,16 +16,21 @@ __CSS__
 <a class="skip" href="#main">Skip to the form</a>
 
 <div class="topbar">
-  <button type="button" class="nav-toggle" id="nav-toggle" onclick="toggleNav()"
+  <button type="button" class="nav-toggle tb-form-only" id="nav-toggle" onclick="toggleNav()"
           aria-label="Show section index" aria-expanded="false" aria-controls="section-index">☰</button>
   <div class="tb-brand">
-    __LOGO_SVG__
-    <span class="tb-wordmark">Cryo<strong>Pit</strong></span>
+    <!-- The logo and name also go Home, as on most sites; the Home button
+         beside them is the visible, labelled way. -->
+    <button type="button" class="tb-home-link" onclick="openWorkspace()" title="Go to CryoPit home" aria-label="CryoPit home">
+      __LOGO_SVG__
+      <span class="tb-wordmark">Cryo<strong>Pit</strong></span>
+    </button>
     <span class="tb-divider">|</span>
     <span class="tb-inst" id="tb-inst">__RESEARCH_GROUP__</span>
   </div>
-  <span class="tb-pitid" id="tb-pid">—</span>
-  <button type="button" class="tb-csv tb-workspace" id="workspace-btn" onclick="openWorkspace()" title="Open CryoPit workspace" aria-label="Open CryoPit workspace">Workspace</button>
+  <!-- Navigation first (Home), then the current pit's ID, then its actions. -->
+  <button type="button" class="tb-csv tb-workspace" id="workspace-btn" onclick="openWorkspace()" title="Go to CryoPit home" aria-label="Go to CryoPit home">Home</button>
+  <span class="tb-pitid tb-form-only" id="tb-pid">—</span>
   <div class="tb-right">
     <span class="tb-pct tb-form-only" id="tb-pct">0%</span>
     <div class="tb-prog tb-form-only" id="tb-prog" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Completion"><div class="tb-fill" id="tb-fill"></div></div>

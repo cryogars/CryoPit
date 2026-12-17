@@ -1,0 +1,250 @@
+// Every warning and blocker in docs/VALIDATION.md, end to end.
+//
+// Each case opens a fresh copy of the real page, fills a valid minimal pit,
+// then creates one condition by typing into the fields the way a person would.
+// It then checks the places a rule shows up, which must agree:
+//
+//   1. the section's own message box (✖ or ⚠ line)
+//   2. the section header glyph
+//   3. the sidebar pip
+//   4. the §12 checklist row (where the section has one)
+//   5. the Archive gate, validate()
+//   6. the server: _validate_payload(), which /api/archive and /api/download
+//      run, on the exact payload the form would send
+//
+// A blocker must show ✖ in 1–4, stop 5, and be refused by 6. A warning must
+// show ⚠ in 1–4, and pass 5 and 6. Required §1 fields are the exception by
+// design: they show as "not done" rather than ✖, so a blank new form is not
+// painted red, and are listed when Archive is pressed.
+//
+// The first run of this audit found 19 of 60 cases wrong: a "Blocks archive"
+// message that did not block, a §9 combination the form archived and the
+// server refused, and six blockers invisible until Archive. See CHANGELOG.md.
+import { JSDOM, VirtualConsole } from "jsdom";
+import { execFileSync, execSync } from "child_process";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+let html = execSync(`python3 -c "import sys; sys.path.insert(0,'.'); from cryopit.web import _render_form; sys.stdout.write(_render_form())"`,
+  { cwd: ROOT, maxBuffer: 1 << 24, env: { ...process.env, CRYOPIT_ENABLE_EDIT: "0" } }).toString()
+  .replace(/__[A-Z0-9_]+__/g, "null");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let pass = 0, fail = 0;
+function check(cond, label) {
+  if (cond) { console.log("PASS " + label); pass++; }
+  else { console.log("FAIL " + label); fail++; }
+}
+
+async function open() {
+  const errors = [];
+  const vc = new VirtualConsole(); vc.on("jsdomError", e => errors.push(e.message));
+  const dom = new JSDOM(html, { runScripts: "dangerously", url: "http://localhost:8502/", pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) { w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }) }); } });
+  await sleep(300);
+  const w = dom.window, d = w.document;
+  const fire = el => { el.dispatchEvent(new w.Event("input", { bubbles: true })); el.dispatchEvent(new w.Event("change", { bubbles: true })); };
+  return {
+    w, d, errors,
+    set(id, v) { const el = d.getElementById(id); el.value = String(v); fire(el); },
+    // type into a field and leave it, as a person tabbing on would
+    typeAndLeave(id, v) {
+      const el = d.getElementById(id); el.focus(); el.value = String(v); fire(el);
+      el.blur(); el.dispatchEvent(new w.FocusEvent("focusout", { bubbles: true }));
+    },
+    typeAndStay(id, v) { const el = d.getElementById(id); el.focus(); el.value = String(v); fire(el); },
+    // vals fill a new row's editable inputs in screen order; null = leave blank
+    row(t, vals) {
+      w.addRow(t);
+      const body = d.getElementById({ t: "tb", d: "db", l: "lb", s: "sb", sa: "ssab" }[t]);
+      const tr = body.lastElementChild;
+      const ins = [...tr.querySelectorAll("input[type=number]")].filter(i => !i.readOnly);
+      vals.forEach((v, i) => { if (v !== null && ins[i]) { ins[i].value = String(v); fire(ins[i]); } });
+      return tr;
+    },
+    click(sel) { d.querySelector(sel).click(); },
+    close() { w.close(); },
+  };
+}
+
+function baseline(h) {
+  h.set("loc", "Grand Mesa, CO"); h.w.onLoc();
+  h.set("site", "GM1"); h.set("date", "2026-01-15"); h.w.updateId();
+  h.set("depth", 100); h.set("recby", "Ann"); h.set("surv", "Ben");
+}
+
+function state(h, sec) {
+  const { d } = h;
+  const s = d.getElementById(sec);
+  const boxes = [...s.querySelectorAll(".warn-box,.soft-warn")].filter(b => b.style.display !== "none" && b.textContent.trim());
+  const cls = (el, map) => { if (!el) return null; for (const [c, v] of map) if (el.classList.contains(c)) return v; return "none"; };
+  const ci = d.querySelector(`#cl-items .ci[data-t="${sec}"] .cd`);
+  return {
+    box: boxes.some(b => b.classList.contains("has-block")) ? "block" : boxes.some(b => b.classList.contains("has-warn")) ? "warn" : "none",
+    text: boxes.map(b => b.textContent.trim()).join(" | "),
+    header: cls(s.querySelector(".sec-hd .sec-status"), [["is-block", "block"], ["is-warn", "warn"]]),
+    pip: cls(d.getElementById("p" + sec.slice(1)), [["block", "block"], ["warn", "warn"], ["done", "done"]]),
+    checklist: ci ? ({ "✖": "block", "⚠": "warn" }[ci.textContent.trim()] || "none") : null,
+  };
+}
+
+// [id, section, kind, description, action, expected text in the section box]
+// kind: block | warn | none | required
+const CASES = [
+  ["baseline", "s1", "none", "valid minimal pit", () => {}],
+  // §1 identity: required fields
+  ["s1-no-location", "s1", "required", "Location not selected", h => { h.set("loc", ""); h.w.onLoc(); }],
+  ["s1-no-site", "s1", "required", "Site empty", h => { h.set("site", ""); h.w.updateId(); }],
+  ["s1-no-recby", "s1", "required", "Recorded by empty", h => h.set("recby", "")],
+  ["s1-recby-spaces", "s1", "required", "Recorded by only spaces", h => h.set("recby", "   ")],
+  ["s1-surv-spaces", "s1", "required", "Field observers only spaces", h => h.set("surv", "  ")],
+  ["s1-no-surv", "s1", "required", "Field observers empty", h => h.set("surv", "")],
+  ["s1-no-date", "s1", "required", "Date empty", h => { h.set("date", ""); h.w.updateId(); }],
+  // §1 times and site measurements
+  ["s1-bad-time", "s1", "block", "Pit open 2575", h => h.typeAndLeave("po", "2575"), "Pit open (2575) must be a valid 24-hour time"],
+  ["s1-short-time", "s1", "block", "Pit open 83, field left", h => h.typeAndLeave("po", "83"), "Pit open (83)"],
+  ["s1-dawn-time", "s1", "warn", "Pit open 0530", h => h.set("po", "0530"), "should that be 17:30"],
+  ["s1-depth-1201", "s1", "block", "Total depth 1201", h => h.set("depth", 1201), "exceeds 1200 cm"],
+  ["s1-depth-neg", "s1", "block", "Total depth -5", h => h.set("depth", -5), "cannot be negative"],
+  ["s1-depth-650", "s1", "warn", "Total depth 650", h => h.set("depth", 650), "unusually deep"],
+  ["s1-slope-91", "s1", "block", "Slope 91", h => h.set("slope", 91), "Slope (91°)"],
+  ["s1-lat-95", "s1", "block", "Latitude 95", h => h.set("lat", 95), "Latitude (95°)"],
+  ["s1-lon-200", "s1", "block", "Longitude 200", h => h.set("lon", 200), "Longitude (200°)"],
+  ["s1-elev-9000", "s1", "block", "Elevation 9000", h => h.set("elev", 9000), "Elevation (9000 m)"],
+  // §2 weather: the form clears the contradictory side
+  ["s2-none-then-snow", "s2", "none", "Precip type None, then Snow", h => {
+    h.click('input[name=pt][value="None"]'); h.click('input[name=pt][value="Snow"]'); }],
+  ["s2-rate-then-none", "s2", "none", "Precip rate Light, then None", h => {
+    h.click('input[name=pr][value="Light (1 cm/hr)"]'); h.click('input[name=pr][value="None"]'); }],
+  // §4 temperature
+  ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "height (150)"],
+  ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "height (-11)"],
+  ["s4-above-surface", "s4", "warn", "Height 105 in a 100 cm pit (uneven surface)", h => { h.row("t", [105, -5]); h.row("t", [0, -1]); }, "height 105 cm is above the 100 cm snow surface. Check the reading."],
+  ["s4-above-surface-max", "s4", "warn", "Height 110, the edge of the band", h => { h.row("t", [110, -5]); h.row("t", [0, -1]); }, "above the 100 cm snow surface"],
+  ["s4-above-band", "s4", "block", "Height 110.5, past the band", h => { h.row("t", [110.5, -5]); h.row("t", [0, -1]); }, "height (110.5) outside -10 to 110 cm"],
+  ["s4-ground-reading", "s4", "warn", "Height -5 (soil)", h => { h.row("t", [100, -5]); h.row("t", [-5, -1]); }, "soil temperature"],
+  ["s4-temp-minus41", "s4", "block", "-41 °C", h => { h.row("t", [100, -41]); h.row("t", [0, -1]); }, "below any plausible snow temperature"],
+  ["s4-temp-minus40", "s4", "warn", "-40 °C exactly (warns, does not block)", h => { h.row("t", [100, -40]); h.row("t", [0, -1]); }, "is extreme"],
+  ["s4-temp-minus30", "s4", "warn", "-30 °C", h => { h.row("t", [100, -30]); h.row("t", [0, -1]); }, "is extreme"],
+  ["s4-temp-plus2", "s4", "warn", "+2 °C", h => { h.row("t", [100, 2]); h.row("t", [0, -1]); }, "above freezing"],
+  ["s4-no-temp", "s4", "warn", "Height with no temperature", h => { h.row("t", [100, -5]); h.row("t", [0, null]); }, "no temperature entered"],
+  ["s4-coverage", "s4", "warn", "Readings only at 50 cm", h => h.row("t", [50, -5]), "readings stop at 50"],
+  ["s4-bad-start", "s4", "block", "Profile start 2500", h => h.typeAndLeave("ts", "2500"), "Profile start (2500)"],
+  ["s4-dawn-end", "s4", "warn", "Profile end 0600", h => h.set("te", "0600"), "should that be 18:00"],
+  // §5 density
+  ["s5-inverted", "s5", "block", "Interval 50–60", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); }, "must be greater than bottom"],
+  ["s5-top-above-hs", "s5", "block", "Top 120 > 100", h => h.row("d", [120, 0, 250]), "exceeds total depth"],
+  ["s5-negative", "s5", "block", "Bottom -5", h => h.row("d", [100, -5, 250]), "cannot be negative"],
+  ["s5-rho-1000", "s5", "block", "Density 1000", h => h.row("d", [100, 0, 1000]), "1000"],
+  ["s5-rho-0", "s5", "block", "Density 0", h => h.row("d", [100, 0, 0]), "must be 1–917"],
+  ["s5-rho-30", "s5", "warn", "Density 30", h => h.row("d", [100, 0, 30]), "unusual for snow"],
+  ["s5-no-reading", "s5", "warn", "Interval with no reading", h => { h.row("d", [100, 50, 250]); h.row("d", [50, 0]); }, "no density reading"],
+  ["s5-reading-no-interval", "s5", "warn", "Reading with no interval", h => { h.row("d", [100, 0, 250]); h.row("d", [null, null, 250]); }, "no interval entered"],
+  ["s5-overlap", "s5", "warn", "100–40 and 60–0 overlap", h => { h.row("d", [100, 40, 250]); h.row("d", [60, 0, 260]); }, "overlap"],
+  ["s5-disagree", "s5", "warn", "A 200 vs B 400", h => h.row("d", [100, 0, 200, 400]), "disagree"],
+  ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "intervals stop at 40"],
+  // §6 LWC
+  ["s6-inverted", "s6", "block", "40–60", h => h.row("l", [40, 60, 1.5]), "must be greater than bottom"],
+  ["s6-top-above-hs", "s6", "block", "Top 120", h => h.row("l", [120, 100, 1.5]), "exceeds total depth"],
+  ["s6-negative", "s6", "block", "Bottom -5", h => h.row("l", [10, -5, 1.5]), "cannot be negative"],
+  ["s6-perm-13", "s6", "block", "Permittivity 13", h => h.row("l", [100, 90, 13]), "permittivity 13 is outside (1, 12]"],
+  ["s6-perm-1", "s6", "block", "Permittivity 1", h => h.row("l", [100, 90, 1]), "permittivity 1 is outside (1, 12]"],
+  ["s6-no-instrument", "s6", "warn", "Readings, no LWC instrument Used", h => h.row("l", [100, 90, 1.5]), "no LWC instrument"],
+  ["s6-no-perm", "s6", "warn", "Interval with no permittivity", h => h.row("l", [100, 90]), "no permittivity entered"],
+  // §7 stratigraphy (row inputs: top, bottom, 3 grain sizes, ρA, ρB)
+  ["s7-inverted", "s7", "block", "Layer 40–60", h => { h.row("s", [100, 60]); h.row("s", [40, 60]); }, "must be greater than bottom"],
+  ["s7-top-above-hs", "s7", "block", "Top 120", h => h.row("s", [120, 0]), "exceeds total depth"],
+  ["s7-negative", "s7", "block", "Bottom -5", h => h.row("s", [100, -5]), "cannot be negative"],
+  ["s7-rho-1000", "s7", "block", "Layer ρA 1000", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 1000]); }, "Layer 1 density ρA: 1000"],
+  ["s7-rho-row2-b", "s7", "block", "Layer 2 ρB 0 is named Layer 2", h => {
+    h.w.setLayerDensity(true); h.row("s", [100, 50, null, null, null, 250, 250]); h.row("s", [50, 0, null, null, null, 250, 0]); }, "Layer 2 density ρB: 0"],
+  ["s7-rho-30", "s7", "warn", "Layer density 30", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 30]); }, "unusual for snow"],
+  ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "no bottom depth"],
+  ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "layers stop at 50"],
+  // §8 SSA
+  ["s8-no-value", "s8", "warn", "Height with no SSA value", h => h.row("sa", [30]), "no SSA value entered"],
+  ["s8-bad-cal-time", "s8", "block", "Calibration time 2500", h => h.typeAndLeave("ssa-cal-time", "2500"), "Calibration time (2500)"],
+  ["s8-dawn-cal-time", "s8", "warn", "Calibration time 0600", h => h.set("ssa-cal-time", "0600"), "should that be 18:00"],
+  ["s8-cal-no-inst", "s8", "block", "Spectralon levels, no SSA instrument", h => h.set("ssa-spec", "99,60,40"), "Select the SSA instrument"],
+  // §9: combinations the server refuses must be impossible in the form
+  ["s9-none-inst-then-ssa", "s9", "none", "Tick 'No instruments used', then record SSA", h => {
+    h.click("#none-inst"); h.row("sa", [30, 1.1, 20.5, 25]); }],
+  ["s9-ssa-then-none-inst", "s9", "none", "Record SSA, then tick 'No instruments used'", h => {
+    h.row("sa", [30, 1.1, 20.5, 25]); h.click("#none-inst"); }],
+];
+
+const results = [];
+for (const [id, sec, kind, desc, act, text] of CASES) {
+  const h = await open();
+  baseline(h);
+  await sleep(100);
+  await act(h);
+  await sleep(450);
+  const st = state(h, sec);
+  const v = h.w.validate();
+  const others = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"]
+    .filter(s => s !== sec && state(h, s).box === "block");
+  results.push({ id, sec, kind, desc, text, st, gate: v.e, payload: JSON.parse(JSON.stringify(v.p)), others, errors: h.errors,
+                 noInst: h.d.getElementById("none-inst") });
+  if (id.startsWith("s9")) {
+    results.at(-1).noInstChecked = h.d.getElementById("none-inst").checked;
+    results.at(-1).noInstDisabled = h.d.getElementById("none-inst").disabled;
+  }
+  h.close();
+}
+
+// server verdicts in one batch, on the payloads the form produced
+const server = JSON.parse(execFileSync("python3", ["-c", `
+import json, sys
+sys.path.insert(0, '.')
+from cryopit.repository import _validate_payload
+print(json.dumps([_validate_payload(p) for p in json.load(sys.stdin)]))
+`], { cwd: ROOT, input: JSON.stringify(results.map(r => r.payload)), maxBuffer: 1 << 24 }).toString());
+
+results.forEach((r, i) => {
+  const refused = server[i];
+  const tag = `${r.id} (${r.desc})`;
+  const where = `box=${r.st.box} header=${r.st.header} pip=${r.st.pip} checklist=${r.st.checklist}`;
+  if (r.kind === "block") {
+    check(r.st.box === "block", `${tag}: ✖ in the section box [${where}]`);
+    check(r.st.header === "block" && r.st.pip === "block" && (r.st.checklist ?? "block") === "block",
+          `${tag}: header, pip and checklist agree on ✖ [${where}]`);
+    if (r.text) check(r.st.text.includes(r.text), `${tag}: message names the problem ("${r.text}")`);
+    check(r.gate.length > 0, `${tag}: Archive is blocked`);
+    check(!!refused, `${tag}: server refuses${refused ? ` ("${refused}")` : ""}`);
+  } else if (r.kind === "warn") {
+    check(r.st.box === "warn", `${tag}: ⚠ in the section box [${where}]`);
+    check(r.st.header === "warn" && r.st.pip === "warn" && (r.st.checklist ?? "warn") === "warn",
+          `${tag}: header, pip and checklist agree on ⚠ [${where}]`);
+    if (r.text) check(r.st.text.includes(r.text), `${tag}: message names the problem ("${r.text}")`);
+    check(r.gate.length === 0, `${tag}: Archive still allowed${r.gate.length ? ` (blocked: ${r.gate.join("; ")})` : ""}`);
+    check(!refused, `${tag}: server accepts${refused ? ` (refused: ${refused})` : ""}`);
+  } else if (r.kind === "required") {
+    check(r.st.pip !== "done", `${tag}: §1 is not marked done`);
+    check(r.gate.length > 0, `${tag}: Archive lists the missing field`);
+    check(!!refused, `${tag}: server refuses${refused ? ` ("${refused}")` : ""}`);
+  } else {
+    check(r.gate.length === 0, `${tag}: Archive allowed${r.gate.length ? ` (blocked: ${r.gate.join("; ")})` : ""}`);
+    check(!refused, `${tag}: server accepts${refused ? ` (refused: ${refused})` : ""}`);
+  }
+  check(r.others.length === 0, `${tag}: no stray ✖ in other sections${r.others.length ? " (" + r.others.join(",") + ")" : ""}`);
+  check(r.errors.length === 0, `${tag}: no script errors${r.errors.length ? " " + r.errors.join(" | ") : ""}`);
+  if (r.id.startsWith("s9")) {
+    check(!r.noInstChecked && r.noInstDisabled, `${tag}: 'No instruments used' is unticked and locked while SSA data exists`);
+  }
+});
+
+// A time being typed is not flagged until the field is left.
+{
+  const h = await open(); baseline(h);
+  h.typeAndStay("po", "08"); await sleep(400);
+  check(!state(h, "s1").text.includes("Pit open"), "a part-typed time is not flagged while its field has focus");
+  h.d.getElementById("po").blur(); h.d.getElementById("po").dispatchEvent(new h.w.FocusEvent("focusout", { bubbles: true }));
+  await sleep(100);
+  check(state(h, "s1").text.includes("Pit open (08)"), "it is flagged as soon as the field is left");
+  h.typeAndLeave("po", "0830"); await sleep(400);
+  check(state(h, "s1").box === "none", "and the flag clears once it is corrected");
+  h.close();
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

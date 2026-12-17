@@ -1,11 +1,20 @@
+function legacyUtmBandHemisphere(letter){
+  // Development-database compatibility only. Pre-release CryoPit builds stored
+  // UTM latitude bands (C..X). New payloads store only explicit N/S hemisphere.
+  const b=(letter||'').trim().toUpperCase();
+  if(!/^[C-HJ-NP-X]$/.test(b))return '';
+  return b<'N'?'S':'N';
+}
+
 function collect(){
   const loc=document.getElementById('loc').value;
   const location=loc==='__c'?document.getElementById('loc-c').value:loc;
   const veg=[];
   [{id:'vb',n:'bare'},{id:'vg',n:'grass'},{id:'vs',n:'shrub'},{id:'vd',n:'deadfall'}]
     .forEach(({id,n})=>{if(document.getElementById(id)?.checked)veg.push(n)});
-  const zr=gv('utmz'),zm=zr.match(/^(\d{1,2})([A-Za-z])$/);
+  const zr=gv('utmz'),zm=zr.match(/^(\d{1,2})([NSns])$/);
   /* Tables: num() everywhere, and rows whose cells are ALL empty are skipped —
+
      an abandoned "+ add" row no longer fabricates a 0 cm / 0.0 degC reading. */
   const temperature=[];
   document.querySelectorAll('#tb tr').forEach(tr=>{
@@ -94,7 +103,7 @@ function collect(){
       location,site:gv('site'),campaign:gv('campaign'),
       total_depth:num(gv('depth')),
       utm_easting:num(gv('utme')),utm_northing:num(gv('utmn')),
-      utm_zone_number:zm?parseInt(zm[1]):null,utm_zone_letter:zm?zm[2]:'',
+      utm_zone_number:zm?parseInt(zm[1]):null,utm_hemisphere:zm?zm[2].toUpperCase():'',
       latitude:num(gv('lat')),longitude:num(gv('lon')),
       coord_source:gv('utme')?'utm':'latlon',
       elevation:num(gv('elev')),slope_angle:num(gv('slope')),
@@ -105,7 +114,8 @@ function collect(){
       gps_uncertainty_unit:gv('gps-unc-unit'),
       lwc_device:gv('lwc-dev'),lwc_device_sn:gv('lwc-sn'),
       density_cutter:density_cutter,
-      comments:gv('comments'),flags:gv('flags')||'None',
+      density_resolution_method:gv('density-method')||'interval_precedence',
+      comments:gv('comments'),
       comment_weather:gv('cmt-weather'),comment_pit:gv('cmt-pit'),
       comment_hardness:gv('cmt-hardness'),comment_misc:gv('cmt-misc')},
     weather:{precip_rate:gcs('pr'),precip_type:gcs('pt'),sky:gcs('sky'),wind:gcs('wind')},
@@ -148,7 +158,6 @@ function refreshTogs(){
   document.querySelectorAll('.toggles input').forEach(inp=>{
     inp.closest('.tog').classList.toggle('on',inp.checked);
   });
-  if(typeof refreshClearableRadioGroups==='function')refreshClearableRadioGroups();
 }
 function clearTables(){['tb','db','lb','sb','ssab'].forEach(id=>document.getElementById(id).innerHTML='');}
 
@@ -171,7 +180,10 @@ function populate(p){
       locSel.value='';
       document.getElementById('loc-c').style.display='none';
     }
-    sv('site',m.site);sv('date',m.date);sv('campaign',m.campaign||'__CAMPAIGN__');
+    sv('site',m.site);sv('date',m.date);// an auto-filled campaign is refreshed for the pit's date and keeps
+    // following it; any other value is the crew's own and is left alone
+    sv('campaign',isAutoCampaign(m)?defaultCampaign():m.campaign);
+    _campaignAuto=defaultCampaign();
     if(m.pit_id&&m.pit_id!=='—')_pe=true;   // keep the stored ID, don't regenerate
     document.getElementById('pitid').textContent=m.pit_id||'—';
     document.getElementById('tb-pid').textContent=m.pit_id||'—';
@@ -181,10 +193,11 @@ function populate(p){
     sv('gps-unc-unit',m.gps_uncertainty_unit||'m');
     _cl=true;   // suppress the converters while restoring both coordinate sets
     sv('utme',m.utm_easting);sv('utmn',m.utm_northing);
-    sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(m.utm_zone_letter||''));
+    const hemi=m.utm_hemisphere||legacyUtmBandHemisphere(m.utm_zone_letter);
+    sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(hemi||''));
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
     setTimeout(()=>_cl=false,250);
-    sv('flags',m.flags);sv('comments',m.comments);
+    sv('comments',m.comments);
     sv('cmt-weather',m.comment_weather);sv('cmt-pit',m.comment_pit);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);
     sv('ts',m.temp_time_start);sv('te',m.temp_time_end);
@@ -194,6 +207,7 @@ function populate(p){
     if(cb)cb.checked=noTitle;
     sv('fig-title',noTitle?'':m.figure_title);
     if(typeof toggleFigTitle==='function')toggleFigTitle();
+    sv('density-method',m.density_resolution_method||'interval_precedence');
     const dc=m.density_cutter||'';
     document.getElementById('dc100').checked=/\b100\b/.test(dc);
     document.getElementById('dc250').checked=/\b250\b/.test(dc);

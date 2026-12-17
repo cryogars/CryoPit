@@ -98,7 +98,7 @@ function onNoneGroup(gid,retract){
       }
       tr.querySelectorAll('.yn button').forEach(b=>b.disabled=!!off);
       const on=tr.querySelector('input[id^="on"]');
-      if(on){on.disabled=!!off;if(!off)on.value=on.value;}
+      if(on)on.disabled=!!off;
     });
     tbl.classList.toggle('group-none',!!off);
   }
@@ -180,6 +180,17 @@ function syncChecklistFromEvidence(){
   // ARE the "SSA / NIR Box". If there are SSA measurements, that box was used.
   const ssaRows=[...document.querySelectorAll('#ssab tr')]
     .filter(tr=>{const i=tr.querySelector('input');return i&&i.value.trim()!=='';}).length;
+  // "No instruments used" cannot stand while SSA measurements exist: forcing
+  // SSA / NIR Box to Y under it produced a pit the form let you archive and
+  // the server then refused ("conflicts with 'No instruments used'"). Same
+  // guard as "No tasks done" and photographs below. Runs BEFORE the SSA row
+  // is forced, because unticking re-enables every row in the group.
+  const noInst=document.getElementById('none-inst');
+  if(noInst){
+    noInst.disabled=!!ssaRows;
+    noInst.parentElement.title=ssaRows?'SSA measurements are recorded in §8. Remove them first.':'';
+    if(ssaRows&&noInst.checked){noInst.checked=false;onNoneGroup('inst');}
+  }
   _forceRow('SSA / NIR Box', ssaRows?`${ssaRows} SSA measurement${ssaRows>1?'s':''} recorded in §8`:'');
 
   // A group cannot be declared empty while it holds evidence.

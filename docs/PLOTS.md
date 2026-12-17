@@ -9,7 +9,10 @@ conventions, including CryoPit-specific display choices.
 ## Anatomy
 
 The figure uses two panels sharing the height axis (surface at top, ground at
-0):
+0). The axis runs from just below the ground to just above the surface, and
+stretches to include every temperature reading, so soil readings (down to
+−10 cm) and readings above an uneven surface (up to 10 cm over total depth)
+are always drawn:
 
 * **Left - stratigraphy**: hand-hardness bars growing leftward on the
   quadratic scale F=1, 4F=2, 1F=5, P=10, K=17, I=26 (axis spans only the
@@ -45,8 +48,11 @@ subtypes inherit their main class via the two-letter prefix:
 so a melt-freeze crust can never disappear white-on-white.
 
 Grain symbols are the official IACS glyphs (bundled from the MIT-licensed
-snowpyt package - `cryopit/assets/iacs/ATTRIBUTION.md`). Subtypes without their
-own glyph fall back to the main-class symbol; the text code printed beside
+snowpyt package - `cryopit/assets/iacs/ATTRIBUTION.md`). Subtypes with an
+official glyph of their own draw it, including wind-broken particles (`DFbk`),
+chains of depth hoar (`DHch`), cavity/crevasse hoar (`SHcv`), and ice columns
+(`IFic`); the tall ice-column glyph gets the lane height it needs. Subtypes
+without their own glyph fall back to the main-class symbol; the text code printed beside
 every symbol keeps each layer unambiguous regardless. Codes for layers thinner
 than 3 cm carry the wetness letter too: `IF (D)`.
 
@@ -79,17 +85,21 @@ Legend entry: "Moist+ layer", present only when guides are.
 
 ## Density styling (provenance vocabulary)
 
-The panel draws the gap-filled column from `cryopit/density.py`; styling maps
-one-to-one onto the `Source` tags in the `density_gap_filled` CSV:
+The panel draws the resolved density column from `cryopit/density.py`. The
+selected method is documented in [DENSITY.md](DENSITY.md); the figure uses the
+`Source` provenance to distinguish directly measured density from density that
+was resolved across an overlap or missing depth.
 
-| Style | Meaning | Source tag |
+| Style | Meaning | Typical Source tag |
 |---|---|---|
-| White, hatched `/`, black edge, whisker | Measured (mean of the profiles measured on that interval; whisker = ± half-range, absent when only one profile) | `measured`, `measured (clipped)` |
-| Hatched + grey dashed extension, **one whisker spanning the merged extent** | Nearest measured edge interval extended to HS / to 0 | `measured (extended to HS/0)` |
-| Grey, dashed edge, no hatch, no whisker | Derived middle-gap interval | `gap-filled (neighbor-mean)` |
+| White, hatched `/`, black edge, whisker | Directly measured density | `measured`, `measured (clipped)` |
+| Hatched measured stretch plus grey dashed extension | Exact-interval edge extension | `measured (extended to HS/0)` |
+| Grey, dashed edge, no hatch | Derived density from a gap, depth-grid nearest neighbor, or overlap average | `gap-filled (neighbor-mean)`, `gap-filled (nearest-neighbor)`, `overlap-averaged` |
 
-Source tags and derivations are documented in full in
-[DENSITY.md](DENSITY.md).
+For interval averaging, an overlap-averaged segment is intentionally rendered
+as derived rather than directly measured. For depth-grid averaging, compressed
+grid regions retain their measured/overlap/gap provenance instead of being
+made to look like one continuous measured interval.
 
 ## Figure size and output
 

@@ -5,7 +5,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +41,8 @@ def _kill_after_ready(code: str) -> tuple[Path | None, str]:
     reported = None if line == "READY" else Path(line)
     proc.kill()  # SIGKILL on POSIX; abrupt TerminateProcess on Windows.
     proc.wait(timeout=5)
+    proc.stdout.close()
+    proc.stderr.close()
     return reported, line
 
 

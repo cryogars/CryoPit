@@ -148,7 +148,18 @@ def test_workspace_page_is_the_initial_operational_view():
     assert 'id="workspace-photo-summary"' in html
     assert 'id="app-shell" hidden' in html
     assert 'initWorkspace();' in html
-    assert 'Hosted CryoPit is designed to use your institution’s SSO identity' in html
+    # The sign-in note is only true behind institutional sign-in.
+    assert 'Hosted CryoPit is designed to use your institution’s SSO identity' not in html
+    assert '__SSO_SCOPE_NOTE__' not in html
+    saved = web.TRUST_PROXY_AUTH
+    try:
+        web.TRUST_PROXY_AUTH = True
+        web._page_cache["stamp"] = None
+        assert 'Hosted CryoPit is designed to use your institution’s SSO identity' in web._render_form()
+    finally:
+        web.TRUST_PROXY_AUTH = saved
+        web._page_cache["stamp"] = None
+    assert 'Designed by the <a href="https://www.cryogars.com/"' in html
 
 
 def test_workspace_endpoint_does_not_expose_browser_local_photo_bytes():

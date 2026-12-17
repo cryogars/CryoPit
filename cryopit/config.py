@@ -45,10 +45,32 @@ DB_PATH        = os.getenv("CRYOPIT_DB_PATH", "cryopit.db")
 RESEARCH_GROUP = os.getenv("CRYOPIT_RESEARCH_GROUP", "CryoGARS")
 # Institution is shown in the browser tab
 INSTITUTION    = os.getenv("CRYOPIT_INSTITUTION", "Boise State University")
-# Campaign code defaults to the current water year (e.g. WY2026), recomputed at
-# startup so it rolls over automatically each October 1. Set CRYOPIT_CAMPAIGN in
-# .env to override.
-CAMPAIGN       = os.getenv("CRYOPIT_CAMPAIGN") or f"WY{current_water_year()}"
+# CAMPAIGN. With CRYOPIT_CAMPAIGN set (e.g. SnowEx2026) every pit gets that
+# value: a named campaign is a deliberate choice and does not follow dates.
+# Otherwise a pit's campaign is the water year of ITS OWN date, so sheets typed
+# up months later still land in the right year, and nothing is fixed at
+# startup (it used to be today's water year as of the last restart). The form
+# fills the same value live; a campaign typed into the form always wins.
+# CAMPAIGN remains as the value shown at startup and for a pit with no date.
+CAMPAIGN_CONFIGURED = (os.getenv("CRYOPIT_CAMPAIGN") or "").strip()
+CAMPAIGN       = CAMPAIGN_CONFIGURED or f"WY{current_water_year()}"
+
+
+def campaign_for(meta=None):
+    """The campaign a pit belongs to: its own non-blank value; else
+    CRYOPIT_CAMPAIGN; else the water year of the pit's date; else of today."""
+    meta = meta if isinstance(meta, dict) else {}
+    own = meta.get("campaign")
+    if isinstance(own, str) and own.strip():
+        return own.strip()
+    if CAMPAIGN_CONFIGURED:
+        return CAMPAIGN_CONFIGURED
+    raw = meta.get("date")
+    try:
+        day = date.fromisoformat(raw.strip()[:10]) if isinstance(raw, str) else None
+    except ValueError:
+        day = None
+    return f"WY{current_water_year(day)}"
 PORT           = _int("CRYOPIT_PORT", os.getenv("CRYOPIT_API_PORT", "8502"), 1, 65535)
 # Bind address. Default 127.0.0.1 = local only (safe). Set 0.0.0.0 to accept
 # connections from other machines within network.
@@ -137,15 +159,39 @@ NO_DATA        = -9999
 # SQLite journal mode. WAL (default) gives concurrent readers+writer on REAL
 # LOCAL DISK; DELETE is the conservative classic mode for network-backed
 # storage (e.g. PythonAnywhere). Full trade-offs: docs/CONFIGURATION.md.
-SQLITE_JOURNAL = os.environ.get("CRYOPIT_SQLITE_JOURNAL", "WAL").upper()
-if SQLITE_JOURNAL not in ("WAL", "DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF"):
-    SQLITE_JOURNAL = "WAL"
+SQLITE_JOURNAL_MODES = ("WAL", "DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF")
+# Kept as entered so validate_config() can name a typo. An invalid value used
+# to fall back to WAL silently: "DELET" on network storage (where WAL is
+# unreliable) would have run WAL with no hint. Tools that open the database
+# without starting the app still get the safe WAL fallback.
+SQLITE_JOURNAL_SETTING = (os.environ.get("CRYOPIT_SQLITE_JOURNAL") or "WAL").strip().upper()
+SQLITE_JOURNAL = SQLITE_JOURNAL_SETTING if SQLITE_JOURNAL_SETTING in SQLITE_JOURNAL_MODES else "WAL"
 
 
 _HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 def validate_config():
     """Fail early on production settings that would weaken the SSO boundary."""
+    # The deployment templates mark every value an operator must choose with
+    # CHANGE_ME. Starting with one left in place put "CHANGE_ME" into the
+    # app's header and, for the campaign, into every archived folder name.
+    # Worse, the template's secret placeholder (CHANGE_ME_TO_AT_LEAST_32_...)
+    # is long enough to pass the length check, so a server would have run
+    # with a publicly known secret and forgeable CSRF tokens. List every one
+    # at once rather than one per restart.
+    unset = sorted(k for k, v in os.environ.items()
+                   if k.startswith("CRYOPIT_") and v.strip().upper().startswith("CHANGE_ME"))
+    if unset:
+        raise SystemExit(
+            "These settings still hold the template placeholder CHANGE_ME: "
+            + ", ".join(unset) + ". Set a real value or remove the line "
+            "(see docs/CONFIGURATION.md)."
+        )
+    if SQLITE_JOURNAL_SETTING not in SQLITE_JOURNAL_MODES:
+        raise SystemExit(
+            f"CRYOPIT_SQLITE_JOURNAL={SQLITE_JOURNAL_SETTING} is not a journal mode. "
+            "Use one of: " + ", ".join(SQLITE_JOURNAL_MODES) + " (see docs/CONFIGURATION.md)."
+        )
     if not AUTH_HEADER or not _HEADER_NAME.fullmatch(AUTH_HEADER):
         raise SystemExit("CRYOPIT_AUTH_HEADER must be one valid HTTP header name.")
     if TRUST_PROXY_AUTH and not SECRET_KEY_CONFIGURED:

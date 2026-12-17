@@ -26,15 +26,42 @@ blocks in the form would also be refused by `save_pit()`; the point of showing
 it live is that you find out while you are standing at the pit rather than at
 the end.
 
+The server does not rely on the form. A request sent to `/api/archive` or
+`/api/download` by any other client meets the same rules, and the server also checks field types:
+every measurement must be a real number (not text such as `"300"`, not
+`true`/`false`, not NaN or infinity) or empty, and every text field must be
+text. A request that breaks a rule is refused with a message naming the
+field, and nothing is written. The profile preview (`/api/profile`) checks
+field types only, because it renders unfinished pits and writes nothing.
+`tests/test_server_validation.py` covers this.
+
 ---
 
 ## §1 Identity
 
 | | severity | rule |
 |---|---|---|
-| Missing location | ✖ | Archive needs a location |
-| Missing Pit ID | ✖ | site + date, or typed by hand |
-| Missing Recorded by / Surveyors | ✖ | |
+| Missing location | required | Archive needs a location |
+| Missing site | required | |
+| Missing Pit ID | required | site + date, or typed by hand |
+| Missing Recorded by / Field observers | required | whitespace alone does not count |
+| Missing date | required | the date picker always gives a valid date; the server also refuses one that is not a real `YYYY-MM-DD` date |
+| Time not a valid 24-hour `HHMM` | ✖ | Pit open here; Profile start/end (§4) and Calibration time (§8) follow the same rule, each in its own section. A time still being typed is checked once you leave the field, so `08` is not flagged on the way to `0830` |
+| Time between `0000` and `0659` | ⚠ | *"reads 05:30. Working before dawn, or should that be 17:30?"*, the usual 12-hour slip |
+| Total depth above 1200 cm | ✖ | deeper than any recorded seasonal snowpack (about 11.8 m) |
+| Total depth negative | ✖ | |
+| Total depth above 500 cm | ⚠ | *"unusually deep. Check the units (cm, not mm)"*; still archives |
+| Slope outside 0–90° | ✖ | |
+| Latitude outside −90 to 90°, longitude outside −180 to 180° | ✖ | |
+| Elevation outside −430 to 8850 m | ✖ | Dead Sea shore to the summit of Everest |
+
+The limits are inclusive: 1200 cm, 90°, and 8850 m are accepted.
+
+**Required fields block Archive but are not shown as ✖.** A blank required
+field leaves §1 without its ✓ (in the header, sidebar, and checklist) and is
+listed by name when Archive is pressed. It is not painted red while empty:
+every new pit starts with all of them blank, and a form that opens covered
+in ✖ marks before anything has been typed says nothing useful.
 
 ## §2 Weather
 
@@ -51,10 +78,11 @@ Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0
 
 | | severity | rule |
 |---|---|---|
-| Height above total depth | ✖ | cannot measure snow that is not there |
+| Height more than 10 cm above total depth | ✖ | beyond any uneven surface; a typo |
+| Height up to 10 cm above total depth | ⚠ | *"height 105 cm is above the 100 cm snow surface. Check the reading."* Legitimate: total depth is measured at one spot, and the surface along the pit wall is rarely flat |
 | Height below −10 cm | ✖ | a probe sits just under the interface; deeper is a typo |
 | Height between −10 and 0 | ⚠ | *"recorded as a ground temperature"* — legitimate, and noted so a mistyped `-10` for `10` is still visible |
-| Temperature below −40 °C | ✖ | below any plausible snow temperature |
+| Temperature below −40 °C | ✖ | below any plausible snow temperature; −40 itself warns |
 | Temperature −40 to −25 °C | ⚠ | extreme but real in some climates |
 | Temperature above +1 °C | ⚠ | wet snow sits *at* zero and instruments read either side, so the threshold is +1, not 0 |
 | Height with no temperature | ⚠ | see *rows in progress* below |
@@ -72,6 +100,7 @@ table where that is allowed — every other table measures snow.
 | Negative depth | ✖ | |
 | Reading outside 1–917 kg/m³ | ✖ | 917 is solid ice |
 | Interval with no reading | ⚠ | see *rows in progress* |
+| Overlapping measured intervals | ⚠ | resolved by the selected Density resolution method; see `DENSITY.md` |
 
 ## §6 LWC
 
@@ -98,15 +127,28 @@ its first option — `PP`, `F`, `D` — so a layer you do not touch is exported 
 those values. If they do not describe the layer, set them: **an untouched
 dropdown is recorded as a real answer, not as "unknown".**
 
+**Only the dropdowns' own values are accepted.** In the form you can only pick
+from the lists, so this matters for anything else that sends data to the
+server: a script, an older client, or a field-transfer bundle. The server
+refuses a grain type, hand hardness, or wetness (and the §8 SSA grain type)
+that the form does not offer. A blank value means "not recorded" and is
+allowed for older records. The server's lists are kept identical to the
+form's, and to the profile figure's, by `tests/test_server_validation.py`.
+
 ## §8 SSA
 
 | | severity | rule |
 |---|---|---|
+| Calibration time not a valid 24-hour `HHMM` | ✖ | |
+| Calibration time between `0000` and `0659` | ⚠ | the 12-hour slip, as in §1 |
+| Spectralon levels or calibration values, no SSA instrument selected | ✖ | the database never guesses which device was calibrated |
 | Height with no value | ⚠ | see *rows in progress* |
 
 Recording SSA measurements forces *SSA / NIR Box* to Yes in §9 and locks it —
 §8's instrument list (IceCube, IRIS2, IRIS) is entirely NIR boxes, so the data
-identifies the instrument unambiguously.
+identifies the instrument unambiguously. For the same reason *No instruments
+used* is unticked and locked while SSA measurements exist; a pit cannot say
+both.
 
 ## §9 Instruments & tasks
 
@@ -139,6 +181,7 @@ mistake, and the count falls as rows are completed.
 | §5 Density | interval entered | any of A / B / C entered |
 | §6 LWC | interval entered | a permittivity entered |
 | §7 Stratigraphy | top entered | bottom entered |
+| §8 SSA | height entered | signal, reflectance, or SSA entered |
 
 ## Photographs
 
@@ -186,7 +229,7 @@ measurement genuinely was not taken.
 ## What is NOT checked
 
 Deliberately: weather beyond precipitation rate, ground beyond condition, grain
-size, comments, flags, SSA calibration. These are optional and never block.
+size, comments, SSA calibration. These are optional and never block.
 
 **100% complete does not mean Archive will succeed.** The completion bar counts
 required *items*; Archive additionally refuses on any ✖ above. A pit can show

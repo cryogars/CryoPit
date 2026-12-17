@@ -17,6 +17,9 @@ venv/
 env/
 .pytest_cache/
 
+# ── Node (dev-only DOM test harness; npm ci restores it) ──
+node_modules/
+
 # ── OS / editor cruft ──
 .DS_Store
 Thumbs.db

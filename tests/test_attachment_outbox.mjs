@@ -56,6 +56,13 @@ let result=await context.queueAttachmentFiles('pitwall',[f1]);
 check(result.added.length===1 && context._pendingAttach.pitwall.length===1,'selected file enters visible queue');
 check(rows.size===1,'selected file is durably stored');
 check(context._pendingAttach.pitwall[0].status==='queued','durably stored file becomes queued');
+context.renderAttachmentOutboxState();
+check(outboxEl.textContent==='','normal durable queue state is quiet');
+context._pendingAttach.pitwall[0].status='waiting';
+context.renderAttachmentOutboxState();
+check(/1 waiting to retry/.test(outboxEl.textContent),'retry wait remains visible in the outbox summary');
+context._pendingAttach.pitwall[0].status='queued';
+context.renderAttachmentOutboxState();
 check(context._pendingAttach.pitwall[0].checksum?.length===64,'SHA-256 is recorded');
 check(vm.runInContext('_attachmentOutboxPersistence',context)==='persistent','persistent-storage grant is recorded');
 

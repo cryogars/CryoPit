@@ -135,6 +135,7 @@ check(document.getElementById("ld-toggle").textContent.includes("−"),
   await window.uploadAttachment("att-pitwall", "pitwall");
   await new Promise(r => setTimeout(r, 30));
   check(!/old/.test(msg.textContent), "stale attach error cleared by a new selection");
+  check(msg.textContent.trim() === "", "successful local queueing does not show a success message");
   window.removePending("pitwall", 0);   // leave the queue as we found it
 }
 
@@ -270,6 +271,7 @@ if (window.uploadAttachment) {
   await new Promise(r => setTimeout(r, 50));
   const chips = document.querySelectorAll("#attach-list .att-chip.pending");
   check(chips.length === 1 && /wall1/.test(chips[0].textContent), "queued file shown as pending chip");
+  check(!/safely queued/.test(chips[0].textContent), "normal queued chip has no redundant success label");
   check(!/⏳/.test(chips[0].textContent), "no hourglass on pending chips");
   check(!document.getElementById("attach-state"),
         "no banner even with a queued file — the chip and §11 counter carry it");
@@ -830,35 +832,22 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("refreshTogs")();
   check(pr[2].checked && pr.filter(r=>r!==pr[2]).every(r=>!r.checked),
         "populate accepts a legacy scalar weather value");
-  check(!pr[0].closest('[data-clearable-radio]'),
-        "weather checkboxes need no separate clear-selection action");
+  check(!pr[0].closest('[data-toggle-radio]'),
+        "weather checkboxes are pick-several pills, not a pick-one group");
 
-  // Optional radio groups elsewhere keep native radio semantics and expose one
-  // explicit way back to unanswered. The action appears only after an answer.
-  // "gr" (ground roughness), not "gc": ground CONDITION is a multi-select
-  // checkbox group, where unticking is already the way back to unanswered, so
-  // it correctly has no clear action. Pick a group that is still a radio — the
-  // thing this block is actually about.
+  // Pick-one groups unselect by tapping the selected pill again (the same
+  // rule as checkboxes); the full behaviour is in test_toggle_radios.mjs.
   const gc=[...document.querySelectorAll('input[name="gr"]')];
   window.eval("setRadio")("gr",gc[1].value);
   window.eval("refreshTogs")();
-  const gcGroup=gc[0].closest('[data-clearable-radio]');
-  const clear=gcGroup&&gcGroup.nextElementSibling;
-  check(clear&&clear.classList.contains('radio-clear'),
-        "optional radio group receives a clear-selection action");
-  check(clear&&clear.type==='button',
-        "clear-selection action cannot submit or archive the form");
-  check(clear&&!clear.hidden,
-        "clear-selection action is visible while a radio answer exists");
-  clear.click();
+  check(!document.querySelector('.radio-clear'),
+        "no separate clear-selection button");
+  gc[1].dispatchEvent(new window.MouseEvent('pointerdown',{bubbles:true}));
+  gc[1].click();
   check(gc.every(r=>!r.checked),
-        "clear-selection action returns the optional group to unanswered");
+        "tapping the selected pick-one pill returns the group to unanswered");
   check(window.collect().ground.roughness==='',
         "unanswered radio state reaches collect() without inventing a value");
-  check(clear.hidden,
-        "clear-selection action hides again after the group is cleared");
-  check(document.activeElement===gc[0],
-        "focus returns to the native radio group after clearing");
   window.eval("setRadio")("gr",gc[1].value);
   window.eval("refreshTogs")();
 }
@@ -891,6 +880,23 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "deselected pill goes dark again");
 
   els.forEach(e => { e.checked = false; e.dispatchEvent(new window.Event("change", { bubbles: true })); });
+}
+
+// Density resolution is a pit-level scientific setting. The compact select is
+// the third density setup control and its stable identifier must reach collect().
+{
+  const method = document.getElementById("density-method");
+  check(!!method, "density resolution method control exists");
+  check([...method.options].map(o => o.textContent.trim()).join("|") ===
+        "Interval precedence|Depth-grid averaging|Interval averaging",
+        "density method options contain no development/recommendation noise");
+  check(method.value === "interval_precedence", "interval precedence is the backward-compatible default");
+  method.value = "depth_grid_averaging";
+  method.dispatchEvent(new window.Event("change", { bubbles: true }));
+  check(window.collect().meta.density_resolution_method === "depth_grid_averaging",
+        "selected density method reaches collect()");
+  method.value = "interval_precedence";
+  method.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
 
 // A ring drawn OUTSIDE a control that sits flush inside an overflow:hidden
@@ -1007,7 +1013,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, site_id: "site-load", pit_id: "LOADTEST", pit: {
         meta: { pit_id: "LOADTEST", location: "GM", site: "GM1", campaign: "WY2026",
                 date: "2026-02-10", total_depth: 100, recorded_by: "Ana",
-                surveyors: "Ana", flags: "None" },
+                surveyors: "Ana" },
         weather: {}, ground: {}, temperature: [], density: [], lwc: [], ssa: [],
         stratigraphy: [], ssa_calibration: {},
         instruments: [{ name: "Pit pictures", sn: "", used: "Y" }] } }) });
@@ -1557,8 +1563,11 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 
   type(ti[0], "150"); type(ti[1], "-8");
   check(g() === "✖", "a height beyond total depth blocks, and shows at once");
-  check(/outside -10–100 cm/.test(box().textContent),
+  check(/outside -10 to 110 cm/.test(box().textContent),
         "the live message states the same range the server enforces");
+  type(ti[0], "105");
+  check(g() === "⚠" && /height 105 cm is above the 100 cm snow surface\. Check the reading\./.test(box().textContent),
+        "up to 10 cm above the surface warns rather than blocks (uneven surface)");
   type(ti[0], "80");
   check(g() !== "✖", "correcting it clears immediately");
 

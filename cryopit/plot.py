@@ -41,14 +41,14 @@ ICSSG_COLOR = {"PP": "#00FF00", "MM": "#FFD700", "DF": "#228B22", "RG": "#FFB6C1
 IACS_SYMBOL = {
     "PP": "recent_snow", "PPsd": "recent_snow", "PPgp": "recent_snow", "PPrm": "recent_snow",
     "MM": "rounded_polycrystals",
-    "DF": "partly_decomposed",
+    "DF": "partly_decomposed", "DFbk": "wind_broken_precip",
     "RG": "large_rounded", "RGwp": "wind_packed", "RGxf": "faceted_rounded", "RGlr": "large_rounded",
     "FC": "faceted", "FCsf": "near_surface_faceted", "FCxr": "rounding_faceted", "FCso": "faceted",
-    "DH": "hollow_cups", "DHcp": "hollow_cups", "DHpr": "hollow_prism",
+    "DH": "hollow_cups", "DHcp": "hollow_cups", "DHpr": "hollow_prism", "DHch": "chains_of_depth_hoar",
     "DHla": "hollow_cups", "DHxr": "rounding_depth_hoar",
-    "SH": "surface_hoar", "SHxr": "rounding_surface_hoar",
+    "SH": "surface_hoar", "SHcv": "cavity_crevasse_hoar", "SHxr": "rounding_surface_hoar",
     "MF": "cluster_rounded", "MFcl": "cluster_rounded", "MFsl": "slush", "MFcr": "melt_freeze_crust",
-    "IF": "ice", "IFsc": "sun_crust", "IFrc": "rain_crust", "IFbi": "basal_ice",
+    "IF": "ice", "IFic": "ice_column", "IFsc": "sun_crust", "IFrc": "rain_crust", "IFbi": "basal_ice",
 }
 
 # D is WHITE by design: "color means water" everywhere — a dry segment
@@ -188,8 +188,17 @@ def render_profile(payload, dpi=150, fmt="png"):
     hs = _num(m.get("total_depth"))
     if not hs:
         hs = max([_num(r["top"]) for r in strat] or [0]) or 100.0
+    # HEIGHT AXIS, shared by every panel. It normally runs from just below the
+    # ground to just above the surface, but it stretches to fit every
+    # temperature reading: soil readings (down to -10 cm) and readings above an
+    # uneven surface (up to HS + 10 cm) are valid data, and a fixed -3 cm floor
+    # cut them off the figure.
+    _th = [_num(r["height"]) for r in temp]
+    y_lo = min([-3.0] + [h - 2 for h in _th])
+    y_hi = max([hs * 1.07 + 2] + [h + 2 for h in _th])
     den = analyze(payload.get("density") or [], hs,
-                  payload.get("stratigraphy"))
+                  payload.get("stratigraphy"),
+                  method=m.get("density_resolution_method"))
 
     # FIGURE SIZE grows with the number of layers.
     #
@@ -247,7 +256,7 @@ def render_profile(payload, dpi=150, fmt="png"):
              and _grain_color(r.get("gtype") or "") != "grey"
              and (_num(r["top"]) - _num(r["bottom"])) > 0]
     if _thin:
-        _span = (hs * 1.07 + 2) - (-3)
+        _span = y_hi - y_lo
         _axes_needed = 3.2 * _span / (72.0 * min(_thin))
         fig_h = min(16.0, max(fig_h, _axes_needed + 2.6))
     fig_w = min(12.0, 9.0 + 0.30 * (fig_h - 7.2))
@@ -256,7 +265,6 @@ def render_profile(payload, dpi=150, fmt="png"):
     # Axis geometry, needed by both the bar loop (hairline edge taper) and the
     # annotation lane (label pitch). Declared once, here, so the two cannot
     # disagree about how tall the panel is.
-    y_lo, y_hi = -3, hs * 1.07 + 2
     axes_in = max(2.0, fig_h - 2.6)      # panel height after title/labels/legend
     FigureCanvasAgg(fig)
     ax3, ax1 = fig.subplots(1, 2, sharey=True,
@@ -382,7 +390,7 @@ def render_profile(payload, dpi=150, fmt="png"):
              fontsize=11.5, rotation=90, style="italic", color="#333")
     ax3.yaxis.tick_right()
     ax3.yaxis.set_label_position("right")
-    ax3.set_ylim(-3, hs * 1.07 + 2)
+    ax3.set_ylim(y_lo, y_hi)
 
     mids = [( _num(r["top"]) + _num(r["bottom"])) / 2 for r in strat]
 

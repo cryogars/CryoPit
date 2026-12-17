@@ -1,0 +1,388 @@
+"""The server enforces the form's blocking rules itself.
+
+The browser's validate() stops bad input before Archive, but it only protects
+requests that come from the form. These tests post straight to /api/archive,
+the way any other client could, and check that every rule the form blocks on
+is also refused by the server with a 400 and a clear message, never a 500,
+and that nothing reaches the database or the export folder.
+
+Before this was enforced, numbers sent as text skipped every range check:
+{"a": "5000"} archived a 5000 kg/m3 density (denser than ice), and a text
+total depth switched off the "top above total depth" rule.
+
+/api/download is held to the same rules (the form blocks Download on them
+too). /api/profile checks types only, because the preview renders unfinished
+pits and writes nothing. Malformed input to any of the three is a 400, never
+a 500.
+
+Run:  python3 tests/test_server_validation.py
+"""
+from __future__ import annotations
+
+import copy
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-server-validation-"))
+os.environ.update({
+    "CRYOPIT_DB_PATH": str(TMP / "validation.db"),
+    "CRYOPIT_EXPORT_DIR": str(TMP / "exports"),
+    "CRYOPIT_ENABLE_EDIT": "true",
+    "CRYOPIT_TRUST_PROXY_AUTH": "false",
+    "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "10000",
+    "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "10000",
+})
+
+from cryopit import make_app  # noqa: E402
+import cryopit.web as web  # noqa: E402
+
+# Validation is the subject here; plotting has its own suite.
+web._render_figures = lambda payload: (b"png", b"pdf")
+app = make_app()
+client = app.test_client()
+TOKEN = re.search(r"const CSRF_TOKEN = '([^']+)'",
+                  client.get("/").get_data(as_text=True)).group(1)
+HEADERS = {"X-CryoPit-CSRF": TOKEN}
+
+VALID = {
+    "meta": {"pit_id": "VALID20260210", "location": "Test location", "site": "Test site",
+             "campaign": "WY2026", "date": "2026-02-10", "total_depth": 100,
+             "recorded_by": "Tester", "surveyors": "Tester", "pit_open_time": "0830",
+             "temp_time_start": "0835", "temp_time_end": "0850",
+             "density_resolution_method": "interval_precedence"},
+    "weather": {}, "ground": {"swe_samples": [{"sample": "A", "depth": 40, "swe": 120, "density": None}]},
+    "temperature": [{"height": 100, "temp": -6.5}, {"height": 0, "temp": -0.5}],
+    "density": [{"top": 100, "bottom": 50, "a": 300, "b": 310, "c": None}],
+    "lwc": [{"top": 50, "bottom": 45, "a": 1.8, "b": None}],
+    "stratigraphy": [{"top": 100, "bottom": 0, "gtype": "RG", "hardness": "1F", "wetness": "D",
+                      "layer_density_a": 300, "layer_density_b": None, "layer_density": 300,
+                      "comments": ""}],
+    "ssa": [], "instruments": [],
+    "ssa_calibration": {"instrument": "", "operator": "", "measured_at": "",
+                        "spectralon": [], "calib_values": [], "notes": ""},
+}
+
+_counter = 0
+
+
+def pit(edit):
+    """A copy of VALID with a unique Pit ID, changed by ``edit``."""
+    global _counter
+    _counter += 1
+    p = copy.deepcopy(VALID)
+    p["meta"]["pit_id"] = f"CASE{_counter:03d}"
+    edit(p)
+    return p
+
+
+def archived(pit_id):
+    """True when anything for this Pit ID reached the database or export folder."""
+    conn = sqlite3.connect(TMP / "validation.db")
+    try:
+        in_db = conn.execute("SELECT COUNT(*) FROM sites WHERE pit_id=?",
+                             (str(pit_id),)).fetchone()[0] > 0
+    finally:
+        conn.close()
+    exports = TMP / "exports"
+    on_disk = exports.exists() and any(str(pit_id) in d.name for d in exports.iterdir())
+    return in_db or on_disk
+
+
+def assert_refused(edit, expected_text):
+    p = pit(edit)
+    pid = p["meta"].get("pit_id")
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    body = r.get_json(silent=True) or {}
+    assert r.status_code == 400, f"expected 400, got {r.status_code}: {body}"
+    assert body.get("ok") is False
+    assert expected_text in (body.get("msg") or ""), f"{expected_text!r} not in {body.get('msg')!r}"
+    if isinstance(pid, str) and pid.strip() and pid != "—":
+        assert not archived(pid), f"{pid} was archived despite being refused"
+
+
+def test_valid_pit_still_archives():
+    p = pit(lambda p: None)
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["ok"] is True
+    assert archived(p["meta"]["pit_id"])
+
+
+# -- the bypasses that were demonstrated ------------------------------------
+
+def test_density_sent_as_text_is_refused():
+    def edit(p):
+        p["density"][0]["a"] = "5000"
+    assert_refused(edit, "Density interval 1: a must be a number")
+
+
+def test_total_depth_sent_as_text_is_refused():
+    def edit(p):
+        p["meta"]["total_depth"] = "100"
+        p["density"][0]["top"] = 400
+    assert_refused(edit, "Total depth must be a number")
+
+
+def test_text_top_next_to_numeric_bottom_is_a_400_not_a_500():
+    def edit(p):
+        p["density"][0]["top"] = "50"
+    assert_refused(edit, "Density interval 1: top must be a number")
+
+
+def test_non_object_row_is_a_400_not_a_500():
+    def edit(p):
+        p["density"] = ["oops"]
+    assert_refused(edit, "Density interval 1 must be an object")
+
+
+def test_numeric_date_is_a_400_not_a_500():
+    def edit(p):
+        p["meta"]["date"] = 20260210
+    assert_refused(edit, "Date must be text")
+
+
+def test_true_false_and_non_finite_numbers_are_refused():
+    assert_refused(lambda p: p["temperature"][0].__setitem__("temp", True),
+                   "Temperature row 1: temp must be a number")
+    assert_refused(lambda p: p["density"][0].__setitem__("b", float("nan")),
+                   "Density interval 1: b must be a number")
+    assert_refused(lambda p: p["meta"].__setitem__("elevation", float("inf")),
+                   "Elevation must be a number")
+
+
+def test_every_numeric_section_is_type_checked():
+    cases = [
+        (lambda p: p["lwc"][0].__setitem__("a", "1.8"), "LWC interval 1: a must be a number"),
+        (lambda p: p["stratigraphy"][0].__setitem__("layer_density_a", "300"),
+         "Layer 1: layer_density_a must be a number"),
+        (lambda p: p["temperature"][1].__setitem__("height", "0"),
+         "Temperature row 2: height must be a number"),
+        (lambda p: p["ssa"].append({"height": "30", "signal": 0.5}), "SSA row 1: height must be a number"),
+        (lambda p: p["ground"]["swe_samples"][0].__setitem__("swe", "120"),
+         "SWE sample 1: swe must be a number"),
+        (lambda p: p["ssa_calibration"].__setitem__("spectralon", ["0.99"]),
+         "SSA calibration spectralon must be a list of numbers"),
+        (lambda p: p["stratigraphy"][0].__setitem__("gtype", 5), "Layer 1: gtype must be text"),
+    ]
+    for edit, text in cases:
+        assert_refused(edit, text)
+
+
+# -- rules the form blocks on that the server did not enforce ---------------
+
+def test_every_required_identity_field_is_enforced():
+    for key, label in (("location", "Location"), ("site", "Site"),
+                       ("recorded_by", "Recorded by"), ("surveyors", "Field observers"),
+                       ("date", "Date")):
+        assert_refused(lambda p, k=key: p["meta"].__setitem__(k, ""), label)
+        assert_refused(lambda p, k=key: p["meta"].__setitem__(k, "   "), label)
+    assert_refused(lambda p: p["meta"].__setitem__("pit_id", "—"), "Pit ID")
+
+
+def test_missing_fields_are_listed_together():
+    def edit(p):
+        p["meta"]["location"] = ""
+        p["meta"]["recorded_by"] = ""
+    assert_refused(edit, "Missing required field(s): Location, Recorded by.")
+
+
+def test_date_must_be_a_real_iso_date():
+    for bad in ("2026-02-30", "20260210", "02/10/2026", "2026-2-10"):
+        assert_refused(lambda p, b=bad: p["meta"].__setitem__("date", b),
+                       "must be a real date in YYYY-MM-DD form")
+
+
+def test_times_must_be_valid_hhmm():
+    for key, label in (("pit_open_time", "Pit open"), ("temp_time_start", "Profile start"),
+                       ("temp_time_end", "Profile end")):
+        for bad in ("2460", "0875", "830", "08:30"):
+            assert_refused(lambda p, k=key, b=bad: p["meta"].__setitem__(k, b), label)
+
+    def calibration(p):
+        p["ssa_calibration"]["instrument"] = "IceCube"
+        p["ssa_calibration"]["measured_at"] = "9999"
+    assert_refused(calibration, "Calibration time")
+
+
+def test_layer_density_a_and_b_are_range_checked():
+    assert_refused(lambda p: p["stratigraphy"][0].__setitem__("layer_density_a", 950),
+                   "Layer 1 density ρA: 950 kg/m³ is outside 1–917")
+    assert_refused(lambda p: p["stratigraphy"][0].__setitem__("layer_density_b", 0),
+                   "Layer 1 density ρB: 0 kg/m³ is outside 1–917")
+
+
+# -- rules that already held still hold -------------------------------------
+
+def test_existing_range_rules_still_hold():
+    assert_refused(lambda p: p["density"][0].__setitem__("a", 5000),
+                   "Density interval 1 profile A: 5000 kg/m³ is outside 1–917")
+    assert_refused(lambda p: p["density"][0].__setitem__("top", 400),
+                   "Density interval 1: top (400) exceeds total depth (100)")
+    assert_refused(lambda p: p["density"][0].update(top=40, bottom=50),
+                   "top (40) must be greater than bottom (50)")
+    assert_refused(lambda p: p["lwc"][0].__setitem__("a", 20), "permittivity 20 is outside (1, 12]")
+
+
+def test_blank_optional_values_are_still_accepted():
+    """null and '' stay valid for every optional field: partial rows archive."""
+    def edit(p):
+        p["meta"].update(pit_open_time="", temp_time_start=None, elevation=None)
+        p["density"].append({"top": 50, "bottom": 0, "a": None, "b": None, "c": None})
+        p["temperature"].append({"height": 50, "temp": None})
+    p = pit(edit)
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+
+
+def test_density_method_of_wrong_type_is_a_400_not_a_500():
+    for bad in (["interval_precedence"], {"x": 1}, 5):
+        assert_refused(lambda p, b=bad: p["meta"].__setitem__("density_resolution_method", b),
+                       "Density resolution method is invalid")
+
+
+# -- Download and Profile preview -------------------------------------------
+
+def test_download_enforces_the_archive_rules():
+    """The form blocks Download on the same rules as Archive; so does the server."""
+    for edit, text in (
+        (lambda p: p["meta"].__setitem__("location", ""), "Location"),
+        (lambda p: p["density"][0].__setitem__("a", "5000"), "Density interval 1: a must be a number"),
+        (lambda p: p["density"][0].__setitem__("a", 5000), "outside 1–917"),
+        (lambda p: p["meta"].__setitem__("date", 20260210), "Date must be text"),
+    ):
+        r = client.post("/api/download", json=pit(edit), headers=HEADERS)
+        body = r.get_json(silent=True) or {}
+        assert r.status_code == 400, f"download: expected 400, got {r.status_code}"
+        assert text in (body.get("msg") or ""), f"{text!r} not in {body.get('msg')!r}"
+    r = client.post("/api/download", json=pit(lambda p: None), headers=HEADERS)
+    assert r.status_code == 200 and r.mimetype == "application/zip", r.status_code
+
+
+def test_profile_rejects_bad_types_but_still_previews_unfinished_pits():
+    """The preview writes nothing and renders work in progress, so it checks
+    types only; it must not start requiring identity fields."""
+    r = client.post("/api/profile", json=pit(lambda p: p["temperature"][0].__setitem__("temp", "5")),
+                    headers=HEADERS)
+    assert r.status_code == 400, r.status_code
+    assert "Temperature row 1: temp must be a number" in r.get_json()["msg"]
+
+    unfinished = {"meta": {"total_depth": 100}, "density": [{"top": 100, "bottom": 50, "a": 300}],
+                  "temperature": [], "stratigraphy": []}
+    r = client.post("/api/profile", json=unfinished, headers=HEADERS)
+    assert r.status_code == 200 and r.mimetype == "image/png", r.status_code
+
+
+def test_no_endpoint_crashes_on_malformed_input():
+    """Wrong containers and values in every section: 400, never 500."""
+    shapes = []
+    for key in ("meta", "weather", "ground", "temperature", "density", "lwc", "stratigraphy",
+                "ssa", "instruments", "ssa_calibration"):
+        for bad in ("abc", 5, True, [1], {"x": 1}, float("nan")):
+            shapes.append(lambda p, k=key, b=bad: p.__setitem__(k, b))
+    for section in ("temperature", "density", "lwc", "stratigraphy", "ssa", "instruments"):
+        for bad in ("abc", None, [], 0):
+            shapes.append(lambda p, s=section, b=bad: p[s].__setitem__(0, b) if p[s] else p[s].append(b))
+    for edit in shapes:
+        for endpoint in ("/api/archive", "/api/download", "/api/profile"):
+            r = client.post(endpoint, json=pit(edit), headers=HEADERS)
+            assert r.status_code < 500, f"{endpoint} crashed with {r.status_code}"
+
+
+# -- site-measurement limits --------------------------------------------------
+
+def test_site_measurement_limits_block_impossible_values():
+    for edit, text in (
+        (lambda p: p["meta"].__setitem__("total_depth", 1201),
+         "Total depth (1201 cm) exceeds 1200 cm, deeper than any recorded seasonal snowpack."),
+        (lambda p: p["meta"].__setitem__("total_depth", -5), "Total depth (-5 cm) cannot be negative."),
+        (lambda p: p["meta"].__setitem__("slope_angle", 91), "Slope (91°) must be between 0 and 90°."),
+        (lambda p: p["meta"].__setitem__("slope_angle", -1), "Slope (-1°) must be between 0 and 90°."),
+        (lambda p: p["meta"].__setitem__("latitude", 90.5), "Latitude (90.5°) must be between -90 and 90°."),
+        (lambda p: p["meta"].__setitem__("longitude", -181), "Longitude (-181°) must be between -180 and 180°."),
+        (lambda p: p["meta"].__setitem__("elevation", 9000), "Elevation (9000 m) must be between -430 and 8850 m."),
+        (lambda p: p["meta"].__setitem__("elevation", -500), "Elevation (-500 m) must be between -430 and 8850 m."),
+    ):
+        assert_refused(edit, text)
+
+
+def test_site_measurement_limits_accept_their_boundaries():
+    """The limits are inclusive, and 501-1200 cm only warns in the form."""
+    def edit(p):
+        p["meta"].update(total_depth=1200, slope_angle=90, latitude=-90, longitude=180,
+                         elevation=8850)
+    p = pit(edit)
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    p = pit(lambda p: p["meta"].update(total_depth=650, elevation=-430, slope_angle=0))
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+
+
+def test_download_also_blocks_an_impossible_depth():
+    r = client.post("/api/download", json=pit(lambda p: p["meta"].__setitem__("total_depth", 5000)),
+                    headers=HEADERS)
+    assert r.status_code == 400 and "exceeds 1200 cm" in r.get_json()["msg"]
+
+
+# -- dropdown values ----------------------------------------------------------
+
+def test_dropdown_values_must_be_one_of_the_forms_choices():
+    for edit, text in (
+        (lambda p: p["stratigraphy"][0].__setitem__("gtype", "XYZ"), "Layer 1: grain type 'XYZ'"),
+        (lambda p: p["stratigraphy"][0].__setitem__("hardness", "Q"), "Layer 1: hand hardness 'Q'"),
+        (lambda p: p["stratigraphy"][0].__setitem__("wetness", "wet"), "Layer 1: wetness 'wet'"),
+        (lambda p: p["ssa"].append({"height": 30, "ssa": 20, "grain_type": "XYZ"}), "SSA row 1: grain type 'XYZ'"),
+    ):
+        assert_refused(edit, text)
+
+
+def test_every_offered_dropdown_value_and_blank_are_accepted():
+    from cryopit.repository import GRAIN_TYPES, HAND_HARDNESS, WETNESS
+    def edit(p):
+        p["stratigraphy"] = [
+            {"top": 100 - i, "bottom": 99 - i, "gtype": g,
+             "hardness": HAND_HARDNESS[i % len(HAND_HARDNESS)], "wetness": WETNESS[i % len(WETNESS)]}
+            for i, g in enumerate(GRAIN_TYPES)]
+        p["stratigraphy"].append({"top": 50, "bottom": 40, "gtype": "", "hardness": "", "wetness": None})
+        p["ssa"] = [{"height": 30, "ssa": 20, "grain_type": "IFic"}]
+    r = client.post("/api/archive", json=pit(edit), headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+
+
+def _form_list(name):
+    src = (ROOT / "cryopit/static/js/00_core.js").read_text(encoding="utf-8")
+    body = re.search(rf"const {name}=\[(.*?)\];", src, re.S).group(1)
+    return tuple(re.findall(r"'([^']+)'", body))
+
+
+def test_server_vocabularies_match_the_form_and_the_figure():
+    """The server lists must be exactly what the form offers (and what the
+    profile figure knows how to draw), in the same order."""
+    import cryopit.plot as plot
+    from cryopit.repository import GRAIN_TYPES, HAND_HARDNESS, WETNESS
+    assert GRAIN_TYPES == _form_list("G"), "server grain types differ from the form's G list"
+    assert HAND_HARDNESS == _form_list("H"), "server hand hardness differs from the form's H list"
+    assert WETNESS == _form_list("W"), "server wetness differs from the form's W list"
+    assert tuple(plot.HH_ORDER) == HAND_HARDNESS, "profile figure hardness scale differs"
+    assert set(plot.WET_COLOR) == set(WETNESS), "profile figure wetness colours differ"
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
+    failed = 0
+    for fn in fns:
+        try:
+            fn()
+            print(f"PASS {fn.__name__}")
+        except AssertionError as exc:
+            failed += 1
+            print(f"FAIL {fn.__name__}: {exc}")
+    print(f"{len(fns) - failed} passed, {failed} failed")
+    if failed:
+        raise SystemExit(1)

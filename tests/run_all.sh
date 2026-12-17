@@ -17,6 +17,7 @@ run() {
 
 run "density rules"        "$PYTHON_BIN" tests/test_density.py
 run "density rail parity"  node tests/test_density_rail_parity.mjs
+run "density exact parity" node tests/test_density_exact_parity.mjs
 run "instrument states"     "$PYTHON_BIN" tests/test_instrument_state.py
 run "archive integration"  "$PYTHON_BIN" tests/test_archive_integration.py
 run "photo manifest" "$PYTHON_BIN" tests/test_photo_manifest.py
@@ -40,12 +41,19 @@ run "weather multi-select" "$PYTHON_BIN" tests/test_weather_multiselect.py
 run "ground-condition multi-select" "$PYTHON_BIN" tests/test_ground_multiselect.py
 run "interface behaviour" "$NODE_BIN" tests/test_interface_ui.mjs
 run "profile-table Enter navigation" "$NODE_BIN" tests/test_table_enter_navigation.mjs
-run "optional radio clear selection" "$NODE_BIN" tests/test_clearable_radios.mjs
+run "pill tap-again unselect" "$NODE_BIN" tests/test_toggle_radios.mjs
+run "top bar Home" "$NODE_BIN" tests/test_topbar_home.mjs
+run "one-click installers" "$PYTHON_BIN" tests/test_installers.py
 run "weather multi-select UI" "$NODE_BIN" tests/test_weather_multiselect.mjs
 run "ground-condition multi-select UI" "$NODE_BIN" tests/test_ground_multiselect.mjs
 run "CSRF UI" "$NODE_BIN" tests/test_csrf_ui.mjs
 run "instrument UI"         "$NODE_BIN"    tests/test_instrument_ui.mjs
 run "record workflow UI"    "$NODE_BIN"    tests/test_record_workflow_ui.mjs
+run "draft restore UI"     "$NODE_BIN"    tests/test_draft_restore_ui.mjs
+run "site limits UI"       "$NODE_BIN"    tests/test_site_limits_ui.mjs
+run "validation audit"     "$NODE_BIN"    tests/test_validation_audit.mjs
+run "CSRF token renewal"   "$NODE_BIN"    tests/test_csrf_refresh.mjs
+run "campaign UI"          "$NODE_BIN"    tests/test_campaign_ui.mjs
 run "attachment outbox"    "$NODE_BIN"    tests/test_attachment_outbox.mjs
 run "attachment uploads"   "$NODE_BIN"    tests/test_attachment_flush.mjs
 run "attachment manifest UI" "$NODE_BIN"   tests/test_attachment_manifest_ui.mjs
@@ -56,6 +64,8 @@ run "profile empty states" "$NODE_BIN" tests/test_profile_empty_state_ui.mjs
 run "profile figure"       "$PYTHON_BIN" tests/test_plot.py
 run "end-to-end smoke"     "$PYTHON_BIN" tests/test_smoke.py
 run "Flask security" "$PYTHON_BIN" tests/test_flask_security.py
+run "server validation" "$PYTHON_BIN" tests/test_server_validation.py
+run "campaign" "$PYTHON_BIN" tests/test_campaign.py
 run "coordinate transform" "$NODE_BIN"    tests/test_coords.mjs
 run "DOM behaviour"        "$NODE_BIN"    tests/test_dom.mjs
 

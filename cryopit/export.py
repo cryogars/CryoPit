@@ -16,14 +16,13 @@ Missing values are written as NO_DATA (-9999), the SnowEx convention.
 """
 import csv
 import io
-import json
 import os
 import re
 import zipfile
 
-from .density import analyze, column_value_over
-from .config import CAMPAIGN, EXPORT_DIR, NO_DATA
-from .db import get_conn
+from .density import (DEPTH_GRID_DZ_CM, METHOD_DEPTH_GRID_AVERAGING,
+                      analyze, column_value_over)
+from .config import NO_DATA, campaign_for
 
 
 def _c(v):
@@ -58,12 +57,11 @@ def _hdr(m):
         ["# Site", _c(m.get("site"))],
         ["# PitID", _c(m.get("pit_id"))],
         ["# Date/Local Standard Time", _c(_dt(m))],
-        ["# UTM Zone", f"{m.get('utm_zone_number') or ''}{m.get('utm_zone_letter') or ''}" or NO_DATA],
+        ["# UTM Zone", f"{m.get('utm_zone_number') or ''}{m.get('utm_hemisphere') or ''}" or NO_DATA],
         ["# Easting", _c(m.get("utm_easting"))],
         ["# Northing", _c(m.get("utm_northing"))],
         ["# Latitude", _c(m.get("latitude"))],
         ["# Longitude", _c(m.get("longitude"))],
-        ["# Flags", _c(m.get("flags") or "None")],
     ]
 
 
@@ -91,7 +89,7 @@ def _safe_name(s, fallback="unnamed"):
 def _fname(m, kind):
     """{CAMPAIGN}_{PitID}_{YYYYMMDD}_{parameter}_v01_0.csv — the SnowEx-style
     convention documented in docs/STRUCTURE.md (restored from the original)."""
-    camp = _safe_name(m.get("campaign") or CAMPAIGN, "campaign")
+    camp = _safe_name(campaign_for(m), "campaign")
     pid = _safe_name(m.get("pit_id"), "pit")
     dstr = _safe_name((m.get("date") or "").replace("-", ""), "nodate")
     return f"{camp}_{pid}_{dstr}_{kind}_v01_0.csv"
@@ -124,7 +122,7 @@ def _build_csvs(payload):
 
     # -- siteDetails ---------------------------------------------------------
     rows = _hdr(m) + [
-        ["# Campaign", _c(m.get("campaign") or CAMPAIGN)],
+        ["# Campaign", _c(campaign_for(m))],
         ["# Total Depth (cm)", _c(m.get("total_depth"))],
         ["# Elevation (m)", _c(m.get("elevation"))],
         ["# Slope (deg)", _c(m.get("slope_angle"))],
@@ -156,6 +154,7 @@ def _build_csvs(payload):
     rows += [
         ["# Evidence of Melt (SWE loss)", _c(g.get("melt_evidence"))],
         ["# Density Cutter", _c(m.get("density_cutter"))],
+        ["# Density Resolution Method", _c(m.get("density_resolution_method") or "interval_precedence")],
         # Derived values (computed, not measured — full detail and provenance
         # in the density_gap_filled CSV):
         ["# Derived Bulk Density (kg/m3)", "__DERIVED_BULK__"],
@@ -235,9 +234,13 @@ def _build_csvs(payload):
     # Overall derived values live HERE per user decision (clearly marked as
     # derived; computation in docs/DENSITY.md). Per-profile derivations stay
     # in the gap-filled CSV.
-    _dd = analyze(drows, m.get("total_depth"), payload.get("stratigraphy"))
+    _dd = analyze(drows, m.get("total_depth"), payload.get("stratigraphy"),
+                  method=m.get("density_resolution_method"))
     _cov = _dd["coverage"]
     rows[len(_hdr(m)):len(_hdr(m))] = [
+        ["# Density Resolution Method", _dd["method"]],
+        *([["# Density Grid Spacing (cm)", _c(DEPTH_GRID_DZ_CM)]]
+          if _dd["method"] == METHOD_DEPTH_GRID_AVERAGING else []),
         ["# Derived Bulk Density (kg/m3)",
          _c(round(_dd["bulk"], 1) if _dd["bulk"] is not None else None)],
         ["# Derived SWE (mm)",
@@ -254,8 +257,8 @@ def _build_csvs(payload):
 
     # -- density_gap_filled (derived; see docs/DENSITY.md) -------------
     # The verbatim file above is the measurement record; this one is the
-    # analysis-ready column: geometry cleaned (overlaps clipped, upper wins),
-    # every vertical gap resolved, per-row provenance in Source. Cells of
+    # analysis-ready column: overlaps and gaps resolved by the pit's selected
+    # density-resolution method, with per-row provenance in Source. Cells of
     # profiles not measured on a row stay EMPTY here (never -9999, never
     # synthesized). Extra's column appears only if Extra was ever measured.
     dd = _dd   # computed above for the density CSV header
@@ -268,6 +271,9 @@ def _build_csvs(payload):
     present = [(k, lbl) for k, lbl in (("a", "A"), ("b", "B"), ("c", "Extra"))
                if lbl in dd["profiles"]]
     hdr2 = _hdr(m) + [
+        ["# Density Resolution Method", dd["method"]],
+        *([["# Density Grid Spacing (cm)", _c(DEPTH_GRID_DZ_CM)]]
+          if dd["method"] == METHOD_DEPTH_GRID_AVERAGING else []),
         ["# HS used for gap filling (cm)", _c(dd.get("hs"))],
         # The Source column on every row already says how that row was
         # derived, so the header only needs to point at the rules rather than
@@ -292,9 +298,11 @@ def _build_csvs(payload):
     for r in dd["column"]:
         line = [_c(r["top"]), _c(r["bottom"])]
         for k, lbl in present:
-            v = r.get(k)
-            if v is None or v <= 0:   # not measured here: this profile's own filled column
-                v = column_value_over(dd["profiles"][lbl]["column"], r["top"], r["bottom"])
+            # The gap-filled file is a resolved product. Always evaluate each
+            # profile's own resolved column over this union interval so overlap
+            # averaging/grid discretization cannot disagree with the overall
+            # column's geometry.
+            v = column_value_over(dd["profiles"][lbl]["column"], r["top"], r["bottom"])
             line.append(_c(round(v, 1)) if v is not None else _c(None))
         src = r["source"]
         if r.get("profs") and src.startswith("measured") and r["profs"] != "layer":
@@ -365,23 +373,6 @@ def export_from_payload(payload):
     return _build_csvs(payload)
 
 
-def export_all(pit_id, owner):
-    """Re-export an archived pit from its stored verbatim payload, so the files
-    match a fresh download of the same pit exactly. Returns ({name: text}, err)."""
-    conn = get_conn()
-    try:
-        row = conn.execute(
-            "SELECT raw_json FROM sites WHERE pit_id = ? AND owner = ?",
-            (pit_id, owner)).fetchone()
-        if not row or not row[0]:
-            return None, "Pit not found."
-        return _build_csvs(json.loads(row[0])), None
-    except Exception as e:
-        return None, str(e)
-    finally:
-        conn.close()
-
-
 def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
     """Write one browser-download ZIP directly to ``output_path``.
 
@@ -393,7 +384,7 @@ def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
     Writing to a file path rather than ``io.BytesIO`` keeps ZIP payload size
     from becoming Python-process memory usage. Returns ``(zipname, byte_size)``.
     """
-    camp = _safe_name((m or {}).get("campaign") or CAMPAIGN, "campaign")
+    camp = _safe_name(campaign_for(m), "campaign")
     pid = _safe_name((m or {}).get("pit_id"), "pit")
     with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as z:
         for name, text in csvs.items():
@@ -408,8 +399,7 @@ def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
 def save_csvs_at_folder(csvs, folder):
     """Write the seven CSVs into ``folder/csv`` and return their count.
 
-    Unlike :func:`save_csvs_to_folder`, ``folder`` is an already-resolved
-    trusted server path. Archive staging uses this so its private directory can
+    ``folder`` is an already-resolved trusted server path. Archive staging uses this so its private directory can
     live beneath ``EXPORT_DIR/.staging`` without sanitizing the separators away.
     """
     csvdir = os.path.join(folder, "csv")
@@ -421,12 +411,3 @@ def save_csvs_at_folder(csvs, folder):
             f.write(text)
         n += 1
     return n
-
-
-def save_csvs_to_folder(csvs, subfolder):
-    """Write the CSVs under EXPORT_DIR/<subfolder>/ (one folder per pit).
-    The subfolder is sanitized to a single safe path component, so payload
-    data can never traverse outside EXPORT_DIR. Returns (folder, count)."""
-    folder = os.path.join(EXPORT_DIR, _safe_name(subfolder, "pit"))
-    n = save_csvs_at_folder(csvs, folder)
-    return os.path.abspath(folder), n

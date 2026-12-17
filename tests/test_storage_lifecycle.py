@@ -2,14 +2,12 @@
 from __future__ import annotations
 
 import builtins
-import importlib
 import logging
 import os
 import sqlite3
 import sys
 import tempfile
 import threading
-import time
 import types
 from pathlib import Path
 from unittest import mock

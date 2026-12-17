@@ -32,7 +32,10 @@ oversized identity receives `401`. Trusted mode also requires a stable
 
 ## Request protections
 
-- owner-bound, expiring HMAC CSRF tokens on state-changing API requests;
+- owner-bound, expiring HMAC CSRF tokens on state-changing API requests. An
+  open page renews its token from `GET /api/csrf-token` (same-origin only,
+  never cached, bound to the requesting identity) when it is over 10 minutes
+  old or is refused as expired, so a long-open field tab keeps working;
 - rejection of browser-declared cross-site API requests;
 - request-body and per-attachment size limits;
 - per-process write, upload, and export rate limits;

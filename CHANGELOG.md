@@ -1,0 +1,213 @@
+# Changelog
+
+Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
+(`cryopit/__init__.py`).
+
+## Unreleased (2026-12-15)
+
+### Fixed
+
+- **Drafts could be lost on reload.** A draft was restored only if it held a
+  Pit ID, Recorded by, temperature rows, or stratigraphy rows. A draft holding
+  only density, LWC, SSA, weather, ground, instrument, or comment data was
+  skipped, and the startup autosave then overwrote it with the empty form. A
+  draft is now restored when any field differs from a blank form
+  (`static/js/60_api.js`).
+- **21 fields did not autosave on their own**, including every comment box,
+  slope, elevation, GPS, campaign, and the SSA calibration fields. Text typed
+  there after the last other edit was lost on a refresh or crash. Every edit
+  in the form now autosaves through one delegated listener
+  (`initFormAutosave()`).
+- **The server did not enforce the form's rules.** Numbers sent as text
+  skipped every range check, so a 5000 kg/m³ density and a 400 cm interval in
+  a 100 cm pit could be archived. `/api/archive` and `/api/download` now check
+  field types and apply every blocking rule the form applies, including the
+  required Location, Site, Recorded by, Field observers, and Date, a real
+  `YYYY-MM-DD` date, `HHMM` times, and layer densities A/B
+  (`repository.py`).
+- **Malformed requests crashed with HTTP 500.** Archive, Download, and the
+  profile preview now answer malformed input with a 400 that names the field.
+  The profile preview checks types only, so unfinished pits still preview.
+
+- **Backup and transfer dry run could fail to open the database** with
+  "unable to open database file" on SQLite builds (Apple's among them) that
+  cannot open a WAL database read-only when its `-wal` file is absent, as
+  after a restore. Both now fall back to a read-only (`query_only`)
+  connection (`db.open_readonly()`). The backup test now covers both sidecar
+  states on every platform instead of assuming one, and passes on macOS.
+
+- **A temperature below −40 °C said "Blocks archive" but did not block.**
+  The form and the server now both refuse it; −40 itself still only warns.
+- **"No instruments used" plus SSA measurements could not be archived.**
+  Recording SSA data forces *SSA / NIR Box* to Yes, so the form archived a
+  pit the server then refused with "conflicts with 'No instruments used'".
+  The checkbox is now unticked and locked while SSA data exists, as *No tasks
+  done* already was for photographs.
+- **Whitespace-only Recorded by / Field observers passed the form** and was
+  refused by the server only after Archive was pressed.
+- **Six blockers were invisible until Archive**: permittivity outside (1, 12]
+  (§6), layer density outside 1–917 (§7), an invalid Pit open, Profile
+  start/end, or Calibration time, and calibration data with no SSA
+  instrument (§8). Each now shows ✖ in its own section as you type.
+- **§7 layer-density blockers named the wrong layer**: they counted input
+  cells, two per layer, so layer 2's ρA was reported as "Layer 3". The
+  message now names the row and the cell (`Layer 2 density ρA`), on the
+  server too.
+- **§8 "height with no SSA value"** was documented as a warning but never
+  implemented.
+
+- **Soil temperatures below −3 cm were cut off the profile figure.** The
+  height axis started at a fixed −3 cm although readings down to −10 cm are
+  valid. It now stretches to fit every temperature reading.
+
+- **A tab left open across a server restart, or for more than 12–24 hours,
+  could not archive or upload photos** ("Missing or invalid CryoPit CSRF
+  token") until reloaded: the page kept the token it loaded with. It now
+  renews it from `GET /api/csrf-token` when it is over 10 minutes old, and
+  if a write is still refused as expired (the server restarted) it renews
+  and resends once. Queued photos no longer fail for this reason.
+- **Restarting CryoPit right after stopping it was refused** with "Port … is
+  already in use — is another CryoPit instance running?" for up to a minute:
+  the startup port check tripped over the port's TIME_WAIT entries (macOS and
+  Linux). A real second instance is still refused.
+
+- **Pits entered later got the wrong water year.** Without
+  `CRYOPIT_CAMPAIGN`, the campaign defaulted to today's water year as of the
+  server's last restart: February 2026 sheets typed up in December 2026 were
+  archived as `WY2027`, and a server started in September kept `WY2026` into
+  November. The campaign now follows the pit's own date, live in the form and
+  on the server (`config.campaign_for()`), in the folder name, CSV header and
+  Saved Pits alike. A typed campaign is never overwritten; with
+  `CRYOPIT_CAMPAIGN` set, every pit gets that fixed name. Field-transfer
+  import, which fell back to the literal word `campaign`, uses the same rule.
+
+- **A template placeholder could reach production.** CryoPit started with
+  `CHANGE_ME` values in place, showing them as the research group and
+  institution. The secret-key placeholder,
+  `CHANGE_ME_TO_AT_LEAST_32_RANDOM_CHARACTERS`, passed the length rule, so a
+  server could have run with a publicly known secret and forgeable CSRF
+  tokens. Startup now refuses any `CRYOPIT_*` value beginning with
+  `CHANGE_ME` and names each one.
+
+- **Depth-grid averaging dropped or stretched thin samples.** Each 1 cm cell
+  took the samples covering its centre point, so a sample that missed every
+  centre (for example 70.6-70.9 cm) was ignored, and a pit made only of such
+  samples got no bulk density or SWE. A thin sample that did hit a centre was
+  stretched to a full 1 cm: a 0.6 cm ice lens at 900 kg/m3 counted as 1 cm.
+  Fractional boundaries were rounded (10.3-12.9 became 10-13). The grid now
+  also places an edge at every sample boundary and gap midpoint, so samples
+  count at their true thickness and boundaries are kept. Pits with
+  whole-centimetre samples and no interior gap give exactly the same result.
+- **Depth-grid averaging split odd-length gaps unevenly.** The middle cell of a
+  5 cm gap was a tie that went to the sample below (2 cm / 3 cm). Gaps now split
+  exactly halfway. This changes the result of whole-centimetre pits with an
+  odd-length gap, by a few kg/m3 at most.
+- **Doubled edge label.** A single interval stretched to both HS and 0 was
+  labelled "measured (extended to HS) (extended to 0)" under interval averaging
+  and only "measured (extended to HS)" under interval precedence. Both now say
+  "measured (extended to HS and 0)".
+
+- **A draft that could not be saved failed silently.** When the browser's
+  storage was full or blocked, autosave stopped without a word, so a crew could
+  trust a refresh that would lose their entries. An error message now says so
+  once, and another says when saving works again.
+- **An invalid `CRYOPIT_SQLITE_JOURNAL` was silently replaced with WAL.** A
+  typo such as `DELET` on network storage ran the one mode the docs warn
+  against there. Startup now refuses an invalid value and lists the valid ones.
+
+- **Saved Pits search ignored case only for A-Z.** SQLite folds plain letters
+  only, so "émilie" did not find "Émilie" and "cañón" did not find "CAÑÓN".
+  Search now folds case in every alphabet, and an accent typed as a separate
+  mark matches the same letter typed as one character.
+- **Density messages from the server used plain-text units** (`kg/m3`,
+  `1-917`) while the form showed `kg/m³` and `1–917`. Both now match.
+
+- **The Windows install could fail on a current Python.** The README said
+  "Python 3.11+" and used `py -m venv`, which picks the newest Python installed.
+  The pinned packages have no ready-made Windows builds for Python 3.15, and
+  Windows cannot build them, so the install stopped at MarkupSafe. The docs now
+  state 3.11 to 3.14, the Windows steps name the version (`py -3.12`), and the
+  lock pins `colorama`, which `click` needs on Windows. The README also gives
+  the PowerShell form of the data-path example and warns against running from
+  a OneDrive-synced folder.
+
+- **Unselecting a pill worked two different ways.** Pick-several pills (all of
+  §2, ground condition, vegetation) unselected by tapping them again, while
+  the five pick-one groups in §3 ignored a second tap and showed a separate
+  Clear selection button. The pills look identical, so crews could not tell
+  which rule applied. Every pill now unselects by tapping it again; the Clear
+  selection buttons are gone, and each §3 group says **Choose one.** or
+  **Select all that apply.**
+
+### Added
+
+- **One-click install.** `install/macOS/Install CryoPit.command` (double-click),
+  `install/Windows/Install CryoPit.bat` (double-click) and
+  `install/Linux/install.sh` find Python 3.11 to 3.14 (3.12 first), install the
+  pinned packages, and create a `CryoPit-data` folder with **Start CryoPit**
+  and **Back up CryoPit** launchers. Safe to re-run; data is never touched.
+  Tested end to end on macOS and in a clean Linux container; the Windows
+  installer is not yet tested on Windows. The README leads with it; the manual
+  steps remain below.
+
+- The Home page credits CryoPit's designers at its foot: "Designed by the
+  CryoGARS group at Boise State University", linking to cryogars.com. It is
+  fixed text, so it stays when another group runs CryoPit under its own name.
+
+- **Grain subtypes** `DFbk` (wind-broken particles), `DHch` (chains of depth
+  hoar), `SHcv` (cavity/crevasse hoar), and `IFic` (ice column) in the
+  stratigraphy and SSA dropdowns, each drawn with its own ICSSG glyph. The
+  glyph images were already bundled but unused.
+- **Site-measurement limits** in §1, in the form and on the server with the
+  same wording: total depth above 1200 cm or negative, slope outside 0–90°,
+  latitude/longitude outside their ranges, and elevation outside −430 to
+  8850 m block Archive. Total depth above 500 cm warns.
+- **Dropdown values are checked on the server.** Grain type, hand hardness,
+  and wetness must be values the form offers (blank is allowed).
+- Tests: `test_validation_audit.mjs` (every warning and blocker, end to end),
+  `test_draft_restore_ui.mjs`, `test_site_limits_ui.mjs`,
+  `test_server_validation.py`, and new checks in `test_plot.py`.
+- This changelog.
+
+### Changed
+
+- **A temperature up to 10 cm above total depth now warns instead of
+  blocking**: total depth is measured at one spot and the pit-wall surface is
+  rarely flat. More than 10 cm above still blocks. Form and server agree.
+
+- Field-transfer import uses the same validation. A pit archived by an older
+  CryoPit without one of the required identity fields is refused at import
+  with a message naming the field.
+- `docs/VALIDATION.md`, `docs/INTERFACE.md`, `docs/PLOTS.md`, and
+  `tests/README.md` describe the behavior above.
+- The start page is called **Home** (it was "Workspace"), matching the house
+  icon on its button.
+- The top bar puts navigation first: Home now sits right after the CryoPit
+  name, before the current pit's ID. The logo and name also go Home, and the
+  pit ID chip, which only showed "—" on Home, appears only in the pit form.
+  So does the ☰ section-list button on narrow screens: on Home it opened a
+  list that was hidden, so it did nothing visible.
+- A simpler Home page: the "Field workspace" heading, the three feature
+  badges (Owner-scoped, Offline-capable, Recoverable archive) and the small
+  card labels (Your archive, Operations, This browser) are gone. Needs
+  attention and Photo queue appear only when they have something to act on,
+  instead of showing "nothing to do" messages every day; Recent pits then
+  takes the full width.
+- The "Hosted CryoPit is designed to use your institution's SSO identity"
+  note appears only behind institutional sign-in. On a laptop there is no
+  sign-in and every pit appears, so the note was misleading there.
+
+### Removed
+
+- `chrome-options/`, an alternative theme that the app never loaded.
+- Unused code: `export_all()` and `save_csvs_to_folder()` in `export.py`,
+  `_weighted_mean()` in `density.py`, `_sha256_bytes()` and `_key_json()` in
+  `transfer.py`, and unused imports across the app and tests.
+- Dead code: a no-op assignment in `10_instruments.js` and unused variables in
+  `40_ui.js` and `85_attachments.js`.
+- Test-only resource warnings: tests now close the files, images and child
+  process pipes they open.
+
+### Known issues
+
+None open.

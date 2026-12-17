@@ -296,6 +296,33 @@ def test_new_import_is_owner_mapped_idempotent_and_audited():
         conn.close()
 
 
+def test_density_resolution_method_survives_field_transfer():
+    reset_source()
+    p = payload("DENSITY-METHOD")
+    p["meta"]["density_resolution_method"] = "depth_grid_averaging"
+    first = archive_source(p)
+    bundle = TMP / "density-method.zip"
+    bundle_for(bundle)
+    dst_db, dst_exports = new_destination("density-method")
+    result = SRC.transfer.import_transfer(
+        bundle, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
+    assert result["summary"] == {"imported": 1}
+    conn = sqlite3.connect(dst_db)
+    try:
+        method, raw, current_revision = conn.execute(
+            "SELECT density_resolution_method,raw_json,current_revision_id "
+            "FROM sites WHERE site_id=?", (first["site_id"],)).fetchone()
+        assert method == "depth_grid_averaging"
+        assert json.loads(raw)["meta"]["density_resolution_method"] == "depth_grid_averaging"
+        revision_raw = conn.execute(
+            "SELECT raw_json FROM site_revisions WHERE revision_id=?",
+            (current_revision,)).fetchone()[0]
+        assert json.loads(revision_raw)["meta"]["density_resolution_method"] == "depth_grid_averaging"
+    finally:
+        conn.close()
+
+
+
 def test_fast_forward_accepts_field_revision_descended_from_central_tip():
     reset_source(); first = archive_source()
     b1 = TMP / "ff1.zip"; bundle_for(b1)

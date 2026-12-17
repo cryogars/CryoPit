@@ -96,6 +96,10 @@ def test_fresh_schema_uses_immutable_site_id():
         cols = conn.execute("PRAGMA table_info(sites)").fetchall()
         assert cols[0][1] == "site_id" and cols[0][5] == 1
         assert any(c[1] == "pit_id" and c[5] == 0 for c in cols)
+        assert any(c[1] == "density_resolution_method" for c in cols)
+        assert any(c[1] == "utm_hemisphere" for c in cols)
+        assert not any(c[1] == "utm_zone_letter" for c in cols)
+        assert not any(c[1] == "flags" for c in cols)
         assert not conn.execute("PRAGMA foreign_key_check").fetchall()
         fk = conn.execute("PRAGMA foreign_key_list(attachments)").fetchall()
         assert any(row[3] == "site_id" and row[4] == "site_id" for row in fk)
@@ -132,6 +136,32 @@ def _make_minimal_legacy(path, pit_id="OLD"):
     raw = json.dumps({"meta": {"pit_id": pit_id, "campaign": "WY2026", "date": "2026-02-10"}})
     conn.execute("INSERT INTO sites VALUES(?, 'local', ?, 1, '2026-02-10', 'x', 'x')", (pit_id, raw))
     conn.commit(); conn.close()
+
+def test_current_dev_database_migrates_flags_and_utm_band():
+    legacy = TMP / "pre-coordinate-cleanup.db"
+    legacy.unlink(missing_ok=True)
+    schema = (ROOT / "cryopit" / "schema.sql").read_text(encoding="utf-8")
+    schema = schema.replace("utm_hemisphere TEXT CHECK (utm_hemisphere IN ('N','S') OR utm_hemisphere IS NULL OR utm_hemisphere='')", "utm_zone_letter TEXT")
+    schema = schema.replace("    comments TEXT,", "    flags TEXT, comments TEXT,")
+    conn = sqlite3.connect(legacy)
+    conn.executescript(schema)
+    conn.execute("""INSERT INTO sites
+        (site_id,pit_id,owner,utm_zone_number,utm_zone_letter,flags,comments)
+        VALUES('sid','OLD','local',12,'S','None','keep')""")
+    conn.commit(); conn.close()
+
+    db.init_db(str(legacy))
+    conn = sqlite3.connect(legacy)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(sites)")}
+        assert "utm_hemisphere" in cols
+        assert "utm_zone_letter" not in cols
+        assert "flags" not in cols
+        row = conn.execute("SELECT utm_zone_number,utm_hemisphere,comments FROM sites").fetchone()
+        assert row == (12, "N", "keep")  # legacy band S was northern hemisphere
+    finally:
+        conn.close()
+
 
 def test_legacy_database_migrates_transactionally():
     legacy = TMP / "legacy.db"
@@ -346,6 +376,43 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
     retry = lifecycle.archive_payload(changed, sid, render_ok)
     assert retry["ok"] is False and retry["pending"] is True
     assert "Both recorded and desired" in retry["msg"]
+
+
+def test_density_resolution_method_defaults_validates_and_persists():
+    reset()
+    p = payload("DENSITYMETHOD")
+    p["meta"]["density_resolution_method"] = "interval_averaging"
+    result = lifecycle.archive_payload(p, None, render_ok)
+    assert result["ok"]
+    sid = result["site_id"]
+
+    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    try:
+        method, raw = conn.execute(
+            "SELECT density_resolution_method,raw_json FROM sites WHERE site_id=?",
+            (sid,)).fetchone()
+    finally:
+        conn.close()
+    assert method == "interval_averaging"
+    assert json.loads(raw)["meta"]["density_resolution_method"] == "interval_averaging"
+    loaded, err = repository.load_pit(sid)
+    assert err is None and loaded["meta"]["density_resolution_method"] == "interval_averaging"
+
+    # Older/new payloads that omit the field keep historical behavior and are
+    # normalized before revision/raw-json persistence.
+    reset()
+    legacy = payload("DENSITYDEFAULT")
+    status, info = repository.save_pit(legacy)
+    assert status == "ok"
+    loaded, err = repository.load_pit(info["site_id"])
+    assert err is None
+    assert loaded["meta"]["density_resolution_method"] == "interval_precedence"
+
+    bad = payload("DENSITYBAD")
+    bad["meta"]["density_resolution_method"] = "not-a-method"
+    status, msg = repository.save_pit(bad)
+    assert status == "error" and "resolution method" in msg.lower()
+
 
 if __name__ == "__main__":
     db.init_db()

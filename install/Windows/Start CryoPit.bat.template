@@ -1,0 +1,13 @@
+@echo off
+rem Start CryoPit. Double-click this file; CryoPit opens in your browser.
+rem To stop CryoPit, close this window. The data lives in this folder.
+set "APP=__APP__"
+set "CRYOPIT_DB_PATH=%~dp0cryopit.db"
+set "CRYOPIT_EXPORT_DIR=%~dp0exports"
+cd /d "%APP%" || (echo CryoPit app folder not found: %APP% & pause & exit /b 1)
+echo Starting CryoPit. Close this window to stop it.
+rem Open the browser once the server answers (or at once if already running).
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){try{Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 http://127.0.0.1:8502/healthz | Out-Null; Start-Process 'http://localhost:8502'; break}catch{Start-Sleep -Milliseconds 500}}"
+"%APP%\.venv\Scripts\python.exe" -m cryopit
+echo CryoPit stopped.
+pause

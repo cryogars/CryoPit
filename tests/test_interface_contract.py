@@ -30,11 +30,12 @@ def test_mobile_and_browser_metadata_are_present():
     assert 'name="color-scheme"' in BASE
 
 
-def test_workspace_has_clear_actions_and_operational_assurance():
-    assert 'class="workspace-assurance"' in WORKSPACE
-    assert "Owner-scoped" in WORKSPACE
-    assert "Offline-capable" in WORKSPACE
-    assert "Recoverable archive" in WORKSPACE
+def test_home_has_clear_actions_and_no_badges():
+    # Minimal Home page: no "Field workspace" kicker, no feature badges.
+    for gone in ("workspace-assurance", "Owner-scoped", "Offline-capable",
+                 "Recoverable archive", "Field workspace"):
+        assert gone not in WORKSPACE, gone
+    assert ">Home</button>" in BASE and "Go to CryoPit home" in BASE
     assert 'id="workspace-new"' in WORKSPACE
     assert 'id="workspace-find"' in WORKSPACE
     assert 'class="workspace-action-arrow"' in WORKSPACE
@@ -48,10 +49,11 @@ def test_every_section_has_a_visible_subtitle():
         assert '<span class="sec-subtitle">' in text, path.name
 
 
-def test_density_cutter_lives_with_density_autofill_controls():
+def test_density_setup_controls_share_one_compact_row():
     identity = (ROOT / "cryopit/templates/sections/01_identity.html").read_text(encoding="utf-8")
     density = (ROOT / "cryopit/templates/sections/05_density.html").read_text(encoding="utf-8")
     temperature = (ROOT / "cryopit/templates/sections/04_temperature.html").read_text(encoding="utf-8")
+    form_io = (ROOT / "cryopit/static/js/50_form_io.js").read_text(encoding="utf-8")
 
     assert "Density cutter (cc)" not in identity
     for cutter_id in ("dc100", "dc250", "dc1000"):
@@ -63,6 +65,17 @@ def test_density_cutter_lives_with_density_autofill_controls():
     assert '>every 10 cm</option>' in density
     assert '>every 5 cm</option>' in density
     assert "↧ generate from total depth" in density
+    assert "Density resolution method" in density
+    assert 'id="density-method"' in density
+    assert '>Interval precedence</option>' in density
+    assert '>Depth-grid averaging</option>' in density
+    assert '>Interval averaging</option>' in density
+    assert "(current)" not in density and "(recommended)" not in density
+    assert "density_resolution_method:gv('density-method')||'interval_precedence'" in form_io
+    assert "sv('density-method',m.density_resolution_method||'interval_precedence')" in form_io
+    # All three controls appear before the density table, in their intended
+    # cutter -> auto-fill -> resolution order.
+    assert density.index("Density cutter (cc)") < density.index("Auto-fill depths") < density.index("Density resolution method") < density.index('<div class="pw">')
 
     # Density deliberately reuses the compact field-card/autofill language
     # already established by the Temperature section.
@@ -161,7 +174,7 @@ def test_example_placeholder_contract_is_documented():
     env = (ROOT / ".env.example").read_text(encoding="utf-8")
     prod = (ROOT / ".env.production.example").read_text(encoding="utf-8")
     assert '`CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS` | `false`' in cfg
-    assert 'defaults to the current water year' in cfg
+    assert "otherwise follows the pit's Date (its water year)" in cfg
     assert 'Temperature Auto-fill depths' in cfg
     assert 'Density Auto-fill depths' in cfg
     assert 'LWC Copy intervals from Density' in cfg
@@ -175,6 +188,30 @@ def test_responsive_contrast_motion_and_print_modes_exist():
     assert "@media(prefers-contrast:more)" in CSS
     assert "@media(prefers-reduced-motion:reduce)" in CSS
     assert "@media print" in CSS
+
+
+def test_form_select_chevrons_survive_late_visual_overrides():
+    # 00_base.css deliberately removes the native select appearance and supplies
+    # a consistent SVG chevron. Later visual-system CSS must change only the
+    # background colour; the `background` shorthand would reset that image and
+    # make selects such as Location look like plain text fields.
+    base_flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_BASE)
+    select_rule = re.search(r"\.ri select\{([^}]*)\}", base_flat)
+    assert select_rule, "form select chevron rule"
+    select_body = select_rule.group(1)
+    assert "appearance:none" in select_body
+    assert "background-image:url(" in select_body
+    assert "background-position:right 12px center" in select_body
+
+    late_flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS)
+    visual_rule = re.search(
+        r"\.ri input,\.ri select,\.ri textarea,\.pitid\{([^}]*)\}",
+        late_flat,
+    )
+    assert visual_rule, "late form-control visual rule"
+    visual_body = visual_rule.group(1)
+    assert "background-color:var(--surface-raised)" in visual_body
+    assert not re.search(r"(?:^|;)\s*background\s*:", visual_body)
 
 
 def test_buttons_and_attachment_states_are_explicitly_styled():
@@ -234,23 +271,31 @@ def test_toggle_card_native_input_fills_the_whole_pill():
     assert ".tog > span" in flat and "pointer-events:none" in flat
 
 
-def test_optional_radio_groups_have_explicit_clear_actions():
+def test_every_pill_group_unselects_by_tapping_again():
+    """One rule for every pill: tap to select, tap again to unselect. Pick-one
+    groups say "Choose one." and pick-several groups "Select all that apply."
+    (weather says so in its section subtitle). No separate clear button."""
     weather = (ROOT / "cryopit/templates/sections/02_weather.html").read_text(encoding="utf-8")
     ground = (ROOT / "cryopit/templates/sections/03_ground.html").read_text(encoding="utf-8")
-    # Weather became multi-select in 3.7.0rc5, so each native checkbox can be
-    # cleared directly. The explicit clear action remains for optional radios.
-    assert weather.count("data-clearable-radio") == 0
+    assert weather.count("data-toggle-radio") == 0
     assert weather.count("data-weather-multi") == 4
-    assert ground.count("data-clearable-radio") == 5
-    assert "function initClearableRadios()" in UI_JS
-    assert "button.type='button'" in UI_JS
-    assert "selected.checked=false" in UI_JS
-    assert "focus({preventScroll:true})" in UI_JS
-    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_BASE)
-    clear = re.search(r"\.radio-clear\{([^}]*)\}", flat)
-    assert clear, "clear-selection style"
-    assert "background:transparent" in clear.group(1)
-    assert ".radio-clear:focus-visible" in flat
+    assert "Select all conditions observed during the pit" in weather
+    assert ground.count("data-toggle-radio") == 5
+    assert ground.count("Choose one.") == 5
+    assert ground.count("Select all that apply.") == 2          # condition, vegetation
+    assert "function initToggleRadios()" in UI_JS
+    for gone in ("data-clearable-radio", "radio-clear"):
+        assert gone not in ground and gone not in UI_JS and gone not in CSS_BASE, gone
+    assert "textContent='Clear selection'" not in UI_JS and "Clear selection" not in ground
+
+def test_welcome_page_credits_cryogars():
+    """The credit names who designed CryoPit, so it is fixed text, not the
+    configurable research group shown in the top bar."""
+    ws = (ROOT / "cryopit/templates/workspace.html").read_text(encoding="utf-8")
+    assert ('Designed by the <a href="https://www.cryogars.com/" target="_blank" '
+            'rel="noopener noreferrer">CryoGARS</a> group at Boise State University') in ws
+    assert "__RESEARCH_GROUP__" not in ws
+
 
 def test_section_status_anchor_supports_heading_wrapper():
     assert "title.closest('.sec-heading')" in UI_JS

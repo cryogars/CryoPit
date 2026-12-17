@@ -1,0 +1,6 @@
+# Windows batch files need CRLF (cmd can miss labels such as :failed with LF);
+# macOS/Linux scripts need LF. Keep both regardless of the editor or OS.
+*.bat text eol=crlf
+*.bat.template text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf

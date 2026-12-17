@@ -1,8 +1,6 @@
 """Backup, verify, and restore tests."""
 from __future__ import annotations
 
-import json
-import os
 import sqlite3
 import sys
 import tempfile
@@ -89,8 +87,8 @@ def test_backup_excludes_upload_staging_scratch():
     # Backup must not consume or delete an active inbound upload scratch file.
     assert staged.read_bytes() == b"untrusted-inflight-upload"
 
-def test_idle_wal_backup_ignores_transient_sidecars():
-    root = TMP / "idle-wal"
+def _idle_wal_dataset(name):
+    root = TMP / name
     db = root / "cryopit.db"
     exports = root / "exports"
     exports.mkdir(parents=True)
@@ -102,14 +100,67 @@ def test_idle_wal_backup_ignores_transient_sidecars():
         conn.commit()
     finally:
         conn.close()
-    # SQLite normally removes these when the final connection closes. Opening
-    # the read-only backup source can recreate them; that is not a data change.
-    assert not Path(str(db) + "-wal").exists()
-    assert not Path(str(db) + "-shm").exists()
-    bundle = TMP / "idle-wal.zip"
+    return root, db, exports
+
+
+def test_idle_wal_backup_ignores_transient_sidecars():
+    """An idle WAL database backs up whether or not SQLite left its -wal/-shm
+    files behind. Most SQLite builds delete them when the last connection
+    closes; Apple's build keeps them (an empty -wal and a -shm). Opening the
+    read-only backup source can also recreate them. Neither is a data change,
+    so both states are tested explicitly on every platform rather than
+    assuming which one this machine's SQLite produces."""
+    sidecars = lambda db: [Path(str(db) + s) for s in ("-wal", "-shm")]
+
+    # State 1: sidecars absent (Linux, Windows, python.org builds).
+    root, db, exports = _idle_wal_dataset("idle-wal-clean")
+    for f in sidecars(db):
+        f.unlink(missing_ok=True)   # safe: no connection is open
+    bundle = TMP / "idle-wal-clean.zip"
     create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
     assert bundle.is_file()
     verify_backup(bundle)
+
+    # State 2: sidecars left behind after close (Apple's SQLite).
+    root, db, exports = _idle_wal_dataset("idle-wal-leftover")
+    wal, shm = sidecars(db)
+    if not wal.exists():
+        wal.write_bytes(b"")
+    if not shm.exists():
+        shm.write_bytes(b"\0" * 32768)
+    bundle = TMP / "idle-wal-leftover.zip"
+    create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+    assert bundle.is_file()
+    verify_backup(bundle)
+
+
+def test_open_readonly_reads_without_sidecars_and_cannot_write():
+    """open_readonly() (backup source, transfer dry run) must read a WAL
+    database whose -wal/-shm are absent, as after a restore, and the
+    connection it returns must refuse writes on every SQLite build."""
+    from cryopit.db import open_readonly
+    for name, keep_sidecars in (("ro-none", False), ("ro-kept", True)):
+        _root, db, _exports = _idle_wal_dataset(name)
+        if not keep_sidecars:
+            for s in ("-wal", "-shm"):
+                Path(str(db) + s).unlink(missing_ok=True)
+        conn = open_readonly(db)
+        try:
+            assert conn.execute("SELECT pit_id FROM sites").fetchone()[0] == "PIT-WAL"
+            try:
+                conn.execute("INSERT INTO sites VALUES('x','y')")
+                conn.commit()
+            except sqlite3.DatabaseError:
+                pass
+            else:
+                raise AssertionError(f"{name}: read-only connection accepted a write")
+        finally:
+            conn.close()
+        check = sqlite3.connect(db)
+        try:
+            assert check.execute("SELECT count(*) FROM sites").fetchone()[0] == 1
+        finally:
+            check.close()
 
 
 def test_restore_refuses_nonempty_targets_without_force_and_keeps_rollback():

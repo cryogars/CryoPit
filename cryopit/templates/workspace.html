@@ -2,14 +2,8 @@
   <div class="workspace-inner">
     <header class="workspace-hero">
       <div class="workspace-hero-copy">
-        <span class="workspace-kicker">Field workspace</span>
         <h1 id="workspace-title">Cryo<strong>Pit</strong></h1>
         <p>Build a new snow-pit record, continue work already underway, or edit an archived pit.</p>
-      </div>
-      <div class="workspace-assurance" aria-label="CryoPit workspace capabilities">
-        <span><b aria-hidden="true">●</b> Owner-scoped</span>
-        <span><b aria-hidden="true">●</b> Offline-capable</span>
-        <span><b aria-hidden="true">●</b> Recoverable archive</span>
       </div>
     </header>
 
@@ -46,7 +40,7 @@
         <div class="workspace-card-head">
           <div class="workspace-card-heading">
             <span class="workspace-card-icon" aria-hidden="true">◫</span>
-            <div><span class="workspace-label">Your archive</span><h2 id="workspace-recent-title">Recent pits</h2></div>
+            <div><h2 id="workspace-recent-title">Recent pits</h2></div>
           </div>
           <button type="button" class="workspace-link" onclick="openSavedPitsFinder()">Find pit to edit</button>
         </div>
@@ -55,11 +49,11 @@
         </div>
       </section>
 
-      <section class="workspace-card workspace-attention-card" aria-labelledby="workspace-recovery-title">
+      <section class="workspace-card workspace-attention-card" id="workspace-attention-card" hidden aria-labelledby="workspace-recovery-title">
         <div class="workspace-card-head">
           <div class="workspace-card-heading">
             <span class="workspace-card-icon" aria-hidden="true">!</span>
-            <div><span class="workspace-label">Operations</span><h2 id="workspace-recovery-title">Needs attention</h2></div>
+            <div><h2 id="workspace-recovery-title">Needs attention</h2></div>
           </div>
           <span class="workspace-count" id="workspace-recovery-count">0</span>
         </div>
@@ -68,11 +62,11 @@
         </div>
       </section>
 
-      <section class="workspace-card workspace-photo-card" aria-labelledby="workspace-photo-title">
+      <section class="workspace-card workspace-photo-card" id="workspace-photo-card" hidden aria-labelledby="workspace-photo-title">
         <div class="workspace-card-head">
           <div class="workspace-card-heading">
             <span class="workspace-card-icon" aria-hidden="true">▣</span>
-            <div><span class="workspace-label">This browser</span><h2 id="workspace-photo-title">Photo queue</h2></div>
+            <div><h2 id="workspace-photo-title">Photo queue</h2></div>
           </div>
           <span class="workspace-count" id="workspace-photo-count">0</span>
         </div>
@@ -82,6 +76,7 @@
       </section>
     </div>
 
-    <p class="workspace-scope"><span aria-hidden="true">◆</span> Hosted CryoPit is designed to use your institution’s SSO identity. Only pits owned by that authenticated identity appear here.</p>
+__SSO_SCOPE_NOTE__
+    <p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>
   </div>
 </section>

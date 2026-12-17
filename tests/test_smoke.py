@@ -6,10 +6,8 @@ This encodes the checks that were previously only ever run by hand against a
 live server — the ones that catch integration faults the unit tests cannot see,
 because each layer is individually correct and the seam between them is not.
 """
-import base64
 import hashlib
 import io
-import json
 import os
 import re
 import sqlite3
@@ -60,7 +58,7 @@ def pit(pid, layers=3):
         "meta": {"pit_id": pid, "location": "Grand Mesa", "site": pid,
                  "campaign": "WY2026", "date": "2026-02-10", "total_depth": hs,
                  "recorded_by": "A. Marshall", "surveyors": "B. Ross",
-                 "latitude": 39.03, "longitude": -108.06, "flags": "None"},
+                 "latitude": 39.03, "longitude": -108.06},
         "weather": {"sky": "Clear"}, "ground": {"condition": "Frozen"},
         "temperature": [{"height": round(hs - i * step, 1), "temp": -8 + i}
                         for i in range(layers)],
@@ -543,7 +541,8 @@ else:
     for _root, _d, _fs in os.walk(os.environ["CRYOPIT_EXPORT_DIR"]):
         for _f in _fs:
             if _f.endswith("pitwall_01.jpg") and "HEIC20260210" in _root:
-                got = _Im.open(os.path.join(_root, _f)).size
+                with _Im.open(os.path.join(_root, _f)) as _im:
+                    got = _im.size
     check(got == src, f"every pixel is kept ({src} -> {got})")
 
     # conversion is deterministic, so deduplication still works on HEIC

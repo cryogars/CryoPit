@@ -51,13 +51,13 @@ python -m cryopit.ops restore /path/to/backup.zip --force
 
 A forced restore preserves the prior database and export tree with
 `.pre-restore-<UTC timestamp>` names. Do not delete those rollback copies until
-the restored service passes `/readyz`, the workspace opens, several pits and
+the restored service passes `/readyz`, the Home page opens, several pits and
 attachments load, and a new backup verifies.
 
 ## Recovery checks after restore
 
 1. start CryoPit and confirm `/healthz` and `/readyz`;
-2. inspect **Needs recovery** in the workspace;
+2. inspect **Needs attention** on the Home page;
 3. reconcile any missing or orphan attachment states through the affected pit;
 4. verify a recent pit ZIP download;
 5. create and verify a fresh backup;

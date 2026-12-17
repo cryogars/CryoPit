@@ -11,13 +11,13 @@ pending archive and attachment journals.
 3. create and verify a CryoPit backup bundle;
 4. record the current application ZIP/image digest and environment file;
 5. copy the release candidate to a new application directory;
-6. confirm Python 3.11+ and install `requirements.lock` in a new virtual or Conda environment;
+6. confirm Python 3.11 to 3.14 and install `requirements.lock` in a new virtual or Conda environment;
 7. run the complete test suite against disposable data.
 
 ## Upgrade
 
 Start one instance against a copy of production data first. Confirm database
-migration, `/readyz`, owner-scoped workspace results, archive/re-archive,
+migration, `/readyz`, owner-scoped Home page results, archive/re-archive,
 attachment download, and recovery lists. Then schedule the production restart
 and keep the previous application directory intact.
 

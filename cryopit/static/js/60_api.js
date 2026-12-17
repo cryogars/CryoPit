@@ -4,12 +4,14 @@ if(typeof apiFetch==='undefined'){var apiFetch=(path,options)=>fetch((typeof API
 
 function validate(){
   const p=collect();const e=[];
-  if(!p.meta.location)e.push('Location');
-  if(!p.meta.site)e.push('Site');
-  if(!p.meta.pit_id||p.meta.pit_id==='—')e.push('Pit ID');
-  if(!p.meta.recorded_by)e.push('Recorded by');
-  if(!p.meta.surveyors)e.push('Field observers');
-  if(!p.meta.date)e.push('Date');
+  // Whitespace alone is blank: the server refuses it, so the form must too.
+  const blank=v=>!String(v??'').trim();
+  if(blank(p.meta.location))e.push('Location');
+  if(blank(p.meta.site))e.push('Site');
+  if(blank(p.meta.pit_id)||p.meta.pit_id.trim()==='—')e.push('Pit ID');
+  if(blank(p.meta.recorded_by))e.push('Recorded by');
+  if(blank(p.meta.surveyors))e.push('Field observers');
+  if(blank(p.meta.date))e.push('Date');
   // HHMM times block save when malformed instead of just tinting red
   // The blocker list IS global — it appears as one toast covering the whole
   // form — so unlike the in-section warnings these keep their section number.
@@ -20,8 +22,7 @@ function validate(){
   _invertedIntervals().forEach(x=>e.push(x));
   _physicalBounds().forEach(x=>e.push(x));
   // Calibration data must name its device — the DB never guesses one.
-  if((gv('ssa-spec').trim()||gv('ssa-calv').trim())&&!gv('ssa-inst'))
-    e.push('SSA instrument (§8)');
+  ssaCalibrationErrors().forEach(x=>e.push(x));
   return{p,e};
 }
 
@@ -85,17 +86,73 @@ function fetchErr(err,opts={}){
 }
 
 // Draft autosave: the form state survives refreshes/crashes ----------
-let _draftT=null;
+let _draftT=null, _draftFailing=false;
 function scheduleDraft(){
   if(_restoring)return;
   clearTimeout(_draftT);
-  _draftT=setTimeout(()=>{
-    try{localStorage.setItem('cp-draft',JSON.stringify(collect()));}catch(e){}
-  },500);
+  _draftT=setTimeout(writeDraft,500);
+}
+// A failed save (storage full, or blocked by the browser's privacy settings)
+// used to be swallowed: the crew believed a refresh was safe when nothing was
+// being kept. Say so once when saving starts failing, and once when it works
+// again; one toast id so the two replace each other.
+function writeDraft(){
+  try{
+    localStorage.setItem('cp-draft',JSON.stringify(collect()));
+    if(_draftFailing){
+      _draftFailing=false;
+      toast('Draft saving works again.','ok',{id:'draft-store'});
+    }
+  }catch(e){
+    if(_draftFailing)return;
+    _draftFailing=true;
+    toast("This browser can't save a draft (storage full or blocked). "+
+      'A refresh would lose your entries: archive or download soon.','err',{id:'draft-store'});
+  }
+}
+// Every edit anywhere in the form refreshes state and autosaves the draft.
+// Autosave used to depend on each field's own inline oninput="tick()", and 21
+// fields had none (all comment boxes, slope, elevation, GPS, campaign, the SSA
+// calibration fields, ...): text typed there after the last other edit was
+// lost on a refresh or crash. One delegated listener covers every current
+// and future field. tick() is idempotent, so fields that also call it inline
+// are unaffected.
+function initFormAutosave(){
+  const onEdit=e=>{
+    const t=e.target;
+    if(t&&typeof t.closest==='function'&&t.closest('.sec'))tick();
+  };
+  document.addEventListener('input',onEdit,true);
+  document.addEventListener('change',onEdit,true);
+  // A part-typed time (e.g. "83") is not flagged while its field has focus;
+  // leaving the field repaints the boxes so it is flagged then.
+  document.addEventListener('focusout',e=>{
+    if(e.target&&TIME_FIELDS.some(f=>f[0]===e.target.id))setTimeout(()=>{
+      if(typeof densityWarnings==='function')densityWarnings();},0);
+  },true);
 }
 function clearDraft(){
   clearTimeout(_draftT);   // cancel any pending write so it can't resurrect the draft
   try{localStorage.removeItem('cp-draft');}catch(e){}
+}
+// A draft is worth restoring when ANY field differs from a blank form. This
+// used to be a hand-kept list (Pit ID, Recorded by, temperature, stratigraphy),
+// so a draft holding only density, LWC, SSA, weather, ground, instruments or
+// comments was skipped, and the startup autosave then overwrote it with the
+// empty form. Comparing against the live blank form instead covers every
+// section, including ones added later, and treats configured defaults
+// (campaign, density method, GPS unit) as not-user-data automatically.
+function _isBlankDraftValue(v){
+  return v===null||v===undefined||v===''||v===false||(Array.isArray(v)&&v.length===0);
+}
+function _draftDiffersFromBlank(draft,blank){
+  if(draft!==null&&typeof draft==='object'){
+    const keys=Array.isArray(draft)?draft.map((_,i)=>i):Object.keys(draft);
+    return keys.some(k=>_draftDiffersFromBlank(draft[k],
+      (blank!==null&&typeof blank==='object')?blank[k]:undefined));
+  }
+  if(_isBlankDraftValue(draft))return false;
+  return draft!==blank;
 }
 function restoreDraft(){
   try{
@@ -103,9 +160,13 @@ function restoreDraft(){
     if(!d)return;
     const p=JSON.parse(d);
     if(!p||!p.meta)return;
-    const meaningful=(p.meta.pit_id&&p.meta.pit_id!=='—')||p.meta.recorded_by||
-      (p.temperature&&p.temperature.length)||(p.stratigraphy&&p.stratigraphy.length);
-    if(!meaningful)return;
+    // At startup the form is still blank, so collect() is the blank baseline.
+    // A campaign the form filled in by itself is not user data either: a
+    // blank draft saved on 30 September says WY2026 while the next morning's
+    // blank form says WY2027, and that alone must not announce a restore.
+    const blank=collect();
+    if(isAutoCampaign(p.meta))blank.meta.campaign=p.meta.campaign;
+    if(!_draftDiffersFromBlank(p,blank))return;
     populate(p);
     if(p.site_id)setRecordMode(p.site_id,p.meta.pit_id,false);
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();

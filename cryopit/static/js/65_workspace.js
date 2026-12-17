@@ -107,7 +107,12 @@ function _renderWorkspaceRecovery(pending,missing=0){
   const box=_workspaceEl('workspace-recovery'),count=_workspaceEl('workspace-recovery-count');
   if(!box)return;
   box.innerHTML='';if(count)count.textContent=String(pending.length+Number(missing||0));
-  if(!pending.length&&!missing){box.appendChild(_workspaceText('workspace-empty','No archive or attachment operations need attention.'));return;}
+  // Shown only when something needs doing: an always-present "nothing to do"
+  // card is easy to stop reading, which is exactly when it would matter.
+  const nothing=!pending.length&&!missing;
+  const card=_workspaceEl('workspace-attention-card');if(card)card.hidden=nothing;
+  const grid=card&&card.parentElement;if(grid)grid.classList.toggle('no-attention',nothing);
+  if(nothing)return;
   pending.slice(0,4).forEach(p=>{
     const button=document.createElement('button');button.type='button';button.className='workspace-recovery-item';
     const copy=document.createElement('span');copy.className='workspace-recovery-copy';
@@ -145,7 +150,7 @@ function loadWorkspaceSummary(){
     .catch(err=>{
       if(recent){recent.innerHTML='';recent.appendChild(_workspaceText('workspace-empty','Could not load recent pits.'));}
       if(recovery){recovery.innerHTML='';recovery.appendChild(_workspaceText('workspace-empty','Could not check recovery state.'));}
-      setst('Workspace: '+err.message,'err');
+      setst('Home: '+err.message,'err');
     })
     .finally(()=>{
       _workspaceLoading=false;
@@ -170,12 +175,16 @@ async function _refreshWorkspacePhotoQueueNow(){
     const storage=local.persistence==='persistent'?'persistent storage':'browser storage';
     summaryEl.textContent=`${local.total} photograph${local.total===1?'':'s'} queued across ${contexts} pit or draft context${contexts===1?'':'s'} in ${storage}.`;
   }else{
-    summaryEl.textContent='No photographs are waiting in this browser.';
+    summaryEl.textContent='';
   }
   if(expected){
-    summaryEl.textContent+=` The server expects ${expected} pending photograph${expected===1?'':'s'} across your pits.`;
+    summaryEl.textContent=(summaryEl.textContent+` The server expects ${expected} pending photograph${expected===1?'':'s'} across your pits.`).trim();
   }
   if(action)action.hidden=!(local.total||expected);
+  // Like Needs attention: shown only when photos are queued or expected, or
+  // when the browser cannot keep them safe.
+  const card=_workspaceEl('workspace-photo-card');
+  if(card)card.hidden=!(!local.available||local.total||expected);
 }
 function refreshWorkspacePhotoQueue(){
   clearTimeout(_workspacePhotoTimer);

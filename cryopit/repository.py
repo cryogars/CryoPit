@@ -9,15 +9,23 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
+import unicodedata
 import uuid
+from datetime import date as _date
 
 from .auth import current_user
-from .config import CAMPAIGN
+from .config import campaign_for
 from .db import get_conn
+from .density import DEFAULT_DENSITY_METHOD, DENSITY_METHODS
 from .revisions import record_revision
 
 GROUND_PROBE_MIN_CM = -10.0
+# A temperature reading may also sit up to 10 cm ABOVE the recorded total
+# depth: HS is measured at one spot and the surface along a pit wall is rarely
+# flat (drifts, sastrugi, slope). The form warns; beyond this it is a typo.
+TEMP_ABOVE_SURFACE_CM = 10.0
 _ATTACH_CATEGORIES = {"sheet", "pitwall", "stratigraphy"}
 _ATTACH_LIMITS = {"sheet": 3, "pitwall": 6}
 _ATTACH_TOTAL = 150
@@ -271,17 +279,256 @@ def _sync_attachment_manifest(conn, site_id, manifest):
                  item["top_cm"], item["bottom_cm"]))
 
 
+def _normalize_density_resolution(payload, *, mutate=False):
+    meta = payload.get("meta")
+    if meta is None:
+        meta = {}
+        if mutate:
+            payload["meta"] = meta
+    if not isinstance(meta, dict):
+        raise ValueError("meta must be an object")
+    method = meta.get("density_resolution_method") or DEFAULT_DENSITY_METHOD
+    # isinstance first: a list or object here is unhashable, and the set
+    # lookup would raise TypeError (a 500) instead of this message.
+    if not isinstance(method, str) or method not in DENSITY_METHODS:
+        raise ValueError("Density resolution method is invalid.")
+    if mutate:
+        meta["density_resolution_method"] = method
+    return method
+
+
+# ---------------------------------------------------------------------------
+# Server-side payload rules.
+#
+# The browser's validate() blocks bad input before Archive, but that only
+# protects requests that come from the form. Anything else that reaches
+# /api/archive (or a transfer import) must meet the same rules, so the server
+# checks field TYPES first: a number sent as text ("5000") used to skip every
+# range check below while the density engine still parsed it, which archived
+# a 5000 kg/m3 density. Field lists mirror collect() in static/js/50_form_io.js.
+# ---------------------------------------------------------------------------
+_META_NUMBERS = ("total_depth", "utm_easting", "utm_northing", "utm_zone_number",
+                 "latitude", "longitude", "elevation", "slope_angle", "gps_uncertainty")
+_META_TEXT = ("pit_id", "location", "site", "campaign", "date", "recorded_by", "surveyors",
+              "pit_open_time", "temp_time_start", "temp_time_end", "gps_device",
+              "gps_uncertainty_unit", "lwc_device", "lwc_device_sn", "density_cutter",
+              "density_resolution_method", "comments", "comment_weather", "comment_pit",
+              "comment_hardness", "comment_misc", "figure_title", "utm_hemisphere",
+              "coord_source")
+_META_FLAGS = ("no_instruments", "no_tasks")
+# section -> (row label used in messages, numeric fields, text fields)
+_ROW_FIELDS = {
+    "temperature": ("Temperature row", ("height", "temp"), ()),
+    "density": ("Density interval", ("top", "bottom", "a", "b", "c"), ()),
+    "lwc": ("LWC interval", ("top", "bottom", "a", "b"), ()),
+    "stratigraphy": ("Layer", ("top", "bottom", "gmin", "gmax", "gavg", "layer_density",
+                               "layer_density_a", "layer_density_b"),
+                     ("gtype", "hardness", "wetness", "comments")),
+    "ssa": ("SSA row", ("height", "signal", "reflectance", "ssa"), ("grain_type", "comments")),
+    "instruments": ("Instrument row", (), ("name", "sn")),
+}
+_GROUND_TEXT = ("roughness", "canopy", "snow_cover", "standing_water", "melt_evidence")
+_SSA_CAL_TEXT = ("instrument", "operator", "measured_at", "notes")
+# (meta key, label) in the browser's order and wording.
+_REQUIRED_META = (("location", "Location"), ("site", "Site"), ("pit_id", "Pit ID"),
+                  ("recorded_by", "Recorded by"), ("surveyors", "Field observers"),
+                  ("date", "Date"))
+# §1 site-measurement limits. Mirrors siteChecks() in
+# static/js/80_layer_density.js, wording included. The deepest seasonal
+# snowpack on record is about 11.8 m, so 1200 cm cannot be a real pit; the
+# 500 cm warning (a likely mm/cm slip) lives in the form only, since warnings
+# never block.
+HS_MAX_CM = 1200
+# Colder than any plausible snow temperature. Mirrors TEMP_MIN_C in the form.
+TEMP_MIN_C = -40
+_SITE_RANGES = (("slope_angle", "Slope", 0, 90, "°"),
+                ("latitude", "Latitude", -90, 90, "°"),
+                ("longitude", "Longitude", -180, 180, "°"),
+                ("elevation", "Elevation", -430, 8850, " m"))
+
+# Dropdown vocabularies. Mirrors G, H and W in static/js/00_core.js; the form
+# can only send these, and tests/test_server_validation.py fails if the lists
+# drift apart. A blank value means "not recorded" and is allowed.
+GRAIN_TYPES = (
+    "PP", "RG", "FC", "SH", "MM", "DF", "DH", "MF", "IF",
+    "PPsd", "PPgp", "PPrm", "DFbk", "RGwp", "RGxf", "RGlr",
+    "FCsf", "FCxr", "FCso",
+    "DHcp", "DHpr", "DHch", "DHla", "DHxr", "SHcv", "SHxr",
+    "MFcl", "MFsl", "MFcr", "IFil", "IFic", "IFsc", "IFrc", "IFbi",
+)
+HAND_HARDNESS = ("F", "4F", "1F", "P", "K", "I")
+WETNESS = ("D", "M", "W", "V", "S")
+# (section, row label, field, label in message, allowed values)
+_DROPDOWNS = (("stratigraphy", "Layer", "gtype", "grain type", GRAIN_TYPES),
+              ("stratigraphy", "Layer", "hardness", "hand hardness", HAND_HARDNESS),
+              ("stratigraphy", "Layer", "wetness", "wetness", WETNESS),
+              ("ssa", "SSA row", "grain_type", "grain type", GRAIN_TYPES))
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_HHMM_RE = re.compile(r"^\d{4}$")
+
+
+def _is_number(v):
+    """A real, finite JSON number. bool is excluded although it subclasses int."""
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)
+            and math.isfinite(v))
+
+
+def _field_label(key):
+    return key.replace("_", " ").capitalize()
+
+
+def payload_shape_error(payload):
+    """Return a message when a field has the wrong JSON type, else None.
+
+    Every numeric field must be a finite number or null and every text field a
+    string or null, so the range rules in _validate_payload see real values.
+    """
+    def number(v):
+        return v is None or _is_number(v)
+
+    def text(v):
+        return v is None or isinstance(v, str)
+
+    # Self-contained so /api/profile can use it without the full validator.
+    if not isinstance(payload, dict):
+        return "Pit payload must be an object."
+    for key in ("weather", "ground"):
+        if payload.get(key) is not None and not isinstance(payload[key], dict):
+            return f"{key} must be an object"
+    m = payload.get("meta")
+    if not isinstance(m, dict):
+        return "meta must be an object"
+    for key in _META_NUMBERS:
+        if not number(m.get(key)):
+            return f"{_field_label(key)} must be a number."
+    for key in _META_TEXT:
+        if not text(m.get(key)):
+            return f"{_field_label(key)} must be text."
+    for key in _META_FLAGS:
+        if not isinstance(m.get(key, False), bool):
+            return f"{_field_label(key)} must be true or false."
+
+    for section, (label, numbers, texts) in _ROW_FIELDS.items():
+        rows = payload.get(section)
+        if rows is None:
+            continue
+        if not isinstance(rows, list):
+            return f"{section} must be a list."
+        for i, r in enumerate(rows):
+            if not isinstance(r, dict):
+                return f"{label} {i + 1} must be an object."
+            for key in numbers:
+                if not number(r.get(key)):
+                    return f"{label} {i + 1}: {key} must be a number."
+            for key in texts:
+                if not text(r.get(key)):
+                    return f"{label} {i + 1}: {key} must be text."
+
+    g = payload.get("ground") or {}
+    if not number(g.get("veg_height")):
+        return "Vegetation height must be a number."
+    for key in _GROUND_TEXT:
+        if not text(g.get(key)):
+            return f"Ground {key.replace('_', ' ')} must be text."
+    veg = g.get("vegetation")
+    if veg is not None and not (isinstance(veg, list) and all(isinstance(v, str) for v in veg)):
+        return "Vegetation must be a list of text values."
+    samples = g.get("swe_samples")
+    if samples is not None:
+        if not isinstance(samples, list):
+            return "swe_samples must be a list."
+        for i, r in enumerate(samples):
+            if not isinstance(r, dict):
+                return f"SWE sample {i + 1} must be an object."
+            if not text(r.get("sample")):
+                return f"SWE sample {i + 1}: sample must be text."
+            for key in ("depth", "swe", "density"):
+                if not number(r.get(key)):
+                    return f"SWE sample {i + 1}: {key} must be a number."
+
+    sc = payload.get("ssa_calibration")
+    if sc is not None:
+        if not isinstance(sc, dict):
+            return "ssa_calibration must be an object."
+        for key in _SSA_CAL_TEXT:
+            if not text(sc.get(key)):
+                return f"SSA calibration {key.replace('_', ' ')} must be text."
+        for key in ("spectralon", "calib_values"):
+            vals = sc.get(key)
+            if vals is not None and not (isinstance(vals, list) and all(_is_number(v) for v in vals)):
+                return f"SSA calibration {key.replace('_', ' ')} must be a list of numbers."
+    return None
+
+
+def _num_text(v):
+    """Format a number the way the browser prints it: 1300, not 1300.0."""
+    return str(int(v)) if float(v).is_integer() else str(v)
+
+
+def _site_limit_error(m):
+    hs = m.get("total_depth")
+    if hs is not None and hs < 0:
+        return f"Total depth ({_num_text(hs)} cm) cannot be negative."
+    if hs is not None and hs > HS_MAX_CM:
+        return (f"Total depth ({_num_text(hs)} cm) exceeds {HS_MAX_CM} cm, "
+                "deeper than any recorded seasonal snowpack.")
+    for key, label, lo, hi, unit in _SITE_RANGES:
+        v = m.get(key)
+        if v is not None and not lo <= v <= hi:
+            return f"{label} ({_num_text(v)}{unit}) must be between {lo} and {hi}{unit}."
+    return None
+
+
+def _dropdown_error(payload):
+    for section, row_label, key, field_label, allowed in _DROPDOWNS:
+        for i, r in enumerate(payload.get(section) or []):
+            v = r.get(key)
+            if v and v not in allowed:
+                return f"{row_label} {i + 1}: {field_label} {v!r} is not one of the form's choices."
+    return None
+
+
+def _good_hhmm(value):
+    """Same rule as goodTime() in the browser: four digits, HH<=23, MM<=59."""
+    return bool(_HHMM_RE.match(value)) and int(value[:2]) <= 23 and int(value[2:]) <= 59
+
+
 def _validate_payload(payload):
+    if not isinstance(payload, dict):
+        return "Pit payload must be an object."
     try:
         _attachment_manifest(payload)
         _normalize_weather(payload)
         _normalize_ground(payload)
+        _normalize_density_resolution(payload)
     except ValueError as exc:
         return str(exc)
+    err = payload_shape_error(payload)
+    if err:
+        return err
     m = payload.get("meta") or {}
-    pid = (m.get("pit_id") or "").strip()
-    if not pid or pid == "—":
-        return "Missing pit_id"
+    missing = [label for key, label in _REQUIRED_META
+               if not (m.get(key) or "").strip() or (key == "pit_id" and m[key].strip() == "—")]
+    if missing:
+        return "Missing required field(s): " + ", ".join(missing) + "."
+    date_text = m["date"].strip()
+    try:
+        if not _ISO_DATE_RE.match(date_text):
+            raise ValueError
+        _date.fromisoformat(date_text)
+    except ValueError:
+        return f"Date ({date_text}) must be a real date in YYYY-MM-DD form."
+    sc = payload.get("ssa_calibration") or {}
+    for value, label in ((m.get("pit_open_time"), "Pit open (§1, HHMM)"),
+                         (m.get("temp_time_start"), "Profile start (§4, HHMM)"),
+                         (m.get("temp_time_end"), "Profile end (§4, HHMM)"),
+                         (sc.get("measured_at"), "Calibration time (§8, HHMM)")):
+        if value and value.strip() and not _good_hhmm(value.strip()):
+            return f"{label} must be a valid 24-hour time such as 0830."
+    err = _site_limit_error(m) or _dropdown_error(payload)
+    if err:
+        return err
 
     for section, label in (("density", "Density"), ("lwc", "LWC"),
                            ("stratigraphy", "Stratigraphy")):
@@ -297,12 +544,16 @@ def _validate_payload(payload):
         for key, lbl in (("a", "A"), ("b", "B"), ("c", "Extra")):
             v = r.get(key)
             if v is not None and isinstance(v, (int, float)) and not (0 < v <= 917):
-                return (f"Density interval {i + 1} profile {lbl}: {v} kg/m3 "
-                        "is outside 1-917 (ice).")
+                return (f"Density interval {i + 1} profile {lbl}: {v} kg/m³ "
+                        "is outside 1–917 (ice).")
     for i, r in enumerate(payload.get("stratigraphy") or []):
-        v = r.get("layer_density")
-        if v is not None and isinstance(v, (int, float)) and not (0 < v <= 917):
-            return f"Layer {i + 1} density: {v} kg/m3 is outside 1-917 (ice)."
+        # The browser checks the A and B readings it shows; the combined value
+        # is derived from them, so all three are held to the same bounds.
+        for key, lbl in (("layer_density_a", " ρA"), ("layer_density_b", " ρB"),
+                         ("layer_density", "")):
+            v = r.get(key)
+            if v is not None and isinstance(v, (int, float)) and not (0 < v <= 917):
+                return f"Layer {i + 1} density{lbl}: {v} kg/m³ is outside 1–917 (ice)."
     for section, lbl in (("density", "Density"), ("lwc", "LWC"),
                          ("stratigraphy", "Stratigraphy")):
         for i, r in enumerate(payload.get(section) or []):
@@ -317,15 +568,21 @@ def _validate_payload(payload):
     for i, r in enumerate(payload.get("temperature") or []):
         h = r.get("height")
         if isinstance(h, (int, float)) and (h < GROUND_PROBE_MIN_CM or
-                                            (hs and h > hs + 0.51)):
-            # The parenthetical is the half of this message that explains WHY a
-            # negative height is allowed at all. export.py calls these readings
-            # "Soil temperature" in the CSV header; this said only "outside
-            # -10.0-100 cm", so the rule and its explanation had drifted apart.
-            return (f"Temperature row {i + 1}: height ({h}) outside "
-                    f"{GROUND_PROBE_MIN_CM}-{hs or '?'} cm "
-                    f"(negative heights are soil readings, "
-                    f"below the snow-ground interface).")
+                                            (hs and h > hs + TEMP_ABOVE_SURFACE_CM)):
+            # The allowed band runs from 10 cm below the ground (soil readings,
+            # labelled "Soil temperature" in the CSV header) to 10 cm above the
+            # recorded surface (an uneven pit-wall surface). Mirrors
+            # tempHeightBand() in static/js/80_layer_density.js.
+            top = _num_text(hs + TEMP_ABOVE_SURFACE_CM) if hs else "?"
+            return (f"Temperature row {i + 1}: height ({_num_text(h)}) outside "
+                    f"{_num_text(GROUND_PROBE_MIN_CM)} to {top} cm (negative heights "
+                    "are soil readings, below the snow-ground interface).")
+        t = r.get("temp")
+        if isinstance(t, (int, float)) and t < TEMP_MIN_C:
+            # Mirrors _coldTempErrors() in static/js/80_layer_density.js. The
+            # form has always said this "Blocks archive"; now it does.
+            return (f"Temperature row {i + 1}: {_num_text(t)} °C is below any "
+                    "plausible snow temperature.")
     for i, r in enumerate(payload.get("lwc") or []):
         for key, lbl in (("a", "A"), ("b", "B")):
             v = r.get(key)
@@ -376,7 +633,7 @@ def _site_values(payload, owner, raw_json, campaign_id):
         "total_depth_cm": m.get("total_depth"),
         "utm_easting": m.get("utm_easting"), "utm_northing": m.get("utm_northing"),
         "utm_zone_number": m.get("utm_zone_number"),
-        "utm_zone_letter": m.get("utm_zone_letter"),
+        "utm_hemisphere": m.get("utm_hemisphere"),
         "latitude": m.get("latitude"), "longitude": m.get("longitude"),
         "coord_source": m.get("coord_source"), "elevation_m": m.get("elevation"),
         "slope_angle_deg": m.get("slope_angle"), "recorded_by": m.get("recorded_by"),
@@ -391,7 +648,8 @@ def _site_values(payload, owner, raw_json, campaign_id):
         "vegetation": ",".join(g.get("vegetation") or []),
         "veg_height_cm": g.get("veg_height"),
         "swe_melt_evidence": g.get("melt_evidence"),
-        "density_cutter": m.get("density_cutter"), "flags": m.get("flags"),
+        "density_cutter": m.get("density_cutter"),
+        "density_resolution_method": m.get("density_resolution_method") or DEFAULT_DENSITY_METHOD,
         "comments": m.get("comments"), "comment_weather": m.get("comment_weather"),
         "comment_pit": m.get("comment_pit"),
         "comment_hardness": m.get("comment_hardness"),
@@ -577,6 +835,10 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     err = _validate_payload(payload)
     if err:
         return "error", err
+    # Persist the implicit legacy default explicitly on every new local
+    # revision. Validation itself stays non-mutating so transfer verification
+    # never changes a historical revision's hashed payload in memory.
+    _normalize_density_resolution(payload, mutate=True)
     owner = current_user()
     m = payload.get("meta") or {}
     pid = (m.get("pit_id") or "").strip()
@@ -610,7 +872,7 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
                 return "exists", {"site_id": duplicate[0], "pit_id": pid}
             site_id = str(uuid.uuid4())
 
-        camp_name = (m.get("campaign") or "").strip() or CAMPAIGN
+        camp_name = campaign_for(m)
         conn.execute("INSERT OR IGNORE INTO campaigns (name) VALUES (?)", (camp_name,))
         campaign_id = conn.execute(
             "SELECT campaign_id FROM campaigns WHERE name=?", (camp_name,)).fetchone()[0]
@@ -818,6 +1080,17 @@ def _like_pattern(value):
     return "%" + escaped + "%"
 
 
+def _search_fold(value):
+    """Case-fold for Saved Pits search, for every alphabet.
+
+    SQLite's lower() and LIKE fold only A-Z, so "émilie" missed "Émilie" and
+    "cañón" missed "CAÑÓN". NFC first, so an accent typed as a separate
+    combining mark (as some keyboards and macOS file names produce) matches
+    the same letter typed precomposed.
+    """
+    return unicodedata.normalize("NFC", value).casefold() if isinstance(value, str) else value
+
+
 def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
                 date_to="", sort="date"):
     """Search the current owner's archived pits with stable pagination.
@@ -844,26 +1117,27 @@ def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
         where.append("s.date<=?")
         params.append(date_to)
     if query:
-        pattern = _like_pattern(query.lower())
+        pattern = _like_pattern(_search_fold(query))
         where.append("""(
-            lower(s.pit_id) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(s.site,'')) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(s.location,'')) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(c.name,'')) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(s.date,'')) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(s.recorded_by,'')) LIKE ? ESCAPE '!'
-            OR lower(COALESCE(s.surveyors,'')) LIKE ? ESCAPE '!'
+            cp_fold(s.pit_id) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(s.site,'')) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(s.location,'')) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(c.name,'')) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(s.date,'')) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(s.recorded_by,'')) LIKE ? ESCAPE '!'
+            OR cp_fold(COALESCE(s.surveyors,'')) LIKE ? ESCAPE '!'
             OR EXISTS (
                 SELECT 1 FROM site_observers so
                 JOIN observers o ON o.observer_id=so.observer_id
                 WHERE so.site_id=s.site_id
-                  AND lower(o.name) LIKE ? ESCAPE '!'
+                  AND cp_fold(o.name) LIKE ? ESCAPE '!'
             )
         )""")
         params.extend([pattern] * 8)
 
     where_sql = " AND ".join(where)
     conn = get_conn()
+    conn.create_function("cp_fold", 1, _search_fold, deterministic=True)
     try:
         total = conn.execute(
             f"""SELECT COUNT(*)

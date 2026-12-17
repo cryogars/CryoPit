@@ -110,6 +110,56 @@ def test_proxy_mode_rejects_a_short_secret():
     assert "at least 32 characters" in (proc.stdout + proc.stderr)
 
 
+def test_template_placeholders_refuse_to_start():
+    """A setting left at the templates' CHANGE_ME stops startup, naming every
+    one, instead of showing "CHANGE_ME" in the app and in folder names."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT)
+    env["CRYOPIT_INSTITUTION"] = "CHANGE_ME"
+    env["CRYOPIT_RESEARCH_GROUP"] = " change_me "
+    env["CRYOPIT_TRUST_PROXY_AUTH"] = "true"
+    env["CRYOPIT_SECRET_KEY"] = "CHANGE_ME_TO_AT_LEAST_32_RANDOM_CHARACTERS"   # passes the length rule
+    proc = subprocess.run(
+        [sys.executable, "-c", "from cryopit.config import validate_config; validate_config()"],
+        env=env, text=True, capture_output=True,
+    )
+    out = proc.stdout + proc.stderr
+    assert proc.returncode != 0
+    assert all(k in out for k in ("CRYOPIT_INSTITUTION", "CRYOPIT_RESEARCH_GROUP", "CRYOPIT_SECRET_KEY")), out
+    env["CRYOPIT_INSTITUTION"] = "Boise State University"
+    env["CRYOPIT_RESEARCH_GROUP"] = "CryoGARS"
+    env["CRYOPIT_SECRET_KEY"] = "a-real-stable-secret-0123456789-abcdefghijklmnop"
+    proc = subprocess.run(
+        [sys.executable, "-c", "from cryopit.config import validate_config; validate_config()"],
+        env=env, text=True, capture_output=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_invalid_sqlite_journal_refuses_to_start():
+    """A typo such as DELET used to fall back to WAL without a word, which is
+    the one mode the docs warn against on network storage."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT)
+    code = "from cryopit.config import validate_config; validate_config()"
+    for value, ok in (("DELET", False), ("wall", False), ("delete", True), (" WAL ", True), ("", True)):
+        env["CRYOPIT_SQLITE_JOURNAL"] = value
+        proc = subprocess.run([sys.executable, "-c", code], env=env, text=True, capture_output=True)
+        out = proc.stdout + proc.stderr
+        assert (proc.returncode == 0) == ok, (value, out)
+        if not ok:
+            assert "CRYOPIT_SQLITE_JOURNAL" in out and "DELETE" in out, out
+
+
+def test_production_template_lists_only_real_placeholders():
+    """Every CHANGE_ME in the production template is a value an operator must
+    choose; the campaign is not one of them (unset = each pit's water year)."""
+    text = (ROOT / ".env.production.example").read_text(encoding="utf-8")
+    active = [line.split("=", 1)[0] for line in text.splitlines()
+              if line.strip() and not line.lstrip().startswith("#") and line.endswith("=CHANGE_ME")]
+    assert "CRYOPIT_CAMPAIGN" not in active, active
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

@@ -21,6 +21,13 @@
           <button class="add" style="width:auto;border:1px solid var(--rule);border-radius:999px;padding:4px 12px" onclick="autofillDensity()">↧ generate from total depth</button>
         </div>
       </div>
+      <div class="ri" style="flex:1.25"><div class="rl">Density resolution method</div>
+        <select id="density-method" onchange="densityMethodChanged()">
+          <option value="interval_precedence">Interval precedence</option>
+          <option value="depth_grid_averaging">Depth-grid averaging</option>
+          <option value="interval_averaging">Interval averaging</option>
+        </select>
+      </div>
     </div>
     <div class="pw"><table class="pt">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th>Profile A (kg/m³)</th><th>Profile B (kg/m³)</th><th>Extra (kg/m³)</th><th>Avg</th><th style="width:36px"></th></tr></thead>

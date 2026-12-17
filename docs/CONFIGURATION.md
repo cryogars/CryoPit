@@ -50,7 +50,8 @@ for completeness:
 | `MEMORY` | Journal kept in RAM only. **A crash mid-write can corrupt the database.** | Never for real data. |
 | `OFF` | No journal at all. **Any interruption can corrupt the database.** | Never for real data. |
 
-An invalid value silently falls back to `WAL`. The `busy_timeout` (10 s) is
+Case doesn't matter. Any other value stops CryoPit at startup with a message
+naming the valid modes; it used to fall back to `WAL` silently. The `busy_timeout` (10 s) is
 set regardless of mode.
 
 ### Storage lifecycle locking and durability
@@ -80,7 +81,7 @@ space for approximately the size of the largest download that may be generated.
 | `CRYOPIT_TRUST_PROXY_AUTH` | `false` | Honor the SSO username header. Enable ONLY when an authenticating reverse proxy is the sole path to the app and strips client-supplied copies of the header (DEPLOYMENT.md §3). |
 | `CRYOPIT_AUTH_HEADER` | `X-Remote-User` | Header the proxy injects. Ignored unless the trust flag is on. |
 | `CRYOPIT_DEV_USER` | `local` | Identity used when proxy auth is off — everyone shares it. |
-| `CRYOPIT_SECRET_KEY` | random per process locally | Stable HMAC secret. Required in trusted-proxy mode and must be at least 32 characters. |
+| `CRYOPIT_SECRET_KEY` | random per process locally | Stable HMAC secret. Required in trusted-proxy mode and must be at least 32 characters. Optional locally: a restart changes the random secret, and open tabs renew their token automatically. |
 | `CRYOPIT_IDENTITY_MAX_LENGTH` | `255` | Maximum normalized SSO subject length. |
 | `CRYOPIT_CSRF_TTL_SECONDS` | `43200` | Owner-bound CSRF token lifetime; current and previous time buckets are accepted. |
 | `CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE` | `120` | Per-process state-changing request limit per owner. |
@@ -93,7 +94,7 @@ space for approximately the size of the largest download that may be generated.
 |---|---|---|
 | `CRYOPIT_RESEARCH_GROUP` | `CryoGARS` | Shown in the topbar. |
 | `CRYOPIT_INSTITUTION` | `Boise State University` | Shown in the browser tab title. |
-| `CRYOPIT_CAMPAIGN` | current water year (`WY2026`) | Default campaign code in exports and filenames; the form can override per pit. |
+| `CRYOPIT_CAMPAIGN` | the water year of each pit's date | Fixed campaign code (e.g. `SnowEx2026`) for every pit. When unset, each pit's campaign is the water year of **its own date** (1 Oct – 30 Sep, named for the year it ends), so sheets entered months later land in the right year. A campaign typed in the form always wins. |
 
 ## Field-entry interface
 
@@ -135,7 +136,7 @@ behavior:
 
 | Content / feature | Behavior |
 |---|---|
-| Campaign | Uses `CRYOPIT_CAMPAIGN` when configured; otherwise defaults to the current water year. |
+| Campaign | Uses `CRYOPIT_CAMPAIGN` when configured; otherwise follows the pit's Date (its water year), updating as the date changes unless a campaign has been typed. |
 | Instructional placeholders | Prompts such as `Type location`, `Your name`, `notes…`, `Other instrument…`, and `if different from recorder` remain visible. |
 | UI-state placeholders | `auto` and `—` remain visible where they describe an automatic or empty/derived state. |
 | Temperature Auto-fill depths | Generated depth values remain available and populate normally. Example temperature placeholders remain hidden when this setting is `false`. |

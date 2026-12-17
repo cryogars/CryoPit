@@ -23,7 +23,7 @@ def make_app():
     from werkzeug.exceptions import HTTPException
 
     from .auth import current_user
-    from .config import (CSRF_TTL_SECONDS, DB_PATH, ENABLE_HSTS, EXPORT_DIR,
+    from .config import (CSRF_TTL_SECONDS, ENABLE_HSTS, EXPORT_DIR,
                          LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_EXPORTS_PER_MINUTE,
                          RATE_LIMIT_UPLOADS_PER_MINUTE,
@@ -106,6 +106,9 @@ def make_app():
                 token = request.headers.get("X-CryoPit-CSRF", "")
                 if not validate_csrf_token(token, user, SECRET_KEY,
                                            ttl_seconds=CSRF_TTL_SECONDS):
+                    # Marked so the browser can tell an expired token (fetch
+                    # a fresh one and resend) from any other 403.
+                    g.csrf_invalid = True
                     from flask import abort
                     abort(403, description="Missing or invalid CryoPit CSRF token.")
 
@@ -160,8 +163,11 @@ def make_app():
     def _http_error(exc):
         description = exc.description if isinstance(exc.description, str) else exc.name
         if request.path.startswith("/api/"):
-            response = jsonify({"ok": False, "msg": description,
-                                "request_id": getattr(g, "request_id", None)})
+            body = {"ok": False, "msg": description,
+                    "request_id": getattr(g, "request_id", None)}
+            if getattr(g, "csrf_invalid", False):
+                body["error"] = "csrf_invalid"
+            response = jsonify(body)
             response.status_code = exc.code or 500
             return response
         return Response(f"{exc.code} {exc.name}\n{description}\n",

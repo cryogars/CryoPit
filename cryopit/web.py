@@ -3,7 +3,6 @@
 The page and the API share one origin (one Flask process), so the client uses
 relative paths and no CORS is ever needed.
 """
-import base64
 import hashlib
 import json
 import logging
@@ -14,10 +13,10 @@ from datetime import date as _date
 from flask import Blueprint, Response, abort, jsonify, request
 
 from .auth import current_user
-from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CSRF_TTL_SECONDS, ENABLE_EDIT,
+from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED, CSRF_TTL_SECONDS, ENABLE_EDIT,
                      INSTITUTION, RESEARCH_GROUP, SAVED_PITS_LIMIT, SECRET_KEY,
-                     SHOW_EXAMPLE_PLACEHOLDERS)
-from .config import EXPORT_DIR, DB_PATH, FIGURE_DPI
+                     SHOW_EXAMPLE_PLACEHOLDERS, TRUST_PROXY_AUTH)
+from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
 from .density import DensityValidationError
 from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
@@ -31,10 +30,11 @@ from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
 from .profile_rendering import profile_render_slot
-from .repository import (attachment_upload_summary, cancel_attachment_upload,
-                         get_site_state, list_attachment_uploads,
-                         list_owner_campaigns, list_pending_pits, load_pit,
-                         normalize_queue_id, search_pits, workspace_summary)
+from .repository import (_validate_payload, attachment_upload_summary,
+                         cancel_attachment_upload, get_site_state,
+                         list_attachment_uploads, list_owner_campaigns,
+                         list_pending_pits, load_pit, normalize_queue_id,
+                         payload_shape_error, search_pits, workspace_summary)
 
 bp = Blueprint("cryopit", __name__)
 
@@ -195,6 +195,11 @@ _SAVED_PITS_SECTION = """
 """
 
 
+_SSO_SCOPE_NOTE = ('    <p class="workspace-scope"><span aria-hidden="true">◆</span> '
+                   "Hosted CryoPit is designed to use your institution’s SSO identity. "
+                   "Only pits owned by that authenticated identity appear here.</p>")
+
+
 def _render_form(user=None):
     stamp = _sources_stamp()
     if stamp is not None and _page_cache["stamp"] == stamp:
@@ -208,6 +213,7 @@ def _render_form(user=None):
         html = (html
                 .replace("__PAGE_TITLE__", f"CryoPit · Snow Pit Logger · {INSTITUTION}")
                 .replace("__RESEARCH_GROUP__", RESEARCH_GROUP)
+                .replace("__CAMPAIGN_CONFIGURED__", "true" if CAMPAIGN_CONFIGURED else "false")
                 .replace("__CAMPAIGN__", CAMPAIGN)
                 .replace("__ENABLE_EDIT__", "true" if ENABLE_EDIT else "false")
                 .replace("__SHOW_EXAMPLE_PLACEHOLDERS__", "true" if SHOW_EXAMPLE_PLACEHOLDERS else "false")
@@ -223,7 +229,10 @@ def _render_form(user=None):
                 .replace("__LIM_TOTAL__", str(_ATTACH_TOTAL))
                 .replace("__LIM_MB__", str(_ATTACH_MAX_BYTES // (1024 * 1024)))
                 .replace("__LIM_BYTES__", str(_ATTACH_MAX_BYTES))
-                .replace("__SAVED_PITS_SECTION__", _SAVED_PITS_SECTION if ENABLE_EDIT else ""))
+                .replace("__SAVED_PITS_SECTION__", _SAVED_PITS_SECTION if ENABLE_EDIT else "")
+                # Only true behind institutional sign-in. On a laptop there is
+                # no sign-in and every pit appears, so the note would mislead.
+                .replace("__SSO_SCOPE_NOTE__", _SSO_SCOPE_NOTE if TRUST_PROXY_AUTH else ""))
         html = _render_example_placeholders(html)
         if stamp is not None:
             # Cache the owner-independent page with the CSRF placeholder intact.
@@ -285,6 +294,28 @@ def _pit_date_arg(name):
         return _date.fromisoformat(value).isoformat()
     except ValueError:
         abort(400, description=f"{name} must be an ISO date (YYYY-MM-DD)")
+
+
+@bp.get("/api/csrf-token")
+def api_csrf_token():
+    """A fresh CSRF token for the page already open in this browser.
+
+    The page receives a token when it loads, and the server accepts it for
+    12-24 hours (two CRYOPIT_CSRF_TTL_SECONDS buckets). A server restart without
+    CRYOPIT_SECRET_KEY invalidates it at once. A field tab easily outlives
+    either, after which Archive and photo uploads were refused until reload.
+    apiFetch() calls this when a request is refused for an expired token and
+    resends the request once.
+
+    Safe to expose: it is a GET, so it needs no token itself; the token is
+    bound to the identity making the request, so it is useless to anyone else;
+    and with no CORS headers, another site cannot read the response (cross-site
+    API requests are also refused outright by the Sec-Fetch-Site check).
+    """
+    token = issue_csrf_token(current_user(), SECRET_KEY, ttl_seconds=CSRF_TTL_SECONDS)
+    response = jsonify({"ok": True, "token": token})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @bp.get("/api/pits")
@@ -375,6 +406,12 @@ def api_download():
     Content-Type rather than by parsing a body it may not be able to hold.
     """
     payload = _json_or_400()
+    # The browser blocks Download on the same rules as Archive ("Download
+    # blocked: ..."). Hold any other client to them too: the ZIP is a science
+    # product, and unchecked input used to crash the exporter with a 500.
+    err = _validate_payload(payload)
+    if err:
+        return jsonify({"ok": False, "msg": err}), 400
     m = payload.get("meta") or {}
     staged_zip = None
     try:
@@ -457,7 +494,7 @@ def _layer_folder(top_cm, bottom_cm):
 
 def _pit_subfolder(m):
     dstr = (m.get("date") or "").replace("-", "")
-    return f"{m.get('campaign') or CAMPAIGN}_{m.get('pit_id')}_{dstr}"
+    return f"{campaign_for(m)}_{m.get('pit_id')}_{dstr}"
 
 
 def _render_figures(payload):
@@ -540,6 +577,12 @@ def api_profile():
     """Render the reference profile figure for the CURRENT form state and
     return it as a PNG. Read-only: no database write, no files written."""
     payload = _json_or_400()
+    # Types only: the preview renders unfinished pits and writes nothing, so it
+    # does not require identity fields, but malformed values must be a 400
+    # rather than a crash inside the renderer.
+    err = payload_shape_error(payload)
+    if err:
+        return jsonify({"ok": False, "msg": err}), 400
     if not _has_profile_data(payload):
         return jsonify({"ok": False, "empty": True, "msg": PROFILE_EMPTY_MESSAGE}), 400
     try:
@@ -948,7 +991,7 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
             raise
         finally:
             conn.close()
-    except Exception as exc:
+    except Exception:
         if reserved:
             conn = get_conn()
             try:

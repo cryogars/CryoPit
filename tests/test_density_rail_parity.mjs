@@ -75,4 +75,45 @@ function check(condition, message) {
   check(out.coverage === '60 cm', 'bottom edge extension reports the filled extent');
 }
 
+
+// A swallowed interval must be dropped before the next overlap is resolved.
+// This mirrors the backend's historical interval-precedence geometry exactly.
+{
+  const out = runRail({
+    meta: { total_depth: 100, density_resolution_method: 'interval_precedence' },
+    density: [
+      { top: 100, bottom: 50, a: 200, b: null, c: null },
+      { top: 80, bottom: 60, a: 900, b: null, c: null }, // swallowed by first
+      { top: 70, bottom: 40, a: 400, b: null, c: null },
+    ],
+    stratigraphy: [], temperature: [],
+  });
+  // Backend resolves 100-50=200, 50-40=400, then extends 400 to ground.
+  // Bulk = (50*200 + 50*400) / 100 = 300.
+  check(out.bulk === '300 kg/m³', 'precedence live rail ignores swallowed interval for subsequent clipping');
+  check(out.swe === '300 mm', 'precedence swallowed-interval SWE matches backend');
+}
+
+
+// Canonical overlap + gap case used in docs/DENSITY.md. The live rail must
+// follow the selected pit-level method exactly.
+for (const [method, expectedBulk, expectedSwe] of [
+  ['interval_precedence', '315 kg/m³', '315 mm'],
+  ['depth_grid_averaging', '320 kg/m³', '320 mm'],
+  ['interval_averaging', '320 kg/m³', '320 mm'],
+]) {
+  const out = runRail({
+    meta: { total_depth: 100, density_resolution_method: method },
+    density: [
+      { top: 100, bottom: 70, a: 200, b: null, c: null },
+      { top: 80, bottom: 50, a: 300, b: null, c: null },
+      { top: 40, bottom: 20, a: 400, b: null, c: null },
+    ],
+    stratigraphy: [],
+    temperature: [],
+  });
+  check(out.bulk === expectedBulk, `${method} live bulk matches backend canonical result`);
+  check(out.swe === expectedSwe, `${method} live SWE matches backend canonical result`);
+}
+
 console.log('density live-rail parity tests passed');

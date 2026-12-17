@@ -46,14 +46,13 @@
     <div class="row">
       <div class="ri"><div class="rl">UTM Easting</div><input id="utme" data-example-placeholder="476455" oninput="onUTM();tick()" style="font-family:var(--mono)"><div class="coord-note" id="utme-note"></div></div>
       <div class="ri"><div class="rl">UTM Northing</div><input id="utmn" data-example-placeholder="7226118" oninput="onUTM();tick()" style="font-family:var(--mono)"><div class="coord-note" id="utmn-note"></div></div>
-      <div class="ri"><div class="rl">UTM Zone</div><input id="utmz" data-example-placeholder="11N" oninput="onUTM()" style="font-family:var(--mono)"></div>
-      <div class="ri"><div class="rl">Elevation (m)</div><input type="number" id="elev" placeholder="—"></div>
+      <div class="ri"><div class="rl">UTM Zone</div><input id="utmz" data-example-placeholder="11N" oninput="onUTM()" style="font-family:var(--mono)" maxlength="3"><div class="hint">zone + N/S hemisphere</div></div>
     </div>
     <div class="coord-or">— or enter lat / lon · all coordinates are WGS84 —</div>
     <div class="row">
       <div class="ri"><div class="rl">Latitude (°N)</div><input id="lat" data-example-placeholder="65.157650" oninput="onLatLon();tick()" style="font-family:var(--mono)"><div class="coord-note" id="lat-note"></div></div>
       <div class="ri"><div class="rl">Longitude (°E)</div><input id="lon" data-example-placeholder="-147.502260" oninput="onLatLon();tick()" style="font-family:var(--mono)"><div class="coord-note" id="lon-note"></div></div>
-      <div class="ri"><div class="rl">Flags</div><input id="flags" data-example-placeholder="None"></div>
+      <div class="ri"><div class="rl">Elevation (m)</div><input type="number" id="elev" placeholder="—"></div>
     </div>
     <div class="row">
       <div class="ri"><div class="rl">Comments / notes</div><textarea id="comments" placeholder="Site conditions, access, anomalies…"></textarea></div>

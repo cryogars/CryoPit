@@ -18,6 +18,16 @@ def _preflight_bind():
     in-use/permission is ignored here and left to the real server to report.
     """
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # On macOS/Linux a port keeps TIME_WAIT entries for up to a minute after a
+    # server that handled requests stops. A plain bind fails during that
+    # window, so restarting CryoPit right after stopping it was refused with
+    # "is another CryoPit instance running?" when nothing was. SO_REUSEADDR
+    # (which Waitress itself sets) ignores TIME_WAIT but still fails against
+    # a live listener, so a real conflict is still caught. Not on Windows:
+    # there it would let the probe bind over a running server, and Windows
+    # already permits binding over TIME_WAIT without it.
+    if os.name != "nt":
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         probe.bind((HOST, PORT))
     except OSError as e:

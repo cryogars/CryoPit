@@ -12,17 +12,19 @@ from cryopit.export import _build_csvs
 from cryopit.repository import _site_values,_validate_payload
 
 def payload(condition=None):
-    return {"meta":{"pit_id":"GROUND20260806","campaign":"TEST","date":"2026-08-06"},
+    return {"meta":{"pit_id":"GROUND20260806","campaign":"TEST","date":"2026-08-06",
+                    "location":"Test location","site":"Test site",
+                    "recorded_by":"Tester","surveyors":"Tester"},
             "weather":{},"ground":({} if condition is None else {"condition":condition}),
             "temperature":[],"density":[],"lwc":[],"stratigraphy":[],"ssa":[],"instruments":[]}
 
 def test_template_changes_only_ground_condition_to_checkboxes():
     html=(ROOT/'cryopit/templates/sections/03_ground.html').read_text()
     assert html.count('data-ground-multi')==1
-    assert 'Select all conditions present at the pit.' in html
+    assert 'Select all that apply.' in html.split('Ground roughness',1)[0]
     block=html.split('Ground condition',1)[1].split('Ground roughness',1)[0]
     assert block.count('type="checkbox"')==3 and block.count('type="radio"')==0
-    assert html.count('data-clearable-radio')==5
+    assert html.count('data-toggle-radio')==5
 
 def test_legacy_scalar_normalizes_to_array():
     p=payload('Frozen'); assert _validate_payload(p) is None
