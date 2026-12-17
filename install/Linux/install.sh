@@ -7,7 +7,7 @@
 #   2. creates CryoPit's own environment (.venv) and installs the pinned
 #      packages from requirements.lock (needs internet this once);
 #   3. puts start-cryopit.sh and backup-cryopit.sh in the CryoPit folder,
-#      copied from the .template files next to this one.
+#      written from their templates in cryopit/launchers/.
 # It never touches CryoPit's data. CryoPit keeps that in CryoPit-data in your
 # home folder (set CRYOPIT_DATA_DIR in .env to keep it elsewhere) and creates
 # the folder the first time it starts.
@@ -62,10 +62,12 @@ echo "Installing packages (this needs internet the first time)..."
 DATA="$(cd "$APP" && "$APP/.venv/bin/python" -c "import cryopit.web; from cryopit.config import DATA_DIR; print(DATA_DIR)")" ||
   fail "CryoPit does not load; see the messages above."
 
-# 3. Start and Back up, each copied from "<its name>.template" in this folder.
+# 3. Start and Back up, each written from cryopit/launchers/<its name>.template.
 #    They run CryoPit from the folder they sit in, so nothing is filled in.
+#    Written as new files, not copied: a copy would carry the download's
+#    quarantine mark, and macOS would then warn about Start as well.
 for name in start-cryopit.sh backup-cryopit.sh; do
-  cp "$HERE/$name.template" "$APP/$name" && chmod +x "$APP/$name" ||
+  cat "$APP/cryopit/launchers/$name.template" > "$APP/$name" && chmod +x "$APP/$name" ||
     fail "could not write $APP/$name"
 done
 

@@ -41,10 +41,12 @@ if not "!RC!"=="0" goto failed
 set /p DATA=<"%TEMP%\cryopit-data-dir.txt"
 del "%TEMP%\cryopit-data-dir.txt" >nul 2>&1
 
-rem 3. Start and Back up, each copied from "<its name>.bat.template" in this
-rem    folder. They run CryoPit from the folder they sit in.
+rem 3. Start and Back up, each written from cryopit\launchers\<its name>.bat.template.
+rem    They run CryoPit from the folder they sit in. Written as new files with
+rem    type, not copy: a copy keeps the download's mark, and Windows would then
+rem    show a security warning each time Start is opened.
 for %%T in ("Start CryoPit" "Back up CryoPit") do (
-  copy /y "%~dp0%%~T.bat.template" "%APP%\%%~T.bat" >nul || goto failed
+  type "%APP%\cryopit\launchers\%%~T.bat.template" > "%APP%\%%~T.bat" || goto failed
 )
 echo.
 echo CryoPit is installed. In the CryoPit folder:

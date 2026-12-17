@@ -14,31 +14,40 @@ INSTALL = ROOT / "install"
 MAC_INSTALLER = INSTALL / "macOS/Install CryoPit.command"
 LINUX_INSTALLER = INSTALL / "Linux/install.sh"
 WIN_INSTALLER = INSTALL / "Windows/Install CryoPit.bat"
-POSIX_TEMPLATES = sorted([*(INSTALL / "macOS").glob("*.template"),
-                          *(INSTALL / "Linux").glob("*.template")])
+LAUNCHERS = ROOT / "cryopit" / "launchers"
+POSIX_TEMPLATES = sorted([*LAUNCHERS.glob("*.command.template"), *LAUNCHERS.glob("*.sh.template")])
+WIN_TEMPLATES = sorted(LAUNCHERS.glob("*.bat.template"))
 
 
-def test_install_folder_holds_only_the_three_os_folders():
-    # Each folder is self-contained: its installer plus the launcher
-    # templates that installer writes. Nothing shared sits beside them.
+def test_install_folder_holds_only_the_three_os_folders_each_with_only_its_installer():
+    # The Start/Back up templates used to sit beside each installer. Named
+    # "Start CryoPit.command.template", it was the file a user double-clicked
+    # after installing, and macOS opened it as a document in Pages. Their
+    # sources now live in cryopit/launchers/, where nobody browses.
     shown = sorted(p.name for p in INSTALL.iterdir() if not p.name.startswith("."))
     assert shown == ["Linux", "Windows", "macOS"], shown
+    for installer in (MAC_INSTALLER, LINUX_INSTALLER, WIN_INSTALLER):
+        files = [p.name for p in installer.parent.iterdir() if not p.name.startswith(".")]
+        assert files == [installer.name], files
 
 
 def test_each_template_is_written_by_its_own_installer():
-    # The installers copy "<launcher name>.template" beside them to
-    # "<launcher name>" in the CryoPit folder, so a renamed launcher must keep
+    # Each installer writes cryopit/launchers/<launcher name>.template to
+    # <launcher name> in the CryoPit folder, so a renamed launcher must keep
     # its template in step.
-    for folder, installer, names in (
-            ("macOS", MAC_INSTALLER, ("Start CryoPit.command", "Back up CryoPit.command")),
-            ("Linux", LINUX_INSTALLER, ("start-cryopit.sh", "backup-cryopit.sh")),
-            ("Windows", WIN_INSTALLER, ("Start CryoPit", "Back up CryoPit"))):
+    templates = sorted(p.name for p in LAUNCHERS.glob("*.template"))
+    assert len(templates) == 6, templates
+    for installer, ext, names in (
+            (MAC_INSTALLER, ".command", ("Start CryoPit.command", "Back up CryoPit.command")),
+            (LINUX_INSTALLER, ".sh", ("start-cryopit.sh", "backup-cryopit.sh")),
+            (WIN_INSTALLER, ".bat", ("Start CryoPit", "Back up CryoPit"))):
         text = installer.read_text()
-        templates = sorted(p.name for p in (INSTALL / folder).glob("*.template"))
-        assert len(templates) == len(names) == 2, (folder, templates)
+        assert "cryopit/launchers/" in text or "cryopit\\launchers\\" in text, installer.name
+        mine = [t for t in templates if t.endswith(ext + ".template")]
+        assert len(mine) == 2, (installer.name, mine)
         for name in names:
-            assert name in text, (folder, name)
-            assert any(t.startswith(name) for t in templates), (folder, name)
+            assert name in text, (installer.name, name)
+            assert any(t.startswith(name) for t in mine), (installer.name, name)
 
 
 def test_posix_installers_are_executable_lf_scripts():
@@ -54,7 +63,7 @@ def test_posix_installers_are_executable_lf_scripts():
 
 def test_windows_files_use_crlf():
     """cmd.exe can fail to find labels such as :failed in an LF-only file."""
-    for f in (INSTALL / "Windows").iterdir():
+    for f in [WIN_INSTALLER, *WIN_TEMPLATES]:
         data = f.read_bytes()
         assert data.count(b"\n") == data.count(b"\r\n") > 0, f.name
     attrs = (ROOT / ".gitattributes").read_text()
@@ -89,7 +98,7 @@ def test_launchers_only_run_cryopit_from_their_own_folder():
     # from the folder they sit in, and CryoPit reads its settings (.env) for
     # the port and data folder. When the launchers worked the port out for
     # themselves they ignored one set in .env and opened the wrong address.
-    templates = {f.name: f.read_text() for f in INSTALL.glob("*/*.template")}
+    templates = {f.name: f.read_text() for f in LAUNCHERS.glob("*.template")}
     assert len(templates) == 6, sorted(templates)
     for name, text in templates.items():
         command = "-m cryopit --open" if name.lower().startswith("start") else "-m cryopit.ops backup"
@@ -103,10 +112,44 @@ def test_launchers_only_run_cryopit_from_their_own_folder():
         assert f"/{name.removesuffix('.template')}\n" in ignored, f"{name} is not git-ignored once installed"
 
 
-def test_windows_installer_copies_the_launchers_into_the_cryopit_folder():
+def test_launchers_are_written_as_new_files_not_copied():
+    # A copy keeps the download's mark (macOS quarantine, Windows Mark of the
+    # Web), so Start would warn again on its first open (macOS) or on every
+    # open (Windows). The installers write fresh files instead.
     bat = WIN_INSTALLER.read_text()
-    assert 'copy /y "%~dp0%%~T.bat.template" "%APP%\\%%~T.bat"' in bat
-    assert "CRYOPIT_DATA_HOME" not in bat and "__APP__" not in bat
+    assert 'type "%APP%\\cryopit\\launchers\\%%~T.bat.template" > "%APP%\\%%~T.bat"' in bat
+    assert "copy /y" not in bat.lower() and "__APP__" not in bat
+    for f in (MAC_INSTALLER, LINUX_INSTALLER):
+        sh = f.read_text()
+        assert 'cat "$APP/cryopit/launchers/$name.template" > "$APP/$name"' in sh, f.name
+        assert "\n  cp " not in sh, f.name
+
+
+def test_a_quarantined_template_gives_an_unmarked_start_on_macos():
+    import shutil
+    import sys
+    import tempfile
+    if sys.platform != "darwin":
+        return
+    tmp = Path(tempfile.mkdtemp(prefix="cryopit-quarantine-"))
+    try:
+        app = tmp / "CryoPit"
+        shutil.copytree(INSTALL / "macOS", app / "install/macOS")
+        shutil.copytree(LAUNCHERS, app / "cryopit/launchers")
+        for t in (app / "cryopit/launchers").iterdir():   # as unzipped from a download
+            subprocess.run(["xattr", "-w", "com.apple.quarantine", "0083;00000000;Safari;", str(t)], check=True)
+        script = (app / "install/macOS" / MAC_INSTALLER.name).read_text()
+        step3 = script[:script.index("# 1. A supported Python")] + script[script.index("# 3. Start and Back up"):]
+        (app / "install/macOS/step3.sh").write_text(step3)
+        run = subprocess.run(["bash", str(app / "install/macOS/step3.sh")], capture_output=True, text=True,
+                             env={**os.environ, "CRYOPIT_NO_PAUSE": "1", "DATA": str(tmp / "data")})
+        assert run.returncode == 0, run.stdout + run.stderr
+        for name in ("Start CryoPit.command", "Back up CryoPit.command"):
+            attrs = subprocess.run(["xattr", str(app / name)], capture_output=True, text=True).stdout
+            assert "com.apple.quarantine" not in attrs, (name, attrs)
+            assert os.access(app / name, os.X_OK), name
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _free_port():
@@ -132,7 +175,7 @@ def _run_installed_launchers(folder, start, backup):
         app = tmp / "R&D field" / "CryoPit"
         (app / "install").mkdir(parents=True)
         shutil.copytree(INSTALL / folder, app / "install" / folder)
-        (app / "cryopit").symlink_to(ROOT / "cryopit")
+        (app / "cryopit").symlink_to(ROOT / "cryopit")   # brings cryopit/launchers/
         venv_python = app / ".venv/bin/python"
         venv_python.parent.mkdir(parents=True)
         venv_python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')

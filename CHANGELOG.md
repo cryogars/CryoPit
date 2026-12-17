@@ -184,11 +184,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   `install/Linux/install.sh` find Python 3.11 to 3.14 (3.12 first), install the
   pinned packages, and put **Start CryoPit** and **Back up CryoPit** in the
   CryoPit folder. Safe to re-run; data is never touched. `install/` holds only
-  the three OS folders, each self-contained: its installer and the Start and
-  Back up files it copies. Tested end to end on macOS and in a clean Linux
-  container (`tests/linux_installer_docker.sh`); the Windows installer is not
-  yet tested on Windows. The README leads with it; the manual steps remain
-  below.
+  the three OS folders, each holding only its installer, so the file a user
+  clicks after installing cannot be a template (one beside the installer
+  opened in Pages). Start and Back up are written from `cryopit/launchers/` as
+  new files, so they do not inherit the download's warning mark. Tested end
+  to end on macOS and in a clean Linux container
+  (`tests/linux_installer_docker.sh`); the Windows installer is not yet tested
+  on Windows. The README leads with it; the manual steps remain below.
 
 - The Home page credits CryoPit's designers at its foot: "Designed by the
   CryoGARS group at Boise State University", linking to cryogars.com. It is
