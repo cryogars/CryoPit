@@ -43,8 +43,7 @@ COPY cryopit/ ./cryopit/
 # authenticating reverse proxy fronts this container (see docs/DEPLOYMENT.md).
 ENV CRYOPIT_HOST=0.0.0.0 \
     CRYOPIT_PORT=8502 \
-    CRYOPIT_DB_PATH=/data/cryopit.db \
-    CRYOPIT_EXPORT_DIR=/data/exports
+    CRYOPIT_DATA_DIR=/data
 
 USER cryopit
 EXPOSE 8502

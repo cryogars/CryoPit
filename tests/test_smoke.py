@@ -19,8 +19,9 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 _TMP = tempfile.mkdtemp(prefix="cryopit-smoke-")
-os.environ["CRYOPIT_DB_PATH"] = os.path.join(_TMP, "smoke.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = os.path.join(_TMP, "exports")
+os.environ["CRYOPIT_DATA_DIR"] = _TMP
+DB_FILE = os.path.join(_TMP, "cryopit.db")
+EXPORTS_DIR = os.path.join(_TMP, "exports")
 os.environ["CRYOPIT_ENABLE_EDIT"] = "1"
 
 from cryopit import make_app                                    # noqa: E402
@@ -149,7 +150,7 @@ check(body.get("has_pdf") is True, "has_pdf reports the vector copy")
 check(body.get("figure_count") == 2, f"two figures written (got {body.get('figure_count')})")
 
 # --- the seven CSVs + the PNG ----------------------------------------------
-sub = os.path.join(os.environ["CRYOPIT_EXPORT_DIR"])
+sub = os.path.join(EXPORTS_DIR)
 found = []
 for root, _, files in os.walk(sub):
     found += [f for f in files]
@@ -190,7 +191,7 @@ check("# Instrument: Digital LWC,N (SN" not in site_text and
       "siteDetails never exports serial numbers for N or unanswered rows")
 
 # Normalized storage follows the same Y/N/NULL contract.
-_db = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+_db = sqlite3.connect(DB_FILE)
 try:
     _states = dict(_db.execute("""SELECT i.name, si.used
         FROM site_instruments si JOIN instruments i USING (instrument_id)
@@ -255,7 +256,7 @@ names = zf.namelist()
 # stream closes, which for the test client happens when r.data is consumed
 # above. Checking before that read tests the wrong instant and fails on a
 # working implementation.
-_download_stage = os.path.join(os.environ["CRYOPIT_EXPORT_DIR"], ".download-staging")
+_download_stage = os.path.join(EXPORTS_DIR, ".download-staging")
 check(not os.path.isdir(_download_stage) or not any(
       name.endswith(".zip.part") for name in os.listdir(_download_stage)),
       "download stream cleans its staged ZIP after completion")
@@ -272,7 +273,7 @@ check(STRAT_PER_LAYER == 20, f"stratigraphy allows 20 per layer (got {STRAT_PER_
 
 def _register_upload(pid, cat, data, fname, top=None, bottom=None):
     qid = str(uuid.uuid4())
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute(
             """INSERT INTO attachment_uploads
@@ -331,11 +332,11 @@ check(ok == ATTACH_PIT_LIMITS["pitwall"],
 archive(pit("LPHOTO20260210"))
 attach_layer("LPHOTO20260210", uniq(JPEG, 31), "layer.jpg", 100, 60)
 _q = "SELECT filename, top_cm, bottom_cm FROM attachments WHERE site_id=?"
-conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+conn = sqlite3.connect(DB_FILE)
 _before = conn.execute(_q, (site_id("LPHOTO20260210"),)).fetchall()
 conn.close()
 archive({**pit("LPHOTO20260210")})
-conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+conn = sqlite3.connect(DB_FILE)
 _after = conn.execute(_q, (site_id("LPHOTO20260210"),)).fetchall()
 conn.close()
 check(_before and _before[0][1] == 100.0 and _before[0][2] == 60.0,
@@ -359,7 +360,7 @@ _lp["stratigraphy"] = [
 ]
 r = archive({**_lp}).get_json()
 check(r.get("ok"), f"archive with per-layer density: {r}")
-conn = __import__("sqlite3").connect(os.environ["CRYOPIT_DB_PATH"])
+conn = __import__("sqlite3").connect(DB_FILE)
 rows = conn.execute(
     "SELECT value_a, value_b, layer_density_kgm3 FROM layers "
     "WHERE site_id=? AND kind='stratigraphy' ORDER BY top_cm DESC",
@@ -395,7 +396,7 @@ check(r2.get("filename") == r1.get("filename"),
       "duplicate points at the file already stored")
 check(r3.get("ok") and not r3.get("duplicate"), "a genuinely different photo is stored")
 
-conn = __import__("sqlite3").connect(os.environ["CRYOPIT_DB_PATH"])
+conn = __import__("sqlite3").connect(DB_FILE)
 n = conn.execute("SELECT COUNT(*) FROM attachments WHERE site_id=?",
                  (site_id("DUP20260210"),)).fetchone()[0]
 check(n == 2, f"two rows for three uploads (got {n})")
@@ -410,7 +411,7 @@ conn.close()
 archive(pit("REARCH20260210"))
 for i in range(3):
     attach("REARCH20260210", "pitwall", uniq(JPEG, 200 + i), f"w{i}.jpg")
-conn = __import__("sqlite3").connect(os.environ["CRYOPIT_DB_PATH"])
+conn = __import__("sqlite3").connect(DB_FILE)
 q = lambda: conn.execute(
     "SELECT COUNT(*) FROM attachments WHERE site_id=?",
     (site_id("REARCH20260210"),)).fetchone()[0]
@@ -430,10 +431,10 @@ check(load_saved("REARCH20260210").get_json()["pit"]["meta"]["recorded_by"] == "
 dup = attach("REARCH20260210", "pitwall", uniq(JPEG, 200), "w0-again.jpg")
 check(dup.get("duplicate"), "sha256 fingerprints survive the re-archive")
 # scope to THIS pit's folder — other tests in this run wrote their own
-pit_dirs = [d for d in os.listdir(os.environ["CRYOPIT_EXPORT_DIR"])
+pit_dirs = [d for d in os.listdir(EXPORTS_DIR)
             if "REARCH20260210" in d]
 n_files = sum(1 for d in pit_dirs
-              for _, _, fs in os.walk(os.path.join(os.environ["CRYOPIT_EXPORT_DIR"], d))
+              for _, _, fs in os.walk(os.path.join(EXPORTS_DIR, d))
               for f in fs if f.endswith(".jpg"))
 check(n_files == 3, f"no orphan files created by re-archiving (got {n_files})")
 conn.close()
@@ -446,7 +447,7 @@ conn.close()
 import shutil as _sh
 
 archive(pit("REGEN20260210"))
-_exp = os.environ["CRYOPIT_EXPORT_DIR"]
+_exp = EXPORTS_DIR
 _folders = [d for d in os.listdir(_exp)
             if "REGEN20260210" in d and not d.startswith(".")]
 check(len(_folders) == 1, "the pit wrote exactly one export folder")
@@ -539,7 +540,7 @@ else:
     from PIL import Image as _Im
     src = _Im.open(io.BytesIO(_heic)).size
     got = None
-    for _root, _d, _fs in os.walk(os.environ["CRYOPIT_EXPORT_DIR"]):
+    for _root, _d, _fs in os.walk(EXPORTS_DIR):
         for _f in _fs:
             if _f.endswith("pitwall_01.jpg") and "HEIC20260210" in _root:
                 with _Im.open(os.path.join(_root, _f)) as _im:

@@ -62,8 +62,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.lock
-CRYOPIT_HOST=0.0.0.0 CRYOPIT_DB_PATH=/var/lib/cryopit/cryopit.db \
-CRYOPIT_EXPORT_DIR=/srv/snow/exports python -m cryopit
+CRYOPIT_HOST=0.0.0.0 CRYOPIT_DATA_DIR=/var/lib/cryopit python -m cryopit
 ```
 
 Leave `CRYOPIT_ENABLE_EDIT` **off** on a shared instance without
@@ -80,8 +79,7 @@ After=network.target
 User=cryopit
 WorkingDirectory=/opt/cryopit
 Environment=CRYOPIT_HOST=0.0.0.0
-Environment=CRYOPIT_DB_PATH=/var/lib/cryopit/cryopit.db
-Environment=CRYOPIT_EXPORT_DIR=/srv/snow/exports
+Environment=CRYOPIT_DATA_DIR=/var/lib/cryopit
 ExecStart=/opt/cryopit/.venv/bin/python -m cryopit
 Restart=on-failure
 
@@ -183,8 +181,7 @@ reminded.
 import os, sys
 sys.path.insert(0, "/home/YOURNAME/cryopit")
 
-os.environ["CRYOPIT_DB_PATH"] = "/home/YOURNAME/cryopit-data/cryopit.db"
-os.environ["CRYOPIT_EXPORT_DIR"] = "/home/YOURNAME/cryopit-data/exports"
+os.environ["CRYOPIT_DATA_DIR"] = "/home/YOURNAME/cryopit-data"
 os.environ["CRYOPIT_SQLITE_JOURNAL"] = "DELETE"   # network-backed disk: not WAL
 
 from cryopit import make_app
@@ -205,10 +202,10 @@ Use CryoPit's consistency-aware bundle command rather than copying a live WAL da
 
 ```bash
 python -m cryopit.ops backup --output /backups/cryopit-$(date +%F-%H%M).zip
-python -m cryopit.ops verify /backups/cryopit-2026-08-05-0130.zip
 ```
 
-The bundle contains the SQLite database and complete export tree with a checksummed manifest. The maintenance marker temporarily rejects writes, `/readyz` returns `503`, and backup waits on the same lifecycle lock as archive and attachment publication. Restore procedures and rollback copies are documented in `docs/BACKUP_RESTORE.md`.
+Without `--output` the ZIP goes to `backups/` in the data folder. Each backup is
+verified before the command reports success. The bundle contains the SQLite database and complete export tree with a checksummed manifest. The maintenance marker temporarily rejects writes, `/readyz` returns `503`, and backup waits on the same lifecycle lock as archive and attachment publication. Restore procedures and rollback copies are documented in `docs/BACKUP_RESTORE.md`.
 
 ## 6. Server resource qualification
 

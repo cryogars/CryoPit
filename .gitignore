@@ -8,6 +8,14 @@ exports/
 cryopit_exports/
 .env
 
+# ── Start and Back up, copied here by the installer from install/<OS>/ ──
+/Start CryoPit.command
+/Back up CryoPit.command
+/start-cryopit.sh
+/backup-cryopit.sh
+/Start CryoPit.bat
+/Back up CryoPit.bat
+
 # ── Python ──
 __pycache__/
 *.py[cod]

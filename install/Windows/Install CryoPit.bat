@@ -4,14 +4,14 @@ rem it protected your PC: choose "More info", then "Run anyway".
 rem
 rem Safe to run again (to repair or after an update). It finds Python 3.11 to
 rem 3.14, creates CryoPit's own environment (.venv), installs the pinned
-rem packages (needs internet this once), creates %USERPROFILE%\CryoPit-data and
-rem writes "Start CryoPit" and "Back up CryoPit" there. Data is never touched.
+rem packages (needs internet this once) and puts "Start CryoPit" and "Back up
+rem CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
+rem keeps that in %USERPROFILE%\CryoPit-data (set CRYOPIT_DATA_DIR in .env to
+rem keep it elsewhere) and creates the folder the first time it starts.
 setlocal EnableExtensions EnableDelayedExpansion
 for %%I in ("%~dp0..\..") do set "APP=%%~fI"
-if defined CRYOPIT_DATA_HOME (set "DATA=%CRYOPIT_DATA_HOME%") else (set "DATA=%USERPROFILE%\CryoPit-data")
-echo Installing CryoPit
-echo   app:  %APP%
-echo   data: %DATA%
+rem !APP! rather than %APP% in messages: a path with & or ( still prints.
+echo Installing CryoPit in !APP!
 echo.
 
 rem 1. A supported Python: 3.12 first, then 3.13, 3.14, 3.11. 3.15+ is refused: the pinned packages
@@ -35,20 +35,23 @@ if not exist "%APP%\.venv\Scripts\python.exe" (
 echo Installing packages (this needs internet the first time)...
 "%APP%\.venv\Scripts\python.exe" -m pip install -q --upgrade pip || goto failed
 "%APP%\.venv\Scripts\python.exe" -m pip install -q -r "%APP%\requirements.lock" || goto failed
-pushd "%APP%" & "%APP%\.venv\Scripts\python.exe" -c "import cryopit.web" & set "RC=!errorlevel!" & popd
+rem Loading the app is the final check; it also says where the data will be.
+pushd "%APP%" & "%APP%\.venv\Scripts\python.exe" -c "import cryopit.web; from cryopit.config import DATA_DIR; print(DATA_DIR)" > "%TEMP%\cryopit-data-dir.txt" & set "RC=!errorlevel!" & popd
 if not "!RC!"=="0" goto failed
+set /p DATA=<"%TEMP%\cryopit-data-dir.txt"
+del "%TEMP%\cryopit-data-dir.txt" >nul 2>&1
 
-rem 3 and 4. Data folder and launchers (rewritten each time; data untouched).
-if not exist "%DATA%\exports" mkdir "%DATA%\exports"
-if not exist "%DATA%\backups" mkdir "%DATA%\backups"
+rem 3. Start and Back up, each copied from "<its name>.bat.template" in this
+rem    folder. They run CryoPit from the folder they sit in.
 for %%T in ("Start CryoPit" "Back up CryoPit") do (
-  powershell -NoProfile -Command "(Get-Content -Raw '%~dp0%%~T.bat.template').Replace('__APP__', $env:APP) | Set-Content -Encoding ASCII '%DATA%\%%~T.bat'" || goto failed
+  copy /y "%~dp0%%~T.bat.template" "%APP%\%%~T.bat" >nul || goto failed
 )
 echo.
-echo CryoPit is installed.
-echo   Start it:   %DATA%\Start CryoPit.bat
-echo   Back it up: %DATA%\Back up CryoPit.bat
-start "" explorer "%DATA%"
+echo CryoPit is installed. In the CryoPit folder:
+echo   Start CryoPit      starts CryoPit and opens it in your browser
+echo   Back up CryoPit    saves all of CryoPit's data to one verified ZIP
+echo Your data is kept in !DATA!
+start "" explorer "%APP%"
 pause
 exit /b 0
 

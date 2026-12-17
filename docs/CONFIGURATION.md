@@ -1,8 +1,14 @@
 # CryoPit configuration reference
 
-Every setting is an environment variable (or a line in `.env`; copy
+Every setting is an environment variable or a line in `.env` (copy
 `.env.example` to `.env` and uncomment what you change). Nothing is required
 — an empty `.env` runs the app in safe local mode.
+
+CryoPit reads only the `.env` in the CryoPit folder (next to `README.md`),
+wherever it is started from; a `.env` anywhere else is ignored. A variable set
+in the environment wins over the same line in `.env`. Start CryoPit, Back up
+CryoPit and the `cryopit.ops` and `cryopit.transfer` commands all use these same
+settings, so a port or data folder set once applies everywhere.
 
 ## Serving
 
@@ -25,14 +31,13 @@ Every setting is an environment variable (or a line in `.env`; copy
 
 Do not lower the shared-server default merely to control image/profile RAM. The HEIC and profile semaphores are the memory controls for those paths. Four HTTP threads are valid, but with the default heavy-operation limits they can leave only one immediately available request thread during one HEIC conversion plus two profile renders. Also note that a request waiting for an HEIC/profile permit still occupies its Waitress thread, so no thread count can guarantee responsiveness under an unlimited burst of heavy requests. Rate limits, normal browser behavior, and the resource qualification load/soak test are part of the capacity decision.
 
-Raising the thread count does not raise HEIC or profile concurrency. It only gives the server more room to service or queue other requests. Keep one CryoPit application process against a database/export pair unless the multi-process storage model has been explicitly validated.
+Raising the thread count does not raise HEIC or profile concurrency. It only gives the server more room to service or queue other requests. Keep one CryoPit application process per data folder unless the multi-process storage model has been explicitly validated.
 
 ## Storage
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_DB_PATH` | `cryopit.db` | SQLite file, created if absent. Real local disk only — never a Drive/Dropbox-synced folder or network filesystem (see the SQLite journal-mode guidance below). Relative paths resolve against the launch directory; prefer absolute for anything long-lived. |
-| `CRYOPIT_EXPORT_DIR` | `exports` | Pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals, and `.locks/storage.lock`. Local disk is recommended; a network/synced filesystem requires a single process and verified rename/locking behavior. |
+| `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals and `.locks/storage.lock`) and `backups/` (Back up CryoPit's ZIPs). `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
 | `CRYOPIT_SQLITE_JOURNAL` | `WAL` | SQLite journal mode — see the table below. |
 
 ### SQLite journal modes
@@ -57,16 +62,16 @@ set regardless of mode.
 ### Storage lifecycle locking and durability
 
 Archive, re-archive, attachment upload/deletion/reconciliation, and backup all
-share one lock rooted at `CRYOPIT_EXPORT_DIR/.locks/storage.lock`. Threads are
+share one lock rooted at `exports/.locks/storage.lock` in the data folder. Threads are
 always serialized in-process. POSIX `flock` adds cross-process exclusion when
 supported. If `flock`, file `fsync`, or directory `fsync` is unavailable,
 CryoPit logs a warning instead of silently claiming the stronger guarantee. In
 that degraded mode, run exactly one CryoPit application process against the
-database/export pair. Pending journals still make interrupted operations
+data folder. Pending journals still make interrupted operations
 recoverable.
 
 Browser Download ZIPs are assembled temporarily under
-`CRYOPIT_EXPORT_DIR/.download-staging` and streamed from disk so archive size
+`exports/.download-staging` in the data folder and streamed from disk so archive size
 does not become server RAM usage. These ZIPs are scratch files, are excluded
 from CryoPit backups, and are removed after the response closes. Startup also
 sweeps leftovers from a killed process or host restart. Plan temporary free disk
@@ -155,15 +160,13 @@ environment-driven settings.
 
 ## Field-transfer commands
 
-`python -m cryopit.transfer` reads the same `CRYOPIT_DB_PATH`,
-`CRYOPIT_EXPORT_DIR`, and local `CRYOPIT_DEV_USER` settings as the application.
-Command-line `--db` and `--exports` options, placed before the subcommand,
-override those locations for that operation:
+`python -m cryopit.transfer` reads the same `CRYOPIT_DATA_DIR` and local
+`CRYOPIT_DEV_USER` settings as the application. A `--data-dir` option, placed
+before the subcommand, points one operation at another data folder (for
+example a field laptop's, copied to a mounted drive):
 
 ```bash
-python -m cryopit.transfer \
-  --db /field/cryopit.db \
-  --exports /field/exports \
+python -m cryopit.transfer --data-dir /field/CryoPit-data \
   export --owner local --output /transfer/field-day.zip
 ```
 

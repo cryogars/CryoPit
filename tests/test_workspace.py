@@ -12,8 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-workspace-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "workspace.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 os.environ["CRYOPIT_ENABLE_EDIT"] = "true"
 
 PKG = "_cryopit_workspace_test"
@@ -54,7 +55,7 @@ repository.current_user = lambda: CURRENT_OWNER
 def reset():
     global CURRENT_OWNER
     CURRENT_OWNER = "alice"
-    path = Path(os.environ["CRYOPIT_DB_PATH"])
+    path = Path(DB_FILE)
     if path.exists():
         path.unlink()
     shutil.rmtree(TMP / "exports", ignore_errors=True)

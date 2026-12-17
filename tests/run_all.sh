@@ -5,6 +5,12 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+# Each suite sets its own scratch data folder. This catch-all means one that
+# forgets still gets a scratch folder and never reaches real field data in
+# ~/CryoPit-data (CryoPit's default).
+CRYOPIT_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cryopit-tests-XXXXXX")"
+export CRYOPIT_DATA_DIR
+
 fail=0
 PYTHON_BIN="${PYTHON:-python3}"
 NODE_BIN="${NODE:-node}"
@@ -44,6 +50,7 @@ run "profile-table Enter navigation" "$NODE_BIN" tests/test_table_enter_navigati
 run "pill tap-again unselect" "$NODE_BIN" tests/test_toggle_radios.mjs
 run "top bar Home" "$NODE_BIN" tests/test_topbar_home.mjs
 run "one-click installers" "$PYTHON_BIN" tests/test_installers.py
+run "settings"             "$PYTHON_BIN" tests/test_settings.py
 run "weather multi-select UI" "$NODE_BIN" tests/test_weather_multiselect.mjs
 run "ground-condition multi-select UI" "$NODE_BIN" tests/test_ground_multiselect.mjs
 run "CSRF UI" "$NODE_BIN" tests/test_csrf_ui.mjs

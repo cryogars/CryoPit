@@ -19,8 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-archive-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "archive.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 
 PKG = "_cryopit_archive_test"
 pkg = types.ModuleType(PKG)
@@ -71,7 +72,7 @@ def render_ok(_payload):
 
 
 def reset():
-    for path in (Path(os.environ["CRYOPIT_DB_PATH"]), TMP / "exports"):
+    for path in (Path(DB_FILE), TMP / "exports"):
         if path.is_dir():
             shutil.rmtree(path)
         elif path.exists():
@@ -80,7 +81,7 @@ def reset():
 
 
 def one_site():
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         return conn.execute(
             "SELECT site_id,pit_id,export_folder,pending_export_folder FROM sites"
@@ -91,7 +92,7 @@ def one_site():
 
 def test_fresh_schema_uses_immutable_site_id():
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         cols = conn.execute("PRAGMA table_info(sites)").fetchall()
         assert cols[0][1] == "site_id" and cols[0][5] == 1
@@ -247,7 +248,7 @@ def test_rearchive_renames_folder_and_preserves_attachments_in_place():
     old = Path(first["folder"])
     photo = old / "uploads" / "stratigraphy" / "100-050cm" / "photo.jpg"
     photo.parent.mkdir(parents=True); photo.write_bytes(b"photo")
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("INSERT INTO attachments(attachment_id,site_id,category,filename,sha256,top_cm,bottom_cm) VALUES(?,?,?,?,?,?,?)",
                  (42, sid, "stratigraphy", "photo.jpg", "abc", 100, 50))
@@ -259,7 +260,7 @@ def test_rearchive_renames_folder_and_preserves_attachments_in_place():
     new = Path(result["folder"])
     assert not old.exists() and new.name == "NIVAL_EDIT-CORRECTED_20260211"
     assert (new / "uploads" / "stratigraphy" / "100-050cm" / "photo.jpg").read_bytes() == b"photo"
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         row = conn.execute("SELECT attachment_id,site_id,top_cm,bottom_cm FROM attachments").fetchone()
         assert row == (42, sid, 100.0, 50.0)
@@ -273,7 +274,7 @@ def test_rearchive_collision_stays_pending_and_does_not_guess():
     first = lifecycle.archive_payload(payload("COLLIDE"), None, render_ok)
     sid = first["site_id"]
     desired = "NEW_COLLIDE_20260211"
-    Path(os.environ["CRYOPIT_EXPORT_DIR"], desired).mkdir(parents=True)
+    Path(EXPORTS_DIR, desired).mkdir(parents=True)
     result = lifecycle.archive_payload(payload("COLLIDE", "NEW", "2026-02-11"), sid, render_ok)
     assert result["ok"] is False and result["pending"] is True
     assert "Both recorded and desired" in result["msg"]
@@ -286,7 +287,7 @@ def test_new_form_cannot_overwrite_existing_pit_id():
     first = lifecycle.archive_payload(payload("UNIQUE"), None, render_ok)
     duplicate = lifecycle.archive_payload(payload("UNIQUE"), None, render_ok)
     assert first["ok"] and duplicate["ok"] is False and duplicate["exists"] is True
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 1
     finally:
@@ -297,7 +298,7 @@ def test_instrument_three_states_survive_cumulative_build():
     reset()
     result = lifecycle.archive_payload(payload("TRISTATE"), None, render_ok)
     sid = result["site_id"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         states = dict(conn.execute("""SELECT i.name,si.used FROM site_instruments si
             JOIN instruments i USING(instrument_id) WHERE si.site_id=?""", (sid,)))
@@ -320,7 +321,7 @@ def test_first_archive_recovers_after_publish_before_sqlite_finalize():
     assert failed["ok"] is False and failed["pending"] is True
     sid, _, export_folder, pending = one_site()
     assert export_folder is None and pending == "WY2026_FINALIZE_20260210"
-    final = Path(os.environ["CRYOPIT_EXPORT_DIR"], pending)
+    final = Path(EXPORTS_DIR, pending)
     assert final.is_dir() and (final / ".cryopit-archive.json").is_file()
 
     recovered = lifecycle.recover_pending(sid, render_ok)
@@ -338,7 +339,7 @@ def test_rearchive_recovers_when_directory_rename_already_happened():
     status, info = repository.save_pit(changed, site_id=sid,
                                        pending_export_folder=desired)
     assert status == "ok" and info["updated"] is True
-    new = Path(os.environ["CRYOPIT_EXPORT_DIR"], desired)
+    new = Path(EXPORTS_DIR, desired)
     os.rename(old, new)  # crash immediately after the filesystem rename
 
     recovered = lifecycle.recover_pending(sid, render_ok)
@@ -358,7 +359,7 @@ def test_rearchive_recovers_when_rename_has_not_happened():
     assert status == "ok" and old.is_dir()
 
     recovered = lifecycle.recover_pending(sid, render_ok)
-    new = Path(os.environ["CRYOPIT_EXPORT_DIR"], desired)
+    new = Path(EXPORTS_DIR, desired)
     assert recovered["ok"] and new.is_dir() and not old.exists()
     assert one_site()[2:] == (desired, None)
 
@@ -369,7 +370,7 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
     sid = first["site_id"]
     changed = payload("RETRYCONFLICT", "NEW", "2026-02-11")
     desired = lifecycle.derive_export_folder(changed)
-    Path(os.environ["CRYOPIT_EXPORT_DIR"], desired).mkdir(parents=True)
+    Path(EXPORTS_DIR, desired).mkdir(parents=True)
     first_failure = lifecycle.archive_payload(changed, sid, render_ok)
     assert first_failure["pending"] is True
 
@@ -386,7 +387,7 @@ def test_density_resolution_method_defaults_validates_and_persists():
     assert result["ok"]
     sid = result["site_id"]
 
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         method, raw = conn.execute(
             "SELECT density_resolution_method,raw_json FROM sites WHERE site_id=?",

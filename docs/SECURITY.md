@@ -62,7 +62,7 @@ and `Retry-After` drives an automatic retry.
 ## Storage lock and worker model
 
 Pit-folder publication and attachment publication share one lifecycle lock at
-`CRYOPIT_EXPORT_DIR/.locks/storage.lock`. This closes the race where an upload
+`exports/.locks/storage.lock` in the data folder. This closes the race where an upload
 could read an old `export_folder` while a re-archive renamed the pit directory.
 Uploads re-read the authoritative folder while holding the lock and abort for a
 browser-outbox retry if it changed. Backup waits on the same lock before copying

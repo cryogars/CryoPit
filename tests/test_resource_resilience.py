@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-resource-resilience-"))
 EXPORT = TMP / "exports"
-os.environ["CRYOPIT_EXPORT_DIR"] = str(EXPORT)
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
 os.environ.pop("CRYOPIT_HEIC_CONCURRENCY", None)
 os.environ.pop("CRYOPIT_PROFILE_CONCURRENCY", None)
 sys.path.insert(0, str(ROOT))
@@ -22,7 +22,7 @@ from cryopit.upload_staging import sweep_staged_uploads
 def _spawn(code: str) -> subprocess.Popen:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT)
-    env["CRYOPIT_EXPORT_DIR"] = str(EXPORT)
+    env["CRYOPIT_DATA_DIR"] = str(TMP)
     return subprocess.Popen(
         [sys.executable, "-c", code],
         cwd=ROOT,

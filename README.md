@@ -22,21 +22,24 @@ Linux, your package manager); 3.11 to 3.14 also work. Unzip CryoPit somewhere
 permanent and outside iCloud or OneDrive, such as `~/CryoPit` or `C:\CryoPit`.
 
 **1. Install** (once, and again after updating or moving CryoPit). Sets up
-CryoPit, using the internet this once, and creates a **CryoPit-data** folder in
-your home folder for your data and the two launchers below. It never touches
-existing data.
+CryoPit, using the internet this once, and puts **Start CryoPit** and **Back up
+CryoPit** in the CryoPit folder. It never touches your data.
 
 - macOS: double-click `install/macOS/Install CryoPit.command`
 - Windows: double-click `install\Windows\Install CryoPit.bat`
 - Linux: `bash install/Linux/install.sh`
 
 **2. Start CryoPit** (each session). Starts CryoPit and opens it in your
-browser; close its window to stop it. Double-click it in CryoPit-data (Linux:
-run `start-cryopit.sh`).
+browser; close its window to stop it. Linux: `./start-cryopit.sh`.
 
 **3. Back up CryoPit** (after each session). Saves the database, pits and
 photos in one verified ZIP in `CryoPit-data/backups`; copy that ZIP off the
-computer too. Double-click it in CryoPit-data (Linux: run `backup-cryopit.sh`).
+computer too. Linux: `./backup-cryopit.sh`.
+
+Your data lives in **CryoPit-data** in your home folder. To keep it elsewhere,
+copy `.env.example` to `.env` in the CryoPit folder and set `CRYOPIT_DATA_DIR`
+there; other settings, such as the port, go in the same file
+([docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
 
 First run: if macOS "cannot verify" a file, right-click it and choose **Open**;
 if Windows "protected your PC", choose **More info**, then **Run anyway**. If
@@ -112,29 +115,22 @@ No additional pip install is required inside the supported Conda environment.
 For a simple local run:
 
 ```bash
-python -m cryopit
+python -m cryopit          # add --open to open it in the browser too
 ```
 
-Then open <http://localhost:8502>.
-
-By default, CryoPit creates `cryopit.db` and an `exports/` directory in the current working directory. For field or production use, configure explicit database and export paths instead. CryoPit accepts `CRYOPIT_*` environment variables and also reads a local `.env` file.
-
-For example, on macOS or Linux:
+Then open <http://localhost:8502>. However it is started, CryoPit keeps its
+data in `CryoPit-data` in your home folder unless `CRYOPIT_DATA_DIR` says
+otherwise, in the environment or in the CryoPit folder's `.env` (the
+environment wins). For example, to try CryoPit on throwaway data:
 
 ```bash
-mkdir -p test-data
-export CRYOPIT_DB_PATH="$PWD/test-data/cryopit.db"
-export CRYOPIT_EXPORT_DIR="$PWD/test-data/exports"
-python -m cryopit
+CRYOPIT_DATA_DIR="$PWD/test-data" python -m cryopit
 ```
 
 or in Windows PowerShell:
 
 ```powershell
-New-Item -ItemType Directory -Force test-data | Out-Null
-$env:CRYOPIT_DB_PATH = "$PWD\test-data\cryopit.db"
-$env:CRYOPIT_EXPORT_DIR = "$PWD\test-data\exports"
-python -m cryopit
+$env:CRYOPIT_DATA_DIR = "$PWD\test-data"; python -m cryopit
 ```
 
 For the complete configuration reference, including ports, campaign naming, attachment limits, rendering limits, authentication, and server settings, see **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.

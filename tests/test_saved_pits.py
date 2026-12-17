@@ -12,8 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-saved-pits-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "saved_pits.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 os.environ["CRYOPIT_SAVED_PITS_LIMIT"] = "2"
 
 PKG = "_cryopit_saved_pits_test"
@@ -62,7 +63,7 @@ repository.current_user = lambda: CURRENT_OWNER
 def reset():
     global CURRENT_OWNER
     CURRENT_OWNER = "alice"
-    db_path = Path(os.environ["CRYOPIT_DB_PATH"])
+    db_path = Path(DB_FILE)
     if db_path.exists():
         db_path.unlink()
     if TMP.joinpath("exports").exists():
@@ -149,7 +150,7 @@ def test_searches_pit_site_campaign_date_and_observer():
 def test_search_ignores_case_in_every_alphabet():
     """SQLite folds only A-Z, so accented names missed in the other case."""
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         cid = conn.execute("SELECT campaign_id FROM campaigns WHERE name='WY2026'").fetchone()[0]
         conn.execute(
@@ -253,7 +254,7 @@ def test_assembled_page_contains_accessible_finder_controls():
 
 def test_saved_pit_indexes_migrate_on_existing_database():
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         names = {row[1] for row in conn.execute("PRAGMA index_list('sites')")}
         assert {"idx_sites_owner_pit_search", "idx_sites_owner_site_search",

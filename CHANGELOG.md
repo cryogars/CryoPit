@@ -145,11 +145,21 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   the package, the rerun reused it and stopped with "could not update pip;
   check the internet connection". An environment without pip is now rebuilt
   (all three installers; Windows hits this when pip was left out of Python).
-- **The Windows Start launcher ignored `CRYOPIT_PORT`.** It always waited
-  for and opened port 8502, so with another port set the browser never
-  opened. It now follows `CRYOPIT_PORT` as the macOS/Linux launcher does,
-  and prints the address it opens. The shared macOS/Linux launchers no
-  longer say "this Mac" when run on Linux.
+- **Start CryoPit could open the wrong address.** The Start files worked the
+  port out for themselves: the Windows one always used 8502, and none read
+  `.env`. With `CRYOPIT_PORT` set in `.env`, CryoPit served one port while Start
+  waited for and opened another, which could be a different CryoPit. Start now
+  runs `python -m cryopit --open`: CryoPit opens its own address once it
+  answers, or only opens it when it is already running.
+- **A `.env` outside the CryoPit folder could configure CryoPit.** With none
+  in the CryoPit folder, python-dotenv searched upward, so a `~/.env` written
+  for something else was read. Where it searched from also depended on how
+  Python was started. Only the CryoPit folder's `.env` is read now.
+- **`.env.example` shipped a usable SSO secret.** Its 42-character sample
+  sentence passed the length check, and uncommenting the whole file switched
+  SSO on (the second of two `CRYOPIT_TRUST_PROXY_AUTH` lines won), so CryoPit
+  ran with a published secret. The sample is now a `CHANGE_ME` value that
+  CryoPit refuses, and the setting is listed once.
 - **Pits with stratigraphy photos could not be field-transferred.** Bundle
   verification checked each photo's category against the per-pit caps, which
   have no stratigraphy entry (it is capped per layer), so creating a bundle
@@ -166,14 +176,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - **One-click install.** `install/macOS/Install CryoPit.command` (double-click),
   `install/Windows/Install CryoPit.bat` (double-click) and
   `install/Linux/install.sh` find Python 3.11 to 3.14 (3.12 first), install the
-  pinned packages, and create a `CryoPit-data` folder with **Start CryoPit**
-  and **Back up CryoPit** launchers. Safe to re-run; data is never touched.
-  `install/` holds only the three OS folders, each self-contained: its
-  installer and the two launcher templates it writes. An app folder whose path
-  contains `&` (such as `R&D`) is written into the launchers intact.
-  Tested end to end on macOS and in a clean Linux container; the Windows
-  installer is not yet tested on Windows. The README leads with it; the manual
-  steps remain below.
+  pinned packages, and put **Start CryoPit** and **Back up CryoPit** in the
+  CryoPit folder. Safe to re-run; data is never touched. `install/` holds only
+  the three OS folders, each self-contained: its installer and the Start and
+  Back up files it copies. Tested end to end on macOS and in a clean Linux
+  container (`tests/linux_installer_docker.sh`); the Windows installer is not
+  yet tested on Windows. The README leads with it; the manual steps remain
+  below.
 
 - The Home page credits CryoPit's designers at its foot: "Designed by the
   CryoGARS group at Boise State University", linking to cryogars.com. It is
@@ -196,6 +205,18 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **One setting places all data: `CRYOPIT_DATA_DIR`, default `CryoPit-data` in
+  the home folder.** It holds `cryopit.db`, `exports/` and `backups/`. It
+  replaces `CRYOPIT_DB_PATH` and `CRYOPIT_EXPORT_DIR`, whose default was the
+  folder CryoPit happened to be started from, and the installers'
+  `CRYOPIT_DATA_HOME`. The Start and Back up files used to set the two paths
+  themselves, which silently overrode `.env`; now they set nothing, so `.env`
+  decides everywhere. They sit in the CryoPit folder rather than the data
+  folder. `cryopit.ops` and `cryopit.transfer` take `--data-dir` instead of
+  `--db` and `--exports`.
+- **`python -m cryopit.ops backup` needs no arguments** and verifies what it
+  writes: the ZIP goes to `backups/` in the data folder unless `--output` says
+  otherwise, and "Backup created and verified" is printed only after the check.
 - **A temperature up to 10 cm above total depth now warns instead of
   blocking**: total depth is measured at one spot and the pit-wall surface is
   rarely flat. More than 10 cm above still blocks. Form and server agree.
@@ -242,6 +263,7 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   the ZIP-member digest (in `ops.py` and `transfer.py`) were identical
   copies; each now exists once in `fileutil.py`. `web.py`'s `_layer_folder()`
   duplicated `attachment_storage.layer_folder()`.
+- `CRYOPIT_API_PORT`, an undocumented old name for `CRYOPIT_PORT`.
 - Test scaffolding in the app: a fallback `apiFetch` at the top of four JS
   modules existed only for tests that load a module on its own (they now
   supply it), and `repository.list_pits()` was used only by tests.

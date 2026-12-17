@@ -1,46 +1,12 @@
 #!/bin/bash
-# Start CryoPit: double-click this file. It opens CryoPit in your browser.
-# To stop CryoPit, close this Terminal window (or press Control-C).
-#
-# The data lives in this folder (cryopit.db and exports/). The paths are set
-# here, not in a .env file in the app folder, so running the app's test suite
-# can never touch real field data. Keep this folder out of synced folders
-# (iCloud Desktop/Documents, Dropbox, OneDrive): syncing a live database can
-# lock or damage it.
-
-APP="__APP__"
-DATA="$(cd "$(dirname "$0")" && pwd)"
-URL="http://localhost:${CRYOPIT_PORT:-8502}"
-
-export CRYOPIT_DB_PATH="$DATA/cryopit.db"
-export CRYOPIT_EXPORT_DIR="$DATA/exports"
-
-# "Is CryoPit up?" with its own Python, so nothing else needs installing.
-up() { "$APP/.venv/bin/python" -c "import sys,urllib.request; urllib.request.urlopen(sys.argv[1], timeout=1)" "$URL/healthz" >/dev/null 2>&1; }
-
-# Already running? Just open it.
-if up; then
-  echo "CryoPit is already running. Opening $URL"
-  open "$URL"
-  exit 0
+# Start CryoPit: CryoPit opens in your browser. To stop it, close this window
+# (or press Control-C). Install wrote this file into the CryoPit folder; it
+# runs CryoPit from the folder it sits in. CryoPit itself picks the port and
+# the data folder (CryoPit-data in your home folder unless .env says otherwise).
+cd "$(dirname "$0")" || exit 1
+if [ -x .venv/bin/python ]; then
+  .venv/bin/python -m cryopit --open
+else
+  echo "CryoPit is not installed in this folder yet: run install/macOS/Install CryoPit.command first."
 fi
-
-cd "$APP" || { echo "CryoPit app folder not found: $APP"; read -r -p "Press Return to close."; exit 1; }
-
-echo "Starting CryoPit"
-echo "  data:    $DATA"
-echo "  address: $URL"
-echo "Close this window to stop CryoPit."
-echo
-
-# Open the browser once the server answers.
-( for _ in $(seq 1 60); do
-    up && { open "$URL"; exit 0; }
-    sleep 0.5
-  done ) &
-
-"$APP/.venv/bin/python" -m cryopit
-status=$?
-echo
-echo "CryoPit stopped (exit $status)."
 read -r -p "Press Return to close."

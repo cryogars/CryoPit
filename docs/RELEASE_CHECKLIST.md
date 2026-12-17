@@ -44,7 +44,7 @@
 ## Field transfer
 
 - [ ] Every field source resolves archive and attachment recovery before export.
-- [ ] Transfer ZIP is written outside `CRYOPIT_EXPORT_DIR` and moved through a controlled channel.
+- [ ] Transfer ZIP is written outside the data folder's `exports/` and moved through a controlled channel.
 - [ ] `inspect` and `import --dry-run` succeed before a real import.
 - [ ] The operator confirms the stable destination SSO owner supplied to `--owner`.
 - [ ] New, already-imported, fast-forward, attachment-only, resume, and conflict classifications are reviewed.

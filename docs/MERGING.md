@@ -67,20 +67,18 @@ Timestamps are retained for audit, but they do not decide conflicts.
 
 ## Create a bundle on a field laptop
 
-Run from the CryoPit environment that owns the field database and export tree:
+Run from the CryoPit environment that owns the field data folder:
 
 ```bash
 python -m cryopit.transfer export \
   --output /path/outside/exports/field-laptop-07-2026-02-12.zip
 ```
 
-The command uses `CRYOPIT_DB_PATH`, `CRYOPIT_EXPORT_DIR`, and
-`CRYOPIT_DEV_USER` by default. Explicit paths precede the subcommand:
+The command uses `CRYOPIT_DATA_DIR` and `CRYOPIT_DEV_USER` by default. Another
+data folder is named before the subcommand:
 
 ```bash
-python -m cryopit.transfer \
-  --db /field/cryopit.db \
-  --exports /field/exports \
+python -m cryopit.transfer --data-dir /field/CryoPit-data \
   export --owner local --output /transfer/field-day.zip
 ```
 
@@ -93,7 +91,7 @@ python -m cryopit.transfer export \
   --output /transfer/selected-pits.zip
 ```
 
-The output must be outside `CRYOPIT_EXPORT_DIR`. During creation CryoPit enters
+The output must be outside the data folder's `exports/`. During creation CryoPit enters
 maintenance mode and holds the shared storage lifecycle lock. Source pits are
 rejected when they have archive recovery pending, missing/corrupt attachments,
 untracked upload files, unfinished upload/deletion journals, or an archive
@@ -204,7 +202,7 @@ Conflicts and item-level import errors never silently overwrite the destination.
 CryoPit writes a small review record beneath:
 
 ```text
-CRYOPIT_EXPORT_DIR/.transfer-conflicts/<bundle_id>/<site_id>/
+<data folder>/exports/.transfer-conflicts/<bundle_id>/<site_id>/
 ```
 
 The directory contains the incoming `record.json` and a conflict report. It

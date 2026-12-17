@@ -28,7 +28,7 @@ exports/
     └── .cryopit-archive.json
 ```
 
-The configured `CRYOPIT_EXPORT_DIR` remains the root for everything. CryoPit
+The `exports/` folder in the data folder (`CRYOPIT_DATA_DIR`) is the root for everything. CryoPit
 also maintains private `.staging/` and `.locks/` directories beneath that root;
 they are implementation details used to publish complete folders and serialize
 archive operations.

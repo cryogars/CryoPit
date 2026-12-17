@@ -52,9 +52,9 @@ def _guard_foreign_db(conn, path=None):
             return
     target = path or DB_PATH
     raise SystemExit(
-        f"CRYOPIT_DB_PATH points at an existing non-CryoPit SQLite database "
-        f"({target!r} contains tables: {', '.join(sorted(tables)) or 'none'}). "
-        "Refusing to modify it."
+        f"{target!r} is an existing non-CryoPit SQLite database (it contains "
+        f"tables: {', '.join(sorted(tables)) or 'none'}). Refusing to modify it; "
+        "set CRYOPIT_DATA_DIR to another folder."
     )
 
 

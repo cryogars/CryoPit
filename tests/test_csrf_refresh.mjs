@@ -32,7 +32,7 @@ const base = `http://127.0.0.1:${port}`;
 
 async function startServer() {
   const env = { ...process.env, PYTHONPATH: ROOT, CRYOPIT_HOST: "127.0.0.1", CRYOPIT_PORT: String(port),
-                CRYOPIT_DB_PATH: join(tmp, "cryopit.db"), CRYOPIT_EXPORT_DIR: join(tmp, "exports"),
+                CRYOPIT_DATA_DIR: tmp,
                 CRYOPIT_ENABLE_EDIT: "true" };
   delete env.CRYOPIT_SECRET_KEY;               // random secret per process, as on a laptop
   const proc = spawn(PY, ["-m", "cryopit"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -117,7 +117,7 @@ try {
   // ...while a genuine second instance on the same port is still refused
   const dup = await new Promise(res => {
     const env = { ...process.env, PYTHONPATH: ROOT, CRYOPIT_HOST: "127.0.0.1", CRYOPIT_PORT: String(port),
-                  CRYOPIT_DB_PATH: join(tmp, "dup.db"), CRYOPIT_EXPORT_DIR: join(tmp, "dup") };
+                  CRYOPIT_DATA_DIR: join(tmp, "dup") };
     const p = spawn(PY, ["-m", "cryopit"], { cwd: ROOT, env });
     let out = ""; p.stdout.on("data", d => out += d); p.stderr.on("data", d => out += d);
     const t = setTimeout(() => p.kill("SIGKILL"), 20000);

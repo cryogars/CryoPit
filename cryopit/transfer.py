@@ -31,7 +31,7 @@ from . import __version__
 from .attachment_limits import ATTACH_CATEGORIES, ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER
 from .attachment_storage import target_relpath
 from .auth import normalize_identity
-from .config import DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
+from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
 from .fileutil import safe_name, sha256_file, zip_member_digest
 from .repository import _site_values, _validate_payload, _write_children
@@ -299,7 +299,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
     except ValueError:
         pass
     else:
-        raise TransferError("Write transfer bundles outside CRYOPIT_EXPORT_DIR.")
+        raise TransferError(f"Write transfer bundles outside {export_dir}.")
 
     bundle_id = str(uuid.uuid4())
     maintenance = _maintenance_mode(
@@ -1472,8 +1472,8 @@ def _print_report(report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="CryoPit field transfer bundles")
-    parser.add_argument("--db", default=DB_PATH, help="CryoPit SQLite database")
-    parser.add_argument("--exports", default=EXPORT_DIR, help="CryoPit export directory")
+    parser.add_argument("--data-dir", default=DATA_DIR,
+                        help="CryoPit data folder (default: CRYOPIT_DATA_DIR, else ~/CryoPit-data)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     exp = sub.add_parser("export", help="Create a one-way field transfer bundle")
@@ -1493,6 +1493,9 @@ def main(argv=None):
     imp.add_argument("--report")
 
     args = parser.parse_args(argv)
+    data = Path(args.data_dir).expanduser().resolve()
+    args.db = str(data / Path(DB_PATH).name)
+    args.exports = str(data / Path(EXPORT_DIR).name)
     try:
         if args.command == "export":
             manifest = create_transfer(args.output, db_path=args.db, export_dir=args.exports,

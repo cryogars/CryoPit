@@ -23,8 +23,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-photo-manifest-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "photo_manifest.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 
 PKG = "_cryopit_photo_manifest_test"
 pkg = types.ModuleType(PKG)
@@ -104,10 +105,10 @@ def render_ok(_payload):
 
 
 def reset():
-    db_path = Path(os.environ["CRYOPIT_DB_PATH"])
+    db_path = Path(DB_FILE)
     if db_path.exists():
         db_path.unlink()
-    exports = Path(os.environ["CRYOPIT_EXPORT_DIR"])
+    exports = Path(EXPORTS_DIR)
     if exports.exists():
         shutil.rmtree(exports)
     db.init_db()
@@ -145,7 +146,7 @@ def call_attach(site_id, row, data):
 
 def test_schema_has_durable_upload_manifest():
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(attachment_uploads)")}
         assert {"queue_id", "site_id", "status", "attachment_id", "client_sha256"} <= cols
@@ -161,7 +162,7 @@ def test_archive_registers_expected_photos_but_not_in_raw_json():
     result = lifecycle.archive_payload(payload(manifest=[item]), None, render_ok)
     assert result["ok"] and result["photo_uploads"]["pending"] == 1
     site_id = result["site_id"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         row = conn.execute(
             "SELECT queue_id,status,original_filename,client_sha256 FROM attachment_uploads"
@@ -189,7 +190,7 @@ def test_upload_is_idempotent_by_queue_id():
     assert code == 200 and second["ok"] and second["idempotent"]
     assert second["attachment_id"] == first["attachment_id"]
 
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 1
         state = conn.execute(
@@ -213,7 +214,7 @@ def test_unregistered_or_mismatched_upload_stays_unstored():
 
     response, code = call_attach(site_id, registered, data + b"changed")
     assert code == 409 and "size" in response["msg"].lower()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 0
         assert conn.execute(
@@ -234,7 +235,7 @@ def test_byte_duplicate_satisfies_each_expected_queue_item():
     second, _ = call_attach(site_id, two, data)
     assert first["ok"] and second["ok"] and second["duplicate"]
     assert first["attachment_id"] == second["attachment_id"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 1
         states = conn.execute(
@@ -270,7 +271,7 @@ def test_manifest_enforces_category_and_sheet_limits_before_upload():
     too_many = [manifest_row(data + bytes([i]), filename=f"p{i}.jpg") for i in range(7)]
     result = lifecycle.archive_payload(payload(manifest=too_many), None, render_ok)
     assert result["ok"] is False and "6-file pitwall limit" in result["msg"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM attachment_uploads").fetchone()[0] == 0
@@ -318,7 +319,7 @@ def test_queue_id_cannot_be_reused_for_different_file_metadata():
     changed = dict(item, filename="different.jpg", sha256=hashlib.sha256(data + b"x").hexdigest())
     result = lifecycle.archive_payload(payload(manifest=[changed]), first["site_id"], render_ok)
     assert result["ok"] is False and "changed filename" in result["msg"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         row = conn.execute(
             "SELECT original_filename,client_sha256,status FROM attachment_uploads WHERE queue_id=?",
@@ -330,11 +331,11 @@ def test_queue_id_cannot_be_reused_for_different_file_metadata():
 
 def test_database_from_before_photo_manifests_gets_table_on_startup():
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     conn.execute("DROP TABLE attachment_uploads")
     conn.commit(); conn.close()
     db.init_db()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='attachment_uploads'"
@@ -356,7 +357,7 @@ def test_interrupted_archive_keeps_expected_manifest_through_recovery():
     expected_log.assert_called_once()
     assert failed["ok"] is False and failed["pending"]
     site_id = failed["site_id"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute(
             "SELECT status FROM attachment_uploads WHERE queue_id=?",

@@ -6,9 +6,13 @@ a SQLite online backup, copies the complete export tree, verifies that sources
 did not change during the copy, and writes a checksummed ZIP bundle.
 
 Usage:
+    python -m cryopit.ops backup        # into backups/ in the data folder
     python -m cryopit.ops backup --output /backups/cryopit-20260805.zip
     python -m cryopit.ops verify /backups/cryopit-20260805.zip
     python -m cryopit.ops restore /backups/cryopit-20260805.zip --force
+
+`backup` always verifies the ZIP it wrote. Each command works on the data
+folder set by CRYOPIT_DATA_DIR (default ~/CryoPit-data), or on --data-dir.
 """
 from __future__ import annotations
 
@@ -24,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from . import __version__
-from .config import DB_PATH, EXPORT_DIR
+from .config import BACKUP_DIR, DATA_DIR, DB_PATH, EXPORT_DIR
 from .db import open_readonly
 from .fileutil import sha256_file, zip_member_digest
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
@@ -163,7 +167,7 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
     except ValueError:
         pass
     else:
-        raise BackupError("Write backups outside CRYOPIT_EXPORT_DIR to avoid recursive backups.")
+        raise BackupError(f"Write backups outside {export_dir} to avoid recursive backups.")
     if output == db_path:
         raise BackupError("Backup output cannot overwrite the active SQLite database.")
     marker = export_dir / MAINTENANCE_FILENAME
@@ -346,11 +350,12 @@ def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=Fals
 
 def _parser():
     parser = argparse.ArgumentParser(description="CryoPit backup and restore tools")
-    parser.add_argument("--db", default=DB_PATH, help="SQLite database path")
-    parser.add_argument("--exports", default=EXPORT_DIR, help="export directory")
+    parser.add_argument("--data-dir", default=DATA_DIR,
+                        help="CryoPit data folder (default: CRYOPIT_DATA_DIR, else ~/CryoPit-data)")
     commands = parser.add_subparsers(dest="command", required=True)
-    backup = commands.add_parser("backup", help="create a checksummed dataset backup")
-    backup.add_argument("--output", required=True)
+    backup = commands.add_parser("backup", help="create a checksummed dataset backup and verify it")
+    backup.add_argument("--output", help="ZIP to write (default: backups/cryopit-<date-time>.zip "
+                                         "in the data folder)")
     backup.add_argument("--quiesce-seconds", type=float, default=2.0)
     verify = commands.add_parser("verify", help="verify checksums and SQLite integrity")
     verify.add_argument("bundle")
@@ -362,20 +367,33 @@ def _parser():
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    data = Path(args.data_dir).expanduser().resolve()
+    db_path = data / Path(DB_PATH).name
+    export_dir = data / Path(EXPORT_DIR).name
     try:
         if args.command == "backup":
-            manifest = create_backup(args.output, db_path=args.db, export_dir=args.exports,
-                                     quiesce_seconds=args.quiesce_seconds)
-            print(f"Backup created: {Path(args.output).resolve()}")
+            if not db_path.is_file():
+                raise SystemExit(f"No CryoPit data yet in {data}; nothing to back up.")
+            stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+            output = Path(args.output or data / Path(BACKUP_DIR).name / f"cryopit-{stamp}.zip")
+            output = output.expanduser().resolve()
+            try:
+                manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
+                                         quiesce_seconds=args.quiesce_seconds)
+                verify_backup(output)
+            except BackupError as exc:
+                raise SystemExit(f"BACKUP FAILED: {exc}\nDo not rely on it; keep these messages.") from exc
+            print(f"Backup created and verified: {output}")
             print(f"Files: {len(manifest['files'])}")
+            print("Copy it off this computer too (external drive or institutional storage).")
         elif args.command == "verify":
             manifest = verify_backup(args.bundle)
             print(f"Backup valid: {Path(args.bundle).resolve()}")
             print(f"Created: {manifest['created_at']}")
         else:
-            result = restore_backup(args.bundle, db_path=args.db, export_dir=args.exports,
+            result = restore_backup(args.bundle, db_path=db_path, export_dir=export_dir,
                                     force=args.force)
-            print(f"Restore complete: {Path(args.db).resolve()}")
+            print(f"Restore complete: {data}")
             if result["previous_database"] or result["previous_exports"]:
                 print("Previous data was retained with a .pre-restore timestamp.")
     except BackupError as exc:

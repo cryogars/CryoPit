@@ -6,21 +6,19 @@
 #   1. finds a supported Python (3.11 to 3.14);
 #   2. creates CryoPit's own environment (.venv) and installs the pinned
 #      packages from requirements.lock (needs internet this once);
-#   3. creates the data folder ~/CryoPit-data (or $CRYOPIT_DATA_HOME);
-#   4. writes start-cryopit.sh and backup-cryopit.sh into that folder, from
-#      the .template files next to this one.
-# It never touches an existing database, export folder or backup.
+#   3. puts start-cryopit.sh and backup-cryopit.sh in the CryoPit folder,
+#      copied from the .template files next to this one.
+# It never touches CryoPit's data. CryoPit keeps that in CryoPit-data in your
+# home folder (set CRYOPIT_DATA_DIR in .env to keep it elsewhere) and creates
+# the folder the first time it starts.
 
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$(cd "$HERE/../.." && pwd)"
-DATA="${CRYOPIT_DATA_HOME:-$HOME/CryoPit-data}"
 
 fail() { echo; echo "INSTALL STOPPED: $*"; [ "${CRYOPIT_NO_PAUSE:-}" ] || read -r -p "Press Return to close."; exit 1; }
 
-echo "Installing CryoPit"
-echo "  app:  $APP"
-echo "  data: $DATA"
+echo "Installing CryoPit in $APP"
 echo
 
 # 1. A supported Python: 3.12 first (what the Docker image uses), then 3.13,
@@ -60,23 +58,21 @@ fi
 echo "Installing packages (this needs internet the first time)..."
 "$APP/.venv/bin/python" -m pip install -q --upgrade pip || fail "could not update pip; check the internet connection."
 "$APP/.venv/bin/python" -m pip install -q -r "$APP/requirements.lock" || fail "could not install the packages; check the internet connection."
-(cd "$APP" && "$APP/.venv/bin/python" -c "import cryopit.web") || fail "CryoPit does not load; see the messages above."
+# Loading the app is the final check; it also says where the data will be.
+DATA="$(cd "$APP" && "$APP/.venv/bin/python" -c "import cryopit.web; from cryopit.config import DATA_DIR; print(DATA_DIR)")" ||
+  fail "CryoPit does not load; see the messages above."
 
-# 3 and 4. Data folder and launchers. The launchers are rewritten every time
-# (they hold the app's location); data is never touched. Each launcher is
-# written from "<its name>.template" in this folder.
-mkdir -p "$DATA/exports" "$DATA/backups" || fail "could not create $DATA"
-START="$DATA/start-cryopit.sh"
-BACKUP="$DATA/backup-cryopit.sh"
-app_sed="$(printf '%s' "$APP" | sed 's/[\\|&]/\\&/g')"   # the path may hold & or |
-for out in "$START" "$BACKUP"; do
-  sed "s|__APP__|$app_sed|g" "$HERE/$(basename "$out").template" > "$out" && chmod +x "$out" ||
-    fail "could not write $out"
+# 3. Start and Back up, each copied from "<its name>.template" in this folder.
+#    They run CryoPit from the folder they sit in, so nothing is filled in.
+for name in start-cryopit.sh backup-cryopit.sh; do
+  cp "$HERE/$name.template" "$APP/$name" && chmod +x "$APP/$name" ||
+    fail "could not write $APP/$name"
 done
 
 echo
-echo "CryoPit is installed."
-echo "  Start it:   $START"
-echo "  Back it up: $BACKUP"
+echo "CryoPit is installed. In the CryoPit folder:"
+echo "  ./start-cryopit.sh    starts CryoPit and opens it in your browser"
+echo "  ./backup-cryopit.sh   saves all of CryoPit's data to one verified ZIP"
+echo "Your data is kept in $DATA"
 [ "${CRYOPIT_NO_PAUSE:-}" ] || read -r -p "Press Return to close."
 exit 0

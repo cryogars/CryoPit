@@ -1,13 +1,77 @@
-"""`python -m cryopit` — start the server."""
+"""`python -m cryopit`: start the server.
+
+`python -m cryopit --open` is what Start CryoPit runs on every system: it also
+opens CryoPit in the browser once it answers, and if CryoPit is already
+running it only opens it. The port and data folder come from the same settings
+the server uses (environment, then .env), so the address opened is always the
+one being served.
+"""
+import argparse
 import errno
+import json
 import os
 import socket
+import threading
+import time
+import urllib.request
+import webbrowser
 
 from . import __version__, make_app
-from .config import (AUTH_HEADER, CAMPAIGN, DB_PATH, DEV_USER, ENABLE_EDIT,
-                     ENABLE_HSTS, EXPORT_DIR, HEIC_CONCURRENCY, HOST, PORT,
+from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_EDIT,
+                     ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT,
                      PROFILE_CONCURRENCY, RESEARCH_GROUP, THREADS,
                      TRUST_PROXY_AUTH)
+
+# A server bound to every interface or to loopback is reached on this machine
+# at 127.0.0.1 and shown as localhost; one bound to a single address is
+# reached at that address.
+_LOOPBACK_OR_ANY = {"", "0.0.0.0", "::", "127.0.0.1", "localhost", "::1"}
+
+
+def _host_for_url(host):
+    return f"[{host}]" if ":" in host else host
+
+
+PROBE = f"http://{'127.0.0.1' if HOST in _LOOPBACK_OR_ANY else _host_for_url(HOST)}:{PORT}/healthz"
+URL = f"http://{'localhost' if HOST in _LOOPBACK_OR_ANY else _host_for_url(HOST)}:{PORT}"
+# No proxy for a request to this machine: a system HTTP proxy would answer
+# for, or refuse, an address that only means something locally.
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _cryopit_answers():
+    try:
+        with _direct.open(PROBE, timeout=1) as resp:
+            return json.load(resp).get("service") == "cryopit"
+    except Exception:
+        return False
+
+
+def _open_when_ready():
+    for _ in range(120):
+        if _cryopit_answers():
+            webbrowser.open(URL)
+            return
+        time.sleep(0.5)
+    print(f"\nCryoPit did not answer within a minute; open {URL} once it does.")
+
+
+def _port_error(e):
+    """A clear message for a port that cannot be used, or None."""
+    if e.errno == errno.EADDRINUSE:
+        return SystemExit(
+            f"\nPort {PORT} is already in use by another program.\n"
+            f"Stop that program, or give CryoPit another port: add the line\n"
+            f"  CRYOPIT_PORT={PORT + 1}\n"
+            f"to the .env file in the CryoPit folder."
+        )
+    if e.errno == errno.EACCES and PORT < 1024:
+        return SystemExit(
+            f"\nPermission denied binding port {PORT}: ports below 1024 need "
+            f"administrator rights.\nUse an unprivileged port instead, such as "
+            f"CRYOPIT_PORT=8502."
+        )
+    return None
 
 
 def _preflight_bind():
@@ -31,29 +95,28 @@ def _preflight_bind():
     try:
         probe.bind((HOST, PORT))
     except OSError as e:
-        if e.errno == errno.EADDRINUSE:
-            raise SystemExit(
-                f"\nPort {PORT} is already in use — is another CryoPit instance "
-                f"running?\nEither stop it (Ctrl-C in its terminal) or launch "
-                f"this one on a different port, e.g.:\n"
-                f"  CRYOPIT_PORT={PORT + 1} python -m cryopit"
-            )
-        if e.errno == errno.EACCES and PORT < 1024:
-            raise SystemExit(
-                f"\nPermission denied binding port {PORT} — ports below 1024 "
-                f"need administrator rights.\nUse an unprivileged port instead, "
-                f"e.g.:\n  CRYOPIT_PORT=8502 python -m cryopit"
-            )
+        problem = _port_error(e)
+        if problem:
+            raise problem
     finally:
         probe.close()
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="python -m cryopit", description="Start CryoPit.")
+    parser.add_argument("--open", action="store_true",
+                        help="also open CryoPit in the browser; if it is already running, only open it")
+    args = parser.parse_args(argv)
+
+    if args.open and _cryopit_answers():
+        print(f"CryoPit is already running. Opening {URL}")
+        webbrowser.open(URL)
+        return
+
     app = make_app()
     _preflight_bind()
     print(f"CryoPit v{__version__} · {RESEARCH_GROUP} · campaign {CAMPAIGN}")
-    print(f"  database : {os.path.abspath(DB_PATH)}")
-    print(f"  exports  : {os.path.abspath(EXPORT_DIR)}")
+    print(f"  data     : {DATA_DIR}")
     print(f"  edit     : {'enabled' if ENABLE_EDIT else 'disabled'}")
     if TRUST_PROXY_AUTH:
         print(f"  auth     : trusted proxy header {AUTH_HEADER}")
@@ -69,6 +132,9 @@ def main():
         f"  workers  : {THREADS} HTTP threads · "
         f"HEIC {HEIC_CONCURRENCY} · profiles {PROFILE_CONCURRENCY}"
     )
+    if args.open:
+        print(f"\nOpening {URL} in your browser. To stop CryoPit, close this window.")
+        threading.Thread(target=_open_when_ready, daemon=True).start()
     try:
         try:
             from waitress import serve
@@ -80,22 +146,12 @@ def main():
             print("  (waitress not installed — falling back to Flask's dev server;"
                   " pip install waitress for field use)")
             app.run(host=HOST, port=PORT)
+    except KeyboardInterrupt:
+        pass   # Waitress returns on Control-C; Flask's dev server raises
     except OSError as e:
         # Bind failures get a human answer instead of a traceback.
-        if e.errno == errno.EADDRINUSE:
-            raise SystemExit(
-                f"\nPort {PORT} is already in use — is another CryoPit instance "
-                f"running?\nEither stop it (Ctrl-C in its terminal) or launch "
-                f"this one on a different port, e.g.:\n"
-                f"  CRYOPIT_PORT={PORT + 1} python -m cryopit"
-            )
-        if e.errno == errno.EACCES and PORT < 1024:
-            raise SystemExit(
-                f"\nPermission denied binding port {PORT} — ports below 1024 "
-                f"need administrator rights.\nUse an unprivileged port instead, "
-                f"e.g.:\n  CRYOPIT_PORT=8502 python -m cryopit"
-            )
-        raise
+        raise _port_error(e) or e
+    print("\nCryoPit stopped.")
 
 
 if __name__ == "__main__":

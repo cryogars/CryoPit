@@ -25,9 +25,10 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-flask-"))
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 os.environ.update({
-    "CRYOPIT_DB_PATH": str(TMP / "security.db"),
-    "CRYOPIT_EXPORT_DIR": str(TMP / "exports"),
+    "CRYOPIT_DATA_DIR": str(TMP),
     "CRYOPIT_ENABLE_EDIT": "true",
     "CRYOPIT_TRUST_PROXY_AUTH": "true",
     "CRYOPIT_AUTH_HEADER": "X-Remote-User",
@@ -158,11 +159,11 @@ def test_known_site_id_cannot_cross_owner_boundary():
 
 
 def _install_bob_secret_attachment():
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         folder = conn.execute("SELECT export_folder FROM sites WHERE site_id=?", (BOB_ID,)).fetchone()[0]
         rel = Path("uploads") / "pitwall" / "bob-secret.jpg"
-        path = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / folder / rel
+        path = Path(EXPORTS_DIR) / folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"\xff\xd8\xffbob-secret")
         cur = conn.execute(
@@ -195,7 +196,7 @@ def test_cross_owner_download_and_delete_do_not_disclose_or_modify_attachment():
 
 
 def test_cross_owner_recovery_is_denied_without_disclosure():
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute("UPDATE sites SET pending_export_folder='pending-bob' WHERE site_id=?", (BOB_ID,))
         conn.commit()
@@ -219,7 +220,7 @@ def test_page_renderer_substitutes_owner_specific_csrf_before_return():
 
 
 def test_maintenance_mode_blocks_writes_and_readiness():
-    marker = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".cryopit-maintenance"
+    marker = Path(EXPORTS_DIR) / ".cryopit-maintenance"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text("maintenance test", encoding="utf-8")
     try:
@@ -277,7 +278,7 @@ def test_attachment_upload_streaming_route_stores_and_cleans_inbound_scratch():
     )
     assert rejected.status_code == 415
 
-    scratch = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".upload-staging"
+    scratch = Path(EXPORTS_DIR) / ".upload-staging"
     assert not scratch.exists() or not list(scratch.glob("*.upload.part"))
 
 

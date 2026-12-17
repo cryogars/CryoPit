@@ -1,16 +1,21 @@
 """CryoPit configuration.
 
-Every setting is env-driven with a sensible local-use default. A `.env` file
-next to the process is honored when python-dotenv is installed.
+Every setting is env-driven with a sensible local-use default. The `.env` file
+in the CryoPit folder (next to README.md) is read too, wherever CryoPit is
+started from; a setting already in the environment wins over the same line in
+`.env`. Only that one `.env` is read: python-dotenv's default search also
+climbs into parent folders, so a stray ~/.env used to configure CryoPit.
 """
 import os
 import re
 import secrets
 from datetime import date
 
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(os.path.join(APP_DIR, ".env"))
 except ImportError:
     pass
 
@@ -40,7 +45,16 @@ def _int(name, default, minimum=None, maximum=None):
     return value
 
 
-DB_PATH        = os.getenv("CRYOPIT_DB_PATH", "cryopit.db")
+# DATA FOLDER: everything CryoPit keeps lives in one folder: the database
+# (cryopit.db), the pit folders and photos (exports/) and the ZIPs from Back up
+# (backups/). Default: CryoPit-data in your home folder. Use real local disk,
+# not a synced folder (iCloud Desktop/Documents, Dropbox, OneDrive): syncing a
+# live database can lock or damage it.
+DATA_DIR       = os.path.abspath(os.path.expanduser(
+    os.getenv("CRYOPIT_DATA_DIR", "").strip() or os.path.join("~", "CryoPit-data")))
+DB_PATH        = os.path.join(DATA_DIR, "cryopit.db")
+EXPORT_DIR     = os.path.join(DATA_DIR, "exports")
+BACKUP_DIR     = os.path.join(DATA_DIR, "backups")
 # The research group (shown in the in-app topbar badge)
 RESEARCH_GROUP = os.getenv("CRYOPIT_RESEARCH_GROUP", "CryoGARS")
 # Institution is shown in the browser tab
@@ -71,7 +85,7 @@ def campaign_for(meta=None):
     except ValueError:
         day = None
     return f"WY{current_water_year(day)}"
-PORT           = _int("CRYOPIT_PORT", os.getenv("CRYOPIT_API_PORT", "8502"), 1, 65535)
+PORT           = _int("CRYOPIT_PORT", 8502, 1, 65535)
 # Bind address. Default 127.0.0.1 = local only (safe). Set 0.0.0.0 to accept
 # connections from other machines within network.
 HOST           = os.getenv("CRYOPIT_HOST", "127.0.0.1")
@@ -82,9 +96,6 @@ HOST           = os.getenv("CRYOPIT_HOST", "127.0.0.1")
 # lower this only after representative load testing rather than using thread
 # count as the primary memory control.
 THREADS        = _int("CRYOPIT_THREADS", 8, 1, 256)
-# Default destination for server-side CSV writes. Point it at a mounted Drive,
-# an S3-backed mount, or a synced repo directory.
-EXPORT_DIR     = os.getenv("CRYOPIT_EXPORT_DIR", "exports")
 # Saved-pits / edit workflow. When disabled, the sidebar list and load route are
 # off. A deployer can set this false to disallow editing.
 ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", "true")

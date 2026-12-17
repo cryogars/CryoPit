@@ -142,7 +142,7 @@ def main():
     tmp = Path(tempfile.mkdtemp(prefix="cryopit-benchmark-"))
     export = tmp / "exports"
     export.mkdir()
-    os.environ["CRYOPIT_EXPORT_DIR"] = str(export)
+    os.environ["CRYOPIT_DATA_DIR"] = str(tmp)
     os.environ.setdefault("CRYOPIT_HEIC_CONCURRENCY", "1")
     os.environ.setdefault("CRYOPIT_PROFILE_CONCURRENCY", "2")
     sys.path.insert(0, str(ROOT))

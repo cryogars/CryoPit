@@ -18,8 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-instruments-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "test.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 
 # Import the submodules under a private package alias so this plain-script test
 # does not execute cryopit/__init__.py or disturb normal imports when collected
@@ -75,7 +76,7 @@ def payload(pid: str):
 
 
 def normalized(site_id: str):
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         rows = conn.execute(
             """SELECT i.name, si.used, si.serial_number

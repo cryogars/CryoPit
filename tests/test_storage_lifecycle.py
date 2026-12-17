@@ -14,8 +14,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-storage-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "storage.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 
 # archive_lifecycle imports repository -> auth. The storage tests do not need a
 # live Flask app, so provide the same tiny request-context seam used by the
@@ -34,8 +35,8 @@ from cryopit import storage_lifecycle as lifecycle
 
 
 def reset():
-    db_path = Path(os.environ["CRYOPIT_DB_PATH"])
-    export = Path(os.environ["CRYOPIT_EXPORT_DIR"])
+    db_path = Path(DB_FILE)
+    export = Path(EXPORTS_DIR)
     if db_path.exists():
         db_path.unlink()
     if export.exists():
@@ -74,15 +75,15 @@ def test_archive_and_attachment_operations_share_one_lock():
     assert attachment_entered.wait(3)
     first.join(3); second.join(3)
     assert not first.is_alive() and not second.is_alive()
-    assert (Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".locks" / "storage.lock").is_file()
-    assert not (Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".locks" / "archive.lock").exists()
-    assert not (Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".locks" / "attachments.lock").exists()
+    assert (Path(EXPORTS_DIR) / ".locks" / "storage.lock").is_file()
+    assert not (Path(EXPORTS_DIR) / ".locks" / "archive.lock").exists()
+    assert not (Path(EXPORTS_DIR) / ".locks" / "attachments.lock").exists()
 
 
 def test_stale_export_folder_is_rejected_before_any_old_path_is_created():
     reset()
     site_id = "site-stale-folder"
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute(
             "INSERT INTO sites(site_id,pit_id,owner,raw_json,export_folder,pending_export_folder) "
@@ -92,7 +93,7 @@ def test_stale_export_folder_is_rejected_before_any_old_path_is_created():
         conn.commit()
     finally:
         conn.close()
-    (Path(os.environ["CRYOPIT_EXPORT_DIR"]) / "new-folder").mkdir(parents=True)
+    (Path(EXPORTS_DIR) / "new-folder").mkdir(parents=True)
 
     try:
         attachments.write_staged_file(
@@ -103,7 +104,7 @@ def test_stale_export_folder_is_rejected_before_any_old_path_is_created():
         assert "moved" in str(exc)
     else:
         raise AssertionError("stale export folder was accepted")
-    assert not (Path(os.environ["CRYOPIT_EXPORT_DIR"]) / "old-folder").exists()
+    assert not (Path(EXPORTS_DIR) / "old-folder").exists()
 
 
 def test_missing_process_lock_emits_one_visible_warning():
@@ -129,9 +130,9 @@ def test_missing_process_lock_emits_one_visible_warning():
     logger.setLevel(logging.WARNING)
     try:
         with mock.patch("builtins.__import__", side_effect=import_without_fcntl):
-            with lifecycle.storage_lock(Path(os.environ["CRYOPIT_EXPORT_DIR"])):
+            with lifecycle.storage_lock(Path(EXPORTS_DIR)):
                 pass
-            with lifecycle.storage_lock(Path(os.environ["CRYOPIT_EXPORT_DIR"])):
+            with lifecycle.storage_lock(Path(EXPORTS_DIR)):
                 pass
     finally:
         logger.removeHandler(handler)

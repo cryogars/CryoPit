@@ -6,11 +6,16 @@ metadata.
 
 ## Create a consistent bundle
 
-Run as the same service account that owns the database and export tree:
+Back up CryoPit runs this on a laptop. On a server, run it as the same service
+account that owns the data folder:
 
 ```bash
-python -m cryopit.ops backup --output /srv/cryopit/backups/cryopit-$(date +%F-%H%M).zip
+python -m cryopit.ops backup
 ```
+
+The ZIP goes to `backups/cryopit-<date-time>.zip` in the data folder, or to
+`--output /path/to/backup.zip`. The command verifies the ZIP (below) before it
+reports success.
 
 The command creates `.cryopit-maintenance` in the export directory, then waits
 for the shared archive/attachment lifecycle lock. That blocks behind storage
@@ -21,7 +26,7 @@ consistency check, and the published ZIP contains a checksummed manifest. While
 the marker exists, CryoPit rejects new state-changing API calls and `/readyz`
 reports `503`.
 
-Do not place the backup output inside the export tree. Do not back up a live
+Do not place the backup output inside `exports/`. Do not back up a live
 SQLite file with ordinary `cp` while WAL mode is active.
 
 ## Verify
@@ -30,14 +35,16 @@ SQLite file with ordinary `cp` while WAL mode is active.
 python -m cryopit.ops verify /srv/cryopit/backups/cryopit-2026-08-05-0130.zip
 ```
 
-Verification checks ZIP paths, duplicate/encrypted/symlink members, the manifest,
+`backup` already runs this on the ZIP it writes; run it again on a copy, for
+example after moving it off the computer. Verification checks ZIP paths, duplicate/encrypted/symlink members, the manifest,
 file sizes and SHA-256 values, SQLite integrity, and foreign keys. Copy bundles
 off-host according to institutional retention policy and test verification after
 transfer.
 
 ## Restore drill
 
-Stop CryoPit or remove it from the proxy pool, then restore into empty paths:
+Stop CryoPit or remove it from the proxy pool, then restore into an empty data
+folder (the configured one, or `--data-dir` before `restore`):
 
 ```bash
 python -m cryopit.ops restore /path/to/backup.zip
@@ -84,7 +91,6 @@ Create and verify a central backup before applying a field-transfer bundle:
 
 ```bash
 python -m cryopit.ops backup --output /srv/cryopit/backups/pre-import.zip
-python -m cryopit.ops verify /srv/cryopit/backups/pre-import.zip
 ```
 
 Then dry-run and import with `python -m cryopit.transfer`. After a successful

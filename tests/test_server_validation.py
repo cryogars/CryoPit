@@ -30,9 +30,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-server-validation-"))
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 os.environ.update({
-    "CRYOPIT_DB_PATH": str(TMP / "validation.db"),
-    "CRYOPIT_EXPORT_DIR": str(TMP / "exports"),
+    "CRYOPIT_DATA_DIR": str(TMP),
     "CRYOPIT_ENABLE_EDIT": "true",
     "CRYOPIT_TRUST_PROXY_AUTH": "false",
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "10000",
@@ -83,7 +84,7 @@ def pit(edit):
 
 def archived(pit_id):
     """True when anything for this Pit ID reached the database or export folder."""
-    conn = sqlite3.connect(TMP / "validation.db")
+    conn = sqlite3.connect(DB_FILE)
     try:
         in_db = conn.execute("SELECT COUNT(*) FROM sites WHERE pit_id=?",
                              (str(pit_id),)).fetchone()[0] > 0

@@ -15,8 +15,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-attachments-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "attachments.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 
 PKG = "_cryopit_attachments_test"
 pkg = types.ModuleType(PKG)
@@ -69,7 +70,7 @@ class FaultConn:
 
 
 def reset():
-    for p in (Path(os.environ["CRYOPIT_DB_PATH"]), Path(os.environ["CRYOPIT_EXPORT_DIR"])):
+    for p in (Path(DB_FILE), Path(EXPORTS_DIR)):
         if p.is_dir(): shutil.rmtree(p)
         elif p.exists(): p.unlink()
     db.init_db()
@@ -112,16 +113,16 @@ def call_attach(site_id, item, data):
 
 
 def site_folder(site_id):
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try: folder = conn.execute("SELECT export_folder FROM sites WHERE site_id=?", (site_id,)).fetchone()[0]
     finally: conn.close()
-    return Path(os.environ["CRYOPIT_EXPORT_DIR"]) / folder
+    return Path(EXPORTS_DIR) / folder
 
 
 def prepare_staged(site_id, item, data, filename="reserved.jpg"):
     digest = hashlib.sha256(data).hexdigest()
     rel = storage.target_relpath(item["category"], item.get("top_cm"), item.get("bottom_cm"), filename)
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         folder = conn.execute("SELECT export_folder FROM sites WHERE site_id=?", (site_id,)).fetchone()[0]
         conn.execute("""UPDATE attachment_uploads SET publication_state='reserved',
@@ -130,7 +131,7 @@ def prepare_staged(site_id, item, data, filename="reserved.jpg"):
         conn.commit()
     finally: conn.close()
     staged = storage.write_staged_file(folder, item["queue_id"], data)
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute("UPDATE attachment_uploads SET publication_state='staged',staged_relpath=? WHERE queue_id=?",
                      (staged, item["queue_id"]))
@@ -142,8 +143,8 @@ def prepare_staged(site_id, item, data, filename="reserved.jpg"):
 def test_legacy_database_migrates_before_new_index_is_created():
     # CREATE TABLE IF NOT EXISTS cannot add columns to an existing table, so
     # indexes involving later attachment columns must be created by _migrate afterward.
-    db_path = Path(os.environ["CRYOPIT_DB_PATH"])
-    exports = Path(os.environ["CRYOPIT_EXPORT_DIR"])
+    db_path = Path(DB_FILE)
+    exports = Path(EXPORTS_DIR)
     if db_path.exists(): db_path.unlink()
     if exports.exists(): shutil.rmtree(exports)
     conn = sqlite3.connect(db_path)
@@ -182,7 +183,7 @@ def test_legacy_database_migrates_before_new_index_is_created():
 
 def test_active_reservation_is_not_reset_by_concurrent_reconciliation():
     reset(); data = b"\xff\xd8\xffACTIVE"; site_id, item = archive_one(data)
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute("UPDATE attachment_uploads SET publication_state='reserved',target_relpath='uploads/pitwall/x.jpg',server_sha256=? WHERE queue_id=?",
                      (hashlib.sha256(data).hexdigest(), item["queue_id"]))
@@ -190,14 +191,14 @@ def test_active_reservation_is_not_reset_by_concurrent_reconciliation():
     finally: conn.close()
     result = storage.recover_upload(item["queue_id"], "local")
     assert result["in_progress"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try: assert conn.execute("SELECT publication_state FROM attachment_uploads").fetchone() == ("reserved",)
     finally: conn.close()
 
 
 def test_stale_reservation_is_released_for_browser_retry():
     reset(); data = b"\xff\xd8\xffSTALE"; site_id, item = archive_one(data)
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute("UPDATE attachment_uploads SET publication_state='reserved',target_relpath='uploads/pitwall/x.jpg',server_sha256=?,updated_at=datetime('now','-10 minutes') WHERE queue_id=?",
                      (hashlib.sha256(data).hexdigest(), item["queue_id"]))
@@ -205,14 +206,14 @@ def test_stale_reservation_is_released_for_browser_retry():
     finally: conn.close()
     result = storage.recover_upload(item["queue_id"], "local")
     assert result["retry"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try: assert conn.execute("SELECT publication_state,target_relpath FROM attachment_uploads").fetchone() == (None, None)
     finally: conn.close()
 
 
 def test_schema_has_recovery_journal_columns():
     reset()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         ac = {r[1] for r in conn.execute("PRAGMA table_info(attachments)")}
         uc = {r[1] for r in conn.execute("PRAGMA table_info(attachment_uploads)")}
@@ -225,14 +226,14 @@ def test_normal_upload_publishes_and_clears_journal():
     reset(); data = b"\xff\xd8\xffNORMAL"; site_id, item = archive_one(data)
     response, code = call_attach(site_id, item, data)
     assert code == 200 and response["ok"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         row = conn.execute("SELECT status,publication_state,staged_relpath,target_relpath FROM attachment_uploads").fetchone()
         att = conn.execute("SELECT filename,storage_status FROM attachments").fetchone()
         assert row == ("stored", None, None, None) and att[1] == "stored"
         assert (site_folder(site_id) / "uploads" / "pitwall" / att[0]).is_file()
         assert not list((site_folder(site_id) / ".attachment-staging").glob("*.part"))
-        inbound = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".upload-staging"
+        inbound = Path(EXPORTS_DIR) / ".upload-staging"
         assert not inbound.exists() or not list(inbound.glob("*.upload.part"))
     finally: conn.close()
 
@@ -243,18 +244,18 @@ def test_rejected_manifest_mismatch_removes_inbound_upload_scratch():
     wrong = dict(item); wrong["category"] = "sheet"
     response, code = call_attach(site_id, wrong, data)
     assert code == 409 and not response["ok"]
-    scratch = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / ".upload-staging"
+    scratch = Path(EXPORTS_DIR) / ".upload-staging"
     assert not scratch.exists() or not list(scratch.glob("*.upload.part"))
 
 def test_crash_after_publish_before_db_commit_recovers():
     reset(); data = b"\xff\xd8\xffCRASH"; site_id, item = archive_one(data)
     folder, staged_rel, target_rel = prepare_staged(site_id, item, data)
-    stage = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / folder / staged_rel
-    target = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / folder / target_rel
+    stage = Path(EXPORTS_DIR) / folder / staged_rel
+    target = Path(EXPORTS_DIR) / folder / target_rel
     target.parent.mkdir(parents=True, exist_ok=True); os.replace(stage, target)
     result = storage.recover_upload(item["queue_id"], "local")
     assert result["stored"] and target.is_file()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try: assert conn.execute("SELECT status FROM attachment_uploads").fetchone() == ("stored",)
     finally: conn.close()
 
@@ -269,9 +270,9 @@ def test_db_failure_after_publish_moves_file_back_to_stage():
         except sqlite3.OperationalError: pass
         else: raise AssertionError("fault did not fire")
     finally: storage.get_conn = original_get_conn
-    root = Path(os.environ["CRYOPIT_EXPORT_DIR"]) / folder
+    root = Path(EXPORTS_DIR) / folder
     assert (root / staged_rel).is_file() and not (root / target_rel).exists()
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 0
         assert conn.execute("SELECT publication_state FROM attachment_uploads").fetchone() == ("staged",)
@@ -287,7 +288,7 @@ def test_missing_file_can_be_repaired_with_same_queue_id():
     storage.reconcile_site(site_id, "local", full=True)
     repaired, code = call_attach(site_id, item, data)
     assert code == 200 and repaired["ok"] and not repaired.get("duplicate")
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT storage_status FROM attachments").fetchone() == ("stored",)
         assert conn.execute("SELECT status FROM attachment_uploads").fetchone() == ("stored",)
@@ -307,7 +308,7 @@ def test_reconciliation_quarantines_orphans_and_marks_missing():
     assert report["missing"] and "uploads/pitwall/manual-orphan.jpg" in report["quarantined"]
     assert not orphan.exists()
     assert list((root / ".attachment-orphans").rglob("manual-orphan.jpg"))
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try: assert conn.execute("SELECT storage_status FROM attachments").fetchone() == ("missing",)
     finally: conn.close()
     assert web._existing_uploads(site_id) == {}
@@ -326,7 +327,7 @@ def test_safe_delete_cancels_manifest_and_removes_file():
     response, _ = call_attach(site_id, item, data)
     result = storage.begin_delete(site_id, response["attachment_id"], "local")
     assert result["deleted"]
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 0
         assert conn.execute("SELECT status,attachment_id FROM attachment_uploads").fetchone() == ("cancelled", None)
@@ -345,7 +346,7 @@ def test_delete_db_failure_leaves_recoverable_trash():
         else: raise AssertionError("delete fault did not fire")
     finally: storage.get_conn = original_get_conn
     root = site_folder(site_id)
-    conn = sqlite3.connect(os.environ["CRYOPIT_DB_PATH"])
+    conn = sqlite3.connect(DB_FILE)
     try:
         pending, trash_rel = conn.execute("SELECT pending_delete,trash_relpath FROM attachments").fetchone()
         assert pending == 1 and (root / trash_rel).is_file()

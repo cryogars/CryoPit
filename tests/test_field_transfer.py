@@ -29,9 +29,8 @@ if "flask" not in sys.modules:
     sys.modules["flask"] = flask_stub
 
 
-def load_instance(name, db_path, export_dir):
-    os.environ["CRYOPIT_DB_PATH"] = str(db_path)
-    os.environ["CRYOPIT_EXPORT_DIR"] = str(export_dir)
+def load_instance(name, data_dir):
+    os.environ["CRYOPIT_DATA_DIR"] = str(data_dir)
     pkg = types.ModuleType(name)
     pkg.__path__ = [str(ROOT / "cryopit")]
     pkg.__version__ = "3.7.0rc1"
@@ -43,9 +42,9 @@ def load_instance(name, db_path, export_dir):
     })
 
 
-SRC_DB = TMP / "source.db"
-SRC_EXPORTS = TMP / "source-exports"
-SRC = load_instance("_cryopit_transfer_source", SRC_DB, SRC_EXPORTS)
+SRC_DB = TMP / "source" / "cryopit.db"
+SRC_EXPORTS = TMP / "source" / "exports"
+SRC = load_instance("_cryopit_transfer_source", TMP / "source")
 
 
 def payload(pid="FIELD-1", density=250, date="2026-02-10"):
@@ -384,8 +383,8 @@ def test_multiple_field_databases_converge_into_one_central_database():
     reset_source(); one = archive_source(payload("LAPTOP-A"))
     b1 = TMP / "multi-a.zip"; bundle_for(b1)
 
-    db2 = TMP / "source2.db"; exp2 = TMP / "source2-exports"
-    SRC2 = load_instance("_cryopit_transfer_source2", db2, exp2)
+    db2 = TMP / "source2" / "cryopit.db"; exp2 = TMP / "source2" / "exports"
+    SRC2 = load_instance("_cryopit_transfer_source2", TMP / "source2")
     SRC2.db.init_db()
     two = SRC2.archive_lifecycle.archive_payload(payload("LAPTOP-B", density=330), None, render_ok)
     assert two["ok"]
@@ -416,8 +415,8 @@ def test_different_site_with_same_human_pit_id_is_conflict():
     SRC.transfer.import_transfer(b1, destination_owner="alice", db_path=dst_db,
                                  export_dir=dst_exports)
 
-    db2 = TMP / "collision-source2.db"; exp2 = TMP / "collision-source2-exports"
-    SRC2 = load_instance("_cryopit_transfer_collision2", db2, exp2)
+    db2 = TMP / "collision-source2" / "cryopit.db"; exp2 = TMP / "collision-source2" / "exports"
+    SRC2 = load_instance("_cryopit_transfer_collision2", TMP / "collision-source2")
     SRC2.db.init_db(); second = SRC2.archive_lifecycle.archive_payload(payload("COLLIDE"), None, render_ok)
     assert second["ok"]
     b2 = TMP / "collide-b.zip"

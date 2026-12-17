@@ -12,8 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-security-"))
-os.environ["CRYOPIT_DB_PATH"] = str(TMP / "security.db")
-os.environ["CRYOPIT_EXPORT_DIR"] = str(TMP / "exports")
+os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
+DB_FILE = str(TMP / "cryopit.db")
+EXPORTS_DIR = str(TMP / "exports")
 os.environ["CRYOPIT_TRUST_PROXY_AUTH"] = "false"
 
 PKG = "_cryopit_security_core"
