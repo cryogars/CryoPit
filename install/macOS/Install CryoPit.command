@@ -48,12 +48,18 @@ installer again."
 fi
 echo "Python: $("$PY" --version) ($PY)"
 
-# 2. CryoPit's own environment and the pinned packages.
-if [ -x "$APP/.venv/bin/python" ] && ! "$APP/.venv/bin/python" -c 'import sys; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,14)))' 2>/dev/null; then
-  echo "Replacing an environment built with an unsupported Python."
+# 2. CryoPit's own environment and the pinned packages. One built with an
+#    unsupported Python, or left half-made without pip by a failed attempt,
+#    is rebuilt rather than reused.
+venv_ok() {
+  "$APP/.venv/bin/python" -c 'import sys; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,14)))' 2>/dev/null &&
+    "$APP/.venv/bin/python" -m pip --version >/dev/null 2>&1
+}
+if [ -e "$APP/.venv" ] && ! venv_ok; then
+  echo "Rebuilding CryoPit's environment (.venv)."
   rm -rf "$APP/.venv"
 fi
-if [ ! -x "$APP/.venv/bin/python" ]; then
+if [ ! -e "$APP/.venv" ]; then
   "$PY" -m venv "$APP/.venv" || fail "could not create $APP/.venv"
 fi
 echo "Installing packages (this needs internet the first time)..."

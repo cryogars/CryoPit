@@ -15,41 +15,34 @@ CryoPit can run on a single Mac, Linux, or Windows laptop in the field, or as a 
 - Keeps photographs and other attachments associated with the pit, including stratigraphy depth intervals where applicable.
 - Supports verified one-way transfer of field-laptop records into a central CryoPit installation without copying SQLite rows directly.
 
-## Install and run (one click)
+## Install and run
 
-1. **Install Python 3.12** if you do not have Python 3.11 to 3.14:
-   [python.org/downloads](https://www.python.org/downloads/) (on Windows, the
-   64-bit installer). On Linux, use your package manager.
-2. **Download CryoPit** and unzip it somewhere permanent, outside iCloud- or
-   OneDrive-synced folders (Desktop and Documents often are), for example
-   `~/CryoPit` or `C:\CryoPit`.
-3. **Run the installer for your system** from the `install` folder:
+You need Python 3.12 ([python.org](https://www.python.org/downloads/); on
+Linux, your package manager); 3.11 to 3.14 also work. Unzip CryoPit somewhere
+permanent and outside iCloud or OneDrive, such as `~/CryoPit` or `C:\CryoPit`.
 
-| System | Run | First-time warning |
-|---|---|---|
-| macOS | double-click `install/macOS/Install CryoPit.command` | "cannot verify": right-click the file, choose **Open**, then **Open** |
-| Windows | double-click `install\Windows\Install CryoPit.bat` | "Windows protected your PC": **More info**, then **Run anyway** |
-| Linux | `bash install/Linux/install.sh` in a terminal | none |
+**1. Install** (once, and again after updating or moving CryoPit). Sets up
+CryoPit, using the internet this once, and creates a **CryoPit-data** folder in
+your home folder for your data and the two launchers below. It never touches
+existing data.
 
-The installer finds a supported Python, installs CryoPit's pinned packages
-(internet is needed this once; CryoPit then runs offline), and creates a
-**CryoPit-data** folder in your home folder holding:
+- macOS: double-click `install/macOS/Install CryoPit.command`
+- Windows: double-click `install\Windows\Install CryoPit.bat`
+- Linux: `bash install/Linux/install.sh`
 
-- **Start CryoPit**: double-click (Linux: `start-cryopit.sh`). CryoPit opens in
-  your browser; close its window to stop it.
-- **Back up CryoPit**: double-click after each session (Linux:
-  `backup-cryopit.sh`). It writes a verified ZIP of the database, archived pits
-  and photos to `backups/`. Copy the newest ZIP off the computer too.
-- `cryopit.db` and `exports/`: your data, created with the first pit.
+**2. Start CryoPit** (each session). Starts CryoPit and opens it in your
+browser; close its window to stop it. Double-click it in CryoPit-data (Linux:
+run `start-cryopit.sh`).
 
-Run the installer again at any time to repair the setup or after updating
-CryoPit; it never touches your data. If you move the CryoPit folder, run it
-again so the launchers point to the new place.
+**3. Back up CryoPit** (after each session). Saves the database, pits and
+photos in one verified ZIP in `CryoPit-data/backups`; copy that ZIP off the
+computer too. Double-click it in CryoPit-data (Linux: run `backup-cryopit.sh`).
 
-If a Mac says the installer "could not be executed because you do not have
-appropriate access privileges", the download lost its permissions: in
-Terminal, run `chmod +x "install/macOS/Install CryoPit.command"` from the
-CryoPit folder, then try again.
+First run: if macOS "cannot verify" a file, right-click it and choose **Open**;
+if Windows "protected your PC", choose **More info**, then **Run anyway**. If
+macOS says the installer "could not be executed", run
+`chmod +x "install/macOS/Install CryoPit.command"` in Terminal from the
+CryoPit folder.
 
 ## Requirements
 

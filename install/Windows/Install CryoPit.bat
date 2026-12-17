@@ -24,7 +24,11 @@ for %%V in (3.12 3.13 3.14 3.11) do (
 if not defined PYV goto nopython
 echo Python: & py -%PYV% --version
 
-rem 2. CryoPit's own environment and the pinned packages.
+rem 2. CryoPit's own environment and the pinned packages. One left half-made
+rem    without pip by a failed attempt is rebuilt rather than reused.
+if exist "%APP%\.venv\Scripts\python.exe" (
+  "%APP%\.venv\Scripts\python.exe" -m pip --version >nul 2>&1 || rmdir /s /q "%APP%\.venv"
+)
 if not exist "%APP%\.venv\Scripts\python.exe" (
   py -%PYV% -m venv "%APP%\.venv" || goto failed
 )

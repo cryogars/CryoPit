@@ -70,6 +70,18 @@ def test_installers_accept_only_supported_pythons_preferring_312():
     assert "3.15" not in re.sub(r"(?m)^\s*rem .*$", "", bat)
 
 
+def test_installers_rebuild_a_half_made_environment():
+    # On Debian/Ubuntu without python3-venv, "python3 -m venv" stops after
+    # creating .venv but before pip. After "apt install python3-venv" the
+    # rerun reused that .venv and failed with "check the internet connection".
+    for f in (MAC_INSTALLER, LINUX_INSTALLER):
+        sh = f.read_text()
+        assert '"$APP/.venv/bin/python" -m pip --version' in sh, f.name
+        assert 'if [ -e "$APP/.venv" ] && ! venv_ok; then' in sh, f.name
+    bat = WIN_INSTALLER.read_text()
+    assert '-m pip --version >nul 2>&1 || rmdir /s /q "%APP%\\.venv"' in bat
+
+
 def test_launcher_templates_point_at_the_app_and_keep_data_separate():
     for f in [*POSIX_TEMPLATES, *(INSTALL / "Windows").glob("*.template")]:
         text = f.read_text()

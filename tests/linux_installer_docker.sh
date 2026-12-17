@@ -1,0 +1,57 @@
+#!/bin/bash
+# End-to-end check of the Linux installer and launchers in a clean Ubuntu
+# container (no Python, no curl), as an ordinary user. Needs Docker and
+# internet; not part of run_all.sh. Run from anywhere:
+#     bash tests/linux_installer_docker.sh
+#
+# It walks the path a new Linux user takes: no Python (clear stop), Python
+# without python3-venv (stop naming the package), the rerun after installing
+# it, then Start (twice: the second finds it running) and Back up.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [ "${1:-}" != "--inside" ]; then
+  exec docker run --rm -v "$ROOT:/src:ro" ubuntu:24.04 bash /src/tests/linux_installer_docker.sh --inside
+fi
+
+# ---- inside the container, as root ----
+export DEBIAN_FRONTEND=noninteractive
+fail() { echo "FAIL: $*"; exit 1; }
+useradd -m field
+mkdir /home/field/CryoPit
+tar -C /src --exclude=./.venv --exclude=./node_modules --exclude=./.git -cf - . |
+  tar -C /home/field/CryoPit -xf -
+chown -R field:field /home/field/CryoPit
+as_field() { runuser -u field -- env CRYOPIT_NO_PAUSE=1 HOME=/home/field bash -c "cd ~ && $1"; }
+# Output is captured before it is searched: "cmd | grep -q" under pipefail
+# fails at random when grep exits while cmd is still writing.
+run() { as_field "$1" 2>&1 || true; }
+expect() { grep -qF "$2" <<<"$1" || { echo "$1"; fail "$3"; }; }
+DATA=/home/field/CryoPit-data
+! command -v curl >/dev/null || fail "image unexpectedly has curl"
+
+echo "1. no Python"
+expect "$(run "bash CryoPit/install/Linux/install.sh")" "CryoPit needs Python 3.11 to 3.14 (found: none)" "no clear stop without Python"
+
+apt-get update -qq >/dev/null && apt-get install -y -qq python3 >/dev/null 2>&1
+echo "2. python3 without python3-venv"
+expect "$(run "bash CryoPit/install/Linux/install.sh")" "sudo apt install python3-venv" "no python3-venv hint"
+
+apt-get install -y -qq python3-venv >/dev/null 2>&1
+echo "3. rerun after installing python3-venv"
+expect "$(run "bash CryoPit/install/Linux/install.sh")" "CryoPit is installed." "rerun did not install"
+[ -x "$DATA/start-cryopit.sh" ] && [ -x "$DATA/backup-cryopit.sh" ] || fail "launchers missing"
+
+echo "4. start-cryopit.sh"
+as_field "$DATA/start-cryopit.sh </dev/null > /tmp/start.log 2>&1 &"
+health() { python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8502/healthz', timeout=1).read().decode())" 2>/dev/null; }
+for _ in $(seq 1 60); do health && break; sleep 0.5; done
+expect "$(health || cat /tmp/start.log)" '"ok":true' "CryoPit did not start"
+expect "$(run "$DATA/start-cryopit.sh </dev/null")" "already running" "second Start did not find it running"
+pkill -f "python -m cryopit"; sleep 1
+
+echo "5. backup-cryopit.sh"
+expect "$(run "$DATA/backup-cryopit.sh </dev/null")" "Backup created and verified" "backup failed"
+ls "$DATA/backups"/cryopit-*.zip >/dev/null || fail "no backup ZIP"
+
+echo "Linux installer end-to-end: all steps passed"

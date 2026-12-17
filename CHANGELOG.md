@@ -139,6 +139,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   selection buttons are gone, and each §3 group says **Choose one.** or
   **Select all that apply.**
 
+- **Rerunning the installer after a failed first try could not recover.**
+  On Debian/Ubuntu without `python3-venv`, the installer correctly stopped and
+  named the package, but it left a half-made `.venv` behind. After installing
+  the package, the rerun reused it and stopped with "could not update pip;
+  check the internet connection". An environment without pip is now rebuilt
+  (all three installers; Windows hits this when pip was left out of Python).
 - **The Windows Start launcher ignored `CRYOPIT_PORT`.** It always waited
   for and opened port 8502, so with another port set the browser never
   opened. It now follows `CRYOPIT_PORT` as the macOS/Linux launcher does,
