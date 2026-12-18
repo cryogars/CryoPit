@@ -7,6 +7,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **A profile could end before it started.** §4 now warns when Profile end is
+  before Profile start, or Profile start is before Pit open (§1). A warning,
+  not a block: a pit worked across midnight is real, if rare.
 
 - **Any temperature above freezing archived, even 1000 °C.** Only the cold
   side had a limit (−40 °C). Above +10 °C now blocks Archive, in the form and

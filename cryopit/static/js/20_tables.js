@@ -311,6 +311,16 @@ function milCheck(inp){
 function goodTime(v){
   return /^\d{4}$/.test(v)&&parseInt(v.slice(0,2))<=23&&parseInt(v.slice(2))<=59;
 }
+// Times out of order: a profile that ends before it starts, or starts before
+// the pit was open. Warned, not blocked, because a pit worked across midnight
+// is real if rare. Shown in §4, which owns the profile times.
+function timeOrderWarnings(){
+  const t=id=>{const v=(gv(id)||'').replace(':','').trim();return goodTime(v)?v:null;};
+  const po=t('po'), ts=t('ts'), te=t('te'), out=[];
+  if(ts&&te&&te<ts)out.push(`Profile end (${te}) is before Profile start (${ts}). Check the times.`);
+  if(po&&ts&&ts<po)out.push(`Profile start (${ts}) is before Pit open (${po}). Check the times.`);
+  return out;
+}
 
 // EVERY HHMM field in the app, declared once.
 //

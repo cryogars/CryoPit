@@ -105,6 +105,8 @@ Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0
 | Temperature above +10 °C | ✖ | not snow: a dropped minus sign, °F, or a typo; +10 itself warns |
 | Temperature with no height | ⚠ | see *rows with no reading, readings with no position* below |
 | Readings that do not reach the ground or the surface | ⚠ | *"Temperature readings stop at 43 cm, above the ground (0 cm)"* |
+| Profile end before Profile start | ⚠ | *"Profile end (0830) is before Profile start (0900). Check the times."* Not ✖: a pit worked across midnight is real, if rare |
+| Profile start before Pit open (§1) | ⚠ | the profile is measured in the open pit |
 
 A warm reading carries its sign (`+3 °C`), since a missing minus is the usual
 reason it is warm. The height limits say which end is wrong:

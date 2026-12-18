@@ -139,6 +139,9 @@ const CASES = [
   ["s4-coverage-top", "s4", "warn", "Readings start at 80 cm in a 100 cm pit", h => { h.row("t", [80, -5]); h.row("t", [0, -1]); }, "Temperature readings start at 80 cm, below the 100 cm snow surface"],
   ["s4-bad-start", "s4", "block", "Profile start 2500", h => h.typeAndLeave("ts", "2500"), "Profile start (2500)"],
   ["s4-dawn-end", "s4", "warn", "Profile end 0600", h => h.set("te", "0600"), "should that be 18:00"],
+  ["s4-end-before-start", "s4", "warn", "Profile end 0830, start 0900", h => { h.set("ts", "0900"); h.set("te", "0830"); }, "Profile end (0830) is before Profile start (0900). Check the times."],
+  ["s4-start-before-open", "s4", "warn", "Profile start 0845, pit open 0900", h => { h.set("po", "0900"); h.set("ts", "0845"); }, "Profile start (0845) is before Pit open (0900). Check the times."],
+  ["s4-times-in-order", "s4", "quiet", "Pit open 0830, profile 0845 to 0900", h => { h.set("po", "0830"); h.set("ts", "0845"); h.set("te", "0900"); }],
   // §5 density
   ["s5-inverted", "s5", "block", "Interval 50–60", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); }, "Density interval 50–60 cm needs a top greater than the bottom"],
   ["s5-inverted-pair", "s5", "block", "Intervals 50–60 and 30–40", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); h.row("d", [30, 40, 250]); }, "Density intervals 50–60, 30–40 cm need a top greater than the bottom"],

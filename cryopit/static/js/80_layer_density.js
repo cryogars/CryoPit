@@ -328,7 +328,7 @@ function densityWarnings(){
     // §4 owns Profile start/end, so their time warnings belong here rather
     // than under Identity.
     _paintBox(tEl,[...hard,...timeErrors('t-warn')],
-              [...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn')]);
+              [...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn'),...timeOrderWarnings()]);
   }
   // LWC readings with no instrument at all: none chosen or named in §6, and
   // none marked Used in §9.
