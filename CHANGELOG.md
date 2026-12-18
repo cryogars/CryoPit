@@ -242,7 +242,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   the coverage check count measurements only, so filled heights no longer
   complete LWC or SSA, nor make a temperature profile reach the ground; an
   SSA height alone no longer forces *SSA / NIR Box*, and LWC intervals alone
-  no longer warn that no instrument is named.
+  no longer warn that no instrument is named. Each table's header counts
+  measurements as you type ("0 measurements" after Fill, not "11"), in the
+  singular for one.
 - **"Fill every N cm" sits under the table.** Temperature and Density fill
   their heights from Total depth with "↧ Fill every [10] cm" beside "+ add",
   replacing the "Auto-fill depths" card above the table. It now asks before

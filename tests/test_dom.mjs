@@ -2000,8 +2000,11 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.autofillTemp();
   check(document.getElementById("t-warn").style.display === "none" && !document.querySelector("#tb tr.row-warn"),
         "filled heights with no temperatures raise nothing");
+  check(document.getElementById("tc-cnt").textContent === "0 measurements",
+        `and the header counts measurements, not rows (got ${document.getElementById("tc-cnt").textContent})`);
   const rows = [...document.querySelectorAll("#tb tr")];
   type(rows[0].querySelectorAll("input")[1], "-8");
+  check(document.getElementById("tc-cnt").textContent === "1 measurement", "typing a reading counts at once");
   check(/readings stop at 100 cm, not the ground surface/.test(t()),
         `coverage counts measured heights, not empty ones (got ${JSON.stringify(t().trim())})`);
   type(rows.at(-1).querySelectorAll("input")[1], "-0.5");
@@ -2148,7 +2151,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const heights = [...document.querySelectorAll("#tb tr")].map(r => r.querySelector("input").value);
   check(heights.join(",") === "30" && document.querySelectorAll("#db tr").length === 0,
         `and the form drops the empty rows, keeping the measured one (got ${heights.join(",")})`);
-  check(/1 measurement/.test(document.getElementById("tc-cnt").textContent), "the row count follows");
+  check(document.getElementById("tc-cnt").textContent === "1 measurement", "the count follows, in the singular");
 
   window.fetch = realFetch; window.confirm = realConfirm; window.validate = realValidate;
   ["tb", "db"].forEach(id => { document.getElementById(id).innerHTML = ""; });

@@ -259,14 +259,20 @@ function calcAvg(tr){
   tr.querySelector('.avg input').value=v.length?Math.round(v.reduce((a,b)=>a+b)/v.length):'';
 }
 
-function cnt(t){
-  const map={t:['tb','tc-cnt','measurements'],d:['db','dc-cnt','intervals'],
-             l:['lb','lc-cnt','intervals'],s:['sb','sc-cnt','layers'],sa:['ssab','sa-cnt','measurements']};
-  const [bid,cid,lbl]=map[t];
-  const n=document.getElementById(bid).children.length;
-  document.getElementById(cid).textContent=`${n} ${lbl}`;
-  tick();
+// Each table's header counts what it holds, by the measured-row rule: a
+// height Fill made, with no temperature yet, is not a measurement. Refreshed
+// by tick(), so it follows typing; cnt() is what row add/remove calls.
+const _COUNTS=[['tb','tc-cnt','measurement'],['db','dc-cnt','interval'],
+  ['lb','lc-cnt','interval'],['sb','sc-cnt','layer'],['ssab','sa-cnt','measurement']];
+function refreshCounts(){
+  _COUNTS.forEach(([bid,cid,noun])=>{
+    const el=document.getElementById(cid);
+    if(!el)return;
+    const n=rowsWhere(bid,'measured').length;
+    el.textContent=`${n} ${noun}${n===1?'':'s'}`;
+  });
 }
+function cnt(){tick();}
 
 function milCheck(inp){
   // red alone isn't an explanation — a short local note says what's expected
