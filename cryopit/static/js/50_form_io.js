@@ -116,7 +116,7 @@ function collect(){
       density_cutter:density_cutter,
       density_resolution_method:gv('density-method')||'interval_precedence',
       comments:gv('comments'),
-      comment_weather:gv('cmt-weather'),comment_pit:gv('cmt-pit'),
+      comment_weather:gv('cmt-weather'),
       comment_hardness:gv('cmt-hardness'),comment_misc:gv('cmt-misc')},
     weather:{precip_rate:gcs('pr'),precip_type:gcs('pt'),sky:gcs('sky'),wind:gcs('wind')},
     ground:{condition:gcs('gc'),roughness:gr('gr'),canopy:gr('tc'),
@@ -198,7 +198,7 @@ function populate(p){
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
     setTimeout(()=>_cl=false,250);
     sv('comments',m.comments);
-    sv('cmt-weather',m.comment_weather);sv('cmt-pit',m.comment_pit);
+    sv('cmt-weather',m.comment_weather);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);
     sv('ts',m.temp_time_start);sv('te',m.temp_time_end);
     sv('lwc-dev',m.lwc_device);sv('lwc-sn',m.lwc_device_sn);

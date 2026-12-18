@@ -151,7 +151,6 @@ def _build_csvs(payload):
         ["# Density Measured Coverage A / B / Extra (%)", "__DERIVED_COV__"],
         ["# Pit Comments", _c(m.get("comments"))],
         ["# Weather Comments", _c(m.get("comment_weather"))],
-        ["# Pit Notes", _c(m.get("comment_pit"))],
         ["# Hardness Notes", _c(m.get("comment_hardness"))],
         ["# Misc Notes", _c(m.get("comment_misc"))],
     ]

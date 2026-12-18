@@ -249,7 +249,6 @@ def _migrate(conn):
         "pit_open_time": "TEXT",
         "gps_uncertainty_m": "REAL",
         "comment_weather": "TEXT",
-        "comment_pit": "TEXT",
         "comment_hardness": "TEXT",
         "comment_misc": "TEXT",
         "temp_time_start": "TEXT",

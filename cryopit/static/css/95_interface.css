@@ -300,6 +300,9 @@ body.post-banner-open:not(.workspace-open) .shell{
 .sec-status:empty{display:none}
 
 
+/* A section's notes box follows its table or checklist. */
+.notes-row{margin-top:18px}
+
 /* Stratigraphy headings carry their units, so they wrap onto two lines rather
    than widening a 14-column table. */
 #s7 .pt th{white-space:normal;vertical-align:bottom;line-height:1.3;padding-inline:10px}

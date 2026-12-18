@@ -306,6 +306,21 @@ def test_toggle_card_native_input_fills_the_whole_pill():
     assert ".tog > span" in flat and "pointer-events:none" in flat
 
 
+def test_notes_live_in_their_sections():
+    """Each notes box sits in the section it is about, and the pit has one
+    notes box (§9 held a second "Pit" box beside Identity's)."""
+    assert 'id="comments"' in _section("_identity.html") and ">Pit notes<" in _section("_identity.html")
+    assert 'id="cmt-weather"' in _section("_weather.html")
+    assert 'id="cmt-hardness"' in _section("_stratigraphy.html")
+    instruments = _section("_instruments.html")
+    assert 'id="cmt-misc"' in instruments and ">Other notes<" in instruments
+    for gone in ("cmt-weather", "cmt-hardness", "cmt-pit", "Additional comments"):
+        assert gone not in instruments, gone
+    for path in ("cryopit/static/js/50_form_io.js", "cryopit/repository.py", "cryopit/db.py",
+                 "cryopit/schema.sql", "cryopit/export.py"):
+        assert "comment_pit" not in (ROOT / path).read_text(encoding="utf-8"), path
+
+
 def test_every_pill_group_unselects_by_tapping_again():
     """One rule for every pill: tap to select, tap again to unselect. The pill's
     mark says the kind: a circle for pick-one, a square for pick-several, so no

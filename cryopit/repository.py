@@ -309,7 +309,7 @@ _META_NUMBERS = ("total_depth", "utm_easting", "utm_northing", "utm_zone_number"
 _META_TEXT = ("pit_id", "location", "site", "campaign", "date", "recorded_by", "surveyors",
               "pit_open_time", "temp_time_start", "temp_time_end", "gps_device",
               "gps_uncertainty_unit", "lwc_device", "lwc_device_sn", "density_cutter",
-              "density_resolution_method", "comments", "comment_weather", "comment_pit",
+              "density_resolution_method", "comments", "comment_weather",
               "comment_hardness", "comment_misc", "figure_title", "utm_hemisphere",
               "coord_source")
 _META_FLAGS = ("no_instruments", "no_tasks")
@@ -648,7 +648,6 @@ def _site_values(payload, owner, raw_json, campaign_id):
         "density_cutter": m.get("density_cutter"),
         "density_resolution_method": m.get("density_resolution_method") or DEFAULT_DENSITY_METHOD,
         "comments": m.get("comments"), "comment_weather": m.get("comment_weather"),
-        "comment_pit": m.get("comment_pit"),
         "comment_hardness": m.get("comment_hardness"),
         "comment_misc": m.get("comment_misc"),
     }

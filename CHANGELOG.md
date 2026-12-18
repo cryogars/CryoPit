@@ -226,6 +226,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Notes sit in the section they are about.** Weather notes are in Weather,
+  Hardness notes below the Stratigraphy table, and Instruments keeps one
+  **Other notes** box; all four used to sit together at the bottom of
+  Instruments. Identity's "Comments / notes" is now **Pit notes**.
 - **A pill shows whether its group is pick-one or pick-several**, as on a
   paper form: a circle (selected: a dot) for pick-one, a square (selected: a
   tick) for pick-several. Ground's seven "Choose one." / "Select all that
@@ -313,6 +317,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Removed
 
+- **The second pit-notes box.** Instruments had a "Pit" notes box beside
+  Identity's; Identity's is the one. Its `comment_pit` field and the export's
+  `# Pit Notes` row are gone (`# Pit Comments` remains).
 - `chrome-options/`, an alternative theme that the app never loaded.
 - Unused code: `export_all()` and `save_csvs_to_folder()` in `export.py`,
   `_weighted_mean()` in `density.py`, `_sha256_bytes()` and `_key_json()` in

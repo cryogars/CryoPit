@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS sites (
     density_resolution_method TEXT NOT NULL DEFAULT 'interval_precedence'
         CHECK (density_resolution_method IN ('interval_precedence','depth_grid_averaging','interval_averaging')),
     comments TEXT,
-    comment_weather TEXT, comment_pit TEXT, comment_hardness TEXT, comment_misc TEXT,
+    comment_weather TEXT, comment_hardness TEXT, comment_misc TEXT,
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now')),
     UNIQUE(owner, pit_id)
