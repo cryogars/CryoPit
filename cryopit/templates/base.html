@@ -41,7 +41,7 @@ __CSS__
     <button type="button" class="tb-csv tb-form-only" id="new-pit-btn" onclick="newPit()" title="Clear the form to start a new pit">New pit</button>
     <button type="button" class="tb-csv tb-download tb-form-only" onclick="doDownload()" title="Download the CSVs to your computer (does not save to the database)">Download</button>
     <button type="button" class="tb-save tb-form-only" id="archive-btn" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder">Archive</button>
-    <span class="tb-status unsaved tb-form-only" id="tb-st" role="status" aria-live="polite">● not archived</span>
+    <span class="tb-status unsaved tb-form-only" id="tb-st" role="status" aria-live="polite" title="not archived">● not archived</span>
     <button type="button" class="tb-theme" onclick="toggleTheme()" id="theme-btn" title="Toggle light and dark theme" aria-label="Toggle light and dark theme">◑</button>
   </div>
 </div>
@@ -74,6 +74,12 @@ __WORKSPACE__
 
 <nav class="index" id="section-index" aria-label="Form sections">
   __NAV__
+  <!-- Phones only: the top bar keeps the pit's name, Progress and Archive;
+       these two move here. -->
+  <div class="idx-actions">
+    <button type="button" class="idx-act" onclick="doDownload()">↓ Download CSVs</button>
+    <button type="button" class="idx-act" onclick="toggleTheme()">◑ Light or dark</button>
+  </div>
 </nav>
 
 <main class="main" id="main" tabindex="-1">

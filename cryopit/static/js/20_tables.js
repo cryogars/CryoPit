@@ -74,7 +74,7 @@ function addRow(t,focus){
       <td><select style="min-width:52px">${so(H)}</select></td>
       <td><select style="min-width:50px">${so(W)}</select></td>
       ${dcell}
-      <td><input type="text" placeholder="notes…" style="min-width:90px"></td>
+      <td class="s-note"><input type="text" placeholder="Notes…"></td>
       <td class="s-cam"><button class="cam" type="button" onclick="pickLayerPhotos(this)"
         title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled>📷<span class="cam-n"></span></button>
         <button class="lp-toggle" type="button" onclick="toggleLayerPhotos(this)" title="Show this layer's photographs"
@@ -86,7 +86,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.01" placeholder="${examplePlaceholder('36.22')}"></td>
       <td><input type="number" step="0.01" placeholder="${examplePlaceholder('23.76')}"></td>
       <td><select style="min-width:60px">${so(G)}</select></td>
-      <td><input type="text" placeholder="notes…" style="min-width:80px"></td>
+      <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('sa')">×</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);

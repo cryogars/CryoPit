@@ -26,7 +26,7 @@ function validate(){
 // keeps only the pit's persistent STATE — see setchip().
 function setst(msg,cls,opts){toast(msg,cls,opts);}
 // tb-form-only keeps the chip off Home, as the page first renders it.
-function setchip(msg,cls){const el=document.getElementById('tb-st');el.textContent=msg;el.className='tb-status tb-form-only'+(cls?' '+cls:' unsaved');}
+function setchip(msg,cls){const el=document.getElementById('tb-st');el.textContent=msg;el.title=msg.replace(/^●\s*/,'');el.className='tb-status tb-form-only'+(cls?' '+cls:' unsaved');}
 function toast(msg,kind,opts={}){
   let wrap=document.getElementById('toasts');
   if(!wrap){
@@ -181,10 +181,15 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   const detail=document.getElementById('record-mode-detail');
   const btn=document.getElementById('archive-btn');
   if(_loaded_site_id){
-    if(banner)banner.hidden=false;
-    if(title)title.textContent=pending?'Archive needs recovery':'Editing archived pit';
-    if(detail)detail.textContent=(pitId||'')+(pending?' · retry Archive to recover':' · archiving updates this existing record');
-    if(btn)btn.textContent=pending?'Retry Archive':'Archive Changes';
+    // The banner is for a problem. An ordinary reopened pit says so in the top
+    // bar already: its name, "editing archived pit", and Archive Changes.
+    if(banner)banner.hidden=!pending;
+    if(title)title.textContent='Archive needs recovery';
+    if(detail)detail.textContent=(pitId||'')+' · retry Archive to recover';
+    if(btn){
+      if(pending)btn.textContent='Retry Archive';
+      else btn.innerHTML='<span>Archive<span class="tb-save-more"> Changes</span></span>';   // phones show "Archive"
+    }
   }else{
     if(banner)banner.hidden=true;
     if(btn)btn.textContent='Archive';
@@ -281,7 +286,7 @@ function _archive(p){
           if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
           scheduleDraft();
           if(typeof pitsChanged==='function')pitsChanged();
-          setchip('● archive needs recovery · '+(r.pit_id||p.meta.pit_id),'err');
+          setchip('● archive needs recovery','err');
           setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err');
         }else setst('● error: '+r.msg,'err');
         return;
@@ -291,7 +296,7 @@ function _archive(p){
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
-      setchip('● archived · '+r.pit_id,'ok');
+      setchip('● archived','ok');
       const lines=[r.updated?'Changes archived':'Pit archived'];
       if(r.recovered)lines[0]+=' (recovered interrupted operation)';
       if(r.folder)lines.push('Export: '+shortPath(r.folder));
@@ -396,7 +401,7 @@ async function loadPit(siteId,pitId){
       scheduleDraft();
       if(typeof openRecord==='function')openRecord({focus:false});
       if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
-      setchip('● editing · '+r.pit_id,'ok');
+      setchip('● editing archived pit','ok');
       setst('Loaded '+r.pit_id+'. Archive Changes updates this existing record.','ok');
     }).catch(err=>setst(fetchErr(err),'err'));
 }

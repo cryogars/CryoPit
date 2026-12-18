@@ -134,9 +134,10 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);
 ::selection{background:var(--acc);color:var(--accent-ink)}
 
 input,select,textarea,button{font-family:inherit}
-/* Data is always mono with tabular figures — a column of densities has to line
-   up digit for digit, or a transposed reading hides in plain sight. */
-.pt input,.pt select,.rail-stat b,.tb-pitid,.tb-pct,.pitid,.cl-pct,.sn{
+/* Numbers use tabular figures — a column of densities has to line up digit
+   for digit, or a transposed reading hides in plain sight. */
+.pt input,.pt select,.ri input,.rail-stat b,.tb-pitid,.tb-pct,.pitid,.cl-pct,.sn,
+.sec-num,.idx-num,.sec-meta{
   font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
 
 /* thin, quiet scrollbars — one less thing competing with the data */
@@ -171,14 +172,14 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-crumb-sep{color:var(--chrome-ink3);font-size:20px;font-weight:300;line-height:1;margin-top:-2px}
 
 /* the pit's name, and the first thing anyone looks for */
-.tb-pitid{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--chrome-pit-ink);
-  letter-spacing:.04em;white-space:nowrap;min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.tb-pitid{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--chrome-pit-ink);
+  letter-spacing:.01em;white-space:nowrap;min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis}
 
 .tb-right{display:flex;align-items:center;gap:9px;margin-left:auto}
 
 /* completion meter: the figure first, the bar as supporting evidence */
-.tb-pct{font-family:var(--mono);font-size:11.5px;color:var(--chrome-ink2);
-  letter-spacing:.02em;min-width:32px;text-align:right}
+.tb-pct{font-family:var(--sans);font-size:12.5px;color:var(--chrome-ink2);
+  letter-spacing:0;min-width:32px;text-align:right}
 .tb-prog{width:74px;height:4px;background:var(--chrome-over2);
   border-radius:999px;overflow:hidden}
 .tb-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));
@@ -205,8 +206,8 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-csv:active,.tb-theme:active{transform:translateY(1px)}
 
 /* the pit's state, as a lamp on the panel */
-.tb-status{font-family:var(--mono);font-size:10.5px;color:var(--chrome-ink2);
-  margin-left:2px;min-width:92px;letter-spacing:.02em;line-height:1.2}
+.tb-status{font-family:var(--sans);font-size:12.5px;color:var(--chrome-ink2);
+  margin-left:2px;min-width:92px;letter-spacing:0;line-height:1.2}
 .tb-status.ok{color:var(--chrome-ok)}
 .tb-status.ok-dl{color:var(--chrome-dl)}
 .tb-status.unsaved{color:var(--chrome-warn)}
@@ -250,9 +251,9 @@ body.workspace-open .tb-home-link{cursor:default}
 .idx-item.active{background:var(--w)}
 .idx-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
   background:linear-gradient(180deg,var(--acc),var(--acc2))}
-.idx-num{font-family:var(--mono);font-size:10.5px;color:var(--ink3);
-  min-width:19px;letter-spacing:.04em;transition:color .12s}
-.idx-lbl{font-size:12.5px;color:var(--ink2);font-weight:500;letter-spacing:.005em;
+.idx-num{font-family:var(--sans);font-size:11.5px;color:var(--ink3);
+  min-width:19px;letter-spacing:0;transition:color .12s}
+.idx-lbl{font-size:13.5px;color:var(--ink2);font-weight:500;letter-spacing:.005em;
   transition:color .12s}
 .idx-item:hover .idx-lbl{color:var(--ink)}
 .idx-item.active .idx-lbl{color:var(--ink);font-weight:600}
@@ -284,12 +285,12 @@ body.workspace-open .tb-home-link{cursor:default}
   background:color-mix(in srgb,var(--w) 88%,var(--bg));
   backdrop-filter:saturate(1.6) blur(10px);
   -webkit-backdrop-filter:saturate(1.6) blur(10px)}
-.sec-num{font-family:var(--mono);font-size:22px;font-weight:300;color:var(--ink3);
-  opacity:.55;letter-spacing:.01em;min-width:36px;line-height:1}
-.sec-title{font-size:14px;font-weight:700;letter-spacing:.085em;text-transform:uppercase;
+.sec-num{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink3);
+  letter-spacing:0;min-width:20px;line-height:1}
+.sec-title{font-size:19px;font-weight:650;letter-spacing:-.01em;
   line-height:1.2}
-.sec-meta{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-left:auto;
-  letter-spacing:.02em}
+.sec-meta{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-left:auto;
+  letter-spacing:0}
 .sec-body{padding:24px 34px 30px;max-width:1560px}
 
 
@@ -311,11 +312,9 @@ body.workspace-open .tb-home-link{cursor:default}
    tertiary grey — roughly a 7:1 contrast rather than 5:1, at a size that
    survives a bright day. Tracking eases off as the weight goes up, because
    bold letterforms need less air between them to stay distinct. */
-.rl{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.085em;
-  text-transform:uppercase;color:var(--ink2);
-  background:color-mix(in srgb,var(--bg) 55%,var(--w));
-  padding:9px 13px;border-bottom:1px solid var(--rule);display:flex;align-items:center;
-  gap:5px;line-height:1.35;min-height:34px}
+.rl{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:0;color:var(--ink2);
+  padding:12px 14px 2px;display:flex;align-items:center;
+  gap:5px;line-height:1.35;min-height:0}
 .req{color:var(--red);font-size:13px;line-height:1;font-weight:700}
 
 .ri input,.ri select,.ri textarea{font-size:14px;color:var(--ink);border:none;
@@ -331,20 +330,20 @@ body.workspace-open .tb-home-link{cursor:default}
   background-repeat:no-repeat;background-position:right 12px center;padding-right:30px}
 
 /* the Pit ID is the pit's name — set like an identifier, not like prose */
-.pitid{font-family:var(--mono);font-size:14px;color:var(--ink);padding:10px 13px;
-  cursor:text;outline:none;background:var(--w);letter-spacing:.07em;font-weight:500}
+.pitid{font-family:var(--sans);font-size:16px;color:var(--ink);padding:10px 13px;
+  cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600}
 .pitid:focus{background:color-mix(in srgb,var(--acc) 5%,var(--w));
   box-shadow:inset 3px 0 0 var(--acc)}
 
-.hint{font-family:var(--mono);font-size:9.5px;color:var(--ink3);
-  padding:0 13px 7px;letter-spacing:.04em;line-height:1.5}
+.hint{font-family:var(--sans);font-size:12px;color:var(--ink3);
+  padding:0 14px 10px;line-height:1.4}
 /* the Pit ID hint turns amber when the ID no longer matches the pit that was
    loaded — that keystroke is the moment Archive stops replacing and starts
    creating, and it is otherwise invisible */
 .hint.pid-new{color:var(--amber);font-weight:600}
-.coord-note{font-family:var(--mono);font-size:9.5px;color:var(--grn);padding:0 13px 7px}
-.coord-or{font-family:var(--mono);font-size:10px;color:var(--ink3);text-align:center;
-  padding:6px 0 14px;letter-spacing:.14em;width:50%}
+.coord-note{font-family:var(--sans);font-size:12px;color:var(--grn);padding:0 13px 7px}
+.coord-or{font-family:var(--sans);font-size:12.5px;color:var(--ink3);text-align:center;
+  padding:6px 0 14px;letter-spacing:0;width:50%}
 
 
 /* ============================================================
@@ -360,7 +359,7 @@ body.workspace-open .tb-home-link{cursor:default}
    light on light, barely readable. */
 .tog{display:inline-flex;align-items:center;position:relative;padding:5px 13px;
   background:var(--w);border:1px solid var(--rule2);border-radius:999px;
-  font-size:12.5px;color:var(--ink2);cursor:pointer;user-select:none;line-height:1.35;
+  font-size:14px;color:var(--ink2);cursor:pointer;user-select:none;line-height:1.35;
   transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
 .tog:hover{border-color:var(--acc);color:var(--acc);
   background:color-mix(in srgb,var(--acc) 6%,var(--w))}
@@ -418,14 +417,13 @@ body.workspace-open .tb-home-link{cursor:default}
   margin-bottom:10px;background:var(--w);box-shadow:var(--shadow)}
 .pt{width:100%;border-collapse:collapse}
 .pt thead tr{background:color-mix(in srgb,var(--bg) 62%,var(--w))}
-.pt th{padding:10px 13px;text-align:left;font-family:var(--mono);font-size:11px;
-  color:var(--ink2);letter-spacing:.07em;text-transform:uppercase;font-weight:600;
+.pt th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
+  color:var(--ink2);font-weight:600;
   border-bottom:1px solid var(--rule2);white-space:nowrap}
 .pt td{border-bottom:1px solid var(--rule)}
 .pt tr:last-child td{border-bottom:none}
 .pt td input,.pt td select{border:none;background:transparent;padding:9px 13px;
-  font-size:13.5px;font-family:var(--mono);color:var(--ink);width:100%;outline:none;
-  letter-spacing:.01em}
+  font-size:15px;font-family:var(--sans);color:var(--ink);width:100%;outline:none;}
 .pt td select{cursor:pointer}
 
 /* zebra striping: long interval tables are much easier to track across */
@@ -471,15 +469,15 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 .del:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 
 .add{width:100%;border:none;background:color-mix(in srgb,var(--bg) 52%,var(--w));
-  padding:9px 16px;font-size:12px;font-family:var(--mono);color:var(--ink2);
-  cursor:pointer;text-align:left;border-top:1px solid var(--rule);letter-spacing:.05em;
+  padding:9px 16px;font-size:13.5px;font-weight:600;font-family:var(--sans);color:var(--acc);
+  cursor:pointer;text-align:left;border-top:1px solid var(--rule);
   transition:background .12s,color .12s}
 .add:hover{background:color-mix(in srgb,var(--acc) 9%,var(--w));color:var(--acc)}
 
 /* the two "auto-fill intervals" selects sit loose in a section body rather than
    in a field card, so they need their own quiet control styling to match the
    pill button beside them */
-#t-interval,#d-interval{font-family:var(--mono);font-size:12px;color:var(--ink2);
+#t-interval,#d-interval{font-family:var(--sans);font-size:12px;color:var(--ink2);
   background:var(--w);cursor:pointer;outline:none;line-height:1.5}
 #t-interval:focus,#d-interval:focus{
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
@@ -516,24 +514,23 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 /* ============================================================
    §9 INSTRUMENTS & TASKS
    ============================================================ */
-.ig-lbl{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.09em;
-  text-transform:uppercase;color:var(--ink2);padding:20px 0 9px;
+.ig-lbl{font-family:var(--sans);font-size:15px;font-weight:650;color:var(--ink);padding:22px 0 10px;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
 .it{width:100%;border-collapse:collapse;border:1px solid var(--rule);
   border-radius:var(--r);overflow:hidden;margin-bottom:8px;background:var(--w);
   box-shadow:var(--shadow)}
-.it th{padding:10px 13px;text-align:left;font-family:var(--mono);font-size:11px;
-  color:var(--ink2);letter-spacing:.07em;text-transform:uppercase;font-weight:600;
+.it th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
+  color:var(--ink2);font-weight:600;
   border-bottom:1px solid var(--rule2);
   background:color-mix(in srgb,var(--bg) 62%,var(--w))}
-.it td{padding:9px 13px;border-bottom:1px solid var(--rule);font-size:12.5px;
+.it td{padding:9px 13px;border-bottom:1px solid var(--rule);font-size:14px;
   vertical-align:middle}
 .it tr:last-child td{border-bottom:none}
 .it tbody tr:hover td{background:color-mix(in srgb,var(--acc) 4%,var(--w))}
 
 /* per-group "none used" affirmation, sitting on the group header */
 .ig-none{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
-  font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:var(--ink3);
+  font-family:var(--sans);font-size:13px;color:var(--ink3);
   font-weight:400;text-transform:none;user-select:none;transition:color .12s}
 .ig-none input{width:14px;height:14px;accent-color:var(--acc);cursor:pointer;margin:0}
 .ig-none:hover{color:var(--acc)}
@@ -542,7 +539,7 @@ table.it.group-none tbody{opacity:.42}
 
 /* Editable (Used=Y): active. Disabled (Used=N, the default): muted, so you can
    see at a glance whether the serial field accepts input. */
-.sn{font-family:var(--mono);font-size:12.5px;border:1px solid var(--rule2);
+.sn{font-family:var(--sans);font-size:14px;border:1px solid var(--rule2);
   border-radius:var(--r-sm);padding:5px 10px;background:var(--w);color:var(--ink);
   width:118px;outline:none;transition:border-color .12s,box-shadow .12s}
 .sn:disabled{background:color-mix(in srgb,var(--bg) 70%,var(--w));color:var(--ink3);
@@ -552,7 +549,7 @@ table.it.group-none tbody{opacity:.42}
 
 .yn{display:flex;border:1px solid var(--rule2);border-radius:999px;overflow:hidden;
   width:max-content}
-.yn button{padding:4px 13px;font-size:11.5px;font-family:var(--mono);
+.yn button{padding:4px 13px;font-size:13px;font-family:var(--sans);
   background:transparent;border:none;cursor:pointer;color:var(--ink3);line-height:1.4;
   transition:background .12s,color .12s}
 .yn button:hover{color:var(--ink)}
@@ -567,7 +564,7 @@ table.it.group-none tbody{opacity:.42}
 .yn:not(:has(button.on)){border-style:dashed;border-color:var(--rule2)}
 
 /* a locked checklist row explains itself on screen, not only on hover */
-.lock-note{font-family:var(--mono);font-size:9.5px;color:var(--ink3);margin-top:4px;
+.lock-note{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-top:4px;
   line-height:1.45;max-width:280px}
 .it tr.is-locked td{background:color-mix(in srgb,var(--grn) 7%,transparent)}
 
@@ -578,14 +575,14 @@ table.it.group-none tbody{opacity:.42}
 .cl-sum{display:flex;align-items:center;gap:20px;padding:18px 22px;
   background:var(--w);border:1px solid var(--rule);border-radius:var(--r);
   margin-bottom:20px;box-shadow:var(--shadow)}
-.cl-pct{font-family:var(--mono);font-size:38px;font-weight:300;color:var(--ink);
+.cl-pct{font-family:var(--sans);font-size:38px;font-weight:300;color:var(--ink);
   min-width:76px;line-height:1;letter-spacing:-.02em}
 .cl-bw{flex:1}
 .cl-bt{height:4px;background:var(--rule);border-radius:999px;margin-bottom:8px;
   overflow:hidden}
 .cl-bf{height:100%;background:linear-gradient(90deg,var(--grn),var(--acc2));
   border-radius:999px;transition:width .35s cubic-bezier(.4,0,.2,1)}
-.cl-bl{font-family:var(--mono);font-size:11.5px;color:var(--ink3)}
+.cl-bl{font-family:var(--sans);font-size:12.5px;color:var(--ink3)}
 
 /* The checklist is what you scan at the end of a pit, in the cold, deciding
    whether you can pack up. It sat as faint mono rows directly on the recessed
@@ -607,9 +604,9 @@ table.it.group-none tbody{opacity:.42}
   transition:background .2s,border-color .2s,box-shadow .2s}
 .cd.done{background:var(--grn);border-color:var(--grn);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--grn) 18%,transparent)}
-.cl-num{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--ink3);
+.cl-num{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--ink3);
   min-width:23px}
-.ct{color:var(--ink2);font-family:var(--mono);font-size:13.5px;font-weight:600}
+.ct{color:var(--ink2);font-family:var(--sans);font-size:14px;font-weight:600}
 .ct.done{color:var(--ink)}
 
 
@@ -622,8 +619,8 @@ table.it.group-none tbody{opacity:.42}
   background:var(--bg);height:100%;overflow-y:auto;padding:16px 15px 18px;
   display:flex;flex-direction:column;gap:0;cursor:pointer;position:relative;
   transition:background .12s}
-.rail-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.2em;
-  text-transform:uppercase;color:var(--ink3);margin-bottom:12px;
+.rail-lbl{font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:0;
+  color:var(--ink2);margin-bottom:12px;
   transition:color .12s}
 .rail:hover .rail-lbl{color:var(--acc)}
 
@@ -636,20 +633,20 @@ table.it.group-none tbody{opacity:.42}
 
 /* derived values, set as a readout: label small and quiet, figure large and mono */
 .rail-stat{display:flex;justify-content:space-between;align-items:baseline;
-  font-family:var(--mono);font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;
-  color:var(--ink3);border-bottom:1px solid var(--rule2);padding:9px 2px}
-.rail-stat b{color:var(--ink);font-weight:500;font-size:13px;letter-spacing:0;
+  font-family:var(--sans);font-size:12.5px;
+  color:var(--ink2);border-bottom:1px solid var(--rule2);padding:9px 2px}
+.rail-stat b{color:var(--ink);font-weight:500;font-size:14px;letter-spacing:0;
   text-transform:none}
 /* the honesty line: how much of the column's density was interpolated rather
    than measured. Quieter than the readings above it — it is a caveat, not a
    result — but it must never be invisible. */
-.rail-stat.rail-cov{border-bottom:none;font-size:8.5px;letter-spacing:.1em;
+.rail-stat.rail-cov{border-bottom:none;font-size:12px;
   color:var(--ink3);padding-top:10px}
-.rail-cov b{font-size:9.5px;font-weight:400;color:var(--ink2);
-  letter-spacing:.02em;text-transform:none}
+.rail-cov b{font-size:12px;font-weight:400;color:var(--ink2);
+  text-transform:none}
 
-.rail-hint{font-family:var(--mono);font-size:9px;color:var(--ink3);
-  letter-spacing:.05em;margin-top:auto;padding-top:16px;opacity:.85;transition:color .12s}
+.rail-hint{font-family:var(--sans);font-size:12.5px;color:var(--acc);font-weight:600;
+  margin-top:auto;padding-top:16px;opacity:.85;transition:color .12s}
 .rail:hover .rail-hint{color:var(--acc);opacity:1}
 
 /* The rail is interactive (it opens the full profile), so it behaves like a
@@ -663,7 +660,7 @@ table.it.group-none tbody{opacity:.42}
    A blocker stops Archive; a warning is advice. They shared one amber box
    once, so a hard error read as a suggestion.
    ============================================================ */
-.soft-warn,.warn-box{font-family:var(--mono);font-size:11.5px;padding:9px 13px;
+.soft-warn,.warn-box{font-family:var(--sans);font-size:13px;padding:9px 13px;
   border:1px dashed color-mix(in srgb,var(--amber) 50%,transparent);
   border-radius:var(--r-sm);margin-bottom:14px;line-height:1.75;color:var(--amber)}
 /* The box takes the severity of the worst thing in it and KEEPS it until the
@@ -678,13 +675,13 @@ table.it.group-none tbody{opacity:.42}
   background:color-mix(in srgb,var(--red) 8%,transparent)}
 .warn-soft{color:var(--amber)}
 .warn-block{color:var(--red);font-weight:700}
-.err-note{font-family:var(--mono);font-size:10px;color:var(--red);margin-left:8px}
+.err-note{font-family:var(--sans);font-size:12px;color:var(--red);margin-left:8px}
 
 /* PER-SECTION STATUS GLYPH
    Sits beside each section title. Crucially it survives a collapse — the header
    is all that remains of a folded section, so a blocking error inside one can
    still announce itself instead of only showing up as Archive refusing. */
-.sec-status{margin-left:6px;font-family:var(--mono);font-size:17px;line-height:1;
+.sec-status{margin-left:6px;font-family:var(--sans);font-size:17px;line-height:1;
   letter-spacing:0;user-select:none}
 .sec-status.is-warn{color:var(--amber)}
 .sec-status.is-block{color:var(--red);font-weight:700}
@@ -714,7 +711,7 @@ table.it.group-none tbody{opacity:.42}
   flex-direction:column;gap:9px;max-width:min(480px,80vw);
   max-height:70vh;overflow:hidden auto;scrollbar-width:none}
 #toasts::-webkit-scrollbar{display:none}
-.toast{font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-line;
+.toast{font-family:var(--sans);font-size:13px;line-height:1.55;white-space:pre-line;
   padding:12px 16px;border-radius:var(--r);background:var(--panel);color:var(--ink);
   border:1px solid var(--rule);box-shadow:var(--shadow-lg);
   animation:toast-in .2s cubic-bezier(.2,.8,.3,1)}
@@ -731,10 +728,10 @@ table.it.group-none tbody{opacity:.42}
 .att-list{padding:6px 2px 12px}
 .att-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:8px 0;
   border-bottom:1px dashed var(--rule)}
-.att-cat{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.06em;
-  text-transform:uppercase;color:var(--ink2);min-width:158px}
+.att-cat{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:0;
+  color:var(--ink2);min-width:158px}
 .att-n{color:var(--ink2)}
-.att-chip{font-family:var(--mono);font-size:11px;background:var(--panel2);
+.att-chip{font-family:var(--sans);font-size:12px;background:var(--panel2);
   border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
 .att-chip.pending{border-style:dashed;color:var(--ink2);
   background:color-mix(in srgb,var(--amber) 12%,transparent)}
@@ -743,14 +740,14 @@ table.it.group-none tbody{opacity:.42}
 .att-chip.server-pending{border-style:dotted;border-color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,transparent);color:var(--ink2)}
 .att-chip.pending.saving{opacity:.75}
 .att-qstate{font-size:9px;opacity:.72;margin-left:5px}
-.att-outbox-state{font-family:var(--mono);font-size:10.5px;line-height:1.45;min-height:15px;padding:2px 2px 5px;color:var(--ink3)}
+.att-outbox-state{font-family:var(--sans);font-size:12.5px;line-height:1.45;min-height:15px;padding:2px 2px 5px;color:var(--ink3)}
 .att-outbox-state.warn{color:var(--red)}
-.att-none{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.att-none{font-family:var(--sans);font-size:12.5px;color:var(--ink3)}
 .att-x{margin-left:7px;cursor:pointer;color:var(--ink3);font-weight:700}
 .att-x:hover{color:var(--red)}
 /* §11 local message line. pre-line: one line per category, so a skipped photo
    can be traced to the pile it came from */
-.attach-msg{font-family:var(--mono);font-size:11.5px;line-height:1.6;
+.attach-msg{font-family:var(--sans);font-size:13px;line-height:1.6;
   white-space:pre-line;min-height:16px;padding:2px 2px 8px;color:var(--ink2)}
 .attach-msg.err{color:var(--red)}
 .attach-msg.ok{color:var(--green)}
@@ -765,10 +762,10 @@ table.it.group-none tbody{opacity:.42}
 .cam:disabled{opacity:.35;cursor:not-allowed}
 .cam.has{border-color:var(--grn);color:var(--grn);
   background:color-mix(in srgb,var(--grn) 9%,var(--w))}
-.cam-n{font-family:var(--mono);font-size:9px;font-weight:700}
+.cam-n{font-family:var(--sans);font-size:9px;font-weight:700}
 .s-cam{text-align:center}
 /* which layer a queued photo belongs to, on its chip */
-.chip-layer{font-family:var(--mono);font-size:9px;opacity:.65;margin-left:3px}
+.chip-layer{font-family:var(--sans);font-size:9px;opacity:.65;margin-left:3px}
 
 /* layer photo expander — a row under the layer, never another column */
 /* The per-layer photo expander was a 10px caret with no real target. Bigger and
@@ -782,8 +779,8 @@ table.it.group-none tbody{opacity:.42}
 .pt tr.lp-row td{background:color-mix(in srgb,var(--acc) 6%,var(--w));
   border-top:none;padding:8px 12px 10px}
 .lp-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.lp-lbl{font-family:var(--mono);font-size:10px;color:var(--ink3);margin-right:4px}
-.lp-empty{font-family:var(--mono);font-size:10.5px;color:var(--ink3);opacity:.75}
+.lp-lbl{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-right:4px}
+.lp-empty{font-family:var(--sans);font-size:12px;color:var(--ink3);opacity:.75}
 
 
 /* ============================================================
@@ -792,13 +789,13 @@ table.it.group-none tbody{opacity:.42}
 #profile-wrap{position:relative}
 #profile-wrap.is-rendering img{opacity:.35;transition:opacity .12s}
 #profile-wrap.is-rendering::after{content:'rendering…';position:absolute;left:50%;top:50%;
-  transform:translate(-50%,-50%);font-family:var(--mono);font-size:11px;color:var(--ink2);
+  transform:translate(-50%,-50%);font-family:var(--sans);font-size:11px;color:var(--ink2);
   background:var(--panel);border:1px solid var(--rule);border-radius:999px;
   padding:6px 16px;box-shadow:var(--shadow-lg)}
-.pf-msg{font-family:var(--mono);font-size:12px;color:var(--ink3);padding:28px;
+.pf-msg{font-family:var(--sans);font-size:13.5px;color:var(--ink3);padding:28px;
   text-align:center;line-height:1.7}
 .pf-msg.err{color:var(--red)}
-.pf-note{font-family:var(--mono);font-size:11px;color:var(--ink3);margin:0 0 8px;
+.pf-note{font-family:var(--sans);font-size:12.5px;color:var(--ink3);margin:0 0 8px;
   padding:7px 9px;border-bottom:1px solid var(--rule);line-height:1.5}
 
 
@@ -905,7 +902,7 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
     box-shadow:6px 0 24px rgba(0,0,0,.34)}
   body.nav-open .index{transform:none}
   .sec-hd{padding:13px 16px;gap:11px}
-  .sec-num{font-size:19px;min-width:30px}
+  .sec-num{min-width:18px}
   .sec-body{padding:18px 16px 22px}
   .topbar{padding:0 12px;gap:5px}
   .tb-pitid{font-size:12px}
@@ -959,7 +956,7 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
    this bar lost its bottom border and the buttons below inherited their colour
    from whatever surrounded them. In dark mode that resolved to dark text on a
    dark panel. */
-.record-mode,.post-archive{margin:0;padding:8px 18px;font-family:var(--mono);font-size:12px;display:flex;gap:12px;align-items:center;justify-content:center;border-bottom:1px solid var(--rule)}
+.record-mode,.post-archive{margin:0;padding:8px 18px;font-family:var(--sans);font-size:12px;display:flex;gap:12px;align-items:center;justify-content:center;border-bottom:1px solid var(--rule)}
 .record-mode{background:var(--panel2)}
 .record-mode[hidden],.post-archive[hidden]{display:none}
 .post-archive{background:var(--panel);flex-wrap:wrap}

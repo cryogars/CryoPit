@@ -113,6 +113,9 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
   return{...result,..._densityBulk(result.column)};
 }
 function drawMini(){
+  // §4's chart rides on the same 300 ms pause; it has readings before there is
+  // any stratigraphy, so it goes before the returns below.
+  if(typeof drawTempChart==='function')drawTempChart();
   const el=document.getElementById('mini-core');
   if(!el)return;
   const p=collect();
@@ -167,11 +170,11 @@ function drawMini(){
   if(!HS||!strat.length){
     el.innerHTML=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg">`+
       `<rect x="${cx}" y="${pad}" width="${cw}" height="${col}" fill="none" stroke="${rule2}" stroke-width="1" stroke-dasharray="3,3" rx="2"/>`+
-      `<text x="${cx+cw/2}" y="${Hm/2}" text-anchor="middle" font-size="8" font-family="var(--mono)" fill="${ink3}">empty</text></svg>`;
+      `<text x="${cx+cw/2}" y="${Hm/2}" text-anchor="middle" font-size="8" font-family="var(--sans)" fill="${ink3}">empty</text></svg>`;
     return;
   }
   const y=h=>pad+(1-(h/HS))*col;
-  let s2=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--mono)">`;
+  let s2=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--sans)">`;
   s2+=`<text x="${cx+cw/2}" y="${pad-2}" text-anchor="middle" font-size="7" fill="${ink3}">${HS}</text>`;
   s2+=`<text x="${cx+cw/2}" y="${Hm-1}" text-anchor="middle" font-size="7" fill="${ink3}">0</text>`;
   strat.forEach(l=>{

@@ -9,7 +9,11 @@ function el(extra={}){
   return {hidden:false,textContent:'',className:'',disabled:false,children:[],dataset:{},
     classList:{add(){},remove(){},toggle(){},contains(){return false;}},
     setAttribute(){},appendChild(x){this.children.push(x);return x;},
-    addEventListener(){},querySelector(){return null;},remove(){},...extra};
+    addEventListener(){},querySelector(){return null;},remove(){},
+    // as in the DOM, markup written to innerHTML is what textContent reads
+    get innerHTML(){return this._html||'';},
+    set innerHTML(v){this._html=String(v);this.textContent=this._html.replace(/<[^>]*>/g,'');},
+    ...extra};
 }
 const els={
   'record-mode':el({hidden:true}), 'record-mode-title':el(),
@@ -45,13 +49,16 @@ vm.runInContext(source,context,{filename:'60_api.js'});
 
 context.setRecordMode('site-1','PIT-1',false);
 check(vm.runInContext('_loaded_site_id',context)==='site-1','edit mode binds immutable site_id');
-check(els['record-mode'].hidden===false,'edit banner is visible');
-check(els['record-mode-title'].textContent==='Editing archived pit','loaded pit is identified as edit mode');
+// An ordinary reopened pit gets no banner: the top bar already names the pit,
+// says "editing archived pit" and offers Archive Changes.
+check(els['record-mode'].hidden===true,'an ordinary reopened pit shows no banner');
 check(els['archive-btn'].textContent==='Archive Changes','primary action becomes Archive Changes');
-check(els['record-mode-detail'].textContent.includes('updates this existing record'),'edit banner explains update semantics');
+check(els['archive-btn'].innerHTML.includes('tb-save-more'),'a phone can shorten it to Archive');
 
 context.setRecordMode('site-1','PIT-1',true);
+check(els['record-mode'].hidden===false,'a pit whose archive needs recovery shows the banner');
 check(els['record-mode-title'].textContent==='Archive needs recovery','pending pit is labeled for recovery');
+check(els['record-mode-detail'].textContent.includes('retry Archive'),'the banner says how to recover');
 check(els['archive-btn'].textContent==='Retry Archive','pending pit changes the primary action to retry');
 
 context.setRecordMode(null,null,false);

@@ -57,7 +57,8 @@ remain readable at rest, on hover, and under keyboard focus.
 
 ## Offline visual operation
 
-The application uses platform UI and monospace font stacks. It makes no remote
+The form uses the platform's system font in sentence case; figures use its
+fixed-width digits, so a column of readings lines up. It makes no remote
 font request, so loss of network connectivity does not alter form metrics or
 remove the intended hierarchy. Scientific and coordinate libraries already ship
 with the application.
@@ -72,7 +73,21 @@ Completion is said in two places: the sidebar's pip per section (green when
 complete, amber or red when it has warnings or blockers), and the top bar's
 percentage, a button that opens the required items, each a link to its
 section. A section header carries a glyph only when something needs
-attention (⚠ or ✖), and keeps it while the section is collapsed.
+attention (⚠ or ✖), and keeps it while the section is collapsed. Headers hold
+no buttons: a table's Sort, the §7 "ρ per layer" switch and §6 "Copy intervals
+from density" sit in the table's footer beside its Add button. The sidebar
+marks the section at the top of the form as it scrolls.
+
+A field's label sits inside its card, above the value, and the whole card
+shows focus. §4 draws the readings as they are typed, in a chart beside the
+table (above it on a phone): 0 °C dashed, the snow surface and the ground
+marked, a reading outside its usual range amber and one that blocks Archive
+red. Clicking a point moves to its row. §10's title box shows the title the
+figure will get when it is left blank.
+
+A reopened pit is named in the top bar: its Pit ID, "editing archived pit",
+and **Archive Changes**. A banner below the bar appears only when an archive
+needs recovery.
 
 The presentation enhancement layer may add accessible names, CSS classes, and
 measured layout variables. It must not collect, validate, calculate, archive, upload,
@@ -86,7 +101,10 @@ on wide screens it shrinks the index to its section numbers, and below 900 px,
 where the index is a drawer, it opens and closes the drawer. At
 intermediate widths the rail and workspace cards reorganize to protect form
 space. Narrow layouts collapse secondary command text while preserving named
-controls and minimum touch targets. The page must not rely on horizontal
+controls and minimum touch targets. On a phone the top bar keeps the pit's
+name, the completion percentage and Archive; Download and the light/dark
+switch move to the foot of the ☰ drawer. Below 1100 px the archive state is a
+coloured dot, its words in the tooltip. The page must not rely on horizontal
 scrolling for primary form use.
 
 ## Accessibility

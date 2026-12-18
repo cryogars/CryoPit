@@ -177,10 +177,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.body.classList.contains('nav-open'))toggleNav(false);
 });
 function nav(el){expandSection(el.dataset.t);
-  document.querySelectorAll('.idx-item').forEach(n=>{
-    n.classList.remove('active');n.removeAttribute('aria-current');});
-  el.classList.add('active');
-  el.setAttribute('aria-current','true');
+  _markSection(el.dataset.t);
+  _holdSpy(1000);   // the smooth scroll passes other sections on its way
   const target=document.getElementById(el.dataset.t);
   const main=document.querySelector('.main');
   const top=target.getBoundingClientRect().top
@@ -188,6 +186,47 @@ function nav(el){expandSection(el.dataset.t);
             +main.scrollTop;
   main.scrollTo({top,behavior:'smooth'});
   if(window.matchMedia('(max-width:900px)').matches)toggleNav(false);
+}
+
+// The section list follows the form: the current section is the one at the
+// top of the column. It used to change only when clicked, so after scrolling
+// it went on naming a section long gone.
+let _spyHeld=false,_spyQueued=false,_spyRelease=null;
+function _holdSpy(ms){
+  _spyHeld=true;clearTimeout(_spyRelease);
+  _spyRelease=setTimeout(()=>{_spyHeld=false;},ms);
+}
+function _markSection(id){
+  document.querySelectorAll('.idx-item').forEach(n=>{
+    const on=n.dataset.t===id;
+    n.classList.toggle('active',on);
+    if(on)n.setAttribute('aria-current','true');else n.removeAttribute('aria-current');
+  });
+}
+function _spySection(){
+  _spyQueued=false;
+  const main=document.getElementById('main');
+  if(!main||document.body.classList.contains('workspace-open'))return;
+  const secs=[...main.querySelectorAll('.sec')];
+  if(!secs.length)return;
+  const line=Math.max(0,main.getBoundingClientRect().top)+140;
+  let cur=secs[0];
+  for(const s of secs){if(s.getBoundingClientRect().top<=line)cur=s;else break;}
+  const atEnd=main.scrollHeight>main.clientHeight+4
+    ?main.scrollHeight-main.scrollTop-main.clientHeight<4
+    :window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4;
+  if(atEnd)cur=secs[secs.length-1];
+  _markSection(cur.id);
+}
+function initSectionSpy(){
+  const main=document.getElementById('main');
+  if(!main)return;
+  const queue=()=>{
+    if(_spyHeld){_holdSpy(160);return;}    // a section was picked: keep it until the scroll settles
+    if(_spyQueued)return;_spyQueued=true;requestAnimationFrame(_spySection);
+  };
+  main.addEventListener('scroll',queue,{passive:true});
+  window.addEventListener('scroll',queue,{passive:true});
 }
 
 // The top bar's breadcrumb (CryoPit › pit) and the tab title name the open
@@ -334,6 +373,7 @@ function syncCampaign(){
 }
 function tick(){
   syncCampaign();
+  if(typeof syncFigTitlePlaceholder==='function')syncFigTitlePlaceholder();
   refreshCounts();
   const loc=document.getElementById('loc').value;
   const lok=loc&&loc!=='__c'||document.getElementById('loc-c').value.trim();

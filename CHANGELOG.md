@@ -7,6 +7,16 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **The §10 profile cut readings off.** A reading below the ground (a soil
+  temperature) got 2 cm of margin, so the frame cut its dot in half; and the
+  temperature axis stopped at +0.5 °C, so a reading from there to +10 °C,
+  which the form accepts with a warning, was drawn off the edge. The figure
+  now holds every reading, with 0 °C always in view.
+- **The sidebar kept naming the section last clicked**, however far the form
+  had scrolled since. It now marks the section at the top of the form.
+- **A phone's top bar had no room for the pit's name**, and the §7 comments
+  column was cut to a word or two.
+
 - **"Edit existing pit" opened a blank New pit form.** It switched to the
   form, headed "New pit", and put the cursor in a small search box at the foot
   of its sidebar. Pits are now found on Home, where the search is (see
@@ -216,6 +226,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **§4 draws the temperature profile as it is typed**, beside the table
+  (above it on a phone): 0 °C dashed, the surface and the ground marked, a
+  reading outside its usual range amber and one that blocks Archive red. The
+  row being typed in is ringed; clicking a point moves to its row.
+
 - **One-click install.** `install/macOS/Install CryoPit.command` (double-click),
   `install/Windows/Install CryoPit.bat` (double-click) and
   `install/Linux/install.sh` find Python 3.11 to 3.14 (3.12 first), install the
@@ -254,6 +269,27 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **The form is set in the system font, in sentence case.** Labels, headings,
+  tables, the rail and messages were monospace capitals; figures keep
+  fixed-width digits, so columns still line up. Inputs are 16 px, so an iPhone
+  no longer zooms the page on every tap.
+- **A field's label sits inside its card**, with no shaded strip, and the
+  whole card shows focus.
+- **Section headers hold no buttons.** Sort, "ρ per layer" and "Copy
+  intervals from density" moved to the table footers, beside Add: in the
+  header they stacked over the title on a phone.
+- **§1 is grouped by what it records:** place and date; the pit; who
+  recorded it; the GPS device, its uncertainty (with the unit) and elevation;
+  then UTM, or latitude and longitude.
+- **The edit banner appears only when an archive needs recovery.** A reopened
+  pit is named in the top bar, which says "editing archived pit" and offers
+  Archive Changes. The status no longer repeats the Pit ID.
+- **§10's title box shows the title the figure will get** when left blank,
+  with "No title" beside it.
+- **On a phone, Download and the light/dark switch moved to the ☰ drawer**,
+  and Archive Changes reads Archive. Below 1100 px the archive state is a
+  coloured dot, its words in the tooltip.
 
 - **Home is the list of pits.** A **Pits** title with **New pit**, one search
   field, then every archived pit, newest observation first and grouped by

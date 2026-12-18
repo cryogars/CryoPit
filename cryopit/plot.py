@@ -192,10 +192,12 @@ def render_profile(payload, dpi=150, fmt="png"):
     # ground to just above the surface, but it stretches to fit every
     # temperature reading: soil readings (down to -10 cm) and readings above an
     # uneven surface (up to HS + 10 cm) are valid data, and a fixed -3 cm floor
-    # cut them off the figure.
+    # cut them off the figure. The margin clears a reading's marker, not just
+    # its centre: 2 cm left a soil reading's dot cut in half by the frame.
     _th = [_num(r["height"]) for r in temp]
-    y_lo = min([-3.0] + [h - 2 for h in _th])
-    y_hi = max([hs * 1.07 + 2] + [h + 2 for h in _th])
+    _m = max(3.0, 0.025 * hs)
+    y_lo = min([-3.0] + [h - _m for h in _th])
+    y_hi = max([hs * 1.07 + 2] + [h + _m for h in _th])
     den = analyze(payload.get("density") or [], hs,
                   payload.get("stratigraphy"),
                   method=m.get("density_resolution_method"))
@@ -517,8 +519,13 @@ def render_profile(payload, dpi=150, fmt="png"):
     if temp:
         ax2.plot([r["temp"] for r in temp], [r["height"] for r in temp],
                  color="red", marker="o", ms=4)
-        tmin = min(r["temp"] for r in temp)
-        ax2.set_xlim(min(tmin - 1, -1), 0.5)
+        # Every reading on the figure, 0 °C always in view. The axis stopped at
+        # +0.5 °C, so a warm reading (+1 to +10 °C warns but archives) was drawn
+        # off the edge; a reading at 0 sat on the frame.
+        ts = [r["temp"] for r in temp]
+        lo, hi = min(min(ts), 0.0), max(max(ts), 0.0)
+        pad = max(0.5, 0.06 * (hi - lo))
+        ax2.set_xlim(min(lo - pad, -1), hi + pad)
     else:
         ax2.set_xlim(-1, 0.5)
     ax2.axvline(0, color="red", ls=":", alpha=0.5)

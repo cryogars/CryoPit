@@ -1490,8 +1490,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(namingBlock !== -1, `the header names the section (got ${names.join(" | ")})`);
   check(names.indexOf("sec-status") === namingBlock + 1,
         `glyph sits directly after the title (got ${names.join(" | ")})`);
-  check(names.indexOf("sec-status") < names.indexOf("tog"),
-        `and before the sort button (got ${names.join(" | ")})`);
+  // Sort and the column switches live in the table footer now, not here: in
+  // the header they stacked over the title on a phone.
+  check(!hd.querySelector("button"),
+        `and the header holds no buttons (got ${names.join(" | ")})`);
+  check(!!document.querySelector("#s5 .table-actions .tbl-act"),
+        "density's Sort sits in its table footer");
 
   document.getElementById("db").innerHTML = "";
   if (window.densityWarnings) window.densityWarnings();

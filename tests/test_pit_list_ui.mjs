@@ -244,7 +244,7 @@ await settle();
 check(calls.slice(before).some(c => c.startsWith("/api/pits")), "and the list refreshes when Home opens");
 
 // ---------- the top-bar status stays off Home ----------
-window.setchip("● editing · PUTNEY20260304", "ok");
+window.setchip("● editing archived pit", "ok");
 check(document.getElementById("tb-st").classList.contains("tb-form-only"),
   "the form's status chip keeps its form-only class, so Home never shows it");
 

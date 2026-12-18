@@ -64,8 +64,12 @@ def test_labels_say_what_they_hold():
     for heading in ("Top (cm)", "Bottom (cm)", "Grain min (mm)", "Grain max (mm)",
                     "Grain avg (mm)", "Grain type", "Hardness", "Wetness"):
         assert f"<th>{heading}</th>" in strat, heading
-    # a capital rho reads as P, so the symbol keeps its case in the headings
-    assert strat.count('<span class="sym">ρ</span>') == 3 and ".sym{text-transform:none}" in CSS
+    # Headings are sentence case: nothing in the form is upper-cased, so a rho
+    # in a heading cannot turn into a capital that reads as P.
+    assert strat.count('<span class="sym">ρ</span>') == 3
+    form_css = "".join((ROOT / "cryopit/static/css" / n).read_text(encoding="utf-8")
+                       for n in ("00_base.css", "95_interface.css"))
+    assert "text-transform:uppercase" not in form_css
     for gone in ("<th>Bot</th>", "<th>Gmin</th>", "<th>Wet</th>", "per layer, "):
         assert gone not in strat, gone
     # the per-layer photo limit is with the other limits, in Attachments
@@ -73,8 +77,8 @@ def test_labels_say_what_they_hold():
     assert "Extra = Profile C" not in _section("_density.html")
     lwc = _section("_lwc.html")
     assert "Permittivity profiles A and B" not in lwc and "pulls the same top/bottom" not in lwc
-    # The rail's labels are upper-cased, and a capital rho is drawn as P:
-    # "ρ bulk" read as "P BULK". Labels there are words.
+    # The rail's labels are words, not symbols: when they were upper-cased,
+    # "ρ bulk" read as "P BULK".
     rail = (ROOT / "cryopit/templates/rail.html").read_text(encoding="utf-8")
     assert "<span>Density</span>" in rail and "ρ" not in rail
     rail_js = (ROOT / "cryopit/static/js/75_rail.js").read_text(encoding="utf-8")

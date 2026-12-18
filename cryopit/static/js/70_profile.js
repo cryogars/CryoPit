@@ -7,6 +7,15 @@ function toggleFigTitle(){
   const row=document.getElementById('fig-title-row');
   if(row)row.style.display=off?'none':'';
 }
+// The title box shows the title the figure will get: pit · location · date,
+// as plot.py builds it when the box is left blank.
+function syncFigTitlePlaceholder(){
+  const el=document.getElementById('fig-title');
+  if(!el)return;
+  const pid=(document.getElementById('pitid')?.textContent||'').trim();
+  const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim();
+  el.placeholder=[pid!=='—'?pid:'',loc,gv('date')].filter(Boolean).join(' · ')||'Pit · location · date';
+}
 
 // §10 draws itself. It used to wait for a "render profile" button or a click
 // on the rail. The figure is drawn by the server (about 2 s), so it is drawn

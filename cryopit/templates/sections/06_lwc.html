@@ -1,6 +1,6 @@
 <!-- 06 LWC -->
 <section class="sec" id="s6" data-nav="LWC">
-  <div class="sec-hd"><span class="sec-num">06</span><span class="sec-heading"><span class="sec-title">LWC / permittivity</span></span><button class="tog" onclick="sortRows('l')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)">⇅ sort</button><span class="sec-meta" id="lc-cnt">0 intervals</span></div>
+  <div class="sec-hd"><span class="sec-num">06</span><span class="sec-heading"><span class="sec-title">LWC / permittivity</span></span><span class="sec-meta" id="lc-cnt">0 intervals</span></div>
   <div class="sec-body">
     <div id="l-warn" class="warn-box" style="display:none"></div>
     <!-- The instrument is chosen here once; §9's matching row follows it (Yes,
@@ -16,12 +16,9 @@
       <div class="ri"><div class="rl">Model</div><input id="lwc-dev" data-example-placeholder="WISe, Snow Fork, Denoth…" oninput="tick()"></div>
       <div class="ri"><div class="rl">Serial no.</div><input id="lwc-sn" placeholder="—" oninput="syncChecklistFromEvidence()"></div>
     </div>
-    <div style="margin-bottom:10px">
-      <button class="add" style="width:auto;border:1px solid var(--rule);border-radius:999px;padding:4px 12px" onclick="copyDensityIntervals()" title="Copies the Top and Bottom of each density interval; you enter the permittivity">⎘ copy intervals from density</button>
-    </div>
     <div class="pw"><table class="pt">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th>Permittivity A</th><th>Permittivity B</th><th style="width:36px"></th></tr></thead>
       <tbody id="lb"></tbody>
-    </table><button class="add" onclick="addRow('l')">+ add interval</button></div>
+    </table><div class="table-actions"><button class="add" onclick="addRow('l')">+ Add interval</button><button type="button" class="tbl-act" onclick="copyDensityIntervals()" title="Copies the Top and Bottom of each density interval; you enter the permittivity">⎘ Copy intervals from density</button><button type="button" class="tbl-act" onclick="sortRows('l')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)">⇅ Sort</button></div></div>
   </div>
 </section>
