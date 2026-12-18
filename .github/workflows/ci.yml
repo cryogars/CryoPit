@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false        # a version-specific break should not hide the others
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,13 +37,17 @@ jobs:
         run: python tests/test_smoke.py
 
   full-suite:
-    name: Full Python + browser suite
+    name: Full Python ${{ matrix.python }} + browser suite
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]   # the oldest supported, and the recommended one
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
           cache: pip
       - uses: actions/setup-node@v4
         with:
@@ -53,31 +57,6 @@ jobs:
       - run: python -m pip install -r requirements.lock
       - run: npm ci --prefix tests
       - name: Run every suite
-        run: ./tests/run_all.sh
-
-  conda-full-suite:
-    name: Conda Python 3.11 + browser suite
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: tests/package-lock.json
-      - uses: conda-incubator/setup-miniconda@v3
-        with:
-          activate-environment: cryopit
-          environment-file: environment.yml
-          auto-activate-base: false
-      - name: Verify Conda environment and install browser dependencies
-        shell: bash -el {0}
-        run: |
-          python --version
-          python -c "import flask, waitress, matplotlib, dotenv, pillow_heif; print('Conda Python dependencies OK')"
-          npm ci --prefix tests
-      - name: Run every suite under Conda
-        shell: bash -el {0}
         run: ./tests/run_all.sh
 
   javascript:

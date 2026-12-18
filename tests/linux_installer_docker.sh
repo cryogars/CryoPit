@@ -7,7 +7,8 @@
 # It walks the path a new Linux user takes: no Python (clear stop), Python
 # without python3-venv (stop naming the package), the rerun after installing
 # it, then Start (twice: the second finds it running) and Back up. The data
-# folder is CryoPit's default, ~/CryoPit-data; nothing configures it.
+# folder is CryoPit's default, ~/CryoPit-data; nothing configures it. Last,
+# CRYOPIT_PYTHON in .env: a wrong one stops the install, a right one is used.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -47,6 +48,7 @@ apt-get install -y -qq python3-venv >/dev/null 2>&1
 echo "3. rerun after installing python3-venv"
 out="$(run "bash CryoPit/install/Linux/install.sh")"
 expect "$out" "CryoPit is installed." "rerun did not install"
+expect "$out" "Python: 3.12" "installer did not show the Python it uses"
 expect "$out" "Your data is kept in $DATA" "installer did not name the data folder"
 [ -x "$APP/start-cryopit.sh" ] && [ -x "$APP/backup-cryopit.sh" ] || fail "Start/Back up missing"
 expect "$(run "$APP/backup-cryopit.sh </dev/null")" "nothing to back up" "Back up before any data"
@@ -65,5 +67,15 @@ pkill -f "python -m cryopit"; sleep 1
 echo "5. backup-cryopit.sh"
 expect "$(run "$APP/backup-cryopit.sh </dev/null")" "Backup created and verified: $DATA/backups/cryopit-" "backup failed"
 ls "$DATA/backups"/cryopit-*.zip >/dev/null || fail "no backup ZIP"
+
+echo "6. CRYOPIT_PYTHON in .env"
+printf 'CRYOPIT_PYTHON = /usr/bin/python3.99   # a typo\n' > "$APP/.env"
+out="$(run "bash CryoPit/install/Linux/install.sh")"
+expect "$out" "INSTALL STOPPED: CRYOPIT_PYTHON (set in $APP/.env) is /usr/bin/python3.99, which cannot be run." "a wrong CRYOPIT_PYTHON did not stop the install"
+printf 'CRYOPIT_PYTHON="/usr/bin/python3.12"\n' > "$APP/.env"
+out="$(run "bash CryoPit/install/Linux/install.sh")"
+expect "$out" "at /usr/bin/python3.12" "CRYOPIT_PYTHON was not used"
+expect "$out" "CryoPit is installed." "install with CRYOPIT_PYTHON failed"
+! grep -q "Rebuilding" <<<"$out" || fail "an environment already built from that Python was rebuilt"
 
 echo "Linux installer end-to-end: all steps passed"

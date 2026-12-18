@@ -10,6 +10,12 @@ in the environment wins over the same line in `.env`. Start CryoPit, Back up
 CryoPit and the `cryopit.ops` and `cryopit.transfer` commands all use these same
 settings, so a port or data folder set once applies everywhere.
 
+## Installing
+
+| Variable | Default | Notes |
+|---|---|---|
+| `CRYOPIT_PYTHON` | unset: the installer finds Python 3.12, then 3.13, 3.14, 3.11 | Read only by the installer: the Python it builds CryoPit's environment (`.venv`) from, such as one from pyenv or Conda. A full path (`~/` allowed on macOS/Linux) or, on macOS/Linux, a command such as `python3.13`. Used as given: if it cannot run or is not 3.11 to 3.14, the install stops rather than searching instead. Changing it and installing again rebuilds `.venv`. On Windows, write it as `CRYOPIT_PYTHON=C:\full\path\python.exe`, with no spaces around `=`. |
+
 ## Serving
 
 | Variable | Default | Notes |

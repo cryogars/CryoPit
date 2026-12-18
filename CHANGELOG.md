@@ -209,10 +209,22 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - Tests: `test_validation_audit.mjs` (every warning and blocker, end to end),
   `test_draft_restore_ui.mjs`, `test_site_limits_ui.mjs`,
   `test_server_validation.py`, and new checks in `test_plot.py`.
+- **`CRYOPIT_PYTHON` names the Python the installer builds CryoPit from**,
+  such as one from pyenv or Conda, in `.env` or the environment. Unset, the
+  installer searches as before. Set, it is used as given: a Python that
+  cannot run or is not 3.11 to 3.14 stops the install instead of a search
+  picking another. Changing it and installing again rebuilds `.venv`.
 - This changelog.
 
 ### Changed
 
+- **The installers show the Python they actually use.** They printed the
+  command they found, which for a pyenv shim hid the real interpreter (on one
+  Mac, `~/.pyenv/shims/python3.12` was Homebrew's 3.12). They now print its
+  version and real path.
+- **CI covers Python 3.11 to 3.14.** 3.14 joins the locked-environment check,
+  and the full suite runs on 3.11 as well as 3.12 (it ran on 3.11 only under
+  Conda).
 - **The top of the CryoPit folder holds only what users and GitHub expect.**
   The test-only `package.json` and `package-lock.json` (they pin jsdom for the
   DOM tests) moved into `tests/`; install with `npm ci --prefix tests`. Their
@@ -282,6 +294,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   copies; each now exists once in `fileutil.py`. `web.py`'s `_layer_folder()`
   duplicated `attachment_storage.layer_folder()`.
 - `CRYOPIT_API_PORT`, an undocumented old name for `CRYOPIT_PORT`.
+- `environment.yml` and its CI job. Conda users point `CRYOPIT_PYTHON` at a
+  Conda environment's Python and run the installer, like everyone else.
 - Test scaffolding in the app: a fallback `apiFetch` at the top of four JS
   modules existed only for tests that load a module on its own (they now
   supply it), and `repository.list_pits()` was used only by tests.

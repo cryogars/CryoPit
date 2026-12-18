@@ -29,6 +29,10 @@ CryoPit** in the CryoPit folder. It never touches your data.
 - Windows: double-click `install\Windows\Install CryoPit.bat`
 - Linux: `bash install/Linux/install.sh`
 
+It uses the first Python 3.12 it finds (then 3.13, 3.14, 3.11). To use a
+particular Python instead, such as one from pyenv or Conda, set
+`CRYOPIT_PYTHON` in `.env` (below) to its full path before installing.
+
 **2. Start CryoPit** (each session). Starts CryoPit and opens it in your
 browser; close its window to stop it. Linux: `./start-cryopit.sh`.
 
@@ -56,17 +60,14 @@ CryoPit folder.
   builds for it, and on Windows the install fails.
 - A modern browser
 
-CryoPit provides three dependency files for different purposes:
+CryoPit provides two dependency files for different purposes:
 
 - [`requirements.lock`](requirements.lock): fully pinned environment for normal `venv` and production installs.
-- [`environment.yml`](environment.yml): supported Conda environment using `conda-forge`.
 - [`requirements.txt`](requirements.txt): maintainer-facing direct dependency policy used when intentionally updating dependency ranges.
 
 ## Manual install
 
 The installer above does this for you. To set up by hand instead:
-
-### Option A: standard Python virtual environment
 
 macOS or Linux:
 
@@ -101,18 +102,6 @@ If PowerShell blocks activation for the current terminal:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
-
-### Option B: Conda
-
-```bash
-conda env create -f environment.yml
-conda activate cryopit
-python --version
-```
-
-No additional pip install is required inside the supported Conda environment.
-Start and Back up CryoPit use the installer's environment, so with Conda run
-the two commands below instead.
 
 ## Run CryoPit locally
 
@@ -197,7 +186,7 @@ Run the repository test suite with:
 bash tests/run_all.sh
 ```
 
-The test inventory and environment-specific notes are documented in **[tests/README.md](tests/README.md)**. CI also checks the locked Python environment across supported Python versions and exercises the Conda installation path.
+The test inventory and environment-specific notes are documented in **[tests/README.md](tests/README.md)**. CI also checks the locked Python environment on Python 3.11 to 3.14.
 
 ## Citation
 

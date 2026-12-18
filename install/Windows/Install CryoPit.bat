@@ -3,9 +3,9 @@ rem Double-click to install CryoPit on Windows. The first time, Windows may say
 rem it protected your PC: choose "More info", then "Run anyway".
 rem
 rem Safe to run again (to repair or after an update). It finds Python 3.11 to
-rem 3.14, creates CryoPit's own environment (.venv), installs the pinned
-rem packages (needs internet this once) and puts "Start CryoPit" and "Back up
-rem CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
+rem 3.14 (or uses CRYOPIT_PYTHON), creates CryoPit's own environment (.venv),
+rem installs the pinned packages (needs internet this once) and puts "Start
+rem CryoPit" and "Back up CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
 rem keeps that in %USERPROFILE%\CryoPit-data (set CRYOPIT_DATA_DIR in .env to
 rem keep it elsewhere) and creates the folder the first time it starts.
 setlocal EnableExtensions EnableDelayedExpansion
@@ -14,23 +14,48 @@ rem !APP! rather than %APP% in messages: a path with & or ( still prints.
 echo Installing CryoPit in !APP!
 echo.
 
-rem 1. A supported Python: 3.12 first, then 3.13, 3.14, 3.11. 3.15+ is refused: the pinned packages
-rem    have no ready-made Windows builds for it yet.
+rem 1. The Python to build CryoPit's environment from. CRYOPIT_PYTHON, when set
+rem    (in the environment, else in this CryoPit folder's .env as a line
+rem    CRYOPIT_PYTHON=C:\full\path\python.exe), names it. It is used as given
+rem    or the install stops; there is no fallback to searching, so a line this
+rem    cannot read (spaces around =) stops it too. Otherwise the py launcher's
+rem    3.12, then 3.13, 3.14, 3.11. 3.15+ is refused: the pinned packages have
+rem    no ready-made Windows builds for it yet.
+set "CP_PY=%CRYOPIT_PYTHON%"
+set "CP_FROM=set in the environment"
+if not defined CP_PY if exist "%APP%\.env" (
+  for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%APP%\.env") do if "%%A"=="CRYOPIT_PYTHON" set "CP_PY=%%~B"
+  set "CP_FROM=set in %APP%\.env"
+)
+if not defined CP_PY if exist "%APP%\.env" findstr /r /c:"^[ 	]*CRYOPIT_PYTHON[ 	]*=[ 	]*[^ 	]" "%APP%\.env" >nul && goto pythonunreadable
+if not defined CP_PY goto search
+"%CP_PY%" -c "import sys" >nul 2>&1 || goto pythoncannotrun
+"%CP_PY%" -c "import sys; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,14)))" || goto pythonunsupported
+set PYCMD="%CP_PY%"
+goto havepython
+:search
 set "PYV="
 where py >nul 2>&1 || goto nopython
 for %%V in (3.12 3.13 3.14 3.11) do (
   if not defined PYV ( py -%%V -c "import sys" >nul 2>&1 && set "PYV=%%V" )
 )
 if not defined PYV goto nopython
-echo Python: & py -%PYV% --version
+set "PYCMD=py -%PYV%"
+:havepython
+%PYCMD% -c "import sys; print('Python:', sys.version.split()[0], 'at', sys.executable)"
 
 rem 2. CryoPit's own environment and the pinned packages. One left half-made
-rem    without pip by a failed attempt is rebuilt rather than reused.
+rem    without pip by a failed attempt is rebuilt rather than reused; so, when
+rem    CRYOPIT_PYTHON is set, is one built from any other Python, so changing
+rem    that setting takes effect. SAME_PY asks Python itself, so links resolve
+rem    to the real interpreter (the macOS/Linux installers run the same line).
+set "SAME_PY=import os,sys,subprocess;r=subprocess.run([sys.argv[1],'-c','import os,sys;print(os.path.realpath(sys._base_executable))'],capture_output=True,text=True);sys.exit(0 if r.returncode==0 and os.path.normcase(r.stdout.strip())==os.path.normcase(os.path.realpath(sys.executable)) else 1)"
 if exist "%APP%\.venv\Scripts\python.exe" (
   "%APP%\.venv\Scripts\python.exe" -m pip --version >nul 2>&1 || rmdir /s /q "%APP%\.venv"
 )
+if defined CP_PY if exist "%APP%\.venv\Scripts\python.exe" %PYCMD% -c "%SAME_PY%" "%APP%\.venv\Scripts\python.exe" || (echo Rebuilding CryoPit's environment from CRYOPIT_PYTHON. & rmdir /s /q "%APP%\.venv")
 if not exist "%APP%\.venv\Scripts\python.exe" (
-  py -%PYV% -m venv "%APP%\.venv" || goto failed
+  %PYCMD% -m venv "%APP%\.venv" || goto failed
 )
 echo Installing packages (this needs internet the first time)...
 "%APP%\.venv\Scripts\python.exe" -m pip install -q --upgrade pip || goto failed
@@ -56,6 +81,29 @@ echo Your data is kept in !DATA!
 start "" explorer "%APP%"
 pause
 exit /b 0
+
+:pythonunreadable
+echo.
+echo INSTALL STOPPED: CRYOPIT_PYTHON is set in !APP!\.env, but not as a line
+echo CRYOPIT_PYTHON=C:\full\path\python.exe (no spaces around =).
+echo Correct or remove that line and run this installer again.
+pause
+exit /b 1
+
+:pythoncannotrun
+echo.
+echo INSTALL STOPPED: CRYOPIT_PYTHON (!CP_FROM!) is !CP_PY!, which cannot be run.
+echo Correct or remove that setting and run this installer again.
+pause
+exit /b 1
+
+:pythonunsupported
+echo.
+echo INSTALL STOPPED: CRYOPIT_PYTHON (!CP_FROM!) is not Python 3.11 to 3.14. It is:
+"!CP_PY!" --version
+echo Correct or remove that setting and run this installer again.
+pause
+exit /b 1
 
 :nopython
 echo.
