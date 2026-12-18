@@ -226,6 +226,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **One button for the section list.** The top bar's ☰ now works at every
+  width: on wide screens it shrinks the list to its section numbers (what the
+  « row at the top of the sidebar did), and below 900 px it opens the drawer,
+  as before. The « row is gone, so the list starts at 01 Identity. ⌘/Ctrl + \\
+  does the same as ☰. Fixed: the shortcut's tooltip showed two backslashes.
 - **Rows with no reading are quiet, and left out at Archive.** A height or
   interval with nothing recorded (what "Fill every" and "Copy intervals" make)
   no longer raises "rows 1, 2, 3, 4… started but no temperature entered" with ⚠

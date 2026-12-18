@@ -1244,20 +1244,42 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   body.innerHTML = "";
 }
 
-// The section index collapses on wide screens without losing its usefulness.
+// One button for the section list, at every width: the top bar's ☰. On a wide
+// screen it shrinks the list to its numbers; below 900px it opens the drawer.
+// The sidebar has no control of its own (the « row is gone).
 {
-  const btn = document.getElementById("idx-collapse");
-  check(!!btn, "index has a collapse control");
+  const btn = document.getElementById("nav-toggle");
+  check(!document.getElementById("idx-collapse") && !document.querySelector(".index button.idx-collapse"),
+        "the sidebar has no collapse row");
+  check(btn && btn.closest(".topbar") && btn.getAttribute("aria-controls") === "section-index",
+        "the top bar's ☰ controls the section list");
   check(!document.body.classList.contains("index-collapsed"), "expanded by default");
+  btn.click();
+  check(document.body.classList.contains("index-collapsed"), "on a wide screen ☰ collapses it");
+  check(btn.getAttribute("aria-expanded") === "false" && /Expand the section list/.test(btn.getAttribute("aria-label")),
+        "and reports the state");
+  document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "\\", ctrlKey: true, bubbles: true }));
+  check(!document.body.classList.contains("index-collapsed"), "Ctrl + \\ does the same");
   window.eval("toggleIndex()");
-  check(document.body.classList.contains("index-collapsed"), "collapses on click");
-  check(btn.getAttribute("aria-expanded") === "false", "and reports the state");
   check(document.querySelectorAll(".idx-item").length === 11,
         "every section is still reachable while collapsed");
   check(document.querySelectorAll(".idx-pip").length === 11,
         "completion pips survive the collapse");
   window.eval("toggleIndex()");
   check(!document.body.classList.contains("index-collapsed"), "expands again");
+
+  const realMM = window.matchMedia;
+  window.matchMedia = q => ({ matches: /max-width:900px/.test(q), addEventListener() {} });
+  window.eval("_syncSectionsButton()");
+  check(btn.getAttribute("aria-expanded") === "false" && /Show the section list/.test(btn.getAttribute("aria-label")),
+        "below 900px the list is a closed drawer");
+  btn.click();
+  check(document.body.classList.contains("nav-open") && !document.body.classList.contains("index-collapsed")
+        && btn.getAttribute("aria-expanded") === "true", "and ☰ opens the drawer instead of collapsing");
+  btn.click();
+  check(!document.body.classList.contains("nav-open"), "and closes it");
+  window.matchMedia = realMM;
+  window.eval("_syncSectionsButton()");
 }
 
 // §9 completeness: unanswered is distinct from N, so silence cannot mean

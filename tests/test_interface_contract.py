@@ -79,9 +79,11 @@ def test_labels_say_what_they_hold():
     assert "<span>Density</span>" in rail and "ρ" not in rail
     rail_js = (ROOT / "cryopit/static/js/75_rail.js").read_text(encoding="utf-8")
     assert "layer ρ" not in rail_js and "est · gap-filled" not in rail_js
-    # The sidebar starts with its sections: no "HIDE" word, no title row.
+    # The sidebar starts with its sections: no "HIDE" word, no title row, no
+    # collapse row. The top bar's ☰ is the one control for the list.
     assert "index-title" not in BASE and "content:'HIDE'" not in CSS_BASE
-    assert 'aria-label="Collapse the section index"' in BASE
+    assert "idx-collapse" not in BASE + CSS + CSS_BASE
+    assert 'onclick="toggleSections()"' in BASE and 'aria-label="Collapse the section list"' in BASE
 
 
 def test_density_setup_controls_share_one_compact_row():

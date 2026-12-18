@@ -67,7 +67,10 @@ delete, or mutate field values.
 
 ## Responsive behavior
 
-The desktop layout retains the section index, form, and live-profile rail. At
+The desktop layout retains the section index, form, and live-profile rail. The
+top bar's ☰ (or ⌘/Ctrl + \\) is the one control for the index at every width:
+on wide screens it shrinks the index to its section numbers, and below 900 px,
+where the index is a drawer, it opens and closes the drawer. At
 intermediate widths the rail and workspace cards reorganize to protect form
 space. Narrow layouts collapse secondary command text while preserving named
 controls and minimum touch targets. The page must not rely on horizontal

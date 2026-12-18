@@ -1,6 +1,7 @@
 // App start — runs once the whole script is parsed. Everything above is
 // definitions; this is the only top-level execution block.
 try{if(localStorage.getItem('cryopit-index-collapsed')==='1')toggleIndex(true);}catch(e){}
+_syncSectionsButton();   // a phone opens with the drawer closed
 initTableEnterNavigation(); initToggleRadios();
 buildInst(); initCollapse(); initFormAutosave(); initProfileAutoDraw(); tick(); initSavedPitsFinder(); loadSavedPits(); restoreDraft(); initWorkspace(); drawMini(); refreshAttachUI();
 if(typeof initAttachmentOutbox==='function')initAttachmentOutbox();

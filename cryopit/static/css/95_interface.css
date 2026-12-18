@@ -57,7 +57,6 @@ body{
 
 /* ---------- section index ---------- */
 .index{background:color-mix(in srgb,var(--bg) 88%,var(--w));}
-.idx-collapse{min-height:48px;background:transparent}
 .idx-item{min-height:43px;padding:9px 16px;border-radius:0}
 .idx-item.active{background:var(--surface-raised)}
 .idx-item.active::before{width:4px;border-radius:0 4px 4px 0}

@@ -217,7 +217,8 @@ body.workspace-open .tb-home-link{cursor:default}
   padding:5px 10px;line-height:1;transition:opacity .12s,border-color .12s}
 .tb-theme:hover{opacity:1;border-color:var(--acc2)}
 
-.nav-toggle{display:none;background:var(--chrome-over);
+.nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:34px;
+  background:var(--chrome-over);
   border:1px solid var(--chrome-rule2);border-radius:var(--r-sm);color:var(--chrome-ink);
   opacity:.85;cursor:pointer;font-size:14px;padding:6px 11px;margin-right:6px;line-height:1}
 .nav-toggle:hover{opacity:1;border-color:var(--acc2)}
@@ -239,17 +240,6 @@ body.workspace-open .tb-home-link{cursor:default}
 .index{width:var(--idx);min-width:var(--idx);background:var(--bg);
   border-right:1px solid var(--rule);height:100%;overflow-y:auto;
   flex-shrink:0;display:flex;flex-direction:column;position:relative}
-
-/* SPINE COLLAPSE: a full-width row, so the whole row is the hit area (usable
-   with a glove on). The chevron says the direction; JS swaps it between « and »
-   and keeps the title and aria-label saying what it does. */
-.idx-collapse{flex-shrink:0;align-self:stretch;min-height:58px;display:flex;
-  align-items:center;justify-content:flex-end;gap:9px;padding:0 16px;
-  background:color-mix(in srgb,var(--bg) 45%,var(--w));
-  border:none;border-bottom:1px solid var(--rule);color:var(--ink2);
-  font-family:var(--mono);font-size:21px;font-weight:600;line-height:1;
-  cursor:pointer;transition:background .12s,color .12s}
-.idx-collapse:hover{background:color-mix(in srgb,var(--acc) 10%,var(--w));color:var(--acc)}
 
 /* .idx-item is a <button> (it was a div with onclick, so mouse-only). The reset
    makes it look right while staying focusable. */
@@ -955,7 +945,6 @@ body.index-collapsed .nav-foot{display:none}
 body.index-collapsed .idx-item{justify-content:center;padding:11px 0;gap:0}
 body.index-collapsed .idx-num{opacity:.9}
 body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
-body.index-collapsed .idx-collapse{justify-content:center;padding:0}
 
 
 /* ============================================================
@@ -972,7 +961,6 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
     transform:translateX(-100%);transition:transform .2s ease;
     box-shadow:6px 0 24px rgba(0,0,0,.34)}
   body.nav-open .index{transform:none}
-  .nav-toggle{display:inline-flex}
   .sec-hd{padding:13px 16px;gap:11px}
   .sec-num{font-size:19px;min-width:30px}
   .sec-body{padding:18px 16px 22px}
@@ -984,7 +972,6 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
   .pt{min-width:580px}
   /* the drawer owns the spine here; collapsing is a wide-screen idea and would
      fight it */
-  .idx-collapse{display:none}
   body.index-collapsed .index{width:196px;min-width:196px}
   body.index-collapsed .idx-lbl{display:block}
   body.index-collapsed .nav-foot{display:block}

@@ -106,17 +106,29 @@ function setSecStatus(secId,state){
 function toggleIndex(force){
   const on=(force!==undefined)?force:!document.body.classList.contains('index-collapsed');
   document.body.classList.toggle('index-collapsed',on);
-  const b=document.getElementById('idx-collapse');
-  if(b){
-    b.textContent=on?'»':'«';
-    b.setAttribute('aria-expanded',String(!on));
-    b.setAttribute('aria-label',(on?'Expand':'Collapse')+' the section index');
-    b.title=(on?'Expand':'Collapse')+' the section index (⌘/Ctrl + \\)';
-  }
   try{localStorage.setItem('cryopit-index-collapsed',on?'1':'0');}catch(e){}
+  _syncSectionsButton();
 }
+// One button (☰, in the top bar) for the section list at every width: wide
+// screens shrink the list to its numbers and back; below 900px the list is a
+// drawer, and the button opens and closes it.
+const _narrowScreen=()=>!!(window.matchMedia&&window.matchMedia('(max-width:900px)').matches);
+function toggleSections(){if(_narrowScreen())toggleNav();else toggleIndex();}
+function _syncSectionsButton(){
+  const b=document.getElementById('nav-toggle');
+  if(!b)return;
+  const narrow=_narrowScreen();
+  const open=narrow?document.body.classList.contains('nav-open')
+                   :!document.body.classList.contains('index-collapsed');
+  const label=narrow?(open?'Hide':'Show')+' the section list'
+                    :(open?'Collapse':'Expand')+' the section list';
+  b.setAttribute('aria-expanded',String(open));
+  b.setAttribute('aria-label',label);
+  b.title=label+' (⌘/Ctrl + \\)';
+}
+if(window.matchMedia)window.matchMedia('(max-width:900px)').addEventListener?.('change',_syncSectionsButton);
 document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();toggleIndex();}
+  if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();toggleSections();}
 });
 
 // Nav ----------------------------------------------------------------
@@ -124,9 +136,7 @@ document.addEventListener('keydown',e=>{
 function toggleNav(force){
   const open=(force!==undefined)?force:!document.body.classList.contains('nav-open');
   document.body.classList.toggle('nav-open',open);
-  const btn=document.getElementById('nav-toggle');
-  if(btn){btn.setAttribute('aria-expanded',String(open));
-    btn.setAttribute('aria-label',open?'Hide section index':'Show section index');}
+  _syncSectionsButton();
 }
 // The required items, opened from the top bar's %: what this pit still needs,
 // each row a way to its section. Escape, a click elsewhere, or choosing a row

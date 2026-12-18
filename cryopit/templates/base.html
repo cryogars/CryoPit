@@ -16,8 +16,11 @@ __CSS__
 <a class="skip" href="#main">Skip to the form</a>
 
 <div class="topbar">
-  <button type="button" class="nav-toggle tb-form-only" id="nav-toggle" onclick="toggleNav()"
-          aria-label="Show section index" aria-expanded="false" aria-controls="section-index">☰</button>
+  <!-- The one control for the section list: wide screens shrink it to its
+       numbers; below 900px it is a drawer that this opens. ⌘/Ctrl + \ too. -->
+  <button type="button" class="nav-toggle tb-form-only" id="nav-toggle" onclick="toggleSections()"
+          aria-label="Collapse the section list" aria-expanded="true" aria-controls="section-index"
+          title="Collapse the section list (⌘/Ctrl + \)">☰</button>
   <!-- Where you are: CryoPit › the open pit. CryoPit is the one way Home;
        the pit crumb shows only in the pit form. -->
   <nav class="tb-brand" aria-label="Breadcrumb">
@@ -70,9 +73,6 @@ __WORKSPACE__
 <div class="shell" id="app-shell" hidden>
 
 <nav class="index" id="section-index" aria-label="Form sections">
-  <button type="button" class="idx-collapse" id="idx-collapse" onclick="toggleIndex()"
-          aria-expanded="true" aria-controls="section-index" aria-label="Collapse the section index"
-          title="Collapse the section index (⌘/Ctrl + \\)">«</button>
   __NAV__
   __SAVED_PITS_SECTION__
 </nav>
