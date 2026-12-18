@@ -232,7 +232,7 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* ============================================================
    SECTION SPINE (left)
-   The 12 sections are a real sequence: they mirror the printed field sheet and
+   The 11 sections are a real sequence: they mirror the printed field sheet and
    the order the work actually happens in a pit. The numerals earn their place —
    they are how a crew says "put that in oh-five".
    ============================================================ */
@@ -639,7 +639,7 @@ table.it.group-none tbody{opacity:.42}
 
 
 /* ============================================================
-   §12 CHECKLIST
+   REQUIRED ITEMS (the panel the top bar's % opens)
    ============================================================ */
 .cl-sum{display:flex;align-items:center;gap:20px;padding:18px 22px;
   background:var(--w);border:1px solid var(--rule);border-radius:var(--r);
@@ -752,7 +752,6 @@ table.it.group-none tbody{opacity:.42}
    still announce itself instead of only showing up as Archive refusing. */
 .sec-status{margin-left:6px;font-family:var(--mono);font-size:17px;line-height:1;
   letter-spacing:0;user-select:none}
-.sec-status.is-done{color:var(--grn)}
 .sec-status.is-warn{color:var(--amber)}
 .sec-status.is-block{color:var(--red);font-weight:700}
 /* the spine pip carries the same three states, so spine and headers agree */
@@ -934,7 +933,7 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .add:focus-visible{outline-offset:-2px}
 .pw > .add:focus-visible,.pw .tog:focus-visible{outline-offset:-2px}
 
-/* Skip link — 12 sections of dense form means a keyboard user otherwise tabs
+/* Skip link — 11 sections of dense form means a keyboard user otherwise tabs
    through the whole spine before reaching the first field. */
 /* Only ever seen by someone navigating by keyboard, so nobody would notice it
    was unreadable in dark mode by using the app normally. */
@@ -978,7 +977,6 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
   .sec-num{font-size:19px;min-width:30px}
   .sec-body{padding:18px 16px 22px}
   .topbar{padding:0 12px;gap:5px}
-  .tb-pct{display:none}
   .tb-pitid{font-size:12px}
   .tb-right{gap:6px}
   /* wide measurement tables scroll sideways instead of crushing their cells */
@@ -991,8 +989,6 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
   body.index-collapsed .idx-lbl{display:block}
   body.index-collapsed .nav-foot{display:block}
   body.index-collapsed .idx-item{justify-content:flex-start;padding:10px 16px;gap:11px}
-  .cl-sum{gap:14px;padding:15px 16px}
-  .cl-pct{font-size:30px;min-width:62px}
 }
 
 /* FIELD STACKING — earlier than the drawer breakpoint on purpose. A five-field

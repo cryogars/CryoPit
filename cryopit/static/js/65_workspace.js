@@ -50,6 +50,7 @@ function openWorkspace(opts={}){
   document.body.classList.add('workspace-open');
   _markHome(true);
   if(typeof toggleNav==='function')toggleNav(false);
+  if(typeof toggleTodo==='function')toggleTodo(false);
   refreshWorkspaceCurrent();
   if(!_workspaceSummary||opts.reload)loadWorkspaceSummary();
   refreshWorkspacePhotoQueue();

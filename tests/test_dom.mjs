@@ -314,13 +314,39 @@ check(!/test message/.test(document.getElementById("tb-st").textContent),
       "topbar chip untouched by transient messages");
 
 // collapsible sections: header click folds, nav click unfolds
-// section order: checklist is last (§12), profile §10, attachments §11
+// section order: profile §10, attachments §11 and last. The checklist is no
+// longer a section: the top bar's % opens it (tested below).
 const order = [...document.querySelectorAll("section.sec")].map(s => s.id);
-check(order[9] === "s10" && order[10] === "s11" && order[11] === "s12",
-      "section ids sequential after reorder");
+check(order.length === 11 && order[9] === "s10" && order[10] === "s11",
+      "eleven sections, ids sequential");
 const lbls = [...document.querySelectorAll(".idx-lbl")].map(e => e.textContent);
-check(lbls[9] === "Profile" && lbls[10] === "Attachments" && lbls[11] === "Checklist",
-      "nav order: Profile, Attachments, Checklist last");
+check(lbls.length === 11 && lbls[9] === "Profile" && lbls[10] === "Attachments",
+      "nav order: Profile, then Attachments last");
+
+// The top bar's % opens the required items; each row goes to its section.
+{
+  const btn = document.getElementById("tb-progress");
+  const panel = document.getElementById("todo-panel");
+  check(btn && btn.tagName === "BUTTON" && btn.contains(document.getElementById("tb-pct")),
+        "the top bar's % is a button");
+  check(panel && panel.hidden && panel.contains(document.getElementById("cl-items")),
+        "the required items sit in a closed panel");
+  btn.click();
+  check(!panel.hidden && btn.getAttribute("aria-expanded") === "true", "clicking the % opens them");
+  document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  check(panel.hidden && btn.getAttribute("aria-expanded") === "false", "Escape closes them");
+  btn.click();
+  document.getElementById("main").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  check(panel.hidden, "a click elsewhere closes them");
+  btn.click();
+  const row = document.querySelector('#cl-items .ci[data-t="s4"]');
+  row.click();
+  check(panel.hidden && document.querySelector('.idx-item[data-t="s4"]').classList.contains("active"),
+        "choosing a row closes the panel and goes to that section");
+  btn.click(); window.openWorkspace({ focus: false });
+  check(panel.hidden, "going Home closes them");
+  window.openRecord({ focus: false });
+}
 const sec2 = document.getElementById("s2");
 sec2.querySelector(".sec-hd").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 check(sec2.classList.contains("collapsed"), "header click collapses the section");
@@ -1226,9 +1252,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("toggleIndex()");
   check(document.body.classList.contains("index-collapsed"), "collapses on click");
   check(btn.getAttribute("aria-expanded") === "false", "and reports the state");
-  check(document.querySelectorAll(".idx-item").length === 12,
+  check(document.querySelectorAll(".idx-item").length === 11,
         "every section is still reachable while collapsed");
-  check(document.querySelectorAll(".idx-pip").length === 12,
+  check(document.querySelectorAll(".idx-pip").length === 11,
         "completion pips survive the collapse");
   window.eval("toggleIndex()");
   check(!document.body.classList.contains("index-collapsed"), "expands again");
@@ -1911,7 +1937,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         `and the CHECKLIST agrees (got ${JSON.stringify(clState(/Density/))})`);
 
   type(di[2], "250"); window.eval("tick()");
-  check(glyph("s5") === "✓" && clState(/Density/) === "✓", "all three clear together");
+  // complete: the pip and the checklist are green; the header carries no mark
+  check(glyph("s5") === "" && document.getElementById("p5").classList.contains("done")
+        && clState(/Density/) === "✓", "all three clear together (no ✓ on the header)");
 
   type(di[0], "120"); window.eval("tick()");
   check(glyph("s5") === "✖" && clState(/Density/) === "✖",

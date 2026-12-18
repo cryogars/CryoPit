@@ -52,11 +52,14 @@ with the application.
 ## Form hierarchy
 
 Each scientific section retains its stable number, title, fields, IDs, and
-collection behavior. A section heading is its number and title, with a separate
-status badge; there are no subtitles. Field cards and table headings expose
-labels and units before values, and populated cards
-receive a small non-semantic marker. The marker is never used to determine
-validity or completeness.
+collection behavior. A section heading is its number and title; there are no
+subtitles. Field cards and table headings expose labels and units before values.
+
+Completion is said in two places: the sidebar's pip per section (green when
+complete, amber or red when it has warnings or blockers), and the top bar's
+percentage, a button that opens the required items, each a link to its
+section. A section header carries a glyph only when something needs
+attention (⚠ or ✖), and keeps it while the section is collapsed.
 
 The presentation enhancement layer may add accessible names, CSS classes, and
 measured layout variables. It must not collect, validate, calculate, archive, upload,

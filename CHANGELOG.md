@@ -226,6 +226,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Completion is said in two places, not five.** The top bar's % is now a
+  button that opens the **required items** (each one goes to its section);
+  the Checklist section that listed them is gone, so the form has 11
+  sections. The sidebar's pips say which sections are done. The green dot on
+  every filled field is gone (it also lit for values the form fills in by
+  itself, such as Campaign and the GPS unit), and so is the ✓ on every
+  finished section header: a header shows ⚠ or ✖ only when something needs
+  attention. The % now shows on phones too.
 - **The profile figure draws itself.** Profile (§10) is drawn when its figure
   comes on screen, and redrawn about a second after typing pauses while it is
   on screen; off screen, edits only mark it out of date, so the server draws

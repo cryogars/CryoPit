@@ -29,14 +29,30 @@ __CSS__
     <span class="tb-pitid tb-form-only" id="tb-pid" aria-current="page">New pit</span>
   </nav>
   <div class="tb-right">
-    <span class="tb-pct tb-form-only" id="tb-pct">0%</span>
-    <div class="tb-prog tb-form-only" id="tb-prog" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Completion"><div class="tb-fill" id="tb-fill"></div></div>
+    <!-- How complete the pit is; click for the required items it still needs. -->
+    <button type="button" class="tb-progress tb-form-only" id="tb-progress" onclick="toggleTodo()"
+            aria-expanded="false" aria-controls="todo-panel" title="Show the required items">
+      <span class="tb-pct" id="tb-pct">0%</span>
+      <span class="tb-prog" id="tb-prog" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="tb-fill" id="tb-fill"></span></span>
+    </button>
     <button type="button" class="tb-csv tb-form-only" id="new-pit-btn" onclick="newPit()" title="Clear the form to start a new pit">New pit</button>
     <button type="button" class="tb-csv tb-download tb-form-only" onclick="doDownload()" title="Download the CSVs to your computer (does not save to the database)">Download</button>
     <button type="button" class="tb-save tb-form-only" id="archive-btn" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder">Archive</button>
     <span class="tb-status unsaved tb-form-only" id="tb-st" role="status" aria-live="polite">● not archived</span>
     <button type="button" class="tb-theme" onclick="toggleTheme()" id="theme-btn" title="Toggle light and dark theme" aria-label="Toggle light and dark theme">◑</button>
   </div>
+</div>
+
+<!-- The required items: each says where it lives and goes there. -->
+<div class="todo-panel" id="todo-panel" hidden role="region" aria-label="Required items">
+  <div class="cl-sum">
+    <div class="cl-pct" id="cl-pct">0%</div>
+    <div class="cl-bw">
+      <div class="cl-bt"><div class="cl-bf" id="cl-fill"></div></div>
+      <div class="cl-bl" id="cl-lbl">0 of 10 required items</div>
+    </div>
+  </div>
+  <div id="cl-items"></div>
 </div>
 
 <div class="record-mode" id="record-mode" hidden role="status" aria-live="polite">

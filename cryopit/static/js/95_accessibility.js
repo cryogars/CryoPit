@@ -1,24 +1,10 @@
 // Accessibility and presentation enhancement -------------------------------
 // This module does not collect, validate, calculate, archive or upload data.
-// It gives the existing controls dependable accessible names and adds a
-// visual "has a value" state to field cards without changing form values.
+// It gives the existing controls dependable accessible names without changing
+// form values.
 (function(){
   function cleanLabel(text){
     return String(text||'').replace(/\s*\*\s*/g,' ').replace(/\s+/g,' ').trim();
-  }
-  function fieldHasValue(control){
-    if(!control||control.disabled)return false;
-    if(control.matches('[contenteditable="true"]')){
-      const v=(control.textContent||'').trim();return !!v&&v!=='—';
-    }
-    if(control.type==='checkbox'||control.type==='radio')return !!control.checked;
-    if(control.type==='file')return !!(control.files&&control.files.length);
-    return String(control.value||'').trim()!=='';
-  }
-  function refreshFieldCard(card){
-    if(!card)return;
-    const controls=[...card.querySelectorAll('input,select,textarea,[contenteditable="true"]')];
-    card.classList.toggle('has-value',controls.some(fieldHasValue));
   }
   function labelFieldCards(){
     document.querySelectorAll('.ri').forEach((card,index)=>{
@@ -33,7 +19,6 @@
         }
         if(name&&!control.title&&control.type!=='file')control.dataset.fieldName=name;
       });
-      refreshFieldCard(card);
     });
   }
   function labelTableControls(){
@@ -50,10 +35,6 @@
         });
       });
     });
-  }
-  function refreshFromEvent(event){
-    const card=event.target&&event.target.closest&&event.target.closest('.ri');
-    if(card)refreshFieldCard(card);
   }
   function syncLifecycleBanners(){
     const record=document.getElementById('record-mode');
@@ -74,8 +55,6 @@
   function enhanceCryoPitUI(){
     labelFieldCards();labelTableControls();syncLifecycleBanners();
     document.body.classList.add('ui-ready');
-    document.addEventListener('input',refreshFromEvent,true);
-    document.addEventListener('change',refreshFromEvent,true);
     // Dynamic table rows are added after startup; refresh their accessible
     // names when the DOM changes, but batch work into one microtask.
     let queued=false;

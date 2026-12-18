@@ -46,7 +46,7 @@ def test_home_has_clear_actions_and_no_badges():
 
 
 def test_section_headings_are_number_and_title():
-    assert len(SECTIONS) == 12
+    assert len(SECTIONS) == 11
     for path in SECTIONS:
         text = path.read_text(encoding="utf-8")
         assert '<span class="sec-heading">' in text, path.name
@@ -332,6 +332,17 @@ def test_profile_draws_itself():
     assert "initProfileAutoDraw()" in (ROOT / "cryopit/static/js/90_init.js").read_text(encoding="utf-8")
 
 
+def test_completion_is_the_percent_and_the_sidebar():
+    """One place says how complete a pit is (the top bar's %, which opens the
+    required items) and one says which sections are done (the sidebar pips).
+    No checklist section, no ✓ on every finished header."""
+    assert not any(p.name.endswith("_checklist.html") for p in SECTIONS)
+    assert 'id="tb-progress"' in BASE and 'onclick="toggleTodo()"' in BASE
+    assert 'id="todo-panel"' in BASE and 'id="cl-items"' in BASE
+    assert "_SEC_GLYPH={warn:" in UI_JS and "'✓'" not in UI_JS
+    assert ".sec-status.is-done" not in CSS + CSS_BASE
+
+
 def test_every_pill_group_unselects_by_tapping_again():
     """One rule for every pill: tap to select, tap again to unselect. The pill's
     mark says the kind: a circle for pick-one, a square for pick-several, so no
@@ -373,7 +384,8 @@ def test_section_status_anchor_supports_heading_wrapper():
 def test_field_accessibility_enhancer_is_presentation_only():
     assert "aria-labelledby" in JS
     assert "aria-label" in JS
-    assert "has-value" in JS
+    # no per-field "filled in" dot: completion is the sidebar's pips and the %
+    assert "has-value" not in JS and "has-value" not in CSS
     for forbidden in ("/api/", "doArchive", "collect(", "uploadAttachment", "fetch("):
         assert forbidden not in JS
 

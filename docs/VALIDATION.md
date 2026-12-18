@@ -13,13 +13,13 @@ Both stay on screen until the condition clears. They appear in four places, all
 driven from one state so they cannot disagree:
 
 - the section's own box, with the specific message
-- the section header, as a glyph — `✖` / `⚠` / `✓` — which stays visible even
-  when the section is **collapsed**
+- the section header, as a glyph — `✖` / `⚠` — which stays visible even
+  when the section is **collapsed** (a complete section's header has none)
 - the sidebar pip
-- the §12 checklist row
+- the section's row in the required items (the panel the top bar's % opens)
 
-A section with warnings shows `⚠` in all four, not a green tick in the checklist
-and `⚠` on the header.
+A section with warnings shows `⚠` in all four, not a green tick in the required
+items and `⚠` on the header.
 
 **Blocking rules mirror the server exactly, wording included.** Anything that
 blocks in the form would also be refused by `save_pit()`; the point of showing
@@ -58,7 +58,7 @@ field types only, because it renders unfinished pits and writes nothing.
 The limits are inclusive: 1200 cm, 90°, and 8850 m are accepted.
 
 **Required fields block Archive but are not shown as ✖.** A blank required
-field leaves §1 without its ✓ (in the header, sidebar, and checklist) and is
+field leaves §1's sidebar pip and required item unticked, and is
 listed by name when Archive is pressed. It is not painted red while empty:
 every new pit starts with all of them blank, and a form that opens covered
 in ✖ marks before anything has been typed says nothing useful.
@@ -235,4 +235,4 @@ size, comments, SSA calibration. These are optional and never block.
 **100% complete does not mean Archive will succeed.** The completion bar counts
 required *items*; Archive additionally refuses on any ✖ above. A pit can show
 100% while §5 holds a blocking error — which is why the `✖` glyph appears on the
-section header and in the checklist, where the bar alone would not show it.
+section header and in the required items, where the bar alone would not show it.

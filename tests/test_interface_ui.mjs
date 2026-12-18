@@ -41,15 +41,13 @@ vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/95_accessibility.j
 
 check(label.id==='field-label-1','field labels receive stable IDs');
 check(control.attrs['aria-labelledby']==='field-label-1','unlabelled field receives aria-labelledby');
-check(card.classList.contains('has-value'),'populated field card receives visual state');
+check(!card.classList.contains('has-value'),'field cards get no filled-in marker (the sidebar and % say that)');
 check(bodyClasses.contains('ui-ready'),'page records completion of UI enhancement');
 check(bodyClasses.contains('record-banner-open'),'visible edit banner is represented below the fixed command bar');
 check(!bodyClasses.contains('post-banner-open'),'hidden post-archive banner does not reserve space');
 check(bodyStyle.props['--lifecycle-banner-h']==='47px','working shell reserves the measured banner height');
 
-control.value='';
-listeners.input({target:{closest:()=>card}});
-check(!card.classList.contains('has-value'),'visual state clears when the field is emptied');
+check(!listeners.input&&!listeners.change,'the enhancer does not watch every edit');
 check(typeof context.enhanceCryoPitUI==='function','enhancer remains callable after dynamic form changes');
 
 console.log(`\n${pass} passed, ${fail} failed`);

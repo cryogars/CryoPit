@@ -49,7 +49,7 @@ function refreshStatusGlyphs(){
       e.classList.toggle('block',state==='block');}
     setSecStatus(secId,state);
   });
-  // The §12 checklist rows are built by tick(), which does not re-run when a
+  // The required-items rows are built by tick(), which does not re-run when a
   // warning box changes — so a blocking section stayed green there even once
   // its header glyph had gone red. Repaint them here rather than calling
   // tick(), which would loop back through scheduleMini -> densityWarnings.
@@ -70,10 +70,10 @@ function refreshStatusGlyphs(){
   });
 }
 
-// One glyph per section header. ✓ complete · ⚠ warnings · ✖ blocks archive ·
-// nothing when the section is simply untouched.
-const _SEC_GLYPH={done:['✓','complete'],warn:['⚠','has warnings'],
-                  block:['✖','blocks archive']};
+// A section header carries a glyph only when something needs attention:
+// ⚠ warnings · ✖ blocks archive. Complete is the sidebar's green pip and the
+// top bar's %, so a ✓ on every finished header was one signal too many.
+const _SEC_GLYPH={warn:['⚠','has warnings'],block:['✖','blocks archive']};
 function setSecStatus(secId,state){
   const sec=document.getElementById(secId); if(!sec)return;
   const hd=sec.querySelector('.sec-hd'); if(!hd)return;
@@ -128,6 +128,34 @@ function toggleNav(force){
   if(btn){btn.setAttribute('aria-expanded',String(open));
     btn.setAttribute('aria-label',open?'Hide section index':'Show section index');}
 }
+// The required items, opened from the top bar's %: what this pit still needs,
+// each row a way to its section. Escape, a click elsewhere, or choosing a row
+// closes it.
+function toggleTodo(force){
+  const panel=document.getElementById('todo-panel'),btn=document.getElementById('tb-progress');
+  if(!panel)return;
+  const open=(force!==undefined)?force:panel.hidden;
+  panel.hidden=!open;
+  if(btn)btn.setAttribute('aria-expanded',String(open));
+}
+function goToSection(id){
+  toggleTodo(false);
+  const item=document.querySelector(`.idx-item[data-t="${id}"]`);
+  if(item)nav(item);
+}
+document.addEventListener('keydown',e=>{
+  const panel=document.getElementById('todo-panel');
+  if(e.key!=='Escape'||!panel||panel.hidden)return;
+  toggleTodo(false);
+  document.getElementById('tb-progress')?.focus();
+});
+document.addEventListener('click',e=>{
+  const panel=document.getElementById('todo-panel');
+  if(!panel||panel.hidden||!e.target.closest)return;
+  if(e.target.closest('#todo-panel,#tb-progress'))return;
+  toggleTodo(false);
+});
+
 // The rail opens §10 and draws it at once. Extracted from an inline handler so
 // the keyboard path and the click path run exactly the same code.
 function openFullProfile(){
@@ -344,7 +372,6 @@ function tick(){
   document.getElementById('tb-fill').style.width=pct+'%';
   document.getElementById('tb-pct').textContent=pct+'%';
   const prog=document.getElementById('tb-prog');
-  prog.title='Completion: '+pct+'%';
   prog.setAttribute('aria-valuenow',String(pct));
   prog.setAttribute('aria-valuetext',pct+'% complete');
   const ssaDone=ssaOK;
@@ -363,18 +390,19 @@ function tick(){
   // was missing when nothing is.
   const pips={p1:chk[0]&&chk[1]&&chk[2]&&chk[3],p2:chk[4],p3:chk[5],
     p4:tempOK,p5:densOK,p6:lwcOK,p7:stratOK,p8:ssaDone,p9:instDone,
-    p11:(typeof attachCount==='function')&&attachCount()>0,
-    p12:pct===100};
+    p11:(typeof attachCount==='function')&&attachCount()>0};
   _lastPips=pips;
   const blocking=_blockingSections();
   // NOTE: refreshStatusGlyphs() is called at the END of tick(), not here.
-  // The §12 checklist rows are rebuilt further down via innerHTML, which
+  // The required-items rows are rebuilt further down via innerHTML, which
   // discarded any classes painted before that point — so a warned section
   // showed a plain green tick in the checklist while its header said ⚠.
   document.getElementById('cl-pct').textContent=pct+'%';
   document.getElementById('cl-fill').style.width=pct+'%';
   // "sections" was wrong: four of these live inside §1 alone.
   document.getElementById('cl-lbl').textContent=`${done} of ${chk.length} required items`;
+  const progBtn=document.getElementById('tb-progress');
+  if(progBtn)progBtn.title=`${pct}% complete (${done} of ${chk.length} required items): show them`;
   // Section numbers so an unchecked item says WHERE to go, not just what is
   // missing. Order must track chk[] exactly.
   const labels=[['01','Location & Pit ID'],['01','Recorded by'],['01','Field observers'],
@@ -390,7 +418,7 @@ function tick(){
   document.getElementById('cl-items').innerHTML=rows.map(({num,label:l,ok})=>{
     const bad=blocking.has('s'+ +num);
     const cls=bad?' bad':(ok?' done':'');
-    return `<button type="button" class="ci" data-t="s${+num}" onclick="nav(this)"
+    return `<button type="button" class="ci" data-t="s${+num}" onclick="goToSection(this.dataset.t)"
       title="Go to section ${num}: ${esc(l)}">`
       +`<div class="cd${cls}">${bad?'✖':''}</div>`
       +`<span class="cl-num">${num}</span>`
