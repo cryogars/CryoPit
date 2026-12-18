@@ -226,6 +226,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **A pill shows whether its group is pick-one or pick-several**, as on a
+  paper form: a circle (selected: a dot) for pick-one, a square (selected: a
+  tick) for pick-several. Ground's seven "Choose one." / "Select all that
+  apply." notes are gone. **Standing water is Yes or No**; "N/A" is gone
+  (leave it unanswered instead).
 - **Plainer form labels, fewer notes.** Stratigraphy's headings carry their
   units (Top (cm), Bottom (cm), Grain min/max/avg (mm), Grain type, Wetness)
   instead of Bot, Gmin, Gmax, Gavg and Wet. Section subtitles, which restated

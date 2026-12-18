@@ -454,6 +454,20 @@ body.workspace-open .tb-home-link{cursor:default}
 .tog > input[type="radio"]:focus,.tog > input[type="checkbox"]:focus{
   background:transparent;box-shadow:none}
 .tog > span{position:relative;z-index:0;pointer-events:none}
+/* The pill's mark says what kind of choice it is, as on paper: a circle for
+   pick-one (radio), a square for pick-several (checkbox). Selected, the circle
+   gets a dot and the square a tick. */
+.tog > input[type="radio"] + span,.tog > input[type="checkbox"] + span{display:inline-flex;align-items:center}
+.tog > input[type="radio"] + span::before,
+.tog > input[type="checkbox"] + span::before{content:'';display:inline-grid;place-items:center;flex:0 0 auto;
+  width:13px;height:13px;margin-right:7px;box-sizing:border-box;
+  border:1.5px solid currentColor;opacity:.7;font-size:10px;font-weight:800;line-height:1}
+.tog > input[type="radio"] + span::before{border-radius:50%}
+.tog > input[type="checkbox"] + span::before{border-radius:3px}
+.tog > input:checked + span::before{opacity:1}
+.tog > input[type="radio"]:checked + span::before{background:currentColor;
+  box-shadow:inset 0 0 0 2.5px var(--acc)}
+.tog > input[type="checkbox"]:checked + span::before{content:'✓'}
 /* the ring goes on the PILL, since the input itself is invisible */
 .tog:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 /* fallback for engines without :has() — styles the pill's text instead */

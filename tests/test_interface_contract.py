@@ -307,15 +307,21 @@ def test_toggle_card_native_input_fills_the_whole_pill():
 
 
 def test_every_pill_group_unselects_by_tapping_again():
-    """One rule for every pill: tap to select, tap again to unselect. Pick-one
-    groups say "Choose one." and pick-several groups "Select all that apply." No separate clear button."""
+    """One rule for every pill: tap to select, tap again to unselect. The pill's
+    mark says the kind: a circle for pick-one, a square for pick-several, so no
+    group needs a note saying so. No separate clear button."""
     weather = (ROOT / "cryopit/templates/sections/02_weather.html").read_text(encoding="utf-8")
     ground = (ROOT / "cryopit/templates/sections/03_ground.html").read_text(encoding="utf-8")
     assert weather.count("data-toggle-radio") == 0
     assert weather.count("data-weather-multi") == 4
     assert ground.count("data-toggle-radio") == 5
-    assert ground.count("Choose one.") == 5
-    assert ground.count("Select all that apply.") == 2          # condition, vegetation
+    for note in ("Choose one.", "Select all that apply."):
+        assert note not in ground and note not in weather, note
+    radio_mark = '.tog > input[type="radio"] + span::before{border-radius:50%}'
+    box_mark = '.tog > input[type="checkbox"] + span::before{border-radius:3px}'
+    assert radio_mark in CSS_BASE and box_mark in CSS_BASE
+    assert """.tog > input[type="checkbox"]:checked + span::before{content:'✓'}""" in CSS_BASE
+    assert 'value="N/A"' not in ground                            # Standing water: Yes or No
     assert "function initToggleRadios()" in UI_JS
     for gone in ("data-clearable-radio", "radio-clear"):
         assert gone not in ground and gone not in UI_JS and gone not in CSS_BASE, gone

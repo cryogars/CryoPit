@@ -21,7 +21,7 @@ def payload(condition=None):
 def test_template_changes_only_ground_condition_to_checkboxes():
     html=(ROOT/'cryopit/templates/sections/03_ground.html').read_text()
     assert html.count('data-ground-multi')==1
-    assert 'Select all that apply.' in html.split('Ground roughness',1)[0]
+    assert 'Select all that apply.' not in html and 'Choose one.' not in html
     block=html.split('Ground condition',1)[1].split('Ground roughness',1)[0]
     assert block.count('type="checkbox"')==3 and block.count('type="radio"')==0
     assert html.count('data-toggle-radio')==5

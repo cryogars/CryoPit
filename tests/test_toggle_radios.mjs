@@ -112,16 +112,23 @@ for (const sel of ['input[name="pr"]', 'input[name="gc"]', "#vg"]) {
   check(on && !box.checked && !isOn(box), `${sel}: tap again unticks a pick-several pill`);
 }
 
-// Hints say which kind each group is.
-const hintFor = label => {
-  const card = [...doc.querySelectorAll("#s3 .ri")].find(c => c.querySelector(".rl")?.textContent.trim() === label);
-  return card?.querySelector(".hint")?.textContent.trim();
-};
+// The pill's mark says which kind each group is (a circle on a radio, a
+// square on a checkbox: CSS keyed on the input type), so no group needs a
+// "Choose one." or "Select all that apply." note.
+const cardFor = label => [...doc.querySelectorAll("#s3 .ri")].find(c => c.querySelector(".rl")?.textContent.trim() === label);
+const kinds = card => new Set([...card.querySelectorAll(".tog > input")].map(i => i.type));
 for (const label of ["Ground roughness", "Snow cover condition", "Tree canopy", "Standing water",
-  "Evidence of melt resulting in SWE loss?"])
-  check(hintFor(label) === "Choose one.", `${label} says "Choose one."`);
-for (const label of ["Ground condition", "Vegetation"])
-  check(hintFor(label) === "Select all that apply.", `${label} says "Select all that apply."`);
+  "Evidence of melt resulting in SWE loss?"]) {
+  const card = cardFor(label);
+  check(card && [...kinds(card)].join() === "radio" && !card.querySelector(".hint"),
+        `${label}: every pill is a radio (circle), and no note`);
+}
+for (const label of ["Ground condition", "Vegetation"]) {
+  const card = cardFor(label);
+  check(card && [...kinds(card)].join() === "checkbox" && !card.querySelector(".hint"),
+        `${label}: every pill is a checkbox (square), and no note`);
+}
+check(radios("sw").map(r => r.value).join("/") === "Yes/No", "Standing water is Yes or No");
 
 check(errors.length === 0, `no page errors (${errors.join(" | ") || "none"})`);
 await wait(700);
