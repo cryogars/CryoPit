@@ -5,7 +5,6 @@ export/plot time using the pit's selected method:
 
 * ``interval_precedence``: historical CryoPit overlap clipping + neighbor-mean gaps.
 * ``depth_grid_averaging``: 1 cm center-grid overlap averaging + nearest fill.
-* ``interval_averaging``: exact local overlap averaging + neighbor-mean gaps.
 
 All methods extend the nearest available density across uncovered top/bottom
 edges, return a full surface-to-ground resolved column when HS is known, and
@@ -16,12 +15,10 @@ EPS = 1e-9
 
 METHOD_INTERVAL_PRECEDENCE = "interval_precedence"
 METHOD_DEPTH_GRID_AVERAGING = "depth_grid_averaging"
-METHOD_INTERVAL_AVERAGING = "interval_averaging"
 DEFAULT_DENSITY_METHOD = METHOD_INTERVAL_PRECEDENCE
 DENSITY_METHODS = {
     METHOD_INTERVAL_PRECEDENCE,
     METHOD_DEPTH_GRID_AVERAGING,
-    METHOD_INTERVAL_AVERAGING,
 }
 DEPTH_GRID_DZ_CM = 1.0
 
@@ -209,84 +206,6 @@ def _profile_entries(rows, key):
     return entries
 
 
-def _edge_extended_source(source, edge):
-    """Describe an exact/grid edge extension without hiding prior provenance."""
-    # a row already stretched to HS and now also to 0: one combined label,
-    # not "measured (extended to HS) (extended to 0)"
-    if edge == "bottom" and source.endswith("extended to HS)"):
-        return source[:-1] + " and 0)"
-    if source == SRC_MEASURED:
-        return SRC_EXT_TOP if edge == "top" else SRC_EXT_BOTTOM
-    if source == SRC_MEASURED + " (per-layer)":
-        return f"measured (per-layer; extended to {'HS' if edge == 'top' else '0'})"
-    return f"{source} (extended to {'HS' if edge == 'top' else '0'})"
-
-
-def _gap_fill_neighbor_exact(column, hs):
-    """Neighbor-mean gap fill for non-precedence exact interval methods."""
-    col = [dict(r) for r in column if r.get("value") is not None]
-    if not col or not hs or hs <= 0:
-        return []
-    out = []
-    if hs - col[0]["top"] > EPS:
-        col[0]["meas_top"] = col[0].get("meas_top", col[0]["top"])
-        col[0]["meas_bottom"] = col[0].get("meas_bottom", col[0]["bottom"])
-        col[0]["top"] = hs
-        col[0]["source"] = _edge_extended_source(col[0]["source"], "top")
-    for i, r in enumerate(col):
-        out.append(r)
-        if i + 1 < len(col):
-            gap = r["bottom"] - col[i + 1]["top"]
-            if gap > EPS:
-                out.append({
-                    "top": r["bottom"], "bottom": col[i + 1]["top"],
-                    "value": (r["value"] + col[i + 1]["value"]) / 2,
-                    "err": 0.0, "n": 0, "profs": "",
-                    "source": SRC_NEIGHBOR,
-                })
-    last = col[-1]
-    if last["bottom"] > EPS:
-        last["meas_top"] = last.get("meas_top", last["top"])
-        last["meas_bottom"] = last.get("meas_bottom", last["bottom"])
-        last["bottom"] = 0.0
-        last["source"] = _edge_extended_source(last["source"], "bottom")
-    return out
-
-
-def _interval_average_measured(entries):
-    """Resolve overlaps exactly by splitting at every observed boundary."""
-    if not entries:
-        return []
-    bounds = sorted({x for r in entries for x in (r["top"], r["bottom"])}, reverse=True)
-    out = []
-    for top, bottom in zip(bounds, bounds[1:]):
-        if top - bottom <= EPS:
-            continue
-        covers = [r for r in entries
-                  if r["top"] >= top - EPS and r["bottom"] <= bottom + EPS]
-        if not covers:
-            continue
-        values = [r["value"] for r in covers]
-        overlap = len(covers) > 1
-        source = SRC_OVERLAP if overlap else covers[0]["source"]
-        if overlap and all("per-layer" in r.get("source", "") for r in covers):
-            source += " (per-layer)"
-        profs = []
-        for r in covers:
-            for part in (r.get("profs") or "").split("+"):
-                if part and part not in profs:
-                    profs.append(part)
-        err = ((max(values) - min(values)) / 2.0) if overlap else covers[0].get("err", 0.0)
-        out.append({
-            "top": top, "bottom": bottom, "value": sum(values) / len(values),
-            "err": err, "n": len(covers) if overlap else covers[0].get("n", 1),
-            "profs": "+".join(profs), "source": source,
-            "meas_top": top, "meas_bottom": bottom,
-            "_signature": tuple(r.get("row_id") for r in covers),
-        })
-    return out
-
-
 def _grid_edges(hs, dz):
     """Regular dz cells from ground to HS, with a final partial cell if needed."""
     if hs is None or hs <= 0:
@@ -432,8 +351,6 @@ def _depth_grid_column(entries, hs, dz=DEPTH_GRID_DZ_CM):
 
 
 def _resolve_alternative(entries, hs, method):
-    if method == METHOD_INTERVAL_AVERAGING:
-        return _gap_fill_neighbor_exact(_interval_average_measured(entries), hs)
     if method == METHOD_DEPTH_GRID_AVERAGING:
         return _depth_grid_column(entries, hs)
     raise DensityValidationError(f"Unsupported density resolution method: {method!r}")
@@ -533,9 +450,8 @@ def _analyze_alternative(density_rows, hs, layer_rows, method):
 def analyze(density_rows, hs, layer_rows=None, method=None):
     """Resolve density geometry/gaps and return bulk density/SWE.
 
-    ``method`` is one of ``interval_precedence`` (historical default),
-    ``depth_grid_averaging`` (1 cm center grid + nearest-neighbor fill), or
-    ``interval_averaging`` (exact local overlap averaging + neighbor-mean gaps).
+    ``method`` is ``interval_precedence`` (historical default) or
+    ``depth_grid_averaging`` (1 cm center grid + nearest-neighbor fill).
     """
     method = normalize_method(method)
     if method == METHOD_INTERVAL_PRECEDENCE:

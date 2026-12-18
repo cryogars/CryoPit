@@ -112,7 +112,7 @@ def test_density_setup_controls_share_one_compact_row():
     assert 'id="density-method"' in density
     assert '>Interval precedence</option>' in density
     assert '>Depth-grid averaging</option>' in density
-    assert '>Interval averaging</option>' in density
+    assert 'Interval averaging' not in density   # removed: two methods remain
     assert "(current)" not in density and "(recommended)" not in density
     assert "density_resolution_method:gv('density-method')||'interval_precedence'" in form_io
     assert "sv('density-method',m.density_resolution_method||'interval_precedence')" in form_io

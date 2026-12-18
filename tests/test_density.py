@@ -4,8 +4,8 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.export import export_from_payload
 from cryopit.density import (
-    METHOD_DEPTH_GRID_AVERAGING, METHOD_INTERVAL_AVERAGING,
-    METHOD_INTERVAL_PRECEDENCE, DensityValidationError, analyze,
+    DENSITY_METHODS, METHOD_DEPTH_GRID_AVERAGING,
+    METHOD_INTERVAL_PRECEDENCE, DensityValidationError, analyze, normalize_method,
 )
 
 MEAS = [{"top": 88, "bottom": 78, "a": 180, "b": 184},
@@ -137,23 +137,24 @@ def test_three_resolution_methods_canonical_overlap_and_gap():
         (20.0, 0.0, 400.0, "gap-filled (nearest-neighbor to 0)"),
     ]
 
-    exact = analyze(rows, 100, method=METHOD_INTERVAL_AVERAGING)
-    assert abs(exact["bulk"] - 320) < 1e-9
-    assert [(r["top"], r["bottom"], r["value"], r["source"]) for r in exact["column"]] == [
-        (100.0, 80.0, 200.0, "measured"),
-        (80.0, 70.0, 250.0, "overlap-averaged"),
-        (70.0, 50.0, 300.0, "measured"),
-        (50.0, 40.0, 350.0, "gap-filled (neighbor-mean)"),
-        (40.0, 0.0, 400.0, "measured (extended to 0)"),
-    ]
+
+def test_interval_averaging_is_gone():
+    # Two methods: interval precedence and the depth grid. A pit naming the
+    # removed one is refused, not resolved some other way.
+    assert DENSITY_METHODS == {METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING}
+    try:
+        normalize_method("interval_averaging")
+    except DensityValidationError:
+        pass
+    else:
+        raise AssertionError("interval_averaging was accepted")
 
 
 def test_clean_regular_profile_agrees_across_methods():
     rows = [{"top": 100, "bottom": 50, "a": 200, "b": 220},
             {"top": 50, "bottom": 0, "a": 400, "b": 420}]
     values = [analyze(rows, 100, method=m)["bulk"] for m in
-              (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING,
-               METHOD_INTERVAL_AVERAGING)]
+              (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING)]
     assert all(abs(v - 310) < 1e-9 for v in values), values
 
 
@@ -203,11 +204,11 @@ def test_gap_filled_csv_records_method_and_interval_representation():
     assert "50.0,45.0,300.0,300.0,gap-filled (nearest-neighbor)" in gap
     assert "45.0,40.0,400.0,400.0,gap-filled (nearest-neighbor)" in gap
 
-    exact = export_from_payload(_canonical_payload(METHOD_INTERVAL_AVERAGING))
-    exact_gap = next(text for name, text in exact.items() if "density_gap_filled" in name)
-    assert "# Density Resolution Method,interval_averaging" in exact_gap
-    assert "50.0,40.0,350.0,350.0,gap-filled (neighbor-mean)" in exact_gap
-    assert "# Density Grid Spacing" not in exact_gap
+    prec = export_from_payload(_canonical_payload(METHOD_INTERVAL_PRECEDENCE))
+    prec_gap = next(text for name, text in prec.items() if "density_gap_filled" in name)
+    assert "# Density Resolution Method,interval_precedence" in prec_gap
+    assert "50.0,40.0,350.0,350.0,gap-filled (neighbor-mean)" in prec_gap
+    assert "# Density Grid Spacing" not in prec_gap
 
 
 
@@ -271,7 +272,7 @@ def test_depth_grid_whole_centimetre_pits_without_gaps_are_unchanged():
 
 
 def test_single_interval_stretched_both_ways_has_one_label():
-    for method in ("interval_precedence", "interval_averaging"):
+    for method in ("interval_precedence",):
         col = analyze([{"top": 40, "bottom": 20, "a": 300}], 100, method=method)["column"]
         assert [c["source"] for c in col] == ["measured (extended to HS and 0)"], (method, col)
 

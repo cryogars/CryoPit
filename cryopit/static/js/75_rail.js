@@ -27,22 +27,6 @@ function _neighborFillExact(column,hs){
   if(last.bottom>1e-9){filledCm+=last.bottom;last.bottom=0;}
   return{column:full,filledCm};
 }
-function _intervalAverageMeasured(meas){
-  const bounds=[...new Set(meas.flatMap(r=>[r.top,r.bottom]))].sort((a,b)=>b-a);
-  const out=[];
-  for(let i=0;i+1<bounds.length;i++){
-    const top=bounds[i],bottom=bounds[i+1];
-    if(top-bottom<=1e-9)continue;
-    const covers=meas.filter(r=>r.top>=top-1e-9&&r.bottom<=bottom+1e-9);
-    if(!covers.length)continue;
-    out.push({top,bottom,rho:covers.reduce((s,r)=>s+r.rho,0)/covers.length});
-  }
-  return out;
-}
-// The 1 cm grid refined at every sample boundary and gap midpoint, so no cell
-// straddles one: thin samples count at their true thickness, fractional
-// boundaries are kept, and a gap splits exactly halfway. Mirrors
-// _refined_grid_edges() in cryopit/density.py.
 function _refinedGridEdges(meas,hs){
   const dz=DENSITY_GRID_DZ_CM,n=Math.floor(hs/dz),edges=[];
   for(let i=0;i<=n;i++)edges.push(i*dz);
@@ -93,9 +77,7 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
   const calcHS=hs||Math.max(0,...meas.map(r=>r.top));
   if(!meas.length||!calcHS)return{column:[],bulk:null,swe:null,filledCm:0};
   let result;
-  if(method==='interval_averaging'){
-    result=_neighborFillExact(_intervalAverageMeasured(meas),calcHS);
-  }else if(method==='depth_grid_averaging'){
+  if(method==='depth_grid_averaging'){
     result=_gridResolve(meas,calcHS);
   }else{
     // Historical interval precedence: resolve against the last interval that

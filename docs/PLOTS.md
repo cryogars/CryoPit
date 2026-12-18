@@ -96,9 +96,8 @@ was resolved across an overlap or missing depth.
 | Hatched measured stretch plus grey dashed extension | Exact-interval edge extension | `measured (extended to HS/0)` |
 | Grey, dashed edge, no hatch | Derived density from a gap, depth-grid nearest neighbor, or overlap average | `gap-filled (neighbor-mean)`, `gap-filled (nearest-neighbor)`, `overlap-averaged` |
 
-For interval averaging, an overlap-averaged segment is intentionally rendered
-as derived rather than directly measured. For depth-grid averaging, compressed
-grid regions retain their measured/overlap/gap provenance instead of being
+An overlap-averaged segment (depth-grid averaging) is intentionally rendered
+as derived rather than directly measured, and compressed grid regions retain their measured/overlap/gap provenance instead of being
 made to look like one continuous measured interval.
 
 ## Figure size and output

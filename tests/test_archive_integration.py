@@ -382,7 +382,7 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
 def test_density_resolution_method_defaults_validates_and_persists():
     reset()
     p = payload("DENSITYMETHOD")
-    p["meta"]["density_resolution_method"] = "interval_averaging"
+    p["meta"]["density_resolution_method"] = "depth_grid_averaging"
     result = lifecycle.archive_payload(p, None, render_ok)
     assert result["ok"]
     sid = result["site_id"]
@@ -394,10 +394,10 @@ def test_density_resolution_method_defaults_validates_and_persists():
             (sid,)).fetchone()
     finally:
         conn.close()
-    assert method == "interval_averaging"
-    assert json.loads(raw)["meta"]["density_resolution_method"] == "interval_averaging"
+    assert method == "depth_grid_averaging"
+    assert json.loads(raw)["meta"]["density_resolution_method"] == "depth_grid_averaging"
     loaded, err = repository.load_pit(sid)
-    assert err is None and loaded["meta"]["density_resolution_method"] == "interval_averaging"
+    assert err is None and loaded["meta"]["density_resolution_method"] == "depth_grid_averaging"
 
     # Older/new payloads that omit the field keep historical behavior and are
     # normalized before revision/raw-json persistence.

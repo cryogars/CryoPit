@@ -100,7 +100,6 @@ function check(condition, message) {
 for (const [method, expectedBulk, expectedSwe] of [
   ['interval_precedence', '315 kg/m³', '315 mm'],
   ['depth_grid_averaging', '320 kg/m³', '320 mm'],
-  ['interval_averaging', '320 kg/m³', '320 mm'],
 ]) {
   const out = runRail({
     meta: { total_depth: 100, density_resolution_method: method },

@@ -486,6 +486,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Removed
 
+- **The "Interval averaging" density method.** Two remain: interval
+  precedence (the default) and depth-grid averaging. A pit that names the
+  removed method is refused at Archive.
+
 - **The Saved pits finder's campaign, date-range and sort controls**, with
   `/api/pits`'s `campaign`, `date_from`, `date_to` and `sort` parameters and
   its `pending` and `campaigns` fields. The one search covers them: "wy2025",

@@ -917,7 +917,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const method = document.getElementById("density-method");
   check(!!method, "density resolution method control exists");
   check([...method.options].map(o => o.textContent.trim()).join("|") ===
-        "Interval precedence|Depth-grid averaging|Interval averaging",
+        "Interval precedence|Depth-grid averaging",
         "density method options contain no development/recommendation noise");
   check(method.value === "interval_precedence", "interval precedence is the backward-compatible default");
   method.value = "depth_grid_averaging";

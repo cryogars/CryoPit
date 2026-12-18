@@ -102,39 +102,7 @@ Typical `Source` values include:
 
 The CSV header records both `depth_grid_averaging` and the 1 cm grid spacing.
 
-### Interval averaging
-
-This method uses exact interval geometry without a depth grid.
-
-1. Collect every measured Top and Bottom boundary.
-2. Split the measured column at those real boundaries.
-3. For each resulting interval, identify all measurements that cover it.
-4. If one measurement covers the interval, keep its measured interval mean.
-5. If multiple measurements overlap there, average their measured interval
-   means locally.
-6. Fill an interior gap with the arithmetic mean of the resolved intervals
-   immediately above and below it.
-7. Extend the nearest resolved density across top and bottom edge gaps.
-8. Calculate bulk density and SWE by exact interval thickness weighting.
-
-Typical `Source` values include:
-
-* `measured`
-* `overlap-averaged`
-* `gap-filled (neighbor-mean)`
-* edge-extension variants of the measured or overlap-resolved interval
-
-This method therefore differs from **Interval precedence** only in overlap
-handling, and differs from **Depth-grid averaging** only in how an interior gap
-is filled: one neighbour-mean value across the whole gap, instead of each half
-of the gap taking its nearer neighbour. Edge gaps give the same numbers in all
-three methods; only the `Source` wording differs.
-
-For contiguous samples (no interior gaps) all three methods give the same bulk
-density and SWE whenever no samples overlap, and the two averaging methods give
-the same result whenever samples overlap.
-
-## Example showing the three methods
+## Example showing the two methods
 
 For HS = 100 cm and measurements:
 
@@ -170,21 +138,6 @@ Bulk density = **315 kg/m3** and SWE = **315 mm**.
 | 20 | 0 | 400 | gap-filled (nearest-neighbor to 0) |
 
 Bulk density = **320 kg/m3** and SWE = **320 mm**.
-
-**Interval averaging** resolves:
-
-| Top | Bottom | Density | Source |
-|---:|---:|---:|---|
-| 100 | 80 | 200 | measured |
-| 80 | 70 | 250 | overlap-averaged |
-| 70 | 50 | 300 | measured |
-| 50 | 40 | 350 | gap-filled (neighbor-mean) |
-| 40 | 0 | 400 | measured (extended to 0) |
-
-Bulk density = **320 kg/m3** and SWE = **320 mm**.
-
-The two averaging methods have the same integrated result in this symmetric
-example but produce different gap-filled vertical profiles.
 
 ## Derived bulk density and SWE
 

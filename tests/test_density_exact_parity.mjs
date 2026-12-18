@@ -41,7 +41,7 @@ for (let i = 0; i < 300; i++) {
   if (rows.length) pits.push({ hs, rows });
 }
 
-const methods = ['interval_precedence', 'interval_averaging', 'depth_grid_averaging'];
+const methods = ['interval_precedence', 'depth_grid_averaging'];
 const server = JSON.parse(execFileSync(PY, ['-c', `
 import json, sys
 sys.path.insert(0, '.')

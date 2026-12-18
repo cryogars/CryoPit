@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS sites (
     swe_melt_evidence TEXT,
     density_cutter TEXT,
     density_resolution_method TEXT NOT NULL DEFAULT 'interval_precedence'
-        CHECK (density_resolution_method IN ('interval_precedence','depth_grid_averaging','interval_averaging')),
+        CHECK (density_resolution_method IN ('interval_precedence','depth_grid_averaging')),
     comments TEXT,
     comment_weather TEXT, comment_hardness TEXT, comment_misc TEXT,
     created_at TEXT DEFAULT (datetime('now')),
