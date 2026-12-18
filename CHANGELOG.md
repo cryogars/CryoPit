@@ -222,6 +222,18 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **One way Home: a breadcrumb.** The top bar reads **CryoPit › pit ID**
+  ("New pit" until Site and Date give one), and CryoPit is the way Home. The
+  Home button beside it did the same as the logo and, on Home, pointed at the
+  page already open; it is gone, as is the "—" chip that stood for a pit
+  without an ID. The browser tab names the open pit ("UPPERRIDGE20260215 ·
+  CryoPit"). On a phone the pit ID now shows, shortened with "…" if long.
+- **One name per action on Home.** **New pit** everywhere (it was also
+  "Start New Pit"), and **Edit existing pit** is the one way to search for a
+  pit; Recent pits' "Find pit to edit" and the current-draft card's second
+  new-pit button did the same thing.
+- **The welcome page's credit is its footer**, at the bottom of the window
+  instead of just below the cards.
 - **The installers show the Python they actually use.** They printed the
   command they found, which for a pyenv shim hid the real interpreter (on one
   Mac, `~/.pyenv/shims/python3.12` was Homebrew's 3.12). They now print its
@@ -298,6 +310,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   copies; each now exists once in `fileutil.py`. `web.py`'s `_layer_folder()`
   duplicated `attachment_storage.layer_folder()`.
 - `CRYOPIT_API_PORT`, an undocumented old name for `CRYOPIT_PORT`.
+- `CRYOPIT_RESEARCH_GROUP` and `CRYOPIT_INSTITUTION`. They only labelled the
+  top bar and the tab, defaulted to CryoGARS and Boise State for everyone,
+  and a server would not start until both were filled in. The footer credits
+  CryoPit's designers.
 - `environment.yml` and its CI job. Conda users point `CRYOPIT_PYTHON` at a
   Conda environment's Python and run the installer, like everyone else.
 - Test scaffolding in the app: a fallback `apiFetch` at the top of four JS

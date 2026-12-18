@@ -37,11 +37,18 @@ function refreshWorkspaceCurrent(){
   const context=_workspaceContext();
   if(detail)detail.textContent=context||(_loaded_site_id?'Archived record loaded':'Not yet archived');
 }
+// On Home the CryoPit crumb is the current page; in the form the pit crumb is.
+function _markHome(home){
+  const link=_workspaceEl('tb-home');
+  if(link){if(home)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+  if(typeof syncTitle==='function')syncTitle();
+}
 function openWorkspace(opts={}){
   const workspace=_workspaceEl('workspace'),shell=_workspaceEl('app-shell');
   if(!workspace||!shell)return;
   workspace.hidden=false;shell.hidden=true;
   document.body.classList.add('workspace-open');
+  _markHome(true);
   if(typeof toggleNav==='function')toggleNav(false);
   refreshWorkspaceCurrent();
   if(!_workspaceSummary||opts.reload)loadWorkspaceSummary();
@@ -53,6 +60,7 @@ function openRecord(opts={}){
   if(!workspace||!shell)return;
   workspace.hidden=true;shell.hidden=false;
   document.body.classList.remove('workspace-open');
+  _markHome(false);
   if(opts.focus!==false){const main=_workspaceEl('main');if(main)main.focus();}
 }
 function openSavedPitsFinder(){
@@ -188,6 +196,7 @@ function refreshWorkspacePhotoQueue(){
 }
 function initWorkspace(){
   document.body.classList.add('workspace-open');
+  _markHome(true);
   refreshWorkspaceCurrent();
   loadWorkspaceSummary();
   refreshWorkspacePhotoQueue();

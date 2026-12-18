@@ -1,6 +1,8 @@
-// Top bar: navigation first. Home sits right after the CryoPit name, before
-// the current pit's ID and actions; the logo and name also go Home; and the
-// pit ID chip (meaningless on Home, where it only showed "—") is form-only.
+// Top bar: a breadcrumb, "CryoPit › <pit>", then the pit's actions.
+// CryoPit (logo and name) is the one way Home: there is no separate Home
+// button, nor the research-group label that used to sit beside the name. The
+// pit crumb is form-only and reads "New pit" until Site and Date give an ID;
+// the tab title follows it.
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execSync } from "child_process";
 
@@ -33,42 +35,59 @@ const w = dom.window, doc = w.document;
 
 const bar = doc.querySelector(".topbar");
 const order = [...bar.children].map(el =>
-  el.classList.contains("tb-brand") ? "brand" : el.id === "workspace-btn" ? "home" :
-  el.id === "tb-pid" ? "pitid" : el.classList.contains("tb-right") ? "actions" : null).filter(Boolean);
-check(order.join(",") === "brand,home,pitid,actions",
-  `top bar reads CryoPit name, Home, pit ID, actions (${order.join(", ")})`);
+  el.classList.contains("tb-brand") ? "breadcrumb" : el.classList.contains("tb-right") ? "actions" : null).filter(Boolean);
+check(order.join(",") === "breadcrumb,actions", `top bar reads breadcrumb, then actions (${order.join(", ")})`);
 
-const home = doc.getElementById("workspace-btn");
-const brandLink = doc.querySelector(".tb-brand .tb-home-link");
-check(home.textContent.trim() === "Home" && home.getAttribute("aria-label") === "Go to CryoPit home",
-  "Home button is labelled Home");
-check(brandLink && brandLink.type === "button" && brandLink.querySelector(".cryopit-logo") &&
-  brandLink.querySelector(".tb-wordmark") && brandLink.getAttribute("aria-label") === "CryoPit home",
-  "the logo and CryoPit name form one labelled Home control");
-check(!brandLink.contains(doc.getElementById("tb-inst")),
-  "the research-group name is not part of the Home control");
-check(doc.getElementById("tb-pid").classList.contains("tb-form-only"),
-  "the pit ID chip belongs to the form view only");
+const crumbs = doc.querySelector(".topbar nav.tb-brand");
+const homeLink = doc.getElementById("tb-home");
+const pitCrumb = doc.getElementById("tb-pid");
+check(crumbs && crumbs.getAttribute("aria-label") === "Breadcrumb", "the breadcrumb is a labelled nav");
+check(homeLink && crumbs.contains(homeLink) && homeLink.type === "button" &&
+  homeLink.querySelector(".cryopit-logo") && homeLink.querySelector(".tb-wordmark") &&
+  homeLink.getAttribute("aria-label") === "CryoPit home",
+  "the logo and CryoPit name form the Home crumb");
+check(pitCrumb && crumbs.contains(pitCrumb) && pitCrumb.classList.contains("tb-form-only") &&
+  pitCrumb.getAttribute("aria-current") === "page", "the pit crumb follows it, in the form view only");
+check(!doc.getElementById("workspace-btn") &&
+  ![...bar.querySelectorAll("button")].some(b => b.textContent.trim() === "Home"),
+  "there is no separate Home button");
+check(!doc.getElementById("tb-inst") && !bar.textContent.includes("CryoGARS"),
+  "no research-group label in the top bar");
 // The section-list button (narrow screens) opens a list inside the pit form,
 // which is hidden on Home: there it did nothing, then the list was already
 // open on entering a pit.
 check(doc.getElementById("nav-toggle").classList.contains("tb-form-only"),
   "the section-list button belongs to the form view only");
 
-// Both controls go Home from the pit form.
+// Home is the current page on Home; the tab says just CryoPit.
 const onHome = () => doc.body.classList.contains("workspace-open") && !doc.getElementById("workspace").hidden
   && doc.getElementById("app-shell").hidden;
-for (const [label, el] of [["Home button", home], ["logo and name", brandLink]]) {
-  w.openRecord({ focus: false });
-  const inForm = !doc.body.classList.contains("workspace-open") && !doc.getElementById("app-shell").hidden;
-  el.click();
-  check(inForm && onHome(), `${label} goes from the pit form to Home`);
-}
+check(onHome() && homeLink.getAttribute("aria-current") === "page" && doc.title === "CryoPit",
+  `Home: the CryoPit crumb is the current page and the tab reads CryoPit ("${doc.title}")`);
+
+// In the form: the pit crumb names the pit, and so does the tab.
+w.openRecord({ focus: false });
+check(!homeLink.hasAttribute("aria-current") && pitCrumb.textContent === "New pit" &&
+  doc.title === "New pit · CryoPit", `a new pit reads "New pit" ("${doc.title}")`);
+doc.getElementById("site").value = "Upper Ridge";
+doc.getElementById("date").value = "2026-02-15";
+w.updateId();
+check(pitCrumb.textContent === "UPPERRIDGE20260215" && doc.title === "UPPERRIDGE20260215 · CryoPit",
+  `the pit crumb and tab take the pit's ID ("${doc.title}")`);
+doc.getElementById("site").value = "";
+w.updateId();
+check(pitCrumb.textContent === "New pit" && doc.title === "New pit · CryoPit",
+  "clearing Site returns the crumb to New pit");
+
+// The CryoPit crumb goes from the pit form to Home.
+homeLink.click();
+check(onHome() && doc.title === "CryoPit" && homeLink.getAttribute("aria-current") === "page",
+  "the CryoPit crumb goes from the pit form to Home");
 
 // The stylesheet hides form-only chrome (the pit ID chip included) on Home.
 const css = [...doc.querySelectorAll("style")].map(s => s.textContent).join("\n");
 check(/body\.workspace-open \.tb-form-only\{display:none\}/.test(css),
-  "form-only chrome, including the pit ID chip, is hidden on Home");
+  "form-only chrome, including the pit crumb, is hidden on Home");
 
 // ---- Home cards: no small labels; status cards only when they have something.
 for (const lbl of ["Your archive", "Operations", "This browser"])

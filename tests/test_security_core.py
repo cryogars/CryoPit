@@ -116,8 +116,8 @@ def test_template_placeholders_refuse_to_start():
     one, instead of showing "CHANGE_ME" in the app and in folder names."""
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT)
-    env["CRYOPIT_INSTITUTION"] = "CHANGE_ME"
-    env["CRYOPIT_RESEARCH_GROUP"] = " change_me "
+    env["CRYOPIT_CAMPAIGN"] = "CHANGE_ME"
+    env["CRYOPIT_AUTH_HEADER"] = " change_me "
     env["CRYOPIT_TRUST_PROXY_AUTH"] = "true"
     env["CRYOPIT_SECRET_KEY"] = "CHANGE_ME_TO_AT_LEAST_32_RANDOM_CHARACTERS"   # passes the length rule
     proc = subprocess.run(
@@ -126,9 +126,9 @@ def test_template_placeholders_refuse_to_start():
     )
     out = proc.stdout + proc.stderr
     assert proc.returncode != 0
-    assert all(k in out for k in ("CRYOPIT_INSTITUTION", "CRYOPIT_RESEARCH_GROUP", "CRYOPIT_SECRET_KEY")), out
-    env["CRYOPIT_INSTITUTION"] = "Boise State University"
-    env["CRYOPIT_RESEARCH_GROUP"] = "CryoGARS"
+    assert all(k in out for k in ("CRYOPIT_CAMPAIGN", "CRYOPIT_AUTH_HEADER", "CRYOPIT_SECRET_KEY")), out
+    env["CRYOPIT_CAMPAIGN"] = "SnowEx2026"
+    env["CRYOPIT_AUTH_HEADER"] = "X-Remote-User"
     env["CRYOPIT_SECRET_KEY"] = "a-real-stable-secret-0123456789-abcdefghijklmnop"
     proc = subprocess.run(
         [sys.executable, "-c", "from cryopit.config import validate_config; validate_config()"],

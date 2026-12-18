@@ -151,11 +151,24 @@ function nav(el){expandSection(el.dataset.t);
   if(window.matchMedia('(max-width:900px)').matches)toggleNav(false);
 }
 
+// The top bar's breadcrumb (CryoPit › pit) and the tab title name the open
+// pit; "New pit" until Site and Date give it an ID.
+function setTopbarPit(id){
+  const crumb=document.getElementById('tb-pid');
+  if(crumb)crumb.textContent=(id&&id!=='—')?id:'New pit';
+  syncTitle();
+}
+function syncTitle(){
+  const home=document.body.classList.contains('workspace-open');
+  const crumb=document.getElementById('tb-pid');
+  document.title=(home||!crumb)?'CryoPit':`${crumb.textContent} · CryoPit`;
+}
+
 let _pe=false;
 function onPitEdit(){
   _pe=true;
   const v=document.getElementById('pitid').textContent.trim();
-  document.getElementById('tb-pid').textContent=v||'—';
+  setTopbarPit(v);
   // A loaded form stays bound to its immutable site_id. Correcting the visible
   // Pit ID updates that same record; CryoPit never treats an archived pit as a
   // template or silently forks it.
@@ -185,14 +198,14 @@ function updateId(){
   // is missing, leave the id as a placeholder rather than auto-generating.
   if(!d || !site){
     document.getElementById('pitid').textContent='—';
-    document.getElementById('tb-pid').textContent='—';
+    setTopbarPit('');
     tick();
     return;
   }
   const ds=d.replace(/-/g,''),sc=site.replace(/\W+/g,'').toUpperCase();  // full site name — no truncation (SNOW STAKE -> SNOWSTAKE...)
   const id=sc+ds;
   document.getElementById('pitid').textContent=id;
-  document.getElementById('tb-pid').textContent=id;
+  setTopbarPit(id);
   tick();
 }
 function gv(id){return(document.getElementById(id)||{}).value||''}

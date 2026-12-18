@@ -80,9 +80,7 @@
   --chrome-top:  #0c1e2b;                 /* the bar's upper gradient stop   */
   --chrome-over: rgba(255,255,255,.05);   /* translucent control fill        */
   --chrome-over2:rgba(255,255,255,.11);   /* ...and its hover                */
-  --chrome-pit-ink:#dcecff;               /* the pit-ID chip                 */
-  --chrome-pit-bg: rgba(27,111,212,.16);
-  --chrome-pit-bd: rgba(87,168,240,.3);
+  --chrome-pit-ink:#dcecff;               /* the pit crumb                   */
   --chrome-ok:   #48e0af;                 /* the four status lamps           */
   --chrome-dl:   #7cc0ff;
   --chrome-warn: #f5c37a;
@@ -159,24 +157,22 @@ input,select,textarea,button{font-family:inherit}
 .topbar::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;
   background:linear-gradient(90deg,var(--acc) 0%,var(--acc2) 42%,rgba(22,174,203,0) 88%)}
 
-.tb-brand{display:flex;align-items:center;gap:11px;margin-right:6px}
+/* Breadcrumb: CryoPit (the way Home) › the open pit */
+.tb-brand{display:flex;align-items:center;gap:10px;margin-right:6px}
 .tb-brand .cryopit-logo{color:var(--chrome-ink);opacity:.94;flex-shrink:0}
-/* Logo + name as a Home link: no browser button chrome, same layout as before. */
+/* Logo + name as the Home crumb: no browser button chrome. */
 .tb-home-link{display:flex;align-items:center;gap:11px;padding:2px 4px;margin:-2px -4px;border:0;border-radius:6px;
   background:none;color:inherit;font:inherit;cursor:pointer}
 .tb-home-link:hover .tb-wordmark,.tb-home-link:hover .cryopit-logo{opacity:1;color:#fff}
 .tb-home-link:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+body.workspace-open .tb-home-link{cursor:default}
 .tb-wordmark{font-size:17px;font-weight:300;color:var(--chrome-ink);letter-spacing:-.015em;line-height:1}
 .tb-wordmark strong{font-weight:700;color:var(--chrome-ink)}
-.tb-divider{color:var(--chrome-rule2);font-size:15px;font-weight:200;margin:0 1px}
-.tb-inst{font-family:var(--mono);font-size:9px;letter-spacing:.2em;
-  text-transform:uppercase;color:var(--chrome-ink3);white-space:nowrap}
+.tb-crumb-sep{color:var(--chrome-ink3);font-size:20px;font-weight:300;line-height:1;margin-top:-2px}
 
 /* the pit's name, and the first thing anyone looks for */
-.tb-pitid{font-family:var(--mono);font-size:12.5px;color:var(--chrome-pit-ink);margin-left:14px;
-  letter-spacing:.06em;padding:5px 13px;border-radius:999px;
-  background:var(--chrome-pit-bg);border:1px solid var(--chrome-pit-bd);
-  white-space:nowrap;max-width:250px;overflow:hidden;text-overflow:ellipsis}
+.tb-pitid{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--chrome-pit-ink);
+  letter-spacing:.04em;white-space:nowrap;min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis}
 
 .tb-right{display:flex;align-items:center;gap:9px;margin-left:auto}
 
@@ -975,8 +971,8 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
   .sec-num{font-size:19px;min-width:30px}
   .sec-body{padding:18px 16px 22px}
   .topbar{padding:0 12px;gap:5px}
-  .tb-inst,.tb-divider,.tb-pct{display:none}
-  .tb-pitid{margin-left:8px;max-width:130px;font-size:11.5px;padding:4px 10px}
+  .tb-pct{display:none}
+  .tb-pitid{font-size:12px}
   .tb-right{gap:6px}
   /* wide measurement tables scroll sideways instead of crushing their cells */
   .pw{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -1109,7 +1105,6 @@ body.index-collapsed .idx-collapse{justify-content:center;padding:0}
 .workspace-scope{margin:20px auto 0;max-width:760px;text-align:center;font-size:11px;line-height:1.55;color:var(--ink3)}
 body.workspace-open .record-mode,body.workspace-open .post-archive{display:none}
 body.workspace-open .tb-form-only{display:none}
-body:not(.workspace-open) .tb-workspace{border-color:var(--acc2);color:var(--chrome-ink)}
 
 @media(max-width:760px){
   .workspace{padding:28px 14px 40px}

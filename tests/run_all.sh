@@ -48,7 +48,7 @@ run "ground-condition multi-select" "$PYTHON_BIN" tests/test_ground_multiselect.
 run "interface behaviour" "$NODE_BIN" tests/test_interface_ui.mjs
 run "profile-table Enter navigation" "$NODE_BIN" tests/test_table_enter_navigation.mjs
 run "pill tap-again unselect" "$NODE_BIN" tests/test_toggle_radios.mjs
-run "top bar Home" "$NODE_BIN" tests/test_topbar_home.mjs
+run "top bar" "$NODE_BIN" tests/test_topbar_home.mjs
 run "one-click installers" "$PYTHON_BIN" tests/test_installers.py
 run "settings"             "$PYTHON_BIN" tests/test_settings.py
 run "weather multi-select UI" "$NODE_BIN" tests/test_weather_multiselect.mjs

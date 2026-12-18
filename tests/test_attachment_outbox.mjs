@@ -139,6 +139,6 @@ const oldDraft=storageMap.get('cp-attachment-draft-id');
 context._loaded_site_id='site-123';
 await context.discardAttachmentQueue({rotateDraft:true});
 check(rows.size===0 && context._pendingAttach.sheet.length===0 && context._pendingAttach.stratigraphy.length===0,'discard clears current durable queue');
-check(storageMap.get('cp-attachment-draft-id')!==oldDraft,'Start New Pit rotates the draft identity');
+check(storageMap.get('cp-attachment-draft-id')!==oldDraft,'New pit rotates the draft identity');
 
 console.log(`${passed} durable attachment-outbox tests passed`);

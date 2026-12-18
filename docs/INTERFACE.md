@@ -12,17 +12,19 @@ with gloves. The interface therefore favors legible labels, explicit units,
 large touch targets, restrained density, visible record state, and actions that
 remain distinguishable in both light and dark themes.
 
-The command bar reads left to right: the CryoPit name, **Home**, the current
-pit's ID, then New pit, Download, Archive or Archive Changes, theme, and server
-status. The logo and name also go Home. The pit ID and the pit actions appear
-only in the pit form, not on Home, as does the ☰ section-list button on
-narrow screens. The Home page presents the
-two primary paths—start a new record or find an existing one—then Recent pits.
+The command bar starts with a breadcrumb, **CryoPit › pit ID** ("New pit"
+until Site and Date give one), then New pit, Download, Archive or Archive
+Changes, theme, and server status. **CryoPit** (logo and name) is the one way
+Home. The pit crumb and the pit actions appear only in the pit form, not on
+Home, as does the ☰ section-list button on narrow screens; the browser tab
+names the open pit too. On a phone the name shortens to the logo and a long
+pit ID to "…". The Home page presents the two primary paths, **New pit** and
+**Edit existing pit**, then Recent pits.
 **Needs attention** (an interrupted archive, missing attachment files) and
 **Photo queue** (photos queued or expected, or browser storage unable to keep
-them) appear only when they have something; on a normal day neither is shown. Its footer credits
-CryoPit's designers (the CryoGARS group at Boise State University, linked to
-cryogars.com). Behind institutional sign-in (`CRYOPIT_TRUST_PROXY_AUTH=true`)
+them) appear only when they have something; on a normal day neither is
+shown. Its footer, at the bottom of the window, credits CryoPit's designers
+(the CryoGARS group at Boise State University, linked to cryogars.com). Behind institutional sign-in (`CRYOPIT_TRUST_PROXY_AUTH=true`)
 it also notes that only the signed-in identity's pits appear; on a laptop,
 where there is no sign-in and every pit appears, that note is left out.
 The current-work card names its return action by lifecycle state: **Continue

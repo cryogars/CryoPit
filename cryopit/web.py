@@ -14,7 +14,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 
 from .auth import current_user
 from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED, CSRF_TTL_SECONDS, ENABLE_EDIT,
-                     INSTITUTION, RESEARCH_GROUP, SAVED_PITS_LIMIT, SECRET_KEY,
+                     SAVED_PITS_LIMIT, SECRET_KEY,
                      SHOW_EXAMPLE_PLACEHOLDERS, TRUST_PROXY_AUTH)
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
@@ -214,8 +214,6 @@ def _render_form(user=None):
         # request and can force it white over the dark bar.
         html = html.replace("__LOGO_SVG__", _read(_LOGO))
         html = (html
-                .replace("__PAGE_TITLE__", f"CryoPit · Snow Pit Logger · {INSTITUTION}")
-                .replace("__RESEARCH_GROUP__", RESEARCH_GROUP)
                 .replace("__CAMPAIGN_CONFIGURED__", "true" if CAMPAIGN_CONFIGURED else "false")
                 .replace("__CAMPAIGN__", CAMPAIGN)
                 .replace("__ENABLE_EDIT__", "true" if ENABLE_EDIT else "false")

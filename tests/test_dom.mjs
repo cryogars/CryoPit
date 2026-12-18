@@ -686,7 +686,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "dark theme declares color-scheme so native widgets follow it");
 
   // Every <button> must end up with a background — asked per BUTTON, not per
-  // class. Buttons here are composed ("tb-csv tb-workspace", "workspace-link
+  // class. Buttons here are composed ("tb-csv tb-download", "workspace-link
   // workspace-photo-action") where one class carries the look and the other
   // carries a modifier, so a class-wise test flags the modifier and reports a
   // bug on a button that is perfectly styled. What matters is that no BUTTON

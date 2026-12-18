@@ -35,9 +35,13 @@ def test_home_has_clear_actions_and_no_badges():
     for gone in ("workspace-assurance", "Owner-scoped", "Offline-capable",
                  "Recoverable archive", "Field workspace"):
         assert gone not in WORKSPACE, gone
-    assert ">Home</button>" in BASE and "Go to CryoPit home" in BASE
+    # One way Home: the CryoPit crumb. No Home button, no group label.
+    assert '<nav class="tb-brand" aria-label="Breadcrumb">' in BASE
+    assert 'id="workspace-btn"' not in BASE and ">Home<" not in BASE and "RESEARCH_GROUP" not in BASE
     assert 'id="workspace-new"' in WORKSPACE
     assert 'id="workspace-find"' in WORKSPACE
+    # One way to search for a pit to edit, and one name for a new pit.
+    assert "Find pit to edit" not in WORKSPACE and "Start New Pit" not in WORKSPACE + BASE
     assert 'class="workspace-action-arrow"' in WORKSPACE
 
 
@@ -288,13 +292,17 @@ def test_every_pill_group_unselects_by_tapping_again():
         assert gone not in ground and gone not in UI_JS and gone not in CSS_BASE, gone
     assert "textContent='Clear selection'" not in UI_JS and "Clear selection" not in ground
 
-def test_welcome_page_credits_cryogars():
-    """The credit names who designed CryoPit, so it is fixed text, not the
-    configurable research group shown in the top bar."""
+def test_welcome_page_credits_cryogars_in_its_footer():
+    """The credit names who designed CryoPit. It is the page's footer: last,
+    and pushed to the bottom of the window when the cards are shorter."""
     ws = (ROOT / "cryopit/templates/workspace.html").read_text(encoding="utf-8")
-    assert ('Designed by the <a href="https://www.cryogars.com/" target="_blank" '
-            'rel="noopener noreferrer">CryoGARS</a> group at Boise State University') in ws
-    assert "__RESEARCH_GROUP__" not in ws
+    credit = ('<p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" '
+              'rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>')
+    assert credit in ws
+    assert re.sub(r"\s+", "", ws.split(credit, 1)[1]) == "</div></section>", "credit is not last"
+    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS)
+    assert re.search(r"\.workspace-inner\{[^}]*min-height:100%;display:flex;flex-direction:column", flat)
+    assert re.search(r"\.workspace-credit\{margin:auto auto 0", flat)
 
 
 def test_section_status_anchor_supports_heading_wrapper():

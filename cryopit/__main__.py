@@ -19,7 +19,7 @@ import webbrowser
 from . import __version__, make_app
 from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_EDIT,
                      ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT,
-                     PROFILE_CONCURRENCY, RESEARCH_GROUP, THREADS,
+                     PROFILE_CONCURRENCY, THREADS,
                      TRUST_PROXY_AUTH)
 
 # A server bound to every interface or to loopback is reached on this machine
@@ -115,7 +115,7 @@ def main(argv=None):
 
     app = make_app()
     _preflight_bind()
-    print(f"CryoPit v{__version__} · {RESEARCH_GROUP} · campaign {CAMPAIGN}")
+    print(f"CryoPit v{__version__} · campaign {CAMPAIGN}")
     print(f"  data     : {DATA_DIR}")
     print(f"  edit     : {'enabled' if ENABLE_EDIT else 'disabled'}")
     if TRUST_PROXY_AUTH:

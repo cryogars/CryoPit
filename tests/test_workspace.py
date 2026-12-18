@@ -140,9 +140,9 @@ def test_workspace_page_is_the_initial_operational_view():
     assert 'id="workspace"' in html
     assert 'id="workspace-new"' in html
     assert 'id="workspace-find"' in html
-    assert '>Edit Existing Pit<' in html
+    assert '>New pit<' in html and '>Edit existing pit<' in html
     assert 'Search archived pits and load one for editing' in html
-    assert '>Find pit to edit<' in html
+    assert 'Find pit to edit' not in html   # Edit existing pit is the one way
     assert 'id="workspace-current"' in html
     assert 'id="workspace-recent"' in html
     assert 'id="workspace-recovery"' in html

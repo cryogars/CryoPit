@@ -186,7 +186,7 @@ function populate(p){
     _campaignAuto=defaultCampaign();
     if(m.pit_id&&m.pit_id!=='—')_pe=true;   // keep the stored ID, don't regenerate
     document.getElementById('pitid').textContent=m.pit_id||'—';
-    document.getElementById('tb-pid').textContent=m.pit_id||'—';
+    setTopbarPit(m.pit_id);
     sv('depth',m.total_depth);sv('po',m.pit_open_time);sv('slope',m.slope_angle);
     sv('recby',m.recorded_by);sv('surv',m.surveyors);
     sv('gps',m.gps_device);sv('gps-unc',m.gps_uncertainty);

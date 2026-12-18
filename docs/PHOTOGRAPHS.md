@@ -167,7 +167,7 @@ erase it by clearing site data. CryoPit therefore deletes a queue item only afte
 server confirms the attachment was stored, or confirms that identical bytes
 were already attached.
 
-**Start New Pit** is a destructive boundary for the local outbox. It names the
+**New pit** is a destructive boundary for the local outbox. It names the
 number of queued files and requires confirmation before deleting them. Queued
 files are never silently transferred to another pit.
 

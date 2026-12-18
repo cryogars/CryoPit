@@ -60,9 +60,9 @@ check(els['record-mode'].hidden===true && els['archive-btn'].textContent==='Arch
 
 context.setRecordMode('site-2','PIT-2',false);
 await context.newPit();
-check(reloaded,'Start New Pit reloads a clean form after confirmation');
-check(confirmText.includes('does not use saved pits as templates'),'Start New Pit explicitly rejects templating');
-check(confirmText.includes('archived pit will remain saved'),'Start New Pit explains the existing record is retained');
+check(reloaded,'New pit reloads a clean form after confirmation');
+check(confirmText.includes('does not use saved pits as templates'),'New pit explicitly rejects templating');
+check(confirmText.includes('archived pit will remain saved'),'New pit explains the existing record is retained');
 
 // Loading is by immutable site_id, then binds the returned identity.
 reloaded=false; confirmText='';

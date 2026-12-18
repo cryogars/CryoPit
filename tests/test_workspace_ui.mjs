@@ -95,7 +95,7 @@ check(els['workspace-photo-summary'].textContent.includes('server expects 2'),'p
 
 // Finder transition keeps the existing filter DOM untouched.
 context.openSavedPitsFinder();
-check(els.workspace.hidden===true&&els['app-shell'].hidden===false,'Edit Existing Pit opens the field shell');
+check(els.workspace.hidden===true&&els['app-shell'].hidden===false,'Edit existing pit opens the field shell');
 check(els['saved-pits-search'].focused,'finder search receives focus');
 check(els['saved-pits-search'].value==='Upper Ridge','moving between workspace and finder preserves filters');
 check(indexForce===false,'finder expands the section index without clearing its state');
@@ -123,10 +123,10 @@ check(recovered?.id==='r1','workspace recovery action carries immutable site_id'
 // A genuinely clean new record opens directly; dirty work uses the established safeguard.
 context._loaded_site_id=null;context.formDirty=()=>false;
 await context.workspaceStartNewPit();
-check(els['app-shell'].hidden===false&&els.loc.focused,'clean Start New Pit opens and focuses the form without a discard prompt');
+check(els['app-shell'].hidden===false&&els.loc.focused,'clean New pit opens and focuses the form without a discard prompt');
 context.formDirty=()=>true;
 await context.workspaceStartNewPit();
-check(newPitCalls===1,'dirty Start New Pit delegates to the existing queue-and-draft safeguard');
+check(newPitCalls===1,'dirty New pit delegates to the existing queue-and-draft safeguard');
 
 if(fail){console.error(`${fail} workspace UI tests failed`);process.exit(1);}
 console.log(`${pass} workspace UI tests passed`);

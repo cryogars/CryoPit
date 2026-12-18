@@ -55,10 +55,6 @@ DATA_DIR       = os.path.abspath(os.path.expanduser(
 DB_PATH        = os.path.join(DATA_DIR, "cryopit.db")
 EXPORT_DIR     = os.path.join(DATA_DIR, "exports")
 BACKUP_DIR     = os.path.join(DATA_DIR, "backups")
-# The research group (shown in the in-app topbar badge)
-RESEARCH_GROUP = os.getenv("CRYOPIT_RESEARCH_GROUP", "CryoGARS")
-# Institution is shown in the browser tab
-INSTITUTION    = os.getenv("CRYOPIT_INSTITUTION", "Boise State University")
 # CAMPAIGN. With CRYOPIT_CAMPAIGN set (e.g. SnowEx2026) every pit gets that
 # value: a named campaign is a deliberate choice and does not follow dates.
 # Otherwise a pit's campaign is the water year of ITS OWN date, so sheets typed
@@ -183,8 +179,8 @@ _HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 def validate_config():
     """Fail early on production settings that would weaken the SSO boundary."""
     # The deployment templates mark every value an operator must choose with
-    # CHANGE_ME. Starting with one left in place put "CHANGE_ME" into the
-    # app's header and, for the campaign, into every archived folder name.
+    # CHANGE_ME. Starting with one left in place put "CHANGE_ME" into
+    # every archived folder name (the campaign) or the identity header name.
     # Worse, the template's secret placeholder (CHANGE_ME_TO_AT_LEAST_32_...)
     # is long enough to pass the length check, so a server would have run
     # with a publicly known secret and forgeable CSRF tokens. List every one

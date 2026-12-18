@@ -99,12 +99,10 @@ space for approximately the size of the largest download that may be generated.
 | `CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE` | `200` | Per-process attachment request limit per owner. Sized to allow a complete 150-photo pit outbox to flush in one archive operation. |
 | `CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE` | `12` | Per-process profile/download request limit per owner. |
 
-## Branding
+## Campaign
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_RESEARCH_GROUP` | `CryoGARS` | Shown in the topbar. |
-| `CRYOPIT_INSTITUTION` | `Boise State University` | Shown in the browser tab title. |
 | `CRYOPIT_CAMPAIGN` | the water year of each pit's date | Fixed campaign code (e.g. `SnowEx2026`) for every pit. When unset, each pit's campaign is the water year of **its own date** (1 Oct – 30 Sep, named for the year it ends), so sheets entered months later land in the right year. A campaign typed in the form always wins. |
 
 ## Field-entry interface

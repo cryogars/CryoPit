@@ -11,13 +11,13 @@
       <button type="button" class="workspace-action primary" id="workspace-new"
               onclick="workspaceStartNewPit()">
         <span class="workspace-action-mark" aria-hidden="true">＋</span>
-        <span class="workspace-action-copy"><strong>Start New Pit</strong><small>Open a clean field record</small></span>
+        <span class="workspace-action-copy"><strong>New pit</strong><small>Open a clean field record</small></span>
         <span class="workspace-action-arrow" aria-hidden="true">→</span>
       </button>
       <button type="button" class="workspace-action" id="workspace-find"
               onclick="openSavedPitsFinder()">
         <span class="workspace-action-mark" aria-hidden="true">⌕</span>
-        <span class="workspace-action-copy"><strong>Edit Existing Pit</strong><small>Search archived pits and load one for editing</small></span>
+        <span class="workspace-action-copy"><strong>Edit existing pit</strong><small>Search archived pits and load one for editing</small></span>
         <span class="workspace-action-arrow" aria-hidden="true">→</span>
       </button>
     </div>
@@ -31,7 +31,6 @@
       </div>
       <div class="workspace-current-actions">
         <button type="button" class="workspace-continue" id="workspace-current-continue" onclick="openRecord()">Continue draft</button>
-        <button type="button" onclick="workspaceStartNewPit()">Start New Pit</button>
       </div>
     </section>
 
@@ -42,7 +41,6 @@
             <span class="workspace-card-icon" aria-hidden="true">◫</span>
             <div><h2 id="workspace-recent-title">Recent pits</h2></div>
           </div>
-          <button type="button" class="workspace-link" onclick="openSavedPitsFinder()">Find pit to edit</button>
         </div>
         <div id="workspace-recent" class="workspace-list" aria-live="polite" aria-busy="true">
           <span class="workspace-empty">Loading recent pits…</span>
