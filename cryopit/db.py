@@ -21,6 +21,29 @@ from .fileutil import safe_name
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCHEMA_SQL = os.path.join(_HERE, "schema.sql")
 
+# SQLite 3.51.0 added detection of broken POSIX advisory locks, and it can
+# deadlock: a thread closing the database and another opening it wait on each
+# other for ever, and every request after them hangs. CryoPit opens a
+# connection per request from several threads, which is that race; on
+# 2026-12-18 a test server froze this way twice. 3.51.2 fixed it. The code is
+# in SQLite's Unix file layer, so Windows never had it.
+_DEADLOCKING_SQLITE = ("3.51.0", "3.51.1")
+
+
+def sqlite_problem(version=None, osname=None):
+    """Why CryoPit must not serve on this Python's SQLite, or None."""
+    version = version or sqlite3.sqlite_version
+    osname = osname or os.name
+    if osname == "nt" or version not in _DEADLOCKING_SQLITE:
+        return None
+    return (
+        f"\nThis Python uses SQLite {version}, which has a bug that can freeze\n"
+        "CryoPit (fixed in SQLite 3.51.2). Update SQLite, then start CryoPit again:\n"
+        "  Python from Homebrew:  brew upgrade sqlite\n"
+        "  Linux:                 update the system's sqlite package\n"
+        "  any other Python:      update it, or use one with SQLite 3.51.2 or newer"
+    )
+
 
 def _load_schema():
     with open(_SCHEMA_SQL, encoding="utf-8") as f:

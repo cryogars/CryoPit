@@ -10,6 +10,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - **A layer with no hardness drew as F in the profile**, the softest class:
   a value nobody gave. It is a grey dashed outline, named in the key as
   "Hardness not recorded".
+- **On SQLite 3.51.0 and 3.51.1 the server could freeze**, every request
+  hanging: a deadlock in SQLite's Unix file layer, fixed in 3.51.2. CryoPit
+  now refuses to start on those versions (not on Windows, which never had the
+  bug) and says how to update. Homebrew's Python uses Homebrew's `sqlite`, so
+  `brew upgrade sqlite` is the fix there.
+
 - **A reopened layer with no hardness showed F, and Archive Changes saved
   it.** Stratigraphy and SSA dropdowns started on their first option (PP, F,
   D), so an untouched layer read as recorded, and a missing value came back

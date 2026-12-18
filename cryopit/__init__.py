@@ -29,11 +29,15 @@ def make_app():
                          RATE_LIMIT_UPLOADS_PER_MINUTE,
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
                          validate_config)
-    from .db import get_conn, init_db
+    from .db import get_conn, init_db, sqlite_problem
     from .security import SlidingWindowLimiter, validate_csrf_token
     from .web import bp
 
     validate_config()
+    # before anything opens the database: on a deadlocking SQLite, refuse
+    problem = sqlite_problem()
+    if problem:
+        raise SystemExit(problem)
     init_db()
 
     app = Flask(__name__)

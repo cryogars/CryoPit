@@ -58,6 +58,11 @@ CryoPit folder.
 - Python 3.11 to 3.14 (3.12 recommended: it is what the Docker image uses).
   Python 3.15 is not supported yet: the pinned packages have no ready-made
   builds for it, and on Windows the install fails.
+- On macOS and Linux, a Python whose SQLite is not 3.51.0 or 3.51.1. Those two
+  can freeze the server, so CryoPit refuses to start on them and says how to
+  update (`brew upgrade sqlite` for Homebrew's Python). Python's SQLite comes
+  with the Python: python.org's carries its own, Homebrew's uses Homebrew's
+  `sqlite`, and Linux uses the system's. Windows is not affected.
 - A modern browser
 
 CryoPit provides two dependency files for different purposes:
