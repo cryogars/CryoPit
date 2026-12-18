@@ -110,6 +110,7 @@ function toggleIndex(force){
   if(b){
     b.textContent=on?'»':'«';
     b.setAttribute('aria-expanded',String(!on));
+    b.setAttribute('aria-label',(on?'Expand':'Collapse')+' the section index');
     b.title=(on?'Expand':'Collapse')+' the section index (⌘/Ctrl + \\)';
   }
   try{localStorage.setItem('cryopit-index-collapsed',on?'1':'0');}catch(e){}

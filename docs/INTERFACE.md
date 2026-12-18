@@ -52,8 +52,9 @@ with the application.
 ## Form hierarchy
 
 Each scientific section retains its stable number, title, fields, IDs, and
-collection behavior. Each section includes a concise subtitle and a separate status
-badge. Field cards expose labels and units before values, and populated cards
+collection behavior. A section heading is its number and title, with a separate
+status badge; there are no subtitles. Field cards and table headings expose
+labels and units before values, and populated cards
 receive a small non-semantic marker. The marker is never used to determine
 validity or completeness.
 
@@ -94,7 +95,7 @@ widths or under browser zoom.
 ## Testing
 
 Source-level and lightweight runtime tests cover offline assets, workspace
-hierarchy, section subtitles, accessible names, populated-state behavior, lifecycle
+hierarchy, section headings, accessible names, populated-state behavior, lifecycle
 banners, responsive rules, theme completeness, contrast, reduced motion, and print.
 The DOM assertion floor remains mandatory, and representative layouts are also
 exercised in a real Chromium runtime.

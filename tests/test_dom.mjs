@@ -1630,7 +1630,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(tr().querySelectorAll(".s-den").length === 0, "toggle off: no density cells");
   window.eval("setLayerDensity")(true);
   check(tr().querySelectorAll(".s-den").length === 3, "toggle on: exactly three");
-  check([...document.querySelectorAll(".s-den-th")].map(t => t.textContent).join("/") === "ρA/ρB/ρ avg",
+  check([...document.querySelectorAll(".s-den-th")].map(t => t.textContent).join("/") === "ρA (kg/m³)/ρB (kg/m³)/ρ avg (kg/m³)",
         "and three headers to match");
 
   // a row added AFTER the toggle must match one added before it

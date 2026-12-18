@@ -240,22 +240,15 @@ body.workspace-open .tb-home-link{cursor:default}
   border-right:1px solid var(--rule);height:100%;overflow-y:auto;
   flex-shrink:0;display:flex;flex-direction:column;position:relative}
 
-/* SPINE COLLAPSE — was a 12px chevron in a 34px strip, hugging the right edge:
-   a target of roughly 14×14 and almost invisible against the panel. It is now a
-   full-width, 48px-tall labelled button. The word carries the meaning, the
-   chevron carries the direction, and the whole row is the hit area — which is
-   what makes it usable with a glove on. JS swaps the button's text between
-   « and », so the label is a ::before and the glyph stays the element's own
-   text content. */
+/* SPINE COLLAPSE: a full-width row, so the whole row is the hit area (usable
+   with a glove on). The chevron says the direction; JS swaps it between « and »
+   and keeps the title and aria-label saying what it does. */
 .idx-collapse{flex-shrink:0;align-self:stretch;min-height:58px;display:flex;
   align-items:center;justify-content:flex-end;gap:9px;padding:0 16px;
   background:color-mix(in srgb,var(--bg) 45%,var(--w));
   border:none;border-bottom:1px solid var(--rule);color:var(--ink2);
   font-family:var(--mono);font-size:21px;font-weight:600;line-height:1;
   cursor:pointer;transition:background .12s,color .12s}
-.idx-collapse::before{content:'HIDE';font-size:12px;font-weight:600;
-  letter-spacing:.14em;margin-right:auto}
-body.index-collapsed .idx-collapse::before{content:'';margin-right:0}
 .idx-collapse:hover{background:color-mix(in srgb,var(--acc) 10%,var(--w));color:var(--acc)}
 
 /* .idx-item is a <button> (it was a div with onclick, so mouse-only). The reset

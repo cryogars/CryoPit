@@ -145,10 +145,10 @@ function drawMini(){
   // Coverage / honesty line: say explicitly that DENSITY (not depth) was filled.
   if(swe_mm!=null && HS){
     if(filledCm>=0.5){
-      document.getElementById('mc-cov-lbl').textContent='est · gap-filled'+(fromLayers?' · layer ρ':'');
+      document.getElementById('mc-cov-lbl').textContent='gap-filled '+(fromLayers?'layer ':'')+'density';
       document.getElementById('mc-cov').textContent=Math.round(filledCm)+' cm';
     } else {
-      document.getElementById('mc-cov-lbl').textContent='measured'+(fromLayers?' · layer ρ':'');
+      document.getElementById('mc-cov-lbl').textContent='measured '+(fromLayers?'layer ':'')+'density';
       document.getElementById('mc-cov').textContent='full depth';
     }
   } else {

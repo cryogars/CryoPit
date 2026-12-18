@@ -57,9 +57,6 @@ body{
 
 /* ---------- section index ---------- */
 .index{background:color-mix(in srgb,var(--bg) 88%,var(--w));}
-.index-title{display:flex;align-items:baseline;justify-content:space-between;padding:15px 16px 8px;
-  color:var(--ink);font-size:13px;font-weight:700;letter-spacing:-.01em}
-.index-title small{font:9px var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--ink3)}
 .idx-collapse{min-height:48px;background:transparent}
 .idx-item{min-height:43px;padding:9px 16px;border-radius:0}
 .idx-item.active{background:var(--surface-raised)}
@@ -80,10 +77,8 @@ body{
 .sec{border-bottom:1px solid color-mix(in srgb,var(--rule) 72%,transparent)}
 .sec-hd{padding:15px clamp(18px,3vw,38px);gap:14px;background:color-mix(in srgb,var(--surface-raised) 90%,transparent);
   box-shadow:0 1px 0 var(--rule);}
-.sec-heading{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sec-heading{display:flex;min-width:0}
 .sec-title{font-size:14px;letter-spacing:.075em}
-.sec-subtitle{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink3);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sec-num{font-size:20px;opacity:.72;color:var(--acc)}
 .sec-meta{font-size:10.5px;padding:4px 9px;border-radius:999px;background:var(--surface-soft);color:var(--ink2)}
 .sec-body{width:100%;margin:0 auto;padding:26px clamp(18px,3vw,38px) 38px}
@@ -218,11 +213,9 @@ body{
   .workspace-hero{grid-template-columns:1fr;align-items:start}
 }
 @media(max-width:900px){
-  .index-title{display:none}
   .workspace{padding-top:32px}
   .workspace-grid{grid-template-columns:1fr}
   .workspace-photo-card{grid-column:auto}
-  .sec-subtitle{white-space:normal}
 }
 @media(max-width:720px){
   .workspace-actions{grid-template-columns:1fr}
@@ -251,7 +244,6 @@ body{
   .tb-csv{min-width:36px}
   .sec-heading{max-width:calc(100vw - 155px)}
   .sec-title{font-size:13px}
-  .sec-subtitle{font-size:10.5px}
   .sec-hd.collapsible::after{width:30px;height:30px;margin-left:3px}
 }
 @media(prefers-contrast:more){
@@ -274,8 +266,6 @@ body{
   .sec-body{padding:14px 0 22px}
   .row,.pw,.it{box-shadow:none}
 }
-
-body.index-collapsed .index-title{display:none}
 
 /* The lifecycle banners used to live in normal flow before a fixed topbar.
    That placed their text underneath the bar while still pushing the shell
@@ -309,3 +299,10 @@ body.post-banner-open:not(.workspace-open) .shell{
 
 .sec-status:empty{display:none}
 
+
+/* Stratigraphy headings carry their units, so they wrap onto two lines rather
+   than widening a 14-column table. */
+#s7 .pt th{white-space:normal;vertical-align:bottom;line-height:1.3;padding-inline:10px}
+#s7 .pt td input,#s7 .pt td select{padding-inline:10px}
+/* Headings are upper-cased, and a capital rho is drawn exactly like P. */
+.sym{text-transform:none}

@@ -34,7 +34,6 @@ def test_weather_template_uses_four_native_checkbox_groups():
     assert html.count('type="radio"') == 0
     assert html.count('type="checkbox"') == 21
     assert html.count('data-exclusive-value="None"') == 2
-    assert "Select all conditions observed during the pit" in html
 
 
 def test_legacy_scalar_weather_is_canonicalized_to_arrays():

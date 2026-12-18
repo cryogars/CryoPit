@@ -45,12 +45,43 @@ def test_home_has_clear_actions_and_no_badges():
     assert 'class="workspace-action-arrow"' in WORKSPACE
 
 
-def test_every_section_has_a_visible_subtitle():
+def test_section_headings_are_number_and_title():
     assert len(SECTIONS) == 12
     for path in SECTIONS:
         text = path.read_text(encoding="utf-8")
         assert '<span class="sec-heading">' in text, path.name
-        assert '<span class="sec-subtitle">' in text, path.name
+        # the number and title name a section; subtitles only restated them
+        assert 'sec-subtitle' not in text, path.name
+
+
+def _section(name):
+    return next(p for p in SECTIONS if p.name.endswith(name)).read_text(encoding="utf-8")
+
+
+def test_labels_say_what_they_hold():
+    """Headings carry units; no note restates what a label already says."""
+    strat = _section("_stratigraphy.html")
+    for heading in ("Top (cm)", "Bottom (cm)", "Grain min (mm)", "Grain max (mm)",
+                    "Grain avg (mm)", "Grain type", "Hardness", "Wetness"):
+        assert f"<th>{heading}</th>" in strat, heading
+    # a capital rho reads as P, so the symbol keeps its case in the headings
+    assert strat.count('<span class="sym">ρ</span>') == 3 and ".sym{text-transform:none}" in CSS
+    for gone in ("<th>Bot</th>", "<th>Gmin</th>", "<th>Wet</th>", "per layer, "):
+        assert gone not in strat, gone
+    # the per-layer photo limit is with the other limits, in Attachments
+    assert "__LIM_STRAT__ photos per stratigraphy layer" in _section("_attachments.html")
+    assert "Extra = Profile C" not in _section("_density.html")
+    lwc = _section("_lwc.html")
+    assert "Permittivity profiles A and B" not in lwc and "pulls the same top/bottom" not in lwc
+    # The rail's labels are upper-cased, and a capital rho is drawn as P:
+    # "ρ bulk" read as "P BULK". Labels there are words.
+    rail = (ROOT / "cryopit/templates/rail.html").read_text(encoding="utf-8")
+    assert "<span>Density</span>" in rail and "ρ" not in rail
+    rail_js = (ROOT / "cryopit/static/js/75_rail.js").read_text(encoding="utf-8")
+    assert "layer ρ" not in rail_js and "est · gap-filled" not in rail_js
+    # The sidebar starts with its sections: no "HIDE" word, no title row.
+    assert "index-title" not in BASE and "content:'HIDE'" not in CSS_BASE
+    assert 'aria-label="Collapse the section index"' in BASE
 
 
 def test_density_setup_controls_share_one_compact_row():
@@ -277,13 +308,11 @@ def test_toggle_card_native_input_fills_the_whole_pill():
 
 def test_every_pill_group_unselects_by_tapping_again():
     """One rule for every pill: tap to select, tap again to unselect. Pick-one
-    groups say "Choose one." and pick-several groups "Select all that apply."
-    (weather says so in its section subtitle). No separate clear button."""
+    groups say "Choose one." and pick-several groups "Select all that apply." No separate clear button."""
     weather = (ROOT / "cryopit/templates/sections/02_weather.html").read_text(encoding="utf-8")
     ground = (ROOT / "cryopit/templates/sections/03_ground.html").read_text(encoding="utf-8")
     assert weather.count("data-toggle-radio") == 0
     assert weather.count("data-weather-multi") == 4
-    assert "Select all conditions observed during the pit" in weather
     assert ground.count("data-toggle-radio") == 5
     assert ground.count("Choose one.") == 5
     assert ground.count("Select all that apply.") == 2          # condition, vegetation

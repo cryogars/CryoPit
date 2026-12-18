@@ -54,7 +54,7 @@ function check(condition, message) {
   });
   check(out.bulk === '160 kg/m³', 'large top edge gap extends nearest interval in live bulk density');
   check(out.swe === '160 mm', 'large top edge gap extends nearest interval in live SWE');
-  check(out.coverageLabel.startsWith('est · gap-filled'), 'top edge extension remains labeled as estimated gap-filled coverage');
+  check(out.coverageLabel === 'gap-filled density', 'top edge extension remains labeled as gap-filled density coverage');
   check(out.coverage === '60 cm', 'top edge extension reports the filled extent');
 }
 

@@ -7,6 +7,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **The live profile's density read "P BULK".** Its labels are upper-cased,
+  and a capital ρ is drawn exactly like P. The rail now says **Density**, and
+  its coverage line says **measured density** or **gap-filled density** in
+  words. The per-layer density headings in Stratigraphy keep ρ lower-case.
 - **Drafts could be lost on reload.** A draft was restored only if it held a
   Pit ID, Recorded by, temperature rows, or stratigraphy rows. A draft holding
   only density, LWC, SSA, weather, ground, instrument, or comment data was
@@ -222,6 +226,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Plainer form labels, fewer notes.** Stratigraphy's headings carry their
+  units (Top (cm), Bottom (cm), Grain min/max/avg (mm), Grain type, Wetness)
+  instead of Bot, Gmin, Gmax, Gavg and Wet. Section subtitles, which restated
+  the titles, are gone, as are the "Extra = Profile C" line, LWC's two
+  explanatory lines, and Stratigraphy's photo-limit line (the per-layer limit
+  joins the other limits in Attachments; each camera button still shows its
+  count). The section index starts with its sections: no "HIDE" word and no
+  "Pit record · 12 sections" row above them.
 - **One way Home: a breadcrumb.** The top bar reads **CryoPit › pit ID**
   ("New pit" until Site and Date give one), and CryoPit is the way Home. The
   Home button beside it did the same as the logo and, on Home, pointed at the
