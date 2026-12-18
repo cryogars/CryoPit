@@ -7,6 +7,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **"Start new" on Home took two clicks when the form held unsaved work.** It
+  asked, cleared the form, and reloaded onto Home, so you pressed Start new
+  again. It now opens the new form. "New pit" in the top bar does the same,
+  and on a form with nothing to lose it no longer asks at all. The question
+  now says that what you entered will be cleared. A form holding only a site,
+  density or weather readings also counts as work now: it counted as empty
+  (only Pit ID, Recorded by, temperature and stratigraphy did), so Start new
+  opened it unchanged, Home offered no Continue, and loading a saved pit
+  replaced it without asking.
 - **A profile could end before it started.** §4 now warns when Profile end is
   before Profile start, or Profile start is before Pit open (§1). A warning,
   not a block: a pit worked across midnight is real, if rare.

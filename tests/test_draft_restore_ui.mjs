@@ -51,6 +51,7 @@ async function openPage(draft) {
 
 const blankPage = await openPage();
 const blank = JSON.parse(JSON.stringify(blankPage.w.collect()));
+check(!blankPage.w.formDirty(), "a new form holds nothing to lose");
 blankPage.close();
 
 const cases = [
@@ -95,6 +96,10 @@ const cases = [
     edit: d => { d.ssa_calibration.notes = "spectralon wiped before use"; },
     shown: doc => doc.getElementById("ssa-notes").value === "spectralon wiped before use",
     kept: s => s.ssa_calibration.notes === "spectralon wiped before use" },
+  { name: "Site only",
+    edit: d => { d.meta.site = "Upper Ridge"; },
+    shown: doc => doc.getElementById("site").value === "Upper Ridge",
+    kept: s => s.meta.site === "Upper Ridge" },
   // Behaviour that already worked must keep working.
   { name: "Recorded by only (previously restored)",
     edit: d => { d.meta.recorded_by = "IA"; },
@@ -110,6 +115,9 @@ for (const c of cases) {
   check(page.toast.includes("draft restored"), `${c.name}: user is told the draft was restored`);
   check(c.shown(page.doc), `${c.name}: value is back on screen after reload`);
   check(page.saved && c.kept(page.saved), `${c.name}: value is still in the saved draft after autosave`);
+  // formDirty() decides whether New pit asks first and whether Home offers
+  // Continue; it once ignored everything but four fields.
+  check(page.w.formDirty(), `${c.name}: the form counts as holding work`);
   page.close();
 }
 
@@ -118,6 +126,7 @@ for (const c of cases) {
 {
   const page = await openPage(JSON.parse(JSON.stringify(blank)));
   check(!page.toast.includes("draft restored"), "blank draft: no 'draft restored' message");
+  check(!page.w.formDirty(), "blank draft: the form counts as empty");
   check(page.doc.querySelectorAll("#db tr, #lb tr, #ssab tr").length === 0 ||
         [...page.doc.querySelectorAll("#db tr input, #lb tr input, #ssab tr input")].every(i => i.value === ""),
         "blank draft: form stays blank");

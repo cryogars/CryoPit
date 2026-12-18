@@ -128,5 +128,21 @@ context.formDirty=()=>true;
 await context.workspaceStartNewPit();
 check(newPitCalls===1,'dirty New pit delegates to the existing queue-and-draft safeguard');
 
+// After New pit reloads, the page opens on the blank form, once.
+{
+  const store=new Map();
+  context.sessionStorage={getItem:k=>store.has(k)?store.get(k):null,
+    setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
+  context.openWorkspace({focus:false});els.loc.focused=false;
+  context.openFormAfterReload();
+  context.initWorkspace();
+  check(els.workspace.hidden===true&&els['app-shell'].hidden===false&&els.loc.focused,
+        'a reload asked for by New pit opens the blank form, not Home');
+  context.openWorkspace({focus:false});
+  context.initWorkspace();
+  check(els.workspace.hidden===false&&els['app-shell'].hidden===true,
+        'the request is used once: the next load opens on Home');
+}
+
 if(fail){console.error(`${fail} workspace UI tests failed`);process.exit(1);}
 console.log(`${pass} workspace UI tests passed`);

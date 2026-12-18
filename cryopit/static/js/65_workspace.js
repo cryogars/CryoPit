@@ -85,8 +85,22 @@ function openWorkspacePhotoQueue(){
 async function workspaceStartNewPit(){
   const dirty=(typeof formDirty==='function')&&formDirty();
   if(dirty||_loaded_site_id){await newPit();return;}
+  startBlankForm();
+}
+function startBlankForm(){
   openRecord({focus:false});
   const first=_workspaceEl('loc')||_workspaceEl('site');if(first)first.focus();
+}
+// newPit() reloads the page to start clean, and a page load opens on Home.
+// This note, kept for one load in this tab only, asks for the new form instead.
+const _NEW_FORM_KEY='cryopit-open-new-form';
+function openFormAfterReload(){try{sessionStorage.setItem(_NEW_FORM_KEY,'1');}catch(e){}}
+function _newFormRequested(){
+  try{
+    const asked=sessionStorage.getItem(_NEW_FORM_KEY)==='1';
+    sessionStorage.removeItem(_NEW_FORM_KEY);
+    return asked;
+  }catch(e){return false;}
 }
 
 function _renderWorkspaceRecent(pits){
@@ -201,4 +215,5 @@ function initWorkspace(){
   refreshWorkspaceCurrent();
   loadWorkspaceSummary();
   refreshWorkspacePhotoQueue();
+  if(_newFormRequested())startBlankForm();
 }

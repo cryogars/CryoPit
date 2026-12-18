@@ -149,17 +149,20 @@ function _draftDiffersFromBlank(draft,blank){
   if(_isBlankDraftValue(draft))return false;
   return draft!==blank;
 }
+// The form as it starts, before a draft is restored: what formDirty() and
+// restoreDraft() compare against.
+let _blankForm=null;
 function restoreDraft(){
   try{
+    _blankForm=collect();
     const d=localStorage.getItem('cp-draft');
     if(!d)return;
     const p=JSON.parse(d);
     if(!p||!p.meta)return;
-    // At startup the form is still blank, so collect() is the blank baseline.
     // A campaign the form filled in by itself is not user data either: a
     // blank draft saved on 30 September says WY2026 while the next morning's
     // blank form says WY2027, and that alone must not announce a restore.
-    const blank=collect();
+    const blank=JSON.parse(JSON.stringify(_blankForm));
     if(isAutoCampaign(p.meta))blank.meta.campaign=p.meta.campaign;
     if(!_draftDiffersFromBlank(p,blank))return;
     populate(p);
@@ -194,15 +197,21 @@ async function newPit(){
     setst('Please wait for the current archive or photo upload to finish.','err');return;
   }
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
+  const dirty=(typeof formDirty==='function')&&formDirty();
+  // Nothing to lose: the form is already blank, so just open it.
+  if(!dirty&&!_loaded_site_id&&!queued&&typeof startBlankForm==='function'){startBlankForm();return;}
   const bits=[];
   if(_loaded_site_id)bits.push('The archived pit will remain saved.');
-  else bits.push('This form has not been archived.');
+  else bits.push('This form has not been archived. What you entered will be cleared.');
   if(queued)bits.push(`${queued} locally queued photograph${queued===1?'':'s'} will be permanently discarded from this browser.`);
   bits.push('CryoPit does not use saved pits as templates; the new form starts clean.');
   if(!confirm('Start a new pit?\n\n'+bits.join('\n')))return;
   try{
     if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
     clearDraft();
+    // Reloading is what makes the form clean, and a reload opens on Home: ask
+    // it for the new form, so "Start new" does not need a second click.
+    if(typeof openFormAfterReload==='function')openFormAfterReload();
     location.reload();
   }catch(e){setst('Could not clear the local photo queue: '+e.message,'err');}
 }
@@ -504,12 +513,18 @@ function recoverPit(siteId,pitId,button){
     }).catch(err=>{setst(fetchErr(err,{write:true}),'err');return{ok:false};})
     .finally(()=>{if(button)button.disabled=false;});
 }
+// Does the form hold anything a new pit would throw away? Any field that
+// differs from the blank form, as for drafts. It used to be a hand-kept list
+// (Pit ID, Recorded by, temperature and stratigraphy rows), so a form holding
+// only a site, density or weather counted as empty: "Start new" opened it
+// unchanged, and Home offered no Continue.
 function formDirty(){
-  const pid=document.getElementById('pitid').textContent.trim();
+  if((typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
+  if(_blankForm)return _draftDiffersFromBlank(collect(),_blankForm);
+  const pid=document.getElementById('pitid').textContent.trim();   // before startup finishes
   return !!((pid&&pid!=='—')||gv('recby').trim()||
     document.getElementById('tb').children.length>0||
-    document.getElementById('sb').children.length>0||
-    ((typeof _pendingTotal==='function')&&_pendingTotal()>0));
+    document.getElementById('sb').children.length>0);
 }
 async function loadPit(siteId,pitId){
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;

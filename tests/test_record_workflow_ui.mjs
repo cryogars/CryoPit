@@ -64,6 +64,23 @@ check(reloaded,'New pit reloads a clean form after confirmation');
 check(confirmText.includes('does not use saved pits as templates'),'New pit explicitly rejects templating');
 check(confirmText.includes('archived pit will remain saved'),'New pit explains the existing record is retained');
 
+// Unsaved work: the question says it will be cleared, and the reload is asked
+// to open the new form rather than Home, so "Start new" takes one click.
+let askedForForm=0, opened=0;
+const realFormDirty=context.formDirty;
+context.openFormAfterReload=()=>{askedForForm++;};
+context.startBlankForm=()=>{opened++;};
+context.setRecordMode(null,null,false); context.formDirty=()=>true;
+reloaded=false; confirmText='';
+await context.newPit();
+check(confirmText.includes('What you entered will be cleared'),'New pit says unsaved entries will be cleared');
+check(reloaded&&askedForForm===1,'and asks the reload to open the new form, not Home');
+// Nothing to lose: no question and no reload; the blank form just opens.
+context.formDirty=()=>false; reloaded=false; confirmText='';
+await context.newPit();
+check(opened===1&&!reloaded&&confirmText==='','New pit on an empty form opens it without asking');
+context.formDirty=realFormDirty; delete context.startBlankForm; delete context.openFormAfterReload;
+
 // Loading is by immutable site_id, then binds the returned identity.
 reloaded=false; confirmText='';
 els.pitid.textContent='—';
