@@ -2248,6 +2248,43 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("tick()");
 }
 
+// Every layer choice starts blank: a first option pre-selected read as a
+// recorded PP · F · D before anyone had looked at the layer.
+{
+  const sb = document.getElementById("sb");
+  sb.innerHTML = "";
+  window.eval("addRow('s')");
+  const tr = sb.querySelector("tr");
+  const sels = [...tr.querySelectorAll("select")];
+  check(sels.length === 3 && sels.every(s => s.value === ""),
+        `a new layer's grain type, hardness and wetness start blank (got ${sels.map(s => s.value).join("|")})`);
+  window.eval("addRow('sa')");
+  const ssaSel = document.querySelector("#ssab tr:last-child select");
+  check(ssaSel && ssaSel.value === "", "an SSA row's grain type starts blank");
+  // a grain type alone is a recording: the layer is flagged for its depths,
+  // not dropped as blank
+  sels[0].value = "FC";
+  check(window.eval("rowState('sb', document.querySelector('#sb tr'))") === "unplaced",
+        "a layer with only a grain type is unplaced, not blank");
+  const ins = tr.querySelectorAll("input");
+  ins[0].value = "100"; ins[1].value = "90";
+  window.densityWarnings();
+  const box = document.getElementById("s-warn").textContent;
+  check(/Layer 100–90 cm has no hand hardness\./.test(box) && /has no wetness\./.test(box)
+        && !/no grain type/.test(box),
+        `§7 names a layer left without hardness or wetness (got "${box}")`);
+  sels[1].value = "4F"; sels[2].value = "D";
+  window.densityWarnings();
+  check(!/has no/.test(document.getElementById("s-warn").textContent),
+        "and says nothing once they are chosen");
+  const layer = window.eval("collect()").stratigraphy[0];
+  check(layer.gtype === "FC" && layer.hardness === "4F" && layer.wetness === "D",
+        "the choices made are the ones collected");
+  sb.innerHTML = "";
+  document.getElementById("ssab").innerHTML = "";
+  window.densityWarnings();
+}
+
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

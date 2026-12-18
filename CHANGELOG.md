@@ -7,6 +7,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **A reopened layer with no hardness showed F, and Archive Changes saved
+  it.** Stratigraphy and SSA dropdowns started on their first option (PP, F,
+  D), so an untouched layer read as recorded, and a missing value came back
+  as that first option.
+
 - **The §10 profile cut readings off.** A reading below the ground (a soil
   temperature) got 2 cm of margin, so the frame cut its dot in half; and the
   temperature axis stopped at +0.5 °C, so a reading from there to +10 °C,
@@ -269,6 +274,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **Stratigraphy and SSA choices start blank.** A layer with its depths but
+  no grain type, hand hardness or wetness is named in §7's box. It is a
+  warning, not a block.
 
 - **The form is set in the system font, in sentence case.** Labels, headings,
   tables, the rail and messages were monospace capitals; figures keep

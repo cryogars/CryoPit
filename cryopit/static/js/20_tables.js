@@ -122,7 +122,9 @@ function rowState(bodyId,tr){
   const s=ROW_PARTS[bodyId], c=_rowCells(tr);
   const pos=s.pos.map(i=>_typed(c[i]));
   if(s.rec===null){
-    if(!c.some(_typed))return 'blank';
+    // a chosen grain type, hardness or wetness is a recording too
+    const picked=[...tr.querySelectorAll('select')].some(_typed);
+    if(!picked&&!c.some(_typed))return 'blank';
     return pos.every(Boolean)?'measured':'unplaced';
   }
   if(s.rec.some(i=>_typed(c[i])))return pos.every(Boolean)?'measured':'unplaced';

@@ -153,11 +153,12 @@ measures snow. The height column's tooltip says so.
 | Layer density outside 1–917 kg/m³ | ✖ | *"Layer density 1000 kg/m³ in ρA at 100–50 cm is outside …"* |
 | Layer density outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers can reach 917 |
 | Layer missing its top or bottom | ⚠ | see *rows with no reading* |
+| Layer with no grain type, hand hardness or wetness | ⚠ | *"Layer 100–90 cm has no hand hardness."* |
 
-**Grain type, hardness and wetness are never blank.** Each dropdown starts on
-its first option — `PP`, `F`, `D` — so a layer you do not touch is exported with
-those values. If they do not describe the layer, set them: **an untouched
-dropdown is recorded as a real answer, not as "unknown".**
+**Grain type, hardness and wetness start blank.** A choice is recorded only
+when someone makes it: a layer left without one is exported blank, never as a
+guessed first option, and §7 names it. It does not block Archive, since a
+layer may honestly lack a wetness call.
 
 **Only the dropdowns' own values are accepted.** In the form you can only pick
 from the lists, so this matters for anything else that sends data to the
@@ -232,8 +233,8 @@ with `?` for a missing depth; each row is marked in its left gutter:
 | §4 Temperature | height | temperature |
 | §5 Density | top and bottom | any of A / B / Extra |
 | §6 LWC | top and bottom | a permittivity |
-| §7 Stratigraphy | top and bottom | (a layer is always kept; its dropdowns describe it) |
-| §8 SSA | height | signal, reflectance, SSA, or a note (grain type always has a value, so it does not count) |
+| §7 Stratigraphy | top and bottom | any entry, a chosen grain type, hardness or wetness included |
+| §8 SSA | height | signal, reflectance, SSA, or a note (a grain type alone does not count) |
 
 Coverage ("Temperature readings stop at 40 cm, above the ground (0 cm)",
 "Density intervals start at 80 cm, below the 100 cm snow surface") counts measurements

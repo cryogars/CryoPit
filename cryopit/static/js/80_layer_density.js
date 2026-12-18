@@ -347,7 +347,8 @@ function densityWarnings(){
   // until the layers reach the ground, and the first layer starts at the
   // surface. Without this, 112–96 of a 130 cm pit read as complete.
   const sEl=document.getElementById('s-warn');
-  if(sEl)_paintBox(sEl,iv.sb.hard,[...iv.sb.soft,..._coverage('sb','Stratigraphy layers'),...unplacedWarnings('sb')]);
+  if(sEl)_paintBox(sEl,iv.sb.hard,[...iv.sb.soft,..._coverage('sb','Stratigraphy layers'),
+    ...unplacedWarnings('sb'),..._stratUnset()]);
   // An interval with no reading is quiet (it is left out at Archive); a
   // reading whose interval lacks a top or a bottom is not.
   const el=document.getElementById('d-warn');
@@ -355,6 +356,18 @@ function densityWarnings(){
   // the boxes just changed; the header glyphs must not wait for the next tick()
   if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
   return iv.db.soft;
+}
+// Layer choices start blank, so one can be left unset by mistake. Name it
+// (a warning: a layer may honestly have no wetness call) rather than archive
+// a gap nobody noticed.
+function _stratUnset(){
+  const rows=rowsWhere('sb','measured');
+  return [['grain type',0],['hand hardness',1],['wetness',2]].flatMap(([what,k])=>{
+    const missing=rows.filter(tr=>!tr.querySelectorAll('select')[k]?.value);
+    if(!missing.length)return [];
+    const many=missing.length>1;
+    return [`${many?'Layers':'Layer'} ${placeList(missing.map(tr=>rowPlace('sb',tr)))} ${many?'have':'has'} no ${what}.`];
+  });
 }
 // A blocker and a warning must not look the same: one stops the archive, the
 // other is advisory. They once shared the amber styling, so "Blocks archive:

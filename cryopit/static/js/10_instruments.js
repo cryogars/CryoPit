@@ -71,7 +71,10 @@ function setyn(i,v){
   tick();
   if(typeof refreshAttachUI==='function')refreshAttachUI();
 }
-function so(a){return a.map(v=>`<option value="${v}">${v}</option>`).join('')}
+// Every choice starts blank. The first one used to come pre-selected, so a new
+// layer read PP · F · D before anyone had looked at it, and a reopened layer
+// with no hardness showed (and re-archived) F.
+function so(a){return '<option value=""></option>'+a.map(v=>`<option value="${v}">${v}</option>`).join('')}
 
 
 
