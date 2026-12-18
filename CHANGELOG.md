@@ -226,6 +226,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The profile figure draws itself.** Profile (§10) is drawn when its figure
+  comes on screen, and redrawn about a second after typing pauses while it is
+  on screen; off screen, edits only mark it out of date, so the server draws
+  nothing nobody is looking at. The "render profile" button is gone; clicking
+  the live rail still jumps there and draws at once.
 - **The LWC instrument is entered once, in LWC.** LWC asks which instrument
   took the readings: **Digital LWC** or **Lyte Probe** (pick one), then Model
   and Serial no. Instruments & tasks follows it: that row is Yes and locked,

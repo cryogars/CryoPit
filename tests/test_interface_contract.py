@@ -321,6 +321,17 @@ def test_notes_live_in_their_sections():
         assert "comment_pit" not in (ROOT / path).read_text(encoding="utf-8"), path
 
 
+def test_profile_draws_itself():
+    """§10 has no render button: the figure is drawn when it comes on screen
+    and redrawn after typing pauses (70_profile.js)."""
+    profile = _section("_profile.html")
+    assert "render profile" not in profile and 'onclick="drawProfile()"' not in profile
+    js = (ROOT / "cryopit/static/js/70_profile.js").read_text(encoding="utf-8")
+    assert "IntersectionObserver" in js and "function scheduleProfile()" in js
+    assert "scheduleProfile()" in UI_JS                        # tick() calls it on every edit
+    assert "initProfileAutoDraw()" in (ROOT / "cryopit/static/js/90_init.js").read_text(encoding="utf-8")
+
+
 def test_every_pill_group_unselects_by_tapping_again():
     """One rule for every pill: tap to select, tap again to unselect. The pill's
     mark says the kind: a circle for pick-one, a square for pick-several, so no

@@ -182,13 +182,13 @@ check(document.getElementById("ld-toggle").textContent.includes("−"),
   }
 }
 
-// §10 has its render button; the rail click-through targets s10 (post-reorder).
+// §10 draws itself (no render button); the rail click-through targets s10.
 // Asserted by BEHAVIOUR, not by the onclick attribute's text: the handler was
 // extracted into openFullProfile() so the click path and the keyboard path run
 // identical code, and a string match on the attribute would fail on a refactor
 // that changed nothing a user can observe.
-check([...document.querySelectorAll("#s10 button")].some(b => /render profile/.test(b.textContent)),
-      "§10 render-profile button present");
+check(![...document.querySelectorAll("#s10 button")].some(b => /render/i.test(b.textContent)),
+      "§10 has no render button: the figure draws itself");
 {
   const s10 = document.getElementById("s10");
   s10.classList.add("collapsed");                       // start from closed
@@ -1039,22 +1039,30 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
 }
 
-// Toggling "No title" requests a re-render — but only when a profile is already
-// drawn. Stub drawProfile directly so this test stays independent of the
-// separate empty-profile/data-validation rules inside drawProfile().
+// §10 draws itself: an edit while the figure is off screen only marks it out
+// of date; on screen, a burst of edits gives ONE redraw once typing pauses
+// (the server takes about 2 s a figure). jsdom has no IntersectionObserver, so
+// on/off screen is set directly. drawProfile is stubbed so this stays
+// independent of the empty-profile and validation rules inside it.
 {
-  const wrap = document.getElementById("profile-wrap");
-  wrap.innerHTML = "";
   let renders = 0;
   const realDrawProfile = window.drawProfile;
-  window.drawProfile = () => { renders++; };
+  window.drawProfile = () => { renders++; window.eval("_profileStale=false"); };
+  const ms = window.eval("PROFILE_REDRAW_MS");
+  window.eval("_profileOnScreen=false");
+  window.eval("tick()");
+  await new Promise(r => setTimeout(r, ms + 200));
+  check(renders === 0 && window.eval("_profileStale"), "off screen, an edit only marks the figure out of date");
+  window.eval("_profileOnScreen=true");
+  window.eval("tick()"); window.eval("tick()");
   const cb = document.getElementById("fig-notitle");
-  cb.checked = true; window.eval("toggleFigTitle()");
-  check(renders === 0, "toggling with no profile on screen does not fire a render");
-  const img = document.createElement("img"); img.src = "data:,"; wrap.appendChild(img);
+  cb.checked = true; cb.dispatchEvent(new window.Event("change", { bubbles: true }));
+  check(renders === 0, "on screen, nothing is drawn while edits keep coming");
+  await new Promise(r => setTimeout(r, ms + 200));
+  check(renders === 1, "and one redraw follows once they pause (No title included)");
   cb.checked = false; window.eval("toggleFigTitle()");
-  check(renders === 1, "toggling with a profile on screen re-renders it");
-  window.drawProfile = realDrawProfile; wrap.innerHTML = "";
+  window.eval("_profileOnScreen=false;clearTimeout(_profileTimer)");
+  window.drawProfile = realDrawProfile;
 }
 
 // Duplicate photos must be REPORTED, not merely refused. The server always

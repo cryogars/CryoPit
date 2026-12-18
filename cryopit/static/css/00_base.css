@@ -419,7 +419,7 @@ body.workspace-open .tb-home-link{cursor:default}
 .toggles{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px}
 /* background is set EXPLICITLY. .tog is used both on <label> pills (weather /
    ground / density cutter, which have no UA background) and on <button> — the
-   ⇅ sort buttons, "↻ render profile" and "+ ρ per layer". A <button> with no
+   ⇅ sort buttons and "+ ρ per layer". A <button> with no
    declared background falls back to the UA's ButtonFace system colour, which
    stays LIGHT unless the page opts into a dark colour-scheme. In dark mode that
    rendered those seven buttons as a light grey pill with --ink2 text on it:

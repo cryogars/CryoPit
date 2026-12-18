@@ -1,15 +1,41 @@
 // "No title" hides the title box entirely rather than leaving an input that
 // does nothing — a disabled field still invites you to type in it. Unchecking
-// brings the box back with whatever was in it.
+// brings the box back with whatever was in it. The redraw follows from the
+// edit, like any other (scheduleProfile below).
 function toggleFigTitle(){
   const off=document.getElementById('fig-notitle')?.checked;
   const row=document.getElementById('fig-title-row');
   if(row)row.style.display=off?'none':'';
-  // Re-render so the change is visible immediately — but ONLY if a profile is
-  // already drawn. Rendering on a blank §10 would fire a server round-trip the
-  // user never asked for, and fail noisily on a pit with no layers yet.
+}
+
+// §10 draws itself. It used to wait for a "render profile" button or a click
+// on the rail. The figure is drawn by the server (about 2 s), so it is drawn
+// when §10's figure comes on screen, and redrawn a moment after typing pauses
+// while it is on screen. Off screen, an edit only marks it out of date. tick()
+// runs on every edit and calls scheduleProfile().
+const PROFILE_REDRAW_MS=1200;
+let _profileOnScreen=false,_profileStale=true,_profileBusy=false,_profileTimer=null;
+function scheduleProfile(){
+  _profileStale=true;
+  if(!_profileOnScreen)return;
+  clearTimeout(_profileTimer);
+  // one request at a time: a draw still in flight picks this up when it ends
+  _profileTimer=setTimeout(()=>{if(!_profileBusy)drawProfile();},PROFILE_REDRAW_MS);
+}
+// The figure itself is observed, not the section: a collapsed §10 hides it,
+// so a folded section is never drawn. The viewport is the root, so this holds
+// whichever element scrolls (the form column on a desktop, the page on a phone).
+function initProfileAutoDraw(){
   const wrap=document.getElementById('profile-wrap');
-  if(wrap&&wrap.querySelector('img')&&typeof drawProfile==='function')drawProfile();
+  if(!wrap||typeof IntersectionObserver!=='function')return;
+  new IntersectionObserver(entries=>{
+    _profileOnScreen=entries.some(e=>e.isIntersecting);
+    if(_profileOnScreen&&_profileStale&&!_profileBusy)drawProfile();
+  },{threshold:0}).observe(wrap);
+}
+function _profileDone(){
+  _profileBusy=false;
+  if(_profileStale&&_profileOnScreen)scheduleProfile();
 }
 
 
@@ -25,10 +51,12 @@ function profileDataState(p){
   return{hasAny:hasTemp||hasDensity||hasStrat,hasStrat};
 }
 
-// §11 profile: rendered SERVER-SIDE (cryopit/plot.py — the reference
+// §10 profile: rendered SERVER-SIDE (cryopit/plot.py — the reference
 // figure with ICSSG symbols and the documented gap-fill styling). This just
 // posts the current form state and shows the returned PNG.
 function drawProfile(){
+  _profileStale=false;
+  if(typeof clearTimeout==='function')clearTimeout(_profileTimer);
   const wrap=document.getElementById('profile-wrap');
   const state=profileDataState(collect());
   if(!state.hasAny){
@@ -52,6 +80,7 @@ function drawProfile(){
   const{p,e}=validate();
   if(e.length){wrap.classList.remove('is-rendering');
     wrap.innerHTML='<p class="pf-msg err">Render blocked: '+esc(e.join('; '))+'</p>';return;}
+  _profileBusy=true;
   post('/api/profile',p)
     .then(async r=>{
       if(!r.ok){const j=await r.json().catch(()=>({msg:'render failed'}));throw new Error(j.msg||'render failed');}
@@ -77,6 +106,7 @@ function drawProfile(){
       if(pm)pm.textContent=state.hasStrat?'rendered':'rendered · no stratigraphy';
     })
     .catch(err=>{wrap.classList.remove('is-rendering');
-      wrap.innerHTML='<p class="pf-msg err">'+esc(err.message)+'</p>';});
+      wrap.innerHTML='<p class="pf-msg err">'+esc(err.message)+'</p>';})
+    .finally(_profileDone);
 }
 

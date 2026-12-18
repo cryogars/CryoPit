@@ -128,8 +128,8 @@ function toggleNav(force){
   if(btn){btn.setAttribute('aria-expanded',String(open));
     btn.setAttribute('aria-label',open?'Hide section index':'Show section index');}
 }
-// The rail opens §10 and renders. Extracted from an inline handler so the
-// keyboard path and the click path run exactly the same code.
+// The rail opens §10 and draws it at once. Extracted from an inline handler so
+// the keyboard path and the click path run exactly the same code.
 function openFullProfile(){
   const item=document.querySelector('[data-t="s10"]');
   if(item)item.click();
@@ -253,12 +253,9 @@ function initToggleRadios(){
 }
 
 function densityMethodChanged(){
-  // This is a scientific processing choice, so it participates in the same
-  // draft/live-update path as a density edit. If a profile preview is already
-  // visible, refresh it so the figure never disagrees with the rail.
+  // This is a scientific processing choice, so it takes the same draft and
+  // live-update path as a density edit; tick() also redraws §10 when shown.
   tick();
-  const wrap=document.getElementById('profile-wrap');
-  if(wrap&&wrap.querySelector('img')&&typeof drawProfile==='function')drawProfile();
 }
 
 // CAMPAIGN follows the pit's date. Without CRYOPIT_CAMPAIGN the box shows the
@@ -361,9 +358,9 @@ function tick(){
   //
   // §10 has no indicator ON PURPOSE. It is a viewer, not a section you fill in.
   // The figure in the archive is rendered from the payload at download time
-  // whether or not anyone pressed "render profile", so a tick there would
-  // certify that someone had looked at a preview — and its absence would
-  // suggest something was missing when nothing is.
+  // whether or not anyone scrolled to it, so a tick there would certify that
+  // someone had looked at a preview — and its absence would suggest something
+  // was missing when nothing is.
   const pips={p1:chk[0]&&chk[1]&&chk[2]&&chk[3],p2:chk[4],p3:chk[5],
     p4:tempOK,p5:densOK,p6:lwcOK,p7:stratOK,p8:ssaDone,p9:instDone,
     p11:(typeof attachCount==='function')&&attachCount()>0,
@@ -403,6 +400,7 @@ function tick(){
   refreshStatusGlyphs();
   scheduleDraft();
   scheduleMini();
+  if(typeof scheduleProfile==='function')scheduleProfile();
 }
 
 
