@@ -214,6 +214,7 @@ async function newPit(){
 function doDownload(){
   const{p,e}=validate();
   if(e.length){setst('Download blocked: '+e.join('; '),'err');return;}
+  if(!confirmUnmeasured('Download'))return;
   setst('exporting…','');
   post('/api/download',p)
     .then(async r=>{
@@ -242,10 +243,18 @@ async function doArchive(){
   }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
   const{p,e}=validate();
   if(e.length){setst('Archive blocked: '+e.join('; '),'err');return;}
+  if(!confirmUnmeasured('Archive'))return;
   if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
   _archive(p);
 }
+// The server left the unmeasured rows out; take them off the form too, so it
+// shows what was archived. A row typed into meanwhile is measured now, and stays.
+function _dropUnmeasuredRows(rows){
+  rows.forEach(({id,tr})=>{if(tr.isConnected&&rowState(id,tr)==='unmeasured')tr.remove();});
+  if(rows.length){['t','d','l','sa'].forEach(k=>cnt(k));tick();}
+}
 function _archive(p){
+  const unmeasured=['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr})));
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
   setst(_loaded_site_id?'archiving changes…':'archiving…','');
@@ -269,6 +278,7 @@ function _archive(p){
         return;
       }
       setRecordMode(r.site_id,r.pit_id,false);
+      _dropUnmeasuredRows(unmeasured);
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
       loadSavedPits();

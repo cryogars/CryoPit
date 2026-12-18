@@ -415,6 +415,34 @@ def test_density_resolution_method_defaults_validates_and_persists():
     assert status == "error" and "resolution method" in msg.lower()
 
 
+
+def test_rows_with_nothing_recorded_are_not_archived():
+    """A position with no reading records nothing: "Fill every" makes them and
+    a skipped height leaves one. They are left out of raw_json (which the form
+    reloads from), the tables, and the published CSVs; a reading with no
+    position is kept, as it is not empty."""
+    reset()
+    p = payload("UNMEASURED")
+    p["temperature"] = [{"height": 100, "temp": -8}, {"height": 50, "temp": None},
+                        {"height": None, "temp": -3.5}, {"height": 0, "temp": -2}]
+    p["density"] = [{"top": 100, "bottom": 50, "a": 250, "b": None, "c": None},
+                    {"top": 50, "bottom": 0, "a": None, "b": None, "c": None}]
+    p["lwc"] = [{"top": 100, "bottom": 90, "a": None, "b": None}]
+    p["ssa"] = [{"height": 30, "signal": None, "reflectance": None, "ssa": None,
+                 "grain_type": "RG", "comments": ""},
+                {"height": 20, "signal": None, "reflectance": None, "ssa": None,
+                 "grain_type": "RG", "comments": "crust"}]
+    result = lifecycle.archive_payload(p, None, render_ok)
+    assert result["ok"], result
+    loaded, err = repository.load_pit(result["site_id"])
+    assert err is None
+    assert [r["height"] for r in loaded["temperature"]] == [100, None, 0]
+    assert [(r["top"], r["bottom"]) for r in loaded["density"]] == [(100, 50)]
+    assert loaded["lwc"] == []
+    assert [r["height"] for r in loaded["ssa"]] == [20], "a note is something recorded"
+    csv = next((Path(result["folder"]) / "csv").glob("*emperature*.csv")).read_text(encoding="utf-8")
+    assert "\n50," not in csv and "\n100," in csv
+
 if __name__ == "__main__":
     db.init_db()
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]

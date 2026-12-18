@@ -34,6 +34,7 @@ from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
 from .heic_conversion import convert_heic_to_jpeg
 from .profile_rendering import profile_render_slot
 from .repository import (_validate_payload, attachment_upload_summary,
+                         drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, list_owner_campaigns,
                          list_pending_pits, load_pit, normalize_queue_id,
@@ -413,6 +414,7 @@ def api_download():
     err = _validate_payload(payload)
     if err:
         return jsonify({"ok": False, "msg": err}), 400
+    drop_unmeasured_rows(payload)
     m = payload.get("meta") or {}
     staged_zip = None
     try:

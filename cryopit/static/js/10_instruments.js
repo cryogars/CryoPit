@@ -177,8 +177,8 @@ function syncChecklistFromEvidence(){
 
   // SSA is 1:1: §8's instrument list is IceCube / IRIS2 / IRIS, all of which
   // ARE the "SSA / NIR Box". If there are SSA measurements, that box was used.
-  const ssaRows=[...document.querySelectorAll('#ssab tr')]
-    .filter(tr=>{const i=tr.querySelector('input');return i&&i.value.trim()!=='';}).length;
+  // a height alone records nothing, so it says nothing about the instrument
+  const ssaRows=rowsWhere('ssab','measured','unplaced').length;
   // "No instruments used" cannot stand while SSA measurements exist: forcing
   // SSA / NIR Box to Y under it produced a pit the form let you archive and
   // the server then refused ("conflicts with 'No instruments used'"). Same

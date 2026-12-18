@@ -494,6 +494,33 @@ def _good_hhmm(value):
     return bool(_HHMM_RE.match(value)) and int(value[:2]) <= 23 and int(value[2:]) <= 59
 
 
+# A row that holds a position and nothing recorded at it is not a measurement:
+# the form's "Fill every" and "Copy intervals" make them, and a skipped height
+# leaves one. They are not saved or exported. The form names them before
+# Archive or Download and applies the same rule (rowState() in 20_tables.js).
+# SSA's grain type is not counted: the form's dropdown always holds one.
+_RECORDED = {
+    "temperature": ("temp",),
+    "density": ("a", "b", "c"),
+    "lwc": ("a", "b"),
+    "ssa": ("signal", "reflectance", "ssa", "comments"),
+}
+
+
+def drop_unmeasured_rows(payload):
+    """Remove rows with nothing recorded, in place. Run after validation, so
+    a refusal's row numbers still match the rows the form sent."""
+    for section, keys in _RECORDED.items():
+        rows = payload.get(section)
+        if not isinstance(rows, list):
+            continue
+        payload[section] = [
+            r for r in rows
+            if not isinstance(r, dict)
+            or any(r.get(k) is not None and str(r.get(k)).strip() != "" for k in keys)]
+    return payload
+
+
 def _validate_payload(payload):
     if not isinstance(payload, dict):
         return "Pit payload must be an object."
@@ -849,6 +876,9 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     # revision. Validation itself stays non-mutating so transfer verification
     # never changes a historical revision's hashed payload in memory.
     _normalize_density_resolution(payload, mutate=True)
+    # Mutates the caller's payload: the export published from it after this
+    # leaves the same rows out as the database and raw_json.
+    drop_unmeasured_rows(payload)
     owner = current_user()
     m = payload.get("meta") or {}
     pid = (m.get("pit_id") or "").strip()

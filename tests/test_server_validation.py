@@ -265,6 +265,22 @@ def test_download_enforces_the_archive_rules():
     assert r.status_code == 200 and r.mimetype == "application/zip", r.status_code
 
 
+def test_download_leaves_out_rows_with_nothing_recorded():
+    """Download applies Archive's rule: a height with no reading is not in the
+    files. Validation runs first, on the rows as sent."""
+    import io
+    import zipfile
+
+    def edit(p):
+        p["temperature"].append({"height": 37, "temp": None})
+    r = client.post("/api/download", json=pit(edit), headers=HEADERS)
+    assert r.status_code == 200, r.status_code
+    with zipfile.ZipFile(io.BytesIO(r.data)) as z:
+        name = next(n for n in z.namelist() if "emperature" in n and n.endswith(".csv"))
+        text = z.read(name).decode("utf-8")
+    assert "\n37," not in text, text
+
+
 def test_profile_rejects_bad_types_but_still_previews_unfinished_pits():
     """The preview writes nothing and renders work in progress, so it checks
     types only; it must not start requiring identity fields."""

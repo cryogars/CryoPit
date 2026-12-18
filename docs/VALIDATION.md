@@ -85,7 +85,7 @@ Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0
 | Temperature below −40 °C | ✖ | below any plausible snow temperature; −40 itself warns |
 | Temperature −40 to −25 °C | ⚠ | extreme but real in some climates |
 | Temperature above +1 °C | ⚠ | wet snow sits *at* zero and instruments read either side, so the threshold is +1, not 0 |
-| Height with no temperature | ⚠ | see *rows in progress* below |
+| Temperature with no height | ⚠ | see *rows with no reading, readings with no position* below |
 
 **Ground temperature.** Occasionally a crew takes one reading below the
 snow-ground interface, recorded as a negative height. Temperature is the only
@@ -99,7 +99,7 @@ table where that is allowed — every other table measures snow.
 | Top above total depth | ✖ | |
 | Negative depth | ✖ | |
 | Reading outside 1–917 kg/m³ | ✖ | 917 is solid ice |
-| Interval with no reading | ⚠ | see *rows in progress* |
+| Reading whose interval lacks a top or a bottom | ⚠ | see *rows with no reading* |
 | Overlapping measured intervals | ⚠ | resolved by the selected Density resolution method; see `DENSITY.md` |
 
 ## §6 LWC
@@ -111,7 +111,7 @@ table where that is allowed — every other table measures snow.
 | Permittivity outside 1–12 | ✖ | |
 | Readings present, and no instrument chosen, no device named under Model, and none marked Used in §9 | ⚠ | |
 | Instrument chosen (Digital LWC or Lyte Probe) | | §9's row for it is set to Yes and locked, with §6's serial; clearing or changing the choice gives the row back its earlier answer. The server refuses a choice whose §9 row is not Used, or any other value |
-| Interval with no permittivity | ⚠ | see *rows in progress* |
+| Permittivity whose interval lacks a top or a bottom | ⚠ | see *rows with no reading* |
 
 ## §7 Stratigraphy
 
@@ -121,7 +121,7 @@ table where that is allowed — every other table measures snow.
 | Top above total depth, negative depth | ✖ | |
 | Layer density outside 1–917 kg/m³ | ✖ | |
 | Layer density outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers can reach 917 |
-| Top with no bottom | ⚠ | see *rows in progress* |
+| Layer missing its top or bottom | ⚠ | see *rows with no reading* |
 
 **Grain type, hardness and wetness are never blank.** Each dropdown starts on
 its first option — `PP`, `F`, `D` — so a layer you do not touch is exported with
@@ -143,7 +143,7 @@ form's, and to the profile figure's, by `tests/test_server_validation.py`.
 | Calibration time not a valid 24-hour `HHMM` | ✖ | |
 | Calibration time between `0000` and `0659` | ⚠ | the 12-hour slip, as in §1 |
 | Spectralon levels or calibration values, no SSA instrument selected | ✖ | the database never guesses which device was calibrated |
-| Height with no value | ⚠ | see *rows in progress* |
+| Values with no height | ⚠ | see *rows with no reading* |
 
 Recording SSA measurements forces *SSA / NIR Box* to Yes in §9 and locks it —
 §8's instrument list (IceCube, IRIS2, IRIS) is entirely NIR boxes, so the data
@@ -166,23 +166,47 @@ camera" is a real answer.
 
 ---
 
-## Rows in progress
+## Rows with no reading, readings with no position
 
-Every measurement table reports partly-filled rows the same way:
+A table row is a **measurement** when it has its position and something
+recorded at it. The two ways a row falls short are treated differently:
 
-> ⚠ 2 rows started but no density reading entered
+**A position with no reading is quiet.** "Fill every N cm" and "Copy intervals
+from Density" make these, and a crew that skips a height leaves one. While the
+pit is being filled they raise nothing: no ⚠, no marked rows. They do not count
+towards completion, and they are **left out** when the pit is archived or
+downloaded. Archive and Download name them first and ask:
 
-**One line per table, not per row** — ten half-filled rows would otherwise give
-ten near-identical amber lines. Always advisory: a row being typed is not a
-mistake, and the count falls as rows are completed.
+> These have no reading, so they will not be archived:
+>
+> Temperature: 20, 10, 0 cm
+> Density: 30–20, 20–10 cm
+>
+> Archive without them?
 
-| section | counted as started when | complete when |
+After Archive the form drops them too, so it shows what was saved. The server
+applies the same rule to any client (`drop_unmeasured_rows` in
+`repository.py`), after validation, so a refusal's row numbers still match the
+rows sent.
+
+**A reading with no position warns** (⚠, never ✖), because it cannot be placed
+in the profile. One line per table, naming the rows as the table shows them,
+with `?` for a missing depth; each row is marked in its left gutter:
+
+> ⚠ intervals ?–?, 90–? cm need a top and a bottom
+>
+> ⚠ -3.5, -2.1 °C have no height
+
+| section | position | recorded |
 |---|---|---|
-| §4 Temperature | height entered | temperature entered |
-| §5 Density | interval entered | any of A / B / C entered |
-| §6 LWC | interval entered | a permittivity entered |
-| §7 Stratigraphy | top entered | bottom entered |
-| §8 SSA | height entered | signal, reflectance, or SSA entered |
+| §4 Temperature | height | temperature |
+| §5 Density | top and bottom | any of A / B / Extra |
+| §6 LWC | top and bottom | a permittivity |
+| §7 Stratigraphy | top and bottom | (a layer is always kept; its dropdowns describe it) |
+| §8 SSA | height | signal, reflectance, SSA, or a note (grain type always has a value, so it does not count) |
+
+Coverage ("readings stop at 40 cm, not the ground surface") counts measurements
+only: an empty height cannot make a profile reach the ground.
 
 ## Photographs
 

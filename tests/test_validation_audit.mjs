@@ -126,7 +126,8 @@ const CASES = [
   ["s4-temp-minus40", "s4", "warn", "-40 °C exactly (warns, does not block)", h => { h.row("t", [100, -40]); h.row("t", [0, -1]); }, "is extreme"],
   ["s4-temp-minus30", "s4", "warn", "-30 °C", h => { h.row("t", [100, -30]); h.row("t", [0, -1]); }, "is extreme"],
   ["s4-temp-plus2", "s4", "warn", "+2 °C", h => { h.row("t", [100, 2]); h.row("t", [0, -1]); }, "above freezing"],
-  ["s4-no-temp", "s4", "warn", "Height with no temperature", h => { h.row("t", [100, -5]); h.row("t", [0, null]); }, "no temperature entered"],
+  ["s4-no-temp", "s4", "quiet", "Height with no temperature (left out at Archive)", h => { h.row("t", [100, -5]); h.row("t", [50, null]); h.row("t", [0, -1]); }],
+  ["s4-temp-no-height", "s4", "warn", "Temperature with no height", h => { h.row("t", [100, -5]); h.row("t", [null, -3.5]); h.row("t", [0, -1]); }, "-3.5 °C has no height"],
   ["s4-coverage", "s4", "warn", "Readings only at 50 cm", h => h.row("t", [50, -5]), "readings stop at 50"],
   ["s4-bad-start", "s4", "block", "Profile start 2500", h => h.typeAndLeave("ts", "2500"), "Profile start (2500)"],
   ["s4-dawn-end", "s4", "warn", "Profile end 0600", h => h.set("te", "0600"), "should that be 18:00"],
@@ -137,8 +138,9 @@ const CASES = [
   ["s5-rho-1000", "s5", "block", "Density 1000", h => h.row("d", [100, 0, 1000]), "1000"],
   ["s5-rho-0", "s5", "block", "Density 0", h => h.row("d", [100, 0, 0]), "must be 1–917"],
   ["s5-rho-30", "s5", "warn", "Density 30", h => h.row("d", [100, 0, 30]), "unusual for snow"],
-  ["s5-no-reading", "s5", "warn", "Interval with no reading", h => { h.row("d", [100, 50, 250]); h.row("d", [50, 0]); }, "no density reading"],
-  ["s5-reading-no-interval", "s5", "warn", "Reading with no interval", h => { h.row("d", [100, 0, 250]); h.row("d", [null, null, 250]); }, "no interval entered"],
+  ["s5-no-reading", "s5", "quiet", "Interval with no reading (left out at Archive)", h => { h.row("d", [100, 50, 250]); h.row("d", [50, 40]); h.row("d", [40, 0, 260]); }],
+  ["s5-reading-no-interval", "s5", "warn", "Reading with no interval", h => { h.row("d", [100, 0, 250]); h.row("d", [null, null, 250]); }, "interval ?–? cm needs a top and a bottom"],
+  ["s5-reading-no-bottom", "s5", "warn", "Reading with a top only", h => { h.row("d", [100, 0, 250]); h.row("d", [50, null, 250]); }, "interval 50–? cm needs a top and a bottom"],
   ["s5-overlap", "s5", "warn", "100–40 and 60–0 overlap", h => { h.row("d", [100, 40, 250]); h.row("d", [60, 0, 260]); }, "overlap"],
   ["s5-disagree", "s5", "warn", "A 200 vs B 400", h => h.row("d", [100, 0, 200, 400]), "disagree"],
   ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "intervals stop at 40"],
@@ -149,7 +151,8 @@ const CASES = [
   ["s6-perm-13", "s6", "block", "Permittivity 13", h => h.row("l", [100, 90, 13]), "permittivity 13 is outside (1, 12]"],
   ["s6-perm-1", "s6", "block", "Permittivity 1", h => h.row("l", [100, 90, 1]), "permittivity 1 is outside (1, 12]"],
   ["s6-no-instrument", "s6", "warn", "Readings, no LWC instrument Used", h => h.row("l", [100, 90, 1.5]), "no LWC instrument"],
-  ["s6-no-perm", "s6", "warn", "Interval with no permittivity", h => h.row("l", [100, 90]), "no permittivity entered"],
+  ["s6-no-perm", "s6", "quiet", "Interval with no permittivity (left out at Archive)", h => h.row("l", [100, 90])],
+  ["s6-perm-no-interval", "s6", "warn", "Permittivity with no interval", h => h.row("l", [null, null, 1.5]), "needs a top and a bottom"],
   // §7 stratigraphy (row inputs: top, bottom, 3 grain sizes, ρA, ρB)
   ["s7-inverted", "s7", "block", "Layer 40–60", h => { h.row("s", [100, 60]); h.row("s", [40, 60]); }, "must be greater than bottom"],
   ["s7-top-above-hs", "s7", "block", "Top 120", h => h.row("s", [120, 0]), "exceeds total depth"],
@@ -158,10 +161,11 @@ const CASES = [
   ["s7-rho-row2-b", "s7", "block", "Layer 2 ρB 0 is named Layer 2", h => {
     h.w.setLayerDensity(true); h.row("s", [100, 50, null, null, null, 250, 250]); h.row("s", [50, 0, null, null, null, 250, 0]); }, "Layer 2 density ρB: 0"],
   ["s7-rho-30", "s7", "warn", "Layer density 30", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 30]); }, "unusual for snow"],
-  ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "no bottom depth"],
+  ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "layer 50–? cm needs a top and a bottom"],
   ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "layers stop at 50"],
   // §8 SSA
-  ["s8-no-value", "s8", "warn", "Height with no SSA value", h => h.row("sa", [30]), "no SSA value entered"],
+  ["s8-no-value", "s8", "quiet", "Height with no SSA value (left out at Archive)", h => h.row("sa", [30])],
+  ["s8-value-no-height", "s8", "warn", "SSA values with no height", h => h.row("sa", [null, 1.1, 20.5, 25]), "1 SSA row has values but no height"],
   ["s8-bad-cal-time", "s8", "block", "Calibration time 2500", h => h.typeAndLeave("ssa-cal-time", "2500"), "Calibration time (2500)"],
   ["s8-dawn-cal-time", "s8", "warn", "Calibration time 0600", h => h.set("ssa-cal-time", "0600"), "should that be 18:00"],
   ["s8-cal-no-inst", "s8", "block", "Spectralon levels, no SSA instrument", h => h.set("ssa-spec", "99,60,40"), "Select the SSA instrument"],
@@ -216,6 +220,13 @@ results.forEach((r, i) => {
     check(r.st.header === "warn" && r.st.pip === "warn" && (r.st.checklist ?? "warn") === "warn",
           `${tag}: header, pip and checklist agree on ⚠ [${where}]`);
     if (r.text) check(r.st.text.includes(r.text), `${tag}: message names the problem ("${r.text}")`);
+    check(r.gate.length === 0, `${tag}: Archive still allowed${r.gate.length ? ` (blocked: ${r.gate.join("; ")})` : ""}`);
+    check(!refused, `${tag}: server accepts${refused ? ` (refused: ${refused})` : ""}`);
+  } else if (r.kind === "quiet") {
+    // in progress, not wrong: nothing is raised anywhere, and Archive goes on
+    check(r.st.box === "none" && r.st.header !== "warn" && r.st.header !== "block"
+          && r.st.pip !== "warn" && r.st.pip !== "block" && !r.st.checklist?.match(/warn|block/),
+          `${tag}: nothing raised anywhere [${where}]`);
     check(r.gate.length === 0, `${tag}: Archive still allowed${r.gate.length ? ` (blocked: ${r.gate.join("; ")})` : ""}`);
     check(!refused, `${tag}: server accepts${refused ? ` (refused: ${refused})` : ""}`);
   } else if (r.kind === "required") {

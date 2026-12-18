@@ -336,11 +336,14 @@ function tick(){
       const ins=tr.querySelectorAll('input');
       return cols.every(i=>ins[i]&&ins[i].value.trim()!=='');
     });
-  const tempOK  = hasData('tb',[0,1]);          // height + temperature
-  const densOK  = hasData('db',[0,1,2]);        // interval + at least reading A
-  const lwcOK   = hasData('lb',[0,1]);          // interval present
-  const stratOK = hasData('sb',[0,1]);          // interval present
-  const ssaOK   = hasData('ssab',[0]);          // at least a height
+  // A measurement is a position AND a reading (rowState() in 20_tables.js):
+  // "Fill every" and "Copy intervals" alone complete nothing.
+  const measured=id=>rowsWhere(id,'measured').length>0;
+  const tempOK  = measured('tb');
+  const densOK  = measured('db');
+  const lwcOK   = measured('lb');
+  const stratOK = hasData('sb',[0,1]);          // a layer: top + bottom
+  const ssaOK   = measured('ssab');
 
   // Which measurement sections this pit NEEDS is declared in §9. A dry
   // midwinter pit has no LWC to record, and was previously stuck below 100%

@@ -95,6 +95,88 @@ function addRow(t,focus){
   return tr;
 }
 
+// MEASURED ROWS ----------------------------------------------------
+// A row is a measurement when it has its position and something recorded at
+// it. A position alone ("Fill every" and "Copy intervals" make them; a skipped
+// height leaves one) records nothing: it raises no warning while the pit is
+// being filled, it does not count towards completion, and it is left out when
+// the pit is archived or downloaded, after Archive/Download has named it. The
+// server applies the same rule: drop_unmeasured_rows() in repository.py.
+//
+// pos: the position cells; rec: the cells that hold what was recorded. Both
+// index the row's editable inputs (a computed average is skipped, and so are
+// dropdowns, which always hold a value). §7 has rec:null: a layer is described
+// by its dropdowns, so it is never "unmeasured", only unplaced.
+const ROW_PARTS={
+  tb:  {pos:[0],   rec:[1],       label:'Temperature'},
+  db:  {pos:[0,1], rec:[2,3,4],   label:'Density'},
+  lb:  {pos:[0,1], rec:[2,3],     label:'LWC'},
+  ssab:{pos:[0],   rec:[1,2,3,4], label:'SSA'},   // signal, reflectance, SSA, notes
+  sb:  {pos:[0,1], rec:null,      label:'Stratigraphy'},
+};
+const _rowCells=tr=>[...tr.querySelectorAll('input:not([readonly])')];
+const _typed=el=>!!el&&String(el.value).trim()!=='';
+// 'blank' · 'unmeasured' (a position, nothing recorded) · 'unplaced'
+// (something recorded, position incomplete) · 'measured'
+function rowState(bodyId,tr){
+  const s=ROW_PARTS[bodyId], c=_rowCells(tr);
+  const pos=s.pos.map(i=>_typed(c[i]));
+  if(s.rec===null){
+    if(!c.some(_typed))return 'blank';
+    return pos.every(Boolean)?'measured':'unplaced';
+  }
+  if(s.rec.some(i=>_typed(c[i])))return pos.every(Boolean)?'measured':'unplaced';
+  return pos.some(Boolean)?'unmeasured':'blank';
+}
+function rowsWhere(bodyId,...states){
+  return [...document.querySelectorAll('#'+bodyId+' tr')].filter(tr=>states.includes(rowState(bodyId,tr)));
+}
+// Where a row is, as the table shows it: "30", "100–90", "40–?" (cm).
+function rowPlace(bodyId,tr){
+  const c=_rowCells(tr);
+  return ROW_PARTS[bodyId].pos.map(i=>_typed(c[i])?String(c[i].value).trim():'?').join('–');
+}
+// "30, 20, 10 cm" · "100–90, 90–80 cm" · the first six, then "and 7 more"
+function placeList(places,unit=' cm'){
+  return places.slice(0,6).join(', ')+unit+(places.length>6?` and ${places.length-6} more`:'');
+}
+
+// A reading with no position cannot be used. Named by what the table shows,
+// marked on its row, and reported once per table.
+function unplacedWarnings(bodyId){
+  const rows=rowsWhere(bodyId,'unplaced');
+  if(!rows.length)return[];
+  const n=rows.length, many=n>1;
+  let msg,tip;
+  if(bodyId==='tb'){
+    msg=`${placeList(rows.map(tr=>String(_rowCells(tr)[1].value).trim()),' °C')} ${many?'have':'has'} no height`;
+    tip='This temperature has no height';
+  }else if(bodyId==='ssab'){
+    msg=`${n} SSA row${many?'s have':' has'} values but no height`;
+    tip='This row has values but no height';
+  }else{
+    const noun=bodyId==='sb'?'layer':'interval';
+    msg=`${noun}${many?'s':''} ${placeList(rows.map(tr=>rowPlace(bodyId,tr)))} ${many?'need':'needs'} a top and a bottom`;
+    tip=`This ${noun} needs a top and a bottom`;
+  }
+  rows.forEach(tr=>{tr.classList.add('row-warn');tr.title=tip;});
+  return [msg];
+}
+
+// Archive and Download name the rows they leave out, and ask first.
+function unmeasuredSummary(){
+  return ['tb','db','lb','ssab'].map(id=>{
+    const rows=rowsWhere(id,'unmeasured');
+    return rows.length?`${ROW_PARTS[id].label}: ${placeList(rows.map(tr=>rowPlace(id,tr)))}`:'';
+  }).filter(Boolean);
+}
+function confirmUnmeasured(action){
+  const lines=unmeasuredSummary();
+  if(!lines.length)return true;
+  const where=action==='Archive'?'archived':'in the download';
+  return confirm(`These have no reading, so they will not be ${where}:\n\n${lines.join('\n')}\n\n${action} without them?`);
+}
+
 // Fill helpers ("↧ Fill every N cm" under the table) ----------------
 function _hs(){ return num(gv('depth'))||0; }   // total snow height (HS)
 // Filling replaces the table. Heights are cheap to lose; readings are not, so

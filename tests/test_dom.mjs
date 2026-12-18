@@ -300,7 +300,7 @@ if (window.uploadAttachment) {
     check(/unusual for snow/.test(document.getElementById("s-warn").textContent),
           "800 layer density warns in the §7 box");
     ld.value = "275"; window.densityWarnings();
-    check(document.getElementById("s-warn").style.display === "none",
+    check(!/unusual for snow/.test(document.getElementById("s-warn").textContent),
           "§7 warning clears at a normal value");
   }
 }
@@ -1553,9 +1553,13 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   document.getElementById("ssab").innerHTML = "";
   window.addRow("sa");
   const sa = document.querySelectorAll("#ssab tr input");
+  const ssi = ids.indexOf("SSA / NIR Box");
   type(sa[0], "80");
   window.eval("syncChecklistFromEvidence()");
-  const ssi = ids.indexOf("SSA / NIR Box");
+  check(!document.getElementById("yn" + ssi).disabled,
+        "a height alone is not an SSA measurement, so it forces nothing");
+  type(sa[3], "23.8");
+  window.eval("syncChecklistFromEvidence()");
   check(document.getElementById("yy" + ssi).classList.contains("on"),
         "SSA measurements force 'SSA / NIR Box' to Yes");
   check(document.getElementById("yn" + ssi).disabled, "and lock it");
@@ -1566,10 +1570,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   type(li[0], "100"); type(li[1], "90");
   if (window.densityWarnings) window.densityWarnings();
   const lw = document.getElementById("l-warn");
-  check(lw && lw.style.display !== "none", "LWC rows with no declared instrument warn");
+  check(lw.style.display === "none", "an interval with no permittivity is not a reading: no instrument warning");
+  type(li[2], "3.2");
+  if (window.densityWarnings) window.densityWarnings();
+  check(lw && lw.style.display !== "none", "LWC readings with no declared instrument warn");
   check(/no LWC instrument/.test(lw.textContent), "and say what is inconsistent");
   window.eval("setyn")(ids.indexOf("Digital LWC"), "Y");
-  type(li[2], "3.2");          // finish the row, or the half-typed warning stands
   if (window.densityWarnings) window.densityWarnings();
   check(!/no LWC instrument/.test(lw.textContent),
         "declaring an instrument clears the instrument warning");
@@ -1815,29 +1821,41 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("tick()");
 }
 
-// "Started but not finished" is reported ONCE PER TABLE, not once per row — a
-// half-filled table should not produce a wall of near-identical amber lines.
+// An interval with no reading is quiet: it is what "Fill every" makes, and it
+// is left out at Archive. A reading whose interval lacks a top or a bottom
+// warns, once per table, naming the intervals as the table shows them.
 {
   const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const dtxt = () => document.getElementById("d-warn").textContent;
+  const glyph = () => { const e = document.querySelector("#s5 .sec-status"); return e ? e.textContent : ""; };
+  document.getElementById("depth").value = "30";
+  document.getElementById("db").innerHTML = "";
+  window.autofillDensity();
+  check(document.getElementById("d-warn").style.display === "none" && glyph() === ""
+        && !document.querySelector("#db tr.row-warn") && !document.getElementById("p5").classList.contains("warn"),
+        "filled intervals with no readings raise nothing: no box, no ⚠, no marked rows");
+  check(!document.getElementById("p5").classList.contains("done"), "and the section is not complete");
+
   document.getElementById("depth").value = "100";
   document.getElementById("db").innerHTML = "";
   window.addRow("d"); window.addRow("d");
   const r = [...document.querySelectorAll("#db tr")];
-  type(r[0].querySelectorAll("input")[0], "100"); type(r[0].querySelectorAll("input")[1], "90");
-  type(r[1].querySelectorAll("input")[0], "90");  type(r[1].querySelectorAll("input")[1], "80");
-  const dtxt = () => document.getElementById("d-warn").textContent;
-  check(/rows 1, 2 started but no density reading/.test(dtxt()),
-        `one aggregated line that NAMES the rows (got ${JSON.stringify(dtxt().trim())})`);
-  check((dtxt().match(/started but no density reading/g) || []).length === 1,
-        "one line, not one per row");
   type(r[0].querySelectorAll("input")[2], "250");
-  check(/row 2 started but/.test(dtxt()) && !/rows 1, 2/.test(dtxt()),
-        "and narrows to the row still outstanding");
-  type(r[1].querySelectorAll("input")[2], "300");
-  check(!/started but/.test(dtxt()), "and clears entirely");
+  type(r[1].querySelectorAll("input")[0], "90"); type(r[1].querySelectorAll("input")[2], "300");
+  check(/intervals \?–\?, 90–\? cm need a top and a bottom/.test(dtxt()),
+        `one line naming both by what the table shows (got ${JSON.stringify(dtxt().trim())})`);
+  check((dtxt().match(/a top and a bottom/g) || []).length === 1, "one line, not one per row");
+  check(r.every(tr => tr.classList.contains("row-warn")) && /needs a top and a bottom/.test(r[0].title),
+        "both rows are marked, with the reason on hover");
+  type(r[0].querySelectorAll("input")[0], "100"); type(r[0].querySelectorAll("input")[1], "90");
+  check(/interval 90–\? cm needs a top and a bottom/.test(dtxt()) && !r[0].classList.contains("row-warn"),
+        "and narrows to the one still missing a depth");
+  type(r[1].querySelectorAll("input")[1], "80");
+  check(!/a top and a bottom/.test(dtxt()), "and clears entirely");
   check(document.getElementById("d-warn").className.indexOf("has-block") === -1,
-        "a row in progress is never a blocker");
+        "a reading with no interval is never a blocker");
   document.getElementById("db").innerHTML = "";
+  document.getElementById("depth").value = "100";
   if (window.densityWarnings) window.densityWarnings();
   window.eval("tick()");
 }
@@ -1950,23 +1968,31 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("tick()");
 }
 
-// Temperature reports half-typed rows ONCE, like every other table.
+// Temperature: heights with no temperature are quiet; temperatures with no
+// height warn, named by their value. Coverage counts measured heights only.
 {
   const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const t = () => document.getElementById("t-warn").textContent;
   document.getElementById("depth").value = "100";
   document.getElementById("tb").innerHTML = "";
-  for (let i = 0; i < 3; i++) window.addRow("t");
-  [...document.querySelectorAll("#tb tr")].forEach((tr, i) =>
-    type(tr.querySelectorAll("input")[0], String(100 - i * 10)));
-  const t = document.getElementById("t-warn").textContent;
-  check(/rows 1, 2, 3 started but no temperature entered/.test(t),
-        `three half-typed rows give ONE line naming them (got ${JSON.stringify(t.trim())})`);
-  // Count the half-typed line specifically. Counting EVERY ⚠ in the box made
-  // this a tripwire for any unrelated temperature warning — the coverage check
-  // legitimately fires here too, since 100/90/80 in a 100 cm pit leaves the
-  // bottom 80 cm unmeasured.
-  check((t.match(/started but no temperature entered/g) || []).length === 1,
-        "the half-typed rows give exactly one line, not one per row");
+  window.autofillTemp();
+  check(document.getElementById("t-warn").style.display === "none" && !document.querySelector("#tb tr.row-warn"),
+        "filled heights with no temperatures raise nothing");
+  const rows = [...document.querySelectorAll("#tb tr")];
+  type(rows[0].querySelectorAll("input")[1], "-8");
+  check(/readings stop at 100 cm, not the ground surface/.test(t()),
+        `coverage counts measured heights, not empty ones (got ${JSON.stringify(t().trim())})`);
+  type(rows.at(-1).querySelectorAll("input")[1], "-0.5");
+  check(!/readings stop/.test(t()), "a reading at the ground clears it");
+
+  window.addRow("t"); window.addRow("t");
+  const extra = [...document.querySelectorAll("#tb tr")].slice(-2);
+  type(extra[0].querySelectorAll("input")[1], "-3.5"); type(extra[1].querySelectorAll("input")[1], "-2.1");
+  check(/-3\.5, -2\.1 °C have no height/.test(t()),
+        `temperatures with no height are named by value (got ${JSON.stringify(t().trim())})`);
+  check((t().match(/no height/g) || []).length === 1 && extra.every(tr => tr.classList.contains("row-warn")),
+        "in one line, with both rows marked");
+  check(!/⚠ Temperature -3/.test(t()), "without repeating the section's name");
   document.getElementById("tb").innerHTML = "";
   if (window.densityWarnings) window.densityWarnings();
   window.eval("tick()");
@@ -2054,6 +2080,58 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "a closed input greys its button and says why on it");
   nt.checked = false; window.eval("onNoneGroup('task', true)");
   check(!pick.classList.contains("is-off") && !pick.title, "and reopening clears both");
+}
+
+// Archive and Download name the heights and intervals that hold no reading,
+// ask, and leave them out; after Archive the form drops them too, so it shows
+// what was archived.
+{
+  const realFetch = window.fetch, realConfirm = window.confirm, realValidate = window.validate;
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  let asked = [], answer = false, sent = [];
+  window.confirm = m => { asked.push(m); return answer; };
+  window.validate = () => ({ p: { meta: { pit_id: "UNMEAS" } }, e: [] });
+  window.fetch = (u, o) => {
+    const s = String(u);
+    if (s.includes("/api/archive") || s.includes("/api/download")) sent.push(s);
+    if (s.includes("/api/archive"))
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({
+        ok: true, site_id: "site-unmeas", pit_id: "UNMEAS", updated: true, csv_count: 7 }) });
+    return Promise.resolve({ ok: true, headers: { get: () => "application/json" },
+      json: () => Promise.resolve({ ok: true, pits: [], attachments: [], counts: {}, uploads: [] }) });
+  };
+  document.getElementById("depth").value = "30";
+  ["tb", "db", "lb", "ssab"].forEach(id => { document.getElementById(id).innerHTML = ""; });
+  window.autofillTemp();
+  type(document.querySelectorAll("#tb tr")[0].querySelectorAll("input")[1], "-6");   // 30 cm is measured
+  window.autofillDensity();
+
+  window.eval("doDownload()");
+  check(asked.length === 1 && /will not be in the download/.test(asked[0])
+        && /Temperature: 20, 10, 0 cm/.test(asked[0]) && /Density: 30–20, 20–10, 10–0 cm/.test(asked[0])
+        && /Download without them\?/.test(asked[0]),
+        `Download names what it leaves out (asked ${JSON.stringify(asked[0] || "")})`);
+  check(sent.length === 0, "and Cancel sends nothing");
+
+  asked = [];
+  await window.eval("doArchive()");
+  check(asked.length === 1 && /will not be archived/.test(asked[0]) && /Archive without them\?/.test(asked[0]),
+        "Archive asks the same");
+  check(sent.length === 0 && document.querySelectorAll("#tb tr").length === 4, "Cancel archives nothing and keeps the rows");
+
+  answer = true; asked = [];
+  await window.eval("doArchive()");
+  await new Promise(r => setTimeout(r, 150));
+  check(sent.length === 1, "OK archives");
+  const heights = [...document.querySelectorAll("#tb tr")].map(r => r.querySelector("input").value);
+  check(heights.join(",") === "30" && document.querySelectorAll("#db tr").length === 0,
+        `and the form drops the empty rows, keeping the measured one (got ${heights.join(",")})`);
+  check(/1 measurement/.test(document.getElementById("tc-cnt").textContent), "the row count follows");
+
+  window.fetch = realFetch; window.confirm = realConfirm; window.validate = realValidate;
+  ["tb", "db"].forEach(id => { document.getElementById(id).innerHTML = ""; });
+  document.getElementById("depth").value = "";
+  window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("tick()");
 }
 
 // A placeholder collision once made this file exit before a single assertion,

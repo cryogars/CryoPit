@@ -251,38 +251,6 @@ function tempHeightBand(h,hs){
   if(hs&&h>hs+0.51)return'above';
   return'';
 }
-// "Started but not finished" — advisory only, and deliberately NOT counted
-// as an error: a row being typed is not a mistake. Reported once per table
-// rather than once per row, so a table half-filled does not produce a wall
-// of near-identical amber lines.
-function halfTyped(bodyId,firstIx,needIx,what){
-  return _halfTyped(bodyId,firstIx,needIx,what);}
-const _halfTyped=(bodyId,firstIx,needIx,what)=>{
-    // firstIx null => "started" is ANY filled cell in the row, so a row can be
-    // reported for a gap anywhere, not only when its first cell is filled.
-    const rows=[...document.querySelectorAll('#'+bodyId+' tr')].map((tr,i)=>({tr,i})).filter(({tr})=>{
-      const ins=tr.querySelectorAll('input:not([readonly]),select');
-      const started=(firstIx===null)
-        ? [...ins].some(el=>String(el.value).trim()!=='')
-        : ins[firstIx]&&String(ins[firstIx].value).trim()!=='';
-      const done=needIx.some(ix=>ins[ix]&&String(ins[ix].value).trim()!=='');
-      return started&&!done;
-    });
-    if(!rows.length)return[];
-    // Name the rows. "2 rows started but…" left you hunting; the numbers match
-    // the row order on screen, and each row is marked in its left gutter.
-    rows.forEach(({tr})=>{
-      tr.classList.add('row-warn');
-      // the gutter glyph is a CSS ::before and cannot carry a tooltip itself,
-      // so the explanation goes on the row
-      tr.title=`Started but ${what}`;
-    });
-    const nums=rows.map(({i})=>i+1);
-    const list=nums.length>4
-      ? `${nums.length} rows (${nums.slice(0,4).join(', ')}…)`
-      : `row${nums.length>1?'s':''} ${nums.join(', ')}`;
-    return [`${list} started but ${what}`];
-  };
 
 function densityWarnings(){
   document.querySelectorAll('#db tr,#lb tr,#sb tr,#tb tr,#ssab tr').forEach(tr=>{
@@ -349,10 +317,9 @@ function densityWarnings(){
   const saEl=document.getElementById('ssa-warn');
   if(saEl){
     const sh=[...timeErrors('ssa-warn'),...ssaCalibrationErrors()];
-    // SSA row inputs: height, signal, reflectance, SSA. A row with a height
-    // and none of the three values is unfinished (documented in VALIDATION.md
-    // but never implemented until now).
-    const sw=[...timeWarnings('ssa-warn'),...halfTyped('ssab',0,[1,2,3],'no SSA value entered')];
+    // A height with no values is quiet (it is left out at Archive); values
+    // with no height are not.
+    const sw=[...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')];
     const sl=[...sh.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
               ...sw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
     saEl.innerHTML=sl.join('<br>');
@@ -400,17 +367,16 @@ function densityWarnings(){
     // a profile stopping at 10 cm count as finished even though the basal
     // reading — the one that says whether the pack is isothermal at its base —
     // was missing. Soft only: it never blocks the archive.
-    const hts=[...document.querySelectorAll('#tb tr')]
-      .map(tr=>num(tr.querySelectorAll('input')[0]?.value))
-      .filter(h=>h!==null);
+    // measured heights only: a height with no temperature is left out at
+    // Archive, so it cannot be what makes the profile reach the ground
+    const hts=rowsWhere('tb','measured')
+      .map(tr=>num(tr.querySelectorAll('input')[0]?.value));
     if(hs&&hts.length){
       const lo=Math.min(...hts), hi=Math.max(...hts);
       if(lo>0.51)      ts.push(`readings stop at ${lo} cm, not the ground surface`);
       if(hs-hi>0.51)   ts.push(`readings start at ${hi} cm, below the ${hs} cm surface`);
     }
-    // Aggregated, like every other table: ten half-typed rows produced ten
-    // near-identical amber lines here while §5, §6 and §7 reported one.
-    const hard=th, soft=[...ts,...halfTyped('tb',0,[1],'no temperature entered')];
+    const hard=th, soft=ts, unplaced=unplacedWarnings('tb');
     // §4 owns Profile start/end, so their small-hours warnings belong here
     // rather than under Identity. They are NOT prefixed "Temperature" — they
     // are about the clock, not about a reading.
@@ -419,10 +385,11 @@ function densityWarnings(){
     const tl=[...hard.map(x=>`<span class="warn-block">✖ Blocks archive: Temperature ${esc(x)}</span>`),
               ...otherHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
               ...soft.map(x=>`<span class="warn-soft">⚠ Temperature ${esc(x)}</span>`),
+              ...unplaced.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`),
               ...timeW.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
     tEl.innerHTML=tl.join('<br>');
     tEl.className='warn-box'+((hard.length||otherHard.length)?' has-block'
-                              :((soft.length||timeW.length)?' has-warn':''));
+                              :((soft.length||unplaced.length||timeW.length)?' has-warn':''));
     tEl.style.display=tl.length?'':'none';
   }
 
@@ -430,8 +397,8 @@ function densityWarnings(){
   // none marked Used in §9.
   const lEl=document.getElementById('l-warn');
   if(lEl){
-    const rows=[...document.querySelectorAll('#lb tr')]
-      .filter(tr=>{const i=tr.querySelectorAll('input');return i[0]&&i[0].value.trim()!==''});
+    // intervals copied from §5 with no permittivity are not readings
+    const rows=rowsWhere('lb','measured','unplaced');
     const declared=(typeof _checklistYes==='function')&&
       (_checklistYes('Digital LWC')||_checklistYes('Lyte Probe'));
     const lHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.lb)||[]),..._permittivityErrors()];
@@ -439,7 +406,7 @@ function densityWarnings(){
     const show=rows.length&&!declared&&!named;
     const ll=[...lHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`)];
     if(show)ll.push('<span class="warn-soft">⚠ LWC readings recorded, but no LWC instrument is given. Choose it above, or name the device under Model.</span>');
-    halfTyped('lb',0,[2,3],'no permittivity entered').forEach(x=>ll.push(`<span class="warn-soft">⚠ ${esc(x)}</span>`));
+    unplacedWarnings('lb').forEach(x=>ll.push(`<span class="warn-soft">⚠ ${esc(x)}</span>`));
     lEl.innerHTML=ll.join('<br>');
     lEl.className='warn-box'+(lHard.length?' has-block':(ll.length?' has-warn':''));
     lEl.style.display=ll.length?'':'none';
@@ -447,15 +414,13 @@ function densityWarnings(){
   const sEl=document.getElementById('s-warn');
   if(sEl){
     const sHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.sb)||[]),..._layerDensityErrors()];
-    // §7's dropdowns always carry a value, so "no grain type" cannot be
-    // detected — a layer is counted as started once it has a top and no bottom.
     // A stratigraphy profile describes the WHOLE pack, so it is not finished
     // until the layers reach the ground. Without this, entering 112-96 of a
     // 130 cm pit already showed the section complete.
     // The top end was never checked, so a profile that began below the surface
     // — the first layer logged as 96-74 in a 120 cm pit — read as complete.
     const gap=_coverage('sb','layers');
-    const lw2=[...lw,...gap,...halfTyped('sb',0,[1],'no bottom depth entered')];
+    const lw2=[...lw,...gap,...unplacedWarnings('sb')];
     const sl=[...sHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
               ...lw2.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
     sEl.innerHTML=sl.join('<br>');
@@ -470,14 +435,9 @@ function densityWarnings(){
     // the same: one stops the archive, the other is advisory. They shared the
     // amber .soft-warn styling, so "Blocks archive: top (120) exceeds total
     // depth (100)" read like a suggestion.
-    // "Started" means any cell in the row is filled, and "finished" means the
-    // interval AND at least one reading. Testing only cell 0 missed a row where
-    // someone typed a top and the readings but skipped the bottom — nothing was
-    // reported at all, because that row failed neither test.
-    const w2=[...w,
-      ...halfTyped('db',null,[0,1],'no interval entered'),
-      ...halfTyped('db',null,[2,3,4],'no density reading entered'),
-      ..._coverage('db','intervals')];
+    // An interval with no reading is quiet (it is left out at Archive); a
+    // reading whose interval lacks a top or a bottom is not.
+    const w2=[...w,...unplacedWarnings('db'),..._coverage('db','intervals')];
     const lines=[
       ...hard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
       ...w2.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
@@ -498,10 +458,10 @@ function densityWarnings(){
 // readings. Soft only — it never blocks the archive.
 function _coverage(bodyId,noun){
   const hs=num(gv('depth'));
-  const rows=[...document.querySelectorAll('#'+bodyId+' tr')]
+  // measured rows only: an interval with no reading is left out at Archive
+  const rows=rowsWhere(bodyId,'measured')
     .map(tr=>tr.querySelectorAll('input'))
-    .map(ins=>({t:num(ins[0]?.value),b:num(ins[1]?.value)}))
-    .filter(r=>r.t!==null&&r.b!==null);
+    .map(ins=>({t:num(ins[0]?.value),b:num(ins[1]?.value)}));
   if(!rows.length)return[];
   const lowest=Math.min(...rows.map(r=>r.b)), highest=Math.max(...rows.map(r=>r.t));
   const out=[];

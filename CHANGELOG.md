@@ -226,6 +226,18 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Rows with no reading are quiet, and left out at Archive.** A height or
+  interval with nothing recorded (what "Fill every" and "Copy intervals" make)
+  no longer raises "rows 1, 2, 3, 4… started but no temperature entered" with ⚠
+  on every row, the header, the sidebar and the required items. It is not
+  saved or exported: Archive and Download name those rows ("Temperature: 20,
+  10, 0 cm") and ask first, and the server applies the same rule. A reading
+  with no position still warns, now named as the table shows it ("interval
+  90–? cm needs a top and a bottom", "-3.5 °C has no height"). Completion and
+  the coverage check count measurements only, so filled heights no longer
+  complete LWC or SSA, nor make a temperature profile reach the ground; an
+  SSA height alone no longer forces *SSA / NIR Box*, and LWC intervals alone
+  no longer warn that no instrument is named.
 - **"Fill every N cm" sits under the table.** Temperature and Density fill
   their heights from Total depth with "↧ Fill every [10] cm" beside "+ add",
   replacing the "Auto-fill depths" card above the table. It now asks before
