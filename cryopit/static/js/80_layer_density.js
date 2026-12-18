@@ -426,8 +426,8 @@ function densityWarnings(){
     tEl.style.display=tl.length?'':'none';
   }
 
-  // LWC readings come from either instrument and the form does not record
-  // which, so the contradiction is reported rather than resolved.
+  // LWC readings with no instrument at all: none chosen or named in §6, and
+  // none marked Used in §9.
   const lEl=document.getElementById('l-warn');
   if(lEl){
     const rows=[...document.querySelectorAll('#lb tr')]
@@ -435,9 +435,10 @@ function densityWarnings(){
     const declared=(typeof _checklistYes==='function')&&
       (_checklistYes('Digital LWC')||_checklistYes('Lyte Probe'));
     const lHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.lb)||[]),..._permittivityErrors()];
-    const show=rows.length&&!declared;
+    const named=(typeof gr==='function'&&gr('lwc-inst'))||gv('lwc-dev').trim();
+    const show=rows.length&&!declared&&!named;
     const ll=[...lHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`)];
-    if(show)ll.push('<span class="warn-soft">⚠ LWC measurements recorded, but no LWC instrument is marked Used in §9.</span>');
+    if(show)ll.push('<span class="warn-soft">⚠ LWC readings recorded, but no LWC instrument is given. Choose it above, or name the device under Model.</span>');
     halfTyped('lb',0,[2,3],'no permittivity entered').forEach(x=>ll.push(`<span class="warn-soft">⚠ ${esc(x)}</span>`));
     lEl.innerHTML=ll.join('<br>');
     lEl.className='warn-box'+(lHard.length?' has-block':(ll.length?' has-warn':''));

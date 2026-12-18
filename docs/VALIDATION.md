@@ -109,7 +109,8 @@ table where that is allowed — every other table measures snow.
 | Top ≤ bottom | ✖ | |
 | Top above total depth, negative depth | ✖ | |
 | Permittivity outside 1–12 | ✖ | |
-| Readings present, no LWC instrument marked Used in §9 | ⚠ | **not** auto-corrected: a Digital LWC and a Lyte Probe both produce these readings and the form does not record which, so ticking one would put a statement in the record that nobody made |
+| Readings present, and no instrument chosen, no device named under Model, and none marked Used in §9 | ⚠ | |
+| Instrument chosen (Digital LWC or Lyte Probe) | | §9's row for it is set to Yes and locked, with §6's serial; clearing or changing the choice gives the row back its earlier answer. The server refuses a choice whose §9 row is not Used, or any other value |
 | Interval with no permittivity | ⚠ | see *rows in progress* |
 
 ## §7 Stratigraphy

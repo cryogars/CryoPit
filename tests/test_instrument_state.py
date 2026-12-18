@@ -177,6 +177,32 @@ def test_invalid_and_contradictory_payloads():
     assert repository.save_pit(consistent)[0] == "ok"
 
 
+def test_lwc_instrument_is_named_once_in_section_6():
+    """§6 names the LWC instrument; §9's row for it must be Used=Y (the form
+    keeps it so), and the choice reaches the CSV."""
+    chosen = payload("LWCCHOSEN20260804")
+    chosen["meta"].update(lwc_instrument="Digital LWC", lwc_device="WISe", lwc_device_sn="W-114")
+    chosen["instruments"][1].update(used="Y", sn="W-114")
+    assert repository.save_pit(chosen)[0] == "ok"
+    text = next(v for k, v in export._build_csvs(chosen).items() if "siteDetails" in k)
+    assert "# LWC Instrument,Digital LWC" in text and "# LWC Device,WISe" in text
+    assert "# Instrument: Digital LWC,Y (SN W-114)" in text
+
+    unmarked = payload("LWCUNMARKED20260804")
+    unmarked["meta"]["lwc_instrument"] = "Digital LWC"          # its row says N
+    status, msg = repository.save_pit(unmarked)
+    assert status == "error" and "does not mark it used" in msg, msg
+
+    unknown = payload("LWCUNKNOWN20260804")
+    unknown["meta"]["lwc_instrument"] = "Snow Fork"            # a device, not a choice
+    status, msg = repository.save_pit(unknown)
+    assert status == "error" and "Digital LWC or Lyte Probe" in msg, msg
+
+    other = payload("LWCOTHER20260804")                         # another group's device
+    other["meta"].update(lwc_instrument="", lwc_device="Denoth meter")
+    assert repository.save_pit(other)[0] == "ok"
+
+
 if __name__ == "__main__":
     db.init_db()
     tests = [value for name, value in sorted(globals().items())

@@ -121,6 +121,7 @@ def _build_csvs(payload):
         ["# GPS Uncertainty",
             f"{m.get('gps_uncertainty')} {m.get('gps_uncertainty_unit') or 'm'}"
             if m.get("gps_uncertainty") is not None else NO_DATA],
+        ["# LWC Instrument", _c(m.get("lwc_instrument"))],
         ["# LWC Device", _c(m.get("lwc_device"))],
         ["# LWC Device SN", _c(m.get("lwc_device_sn"))],
         ["# Precipitation Rate", _weather_csv(wx.get("precip_rate"))],

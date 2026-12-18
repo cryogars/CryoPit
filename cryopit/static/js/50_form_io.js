@@ -112,7 +112,7 @@ function collect(){
       gps_device:gv('gps'),
       gps_uncertainty:num(gv('gps-unc')),
       gps_uncertainty_unit:gv('gps-unc-unit'),
-      lwc_device:gv('lwc-dev'),lwc_device_sn:gv('lwc-sn'),
+      lwc_instrument:gr('lwc-inst'),lwc_device:gv('lwc-dev'),lwc_device_sn:gv('lwc-sn'),
       density_cutter:density_cutter,
       density_resolution_method:gv('density-method')||'interval_precedence',
       comments:gv('comments'),
@@ -201,7 +201,7 @@ function populate(p){
     sv('cmt-weather',m.comment_weather);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);
     sv('ts',m.temp_time_start);sv('te',m.temp_time_end);
-    sv('lwc-dev',m.lwc_device);sv('lwc-sn',m.lwc_device_sn);
+    sv('lwc-dev',m.lwc_device);sv('lwc-sn',m.lwc_device_sn);setRadio('lwc-inst',m.lwc_instrument);
     const noTitle=m.figure_title==='';
     const cb=document.getElementById('fig-notitle');
     if(cb)cb.checked=noTitle;
@@ -293,6 +293,7 @@ function populate(p){
     });
     // Clear the board first. An omitted row is missing/unanswered, not an
     // implicit N; this also prevents stale answers from the previously loaded pit.
+    if(typeof _resetLwcRows==='function')_resetLwcRows();
     for(let i=0;i<_di;i++){
       const on=document.getElementById('on'+i); if(on)on.value='';
       if(document.getElementById('yy'+i))setyn(i,null);

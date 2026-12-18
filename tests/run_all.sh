@@ -55,6 +55,7 @@ run "weather multi-select UI" "$NODE_BIN" tests/test_weather_multiselect.mjs
 run "ground-condition multi-select UI" "$NODE_BIN" tests/test_ground_multiselect.mjs
 run "CSRF UI" "$NODE_BIN" tests/test_csrf_ui.mjs
 run "instrument UI"         "$NODE_BIN"    tests/test_instrument_ui.mjs
+run "LWC instrument"        "$NODE_BIN"    tests/test_lwc_instrument_ui.mjs
 run "record workflow UI"    "$NODE_BIN"    tests/test_record_workflow_ui.mjs
 run "draft restore UI"     "$NODE_BIN"    tests/test_draft_restore_ui.mjs
 run "site limits UI"       "$NODE_BIN"    tests/test_site_limits_ui.mjs

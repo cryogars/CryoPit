@@ -35,6 +35,9 @@ _TASK_CHECKLIST_NAMES = {
     "Stratigraphy pictures", "Pit pictures",
 }
 
+# §6's one-choice LWC instrument; each is also a row of §9's checklist.
+LWC_INSTRUMENTS = ("Digital LWC", "Lyte Probe")
+
 _GROUND_CONDITION_CHOICES = {"Frozen", "Moist", "Saturated"}
 
 _WEATHER_CHOICES = {
@@ -308,7 +311,7 @@ _META_NUMBERS = ("total_depth", "utm_easting", "utm_northing", "utm_zone_number"
                  "latitude", "longitude", "elevation", "slope_angle", "gps_uncertainty")
 _META_TEXT = ("pit_id", "location", "site", "campaign", "date", "recorded_by", "surveyors",
               "pit_open_time", "temp_time_start", "temp_time_end", "gps_device",
-              "gps_uncertainty_unit", "lwc_device", "lwc_device_sn", "density_cutter",
+              "gps_uncertainty_unit", "lwc_instrument", "lwc_device", "lwc_device_sn", "density_cutter",
               "density_resolution_method", "comments", "comment_weather",
               "comment_hardness", "comment_misc", "figure_title", "utm_hemisphere",
               "coord_source")
@@ -601,6 +604,17 @@ def _validate_payload(payload):
             return f"Instrument row {i + 1} conflicts with 'No instruments used'."
         if m.get("no_tasks") and is_task and used != "N":
             return f"Survey/documentation row {i + 1} conflicts with 'No tasks done'."
+
+    # §6 names the LWC instrument; §9's row for it must say it was used.
+    # Mirrors _syncLwcRows() in static/js/10_instruments.js.
+    lwc_inst = m.get("lwc_instrument") or ""
+    if lwc_inst:
+        if lwc_inst not in LWC_INSTRUMENTS:
+            return "LWC instrument must be Digital LWC or Lyte Probe."
+        row = next((r for r in payload.get("instruments") or []
+                    if (r.get("name") or "").strip() == lwc_inst), None)
+        if row is None or row.get("used") != "Y":
+            return f"LWC instrument (§6) is {lwc_inst}, but §9 does not mark it used."
 
     sc = payload.get("ssa_calibration") or {}
     ssa_name = (sc.get("instrument") or "").strip()

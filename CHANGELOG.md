@@ -226,6 +226,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The LWC instrument is entered once, in LWC.** LWC asks which instrument
+  took the readings: **Digital LWC** or **Lyte Probe** (pick one), then Model
+  and Serial no. Instruments & tasks follows it: that row is Yes and locked,
+  with LWC's serial, so neither is typed twice. Clearing or changing the
+  choice gives the row back its earlier answer. A group using another device
+  leaves the choice empty and names it under Model. The pit gains one saved
+  field, `lwc_instrument`, exported as `# LWC Instrument`; the server refuses
+  a choice that Instruments does not mark Used.
 - **Notes sit in the section they are about.** Weather notes are in Weather,
   Hardness notes below the Stratigraphy table, and Instruments keeps one
   **Other notes** box; all four used to sit together at the bottom of
