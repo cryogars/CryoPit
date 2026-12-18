@@ -3,6 +3,11 @@ let _miniT=null;
 function scheduleMini(){clearTimeout(_miniT);_miniT=setTimeout(drawMini,300);}
 
 const DENSITY_GRID_DZ_CM=1;
+// Any height may sit up to 10 cm above the recorded total depth: the surface
+// along a pit wall is rarely flat. The §4–§8 checks (80_layer_density.js) warn
+// within it and block beyond; mirrors repository.ABOVE_SURFACE_CM. Here, not
+// there, because this file loads first and keeps blocked rows out of SWE.
+const ABOVE_SURFACE_CM=10;
 function _densityBulk(column){
   if(!column.length)return{bulk:null,swe:null};
   let rt=0,t=0;
@@ -90,7 +95,11 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
         r.top=clipped[clipped.length-1].bottom;
       if(r.top>r.bottom+1e-9)clipped.push(r);
     });
-    result=_neighborFillExact(clipped,calcHS);
+    // Then the surface: SWE describes the pit from its total depth down, so
+    // a top above it is cut there and an interval wholly above drops out.
+    // After precedence, as in density.py _below_surface().
+    const below=clipped.filter(r=>r.bottom<calcHS-1e-9).map(r=>({...r,top:Math.min(r.top,calcHS)}));
+    result=_neighborFillExact(below,calcHS);
   }
   return{...result,..._densityBulk(result.column)};
 }
@@ -109,7 +118,8 @@ function drawMini(){
   // The backend implementation in cryopit/density.py is authoritative; this
   // browser mirror exists so the rail updates immediately while data are typed.
   if(typeof densityWarnings==='function')densityWarnings();
-  const inBounds=d=>d.bottom>=0&&(!HS||d.top<=HS+0.51);
+  // what Archive refuses stays out; resolveDensityLive() cuts the rest at HS
+  const inBounds=d=>d.bottom>=0&&(!HS||d.top<=HS+ABOVE_SURFACE_CM);
   let meas=(p.density||[])
     .filter(d=>d.top!=null&&d.bottom!=null&&d.top>d.bottom&&inBounds(d)&&[d.a,d.b,d.c].some(x=>x!=null&&x>0))
     .map((d,i)=>{const v=[d.a,d.b,d.c].filter(x=>x!=null&&x>0);

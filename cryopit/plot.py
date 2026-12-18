@@ -191,14 +191,16 @@ def render_profile(payload, dpi=150, fmt="png"):
         hs = max([_num(r["top"]) for r in strat] or [0]) or 100.0
     # HEIGHT AXIS, shared by every panel. It normally runs from just below the
     # ground to just above the surface, but it stretches to fit every
-    # temperature reading: soil readings (down to -10 cm) and readings above an
-    # uneven surface (up to HS + 10 cm) are valid data, and a fixed -3 cm floor
-    # cut them off the figure. The margin clears a reading's marker, not just
-    # its centre: 2 cm left a soil reading's dot cut in half by the frame.
+    # temperature reading and layer: soil readings (down to -10 cm), and
+    # readings and layer tops above an uneven surface (up to HS + 10 cm), are
+    # valid data, and a fixed frame cut them off the figure. Layers are drawn
+    # where they were recorded; the density column stops at HS, as SWE does.
+    # The margin clears a reading's marker, not just its centre: 2 cm left a
+    # soil reading's dot cut in half by the frame.
     _th = [_num(r["height"]) for r in temp]
     _m = max(3.0, 0.025 * hs)
     y_lo = min([-3.0] + [h - _m for h in _th])
-    y_hi = max([hs * 1.07 + 2] + [h + _m for h in _th])
+    y_hi = max([hs * 1.07 + 2] + [h + _m for h in _th + [_num(r["top"]) for r in strat]])
     den = analyze(payload.get("density") or [], hs,
                   payload.get("stratigraphy"),
                   method=m.get("density_resolution_method"))

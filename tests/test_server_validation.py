@@ -228,7 +228,7 @@ def test_existing_range_rules_still_hold():
     assert_refused(lambda p: p["density"][0].__setitem__("a", 5000),
                    "Density 5000 kg/m³ in profile A at 100–50 cm is outside 1–917 kg/m³ (ice is 917).")
     assert_refused(lambda p: p["density"][0].__setitem__("top", 400),
-                   "Density interval 400–50 cm starts above the 100 cm snow surface.")
+                   "Density interval 400–50 cm starts more than 10 cm above the 100 cm snow surface.")
     assert_refused(lambda p: p["density"][0].update(top=40, bottom=50),
                    "Density interval 40–50 cm needs a top greater than the bottom.")
     assert_refused(lambda p: p["density"][0].update(top=10, bottom=-5),
@@ -253,6 +253,42 @@ def test_interval_rules_group_their_rows():
                    "Densities 2000 kg/m³ in profile A at 75–70 cm, 2000 kg/m³ in profile A at 65–60 cm, "
                    "2000 kg/m³ in profile A at 55–50 cm, 2000 kg/m³ in profile A at 45–40 cm, "
                    "2000 kg/m³ in profile A at 35–30 cm, 2000 kg/m³ in profile A at 25–20 cm and 2 more")
+
+
+def assert_archives(edit):
+    p = pit(edit)
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["ok"] is True
+    assert archived(p["meta"]["pit_id"])
+
+
+def test_up_to_10_cm_above_the_surface_archives_in_every_table():
+    """An uneven pit-wall surface: the form warns and the server accepts, in
+    every table. Beyond 10 cm it is a typo."""
+    assert_archives(lambda p: p["density"][0].__setitem__("top", 110))
+    assert_archives(lambda p: p["lwc"][0].update(top=108))
+    assert_archives(lambda p: p["stratigraphy"][0].__setitem__("top", 105))
+    assert_archives(lambda p: p.__setitem__(
+        "ssa", [{"height": 110, "signal": 1.1, "reflectance": 20.5, "ssa": 25}]))
+    assert_refused(lambda p: p["density"][0].__setitem__("top", 110.5),
+                   "Density interval 110.5–50 cm starts more than 10 cm above the 100 cm snow surface.")
+    assert_refused(lambda p: p["lwc"][0].update(top=120),
+                   "LWC interval 120–45 cm starts more than 10 cm above the 100 cm snow surface.")
+    assert_refused(lambda p: p["stratigraphy"][0].__setitem__("top", 111),
+                   "Stratigraphy layer 111–0 cm starts more than 10 cm above the 100 cm snow surface.")
+
+
+def test_ssa_heights_are_checked():
+    """SSA measures snow: the §5–§7 band above the surface, nothing below the
+    ground. Named by height, in the form's words."""
+    def ssa(*heights):
+        return lambda p: p.__setitem__("ssa", [
+            {"height": h, "signal": 1.1, "reflectance": 20.5, "ssa": 25} for h in heights])
+    assert_refused(ssa(150, 120, 50),
+                   "SSA heights 150, 120 cm are more than 10 cm above the 100 cm snow surface.")
+    assert_refused(ssa(50, -5), "SSA height -5 cm is below the ground (0 cm).")
+    assert_archives(ssa(105, 50, 0))
 
 
 def test_temperatures_outside_plausible_snow_are_refused_by_height_and_value():

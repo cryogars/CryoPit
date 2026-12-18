@@ -83,7 +83,8 @@ function siteChecks(){
 function _physicalBounds(){
   return [...siteChecks().hard,
           ...['db','lb','sb'].flatMap(id=>intervalChecks(id).hard),
-          ...temperatureChecks().hard];
+          ...temperatureChecks().hard,
+          ...ssaChecks().hard];
 }
 
 // §5 DENSITY, §6 LWC, §7 STRATIGRAPHY. Like temperatureChecks(): each table's
@@ -125,16 +126,22 @@ const UNUSUAL='unusual for snow (typical 50–700 kg/m³; ice layers reach 917)'
 
 function intervalChecks(bodyId){
   const s=_IV[bodyId], hs=num(gv('depth'));
-  const by={inverted:[],above:[],below:[],outside:[],unusual:[]};
+  const by={inverted:[],tooHigh:[],above:[],below:[],outside:[],unusual:[]};
   const red=[], amber=[], spans=[];
   [...document.querySelectorAll('#'+bodyId+' tr')].forEach(tr=>{
     const ins=tr.querySelectorAll('input');
     const t=num(ins[0]?.value), b=num(ins[1]?.value), place=_place(t,b);
-    const inverted=t!==null&&b!==null&&t<=b, above=t!==null&&hs&&t>hs+0.51;
+    // a top up to ABOVE_SURFACE_CM over the surface warns (an uneven pit
+    // wall, as in §4); beyond, it blocks
+    const inverted=t!==null&&b!==null&&t<=b,
+          tooHigh=t!==null&&hs&&t>hs+ABOVE_SURFACE_CM,
+          above=!tooHigh&&t!==null&&hs&&t>hs+0.51;
     if(inverted)by.inverted.push(place);
+    if(tooHigh)by.tooHigh.push(place);
     if(above)by.above.push(place);
     if((t!==null&&t<0)||(b!==null&&b<0))by.below.push(place);
-    if(inverted||above||(t!==null&&t<0))red.push(ins[0]);
+    if(inverted||tooHigh||(t!==null&&t<0))red.push(ins[0]);
+    else if(above)amber.push(ins[0]);
     if(inverted||(b!==null&&b<0))red.push(ins[1]);
     const vals=[];
     let read=false;
@@ -150,9 +157,12 @@ function intervalChecks(bodyId){
   });
   const hard=[], soft=[];
   if(by.inverted.length)hard.push(_intervalsAre(s.noun,by.inverted,'needs','need','a top greater than the bottom'));
-  if(by.above.length)hard.push(_intervalsAre(s.noun,by.above,'starts','start',`above the ${hs} cm snow surface`));
+  if(by.tooHigh.length)hard.push(_intervalsAre(s.noun,by.tooHigh,'starts','start',`more than ${ABOVE_SURFACE_CM} cm above the ${hs} cm snow surface`));
   if(by.below.length)hard.push(_intervalsAre(s.noun,by.below,'goes','go','below the ground (0 cm)'));
   if(by.outside.length)hard.push(_readingsAre(s.value,by.outside,s.outside));
+  // SWE counts from the total depth down (density.py _below_surface)
+  if(by.above.length)soft.push(_intervalsAre(s.noun,by.above,'starts','start',`above the ${hs} cm snow surface`)
+    +(bodyId==='db'?`; SWE counts ${by.above.length>1?'them':'it'} from ${hs} cm down`:''));
   if(bodyId==='db')soft.push(..._densityProfileWarnings(spans));
   if(by.unusual.length)soft.push(_readingsAre(s.value,by.unusual,UNUSUAL)+_checkThe(by.unusual));
   return{hard,soft,red,amber};
@@ -222,7 +232,6 @@ function _markCells(iv){
 // mirrored with the same wording by the server (_temperature_error in
 // repository.py).
 const GROUND_MIN=-10;   // mirrors repository.GROUND_PROBE_MIN_CM
-const TEMP_ABOVE_CM=10; // mirrors repository.TEMP_ABOVE_SURFACE_CM
 const TEMP_MIN_C=-40;   // colder blocks; mirrors repository.TEMP_MIN_C
 const TEMP_COLD_C=-25;  // colder warns: extreme, but real in some climates
 const TEMP_WARM_C=1;    // warmer warns. Not 0: wet snow sits AT zero and
@@ -236,7 +245,7 @@ const TEMP_MAX_C=10;    // warmer blocks: a dropped minus sign, °F, or a typo,
 function tempHeightBand(h,hs){
   if(h===null)return'';
   if(h<GROUND_MIN)return'too-low';
-  if(hs&&h>hs+TEMP_ABOVE_CM)return'too-high';
+  if(hs&&h>hs+ABOVE_SURFACE_CM)return'too-high';
   if(hs&&h>hs+0.51)return'above';
   return'';
 }
@@ -269,7 +278,7 @@ function temperatureChecks(){
   const readings=(xs,what)=>`${andList(xs)} ${xs.length>1?'are':'is'} ${what}`;
   const check=xs=>`. Check the reading${xs.length>1?'s':''}.`;
   const hard=[], soft=[];
-  if(by['too-high'].length)hard.push(heights(by['too-high'],`more than ${TEMP_ABOVE_CM} cm above the ${hs} cm snow surface`));
+  if(by['too-high'].length)hard.push(heights(by['too-high'],`more than ${ABOVE_SURFACE_CM} cm above the ${hs} cm snow surface`));
   if(by['too-low'].length)hard.push(heights(by['too-low'],`more than ${-GROUND_MIN} cm below the ground`));
   if(by['too-cold'].length)hard.push(readings(by['too-cold'],'below any plausible snow temperature'));
   if(by['too-warm'].length)hard.push(readings(by['too-warm'],'above any plausible snow temperature'));
@@ -277,6 +286,28 @@ function temperatureChecks(){
   if(by.warm.length)soft.push(readings(by.warm,'above freezing')+check(by.warm));
   if(by.cold.length)soft.push(readings(by.cold,'unusually cold for snow')+check(by.cold));
   return{hard,soft};
+}
+
+// §8 SSA heights. The §5–§7 band: up to ABOVE_SURFACE_CM over the recorded
+// surface warns (an uneven pit wall), beyond blocks. SSA measures snow, so a
+// height below the ground blocks too: only §4 takes soil readings. Mirrored
+// word for word by the server (_ssa_error in repository.py).
+function ssaChecks(){
+  const hs=num(gv('depth'));
+  const by={tooHigh:[],below:[],above:[]}, red=[], amber=[];
+  [...document.querySelectorAll('#ssab tr')].forEach(tr=>{
+    const inp=tr.querySelector('input'), h=num(inp?.value);
+    if(h===null)return;
+    if(hs&&h>hs+ABOVE_SURFACE_CM){by.tooHigh.push(String(h));red.push(inp);}
+    else if(hs&&h>hs+0.51){by.above.push(String(h));amber.push(inp);}
+    if(h<0){by.below.push(String(h));red.push(inp);}
+  });
+  const heights=(xs,what)=>`SSA height${xs.length>1?'s':''} ${placeList(xs)} ${xs.length>1?'are':'is'} ${what}`;
+  const hard=[], soft=[];
+  if(by.tooHigh.length)hard.push(heights(by.tooHigh,`more than ${ABOVE_SURFACE_CM} cm above the ${hs} cm snow surface`));
+  if(by.below.length)hard.push(heights(by.below,'below the ground (0 cm)'));
+  if(by.above.length)soft.push(heights(by.above,`above the ${hs} cm snow surface`)+`. Check the reading${by.above.length>1?'s':''}.`);
+  return{hard,soft,red,amber};
 }
 
 // Every section's box (§1, §4–§8) and every measurement cell's colour, redrawn
@@ -288,7 +319,7 @@ function densityWarnings(){
     // claiming it is unfinished on hover
     if(tr.title)tr.removeAttribute('title');
   });
-  const iv={db:intervalChecks('db'),lb:intervalChecks('lb'),sb:intervalChecks('sb')};
+  const iv={db:intervalChecks('db'),lb:intervalChecks('lb'),sb:intervalChecks('sb'),ssab:ssaChecks()};
   _markCells(iv);
   // Every time warning is rendered in the section that owns the field, so §1
   // shows only Pit open. §4 appends its two to the temperature box below, and
@@ -304,8 +335,8 @@ function densityWarnings(){
   // A height with no values is quiet (it is left out at Archive); values with
   // no height are not.
   const saEl=document.getElementById('ssa-warn');
-  if(saEl)_paintBox(saEl,[...timeErrors('ssa-warn'),...ssaCalibrationErrors()],
-                    [...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')]);
+  if(saEl)_paintBox(saEl,[...iv.ssab.hard,...timeErrors('ssa-warn'),...ssaCalibrationErrors()],
+                    [...iv.ssab.soft,...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')]);
   const tEl=document.getElementById('t-warn');
   if(tEl){
     const hs=num(gv('depth'));
@@ -341,7 +372,7 @@ function densityWarnings(){
     const named=(typeof gr==='function'&&gr('lwc-inst'))||gv('lwc-dev').trim();
     const noInstrument=rows.length&&!declared&&!named
       ? ['LWC readings recorded, but no LWC instrument is given. Choose it above, or name the device under Model.'] : [];
-    _paintBox(lEl,iv.lb.hard,[...noInstrument,...unplacedWarnings('lb')]);
+    _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb')]);
   }
   // A stratigraphy profile describes the WHOLE pack, so it is not finished
   // until the layers reach the ground, and the first layer starts at the

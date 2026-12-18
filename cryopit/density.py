@@ -8,7 +8,9 @@ export/plot time using the pit's selected method:
 
 All methods extend the nearest available density across uncovered top/bottom
 edges, return a full surface-to-ground resolved column when HS is known, and
-derive bulk density/SWE by thickness weighting. See docs/DENSITY.md.
+derive bulk density/SWE by thickness weighting. Everything is counted from the
+recorded HS down: a top above it (allowed up to 10 cm, an uneven surface) is
+cut there first. See docs/DENSITY.md.
 """
 
 EPS = 1e-9
@@ -94,6 +96,28 @@ def clean_intervals(rows, kind_label="Density"):
             r["clipped"] = True
             if r["top"] <= r["bottom"] + EPS:
                 continue                                     # swallowed whole -> drop
+        out.append(r)
+    return out
+
+
+def _below_surface(rows, hs):
+    """Each interval's part at or below the recorded snow surface.
+
+    A top may sit up to 10 cm above the total depth (the surface along a pit
+    wall is rarely flat), but bulk density, SWE and coverage describe the pit
+    from its recorded depth down: a top above it is cut to it (and marked
+    clipped), and an interval wholly above it drops out. Applied after overlap
+    precedence, so the interval that started higher still wins an overlap.
+    Mirrors resolveDensityLive() in static/js/75_rail.js.
+    """
+    if not hs:
+        return rows
+    out = []
+    for r in rows:
+        if r["bottom"] >= hs - EPS:
+            continue
+        if r["top"] > hs:
+            r = {**r, "top": hs, "clipped": r.get("clipped", False) or r["top"] > hs + EPS}
         out.append(r)
     return out
 
@@ -362,6 +386,7 @@ def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
     cleaned = clean_intervals(density_rows)
     if hs is None or hs <= 0:
         hs = cleaned[0]["top"] if cleaned else None
+    cleaned = _below_surface(cleaned, hs)
     column = []
     for r in cleaned:
         mean, err, n = interval_value(r)
@@ -380,7 +405,7 @@ def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
                  if _num(r.get("layer_density")) is not None
                  and _num(r.get("layer_density")) > 0]
         if lrows:
-            lcleaned = clean_intervals(lrows, "Stratigraphy")
+            lcleaned = _below_surface(clean_intervals(lrows, "Stratigraphy"), hs)
             for r in lcleaned:
                 v = _num(r.get("layer_density"))
                 if v is None or v <= 0:
@@ -418,10 +443,12 @@ def _analyze_alternative(density_rows, hs, layer_rows, method):
     validated = _validated_intervals(density_rows)
     if hs is None or hs <= 0:
         hs = validated[0]["top"] if validated else None
+    # the grid already stops at HS; this keeps coverage to the pit's depth too
+    validated = _below_surface(validated, hs)
     entries = _overall_entries(validated)
     layer_fallback = False
     if not entries and layer_rows:
-        lrows = [r for r in _validated_intervals(layer_rows, "Stratigraphy")
+        lrows = [r for r in _below_surface(_validated_intervals(layer_rows, "Stratigraphy"), hs)
                  if _num(r.get("layer_density")) is not None and _num(r.get("layer_density")) > 0]
         if lrows:
             entries = _overall_entries(lrows, per_layer=True)

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.export import export_from_payload
 from cryopit.density import (
     DENSITY_METHODS, METHOD_DEPTH_GRID_AVERAGING,
-    METHOD_INTERVAL_PRECEDENCE, DensityValidationError, analyze, normalize_method,
+    METHOD_INTERVAL_PRECEDENCE, SRC_CLIPPED, DensityValidationError, analyze, normalize_method,
 )
 
 MEAS = [{"top": 88, "bottom": 78, "a": 180, "b": 184},
@@ -275,6 +275,47 @@ def test_single_interval_stretched_both_ways_has_one_label():
     for method in ("interval_precedence",):
         col = analyze([{"top": 40, "bottom": 20, "a": 300}], 100, method=method)["column"]
         assert [c["source"] for c in col] == ["measured (extended to HS and 0)"], (method, col)
+
+
+def test_density_above_the_surface_counts_from_the_total_depth_down():
+    """A top may sit up to 10 cm above the total depth (an uneven surface).
+    Bulk density, SWE and coverage describe the pit from its recorded depth
+    down, so the part above is cut off, by both methods."""
+    rows = [{"top": 108, "bottom": 98, "a": 300}, {"top": 98, "bottom": 0, "a": 250}]
+    for method in (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING):
+        r = analyze(rows, 100, method=method)
+        assert max(c["top"] for c in r["column"]) == 100, (method, r["column"])
+        # 2 cm at 300 and 98 cm at 250: 25 100 kg/m3·cm over the 100 cm pit
+        assert abs(r["swe"] - 251.0) < 1e-9, (method, r["swe"])
+        assert abs(r["bulk"] - 251.0) < 1e-9, (method, r["bulk"])
+        assert r["coverage"]["A"] == 100.0, (method, r["coverage"])
+    top = analyze(rows, 100)["column"][0]
+    assert top["source"] == SRC_CLIPPED and top["meas_top"] == 100, top
+
+
+def test_an_interval_wholly_above_the_surface_drops_out():
+    rows = [{"top": 108, "bottom": 102, "a": 900}, {"top": 100, "bottom": 0, "a": 250}]
+    for method in (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING):
+        r = analyze(rows, 100, method=method)
+        assert abs(r["bulk"] - 250) < 1e-9 and abs(r["swe"] - 250) < 1e-9, (method, r)
+        assert r["coverage"]["A"] == 100.0, (method, r["coverage"])
+
+
+def test_the_interval_that_started_higher_wins_the_overlap_at_the_surface():
+    """Precedence runs before the cut at the surface. Cut first, 106–99 and
+    102–99.5 would both start at 100, and the tie would go to the wrong one."""
+    rows = [{"top": 106, "bottom": 99, "a": 200}, {"top": 102, "bottom": 99.5, "a": 400},
+            {"top": 99, "bottom": 0, "a": 300}]
+    col = analyze(rows, 100)["column"]
+    assert [(c["top"], c["bottom"], c["value"]) for c in col] == [(100, 99, 200), (99, 0, 300)], col
+
+
+def test_layer_densities_above_the_surface_are_cut_too():
+    layers = [{"top": 105, "bottom": 50, "layer_density": 200},
+              {"top": 50, "bottom": 0, "layer_density": 300}]
+    for method in (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING):
+        r = analyze([], 100, layers, method=method)
+        assert r["layer_fallback"] and abs(r["swe"] - 250.0) < 1e-9, (method, r["swe"])
 
 
 if __name__ == "__main__":

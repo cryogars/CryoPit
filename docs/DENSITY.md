@@ -12,7 +12,12 @@ be reproduced later.
   Profile C) over depth intervals `top -> bottom` in centimeters above ground.
 * **Section 07 per-layer densities** (optional): one density per stratigraphy
   layer. These are used only when no Section 05 interval densities exist.
-* **HS**: total snow depth.
+* **HS**: total snow depth. Everything is counted from it down. A top may sit
+  up to 10 cm above it, since the surface along a pit wall is rarely flat (the
+  form warns), and that part is cut off before anything is resolved: bulk
+  density, SWE and coverage describe the pit's recorded depth. With interval
+  precedence the shortened interval is tagged `measured (clipped)`; an interval
+  wholly above the surface drops out. The stored rows keep what was recorded.
 * **Density resolution method**: controls how overlaps and unmeasured depth are
   resolved before bulk density and SWE are calculated.
 

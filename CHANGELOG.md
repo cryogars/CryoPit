@@ -7,6 +7,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **SSA heights were never checked.** A reading at 500 cm in a 100 cm pit, or
+  below the ground, archived without a word. SSA heights now follow the band
+  the other tables use (below), and a height below the ground blocks: SSA
+  measures snow, and only temperature takes soil readings.
+
 - **A layer with no hardness drew as F in the profile**, the softest class:
   a value nobody gave. It is a grey dashed outline, named in the key as
   "Hardness not recorded".
@@ -283,6 +288,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **Stratigraphy, density, LWC and SSA allow up to 10 cm above the total
+  depth, as temperature does.** The surface along a pit wall is rarely flat, so
+  a top (or an SSA height) up to 10 cm above the total depth warns; beyond, it
+  blocks Archive, as before. Bulk density, SWE and coverage count from the
+  total depth down: the part above is cut off, by both density methods and in
+  the live rail, and the §5 warning says so. The figure draws layers where they
+  were recorded.
 
 - **Empty fields are empty.** Elevation, LWC serial no., SSA calibration notes
   and Permittivity B showed a "—" placeholder, which read like an entry. Pit ID

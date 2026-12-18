@@ -24,10 +24,12 @@ from .density import DEFAULT_DENSITY_METHOD, DENSITY_METHODS
 from .revisions import record_revision
 
 GROUND_PROBE_MIN_CM = -10.0
-# A temperature reading may also sit up to 10 cm ABOVE the recorded total
-# depth: HS is measured at one spot and the surface along a pit wall is rarely
-# flat (drifts, sastrugi, slope). The form warns; beyond this it is a typo.
-TEMP_ABOVE_SURFACE_CM = 10.0
+# Any height may sit up to 10 cm ABOVE the recorded total depth: a temperature
+# reading, the top of a density or LWC interval or of a layer, an SSA reading.
+# HS is measured at one spot and the surface along a pit wall is rarely flat
+# (drifts, sastrugi, slope). The form warns; beyond this it is a typo. Below
+# the ground only temperature has room, for soil readings (GROUND_PROBE_MIN_CM).
+ABOVE_SURFACE_CM = 10.0
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 _TASK_CHECKLIST_NAMES = {
@@ -492,7 +494,7 @@ def _temperature_error(rows, hs):
     too_high, too_low, too_cold, too_warm = [], [], [], []
     for r in rows:
         h, t = _number_or_none(r.get("height")), _number_or_none(r.get("temp"))
-        if h is not None and hs and h > hs + TEMP_ABOVE_SURFACE_CM:
+        if h is not None and hs and h > hs + ABOVE_SURFACE_CM:
             too_high.append(_num_text(h))
         if h is not None and h < GROUND_PROBE_MIN_CM:
             too_low.append(_num_text(h))
@@ -500,7 +502,7 @@ def _temperature_error(rows, hs):
             where = "with no height" if h is None else f"at {_num_text(h)} cm"
             reading = f"{'+' if t > 0 else ''}{_num_text(t)} °C {where}"
             (too_cold if t < TEMP_MIN_C else too_warm).append(reading)
-    above = _num_text(TEMP_ABOVE_SURFACE_CM)
+    above = _num_text(ABOVE_SURFACE_CM)
     below = _num_text(-GROUND_PROBE_MIN_CM)
     for heights, what in ((too_high, f"more than {above} cm above the {_num_text(hs or 0)} cm snow surface"),
                           (too_low, f"more than {below} cm below the ground")):
@@ -509,6 +511,30 @@ def _temperature_error(rows, hs):
     for readings, side in ((too_cold, "below"), (too_warm, "above")):
         if readings:
             return _values_are(("", ""), readings, f"{side} any plausible snow temperature")
+    return None
+
+
+def _ssa_error(rows, hs):
+    """The first SSA height rule broken, worded as the form's Archive message.
+
+    The §5–§7 band: more than ABOVE_SURFACE_CM above the surface is a typo. SSA
+    measures snow, so a height below the ground is one too; only temperature
+    takes soil readings. Mirrors ssaChecks() in static/js/80_layer_density.js.
+    """
+    too_high, below = [], []
+    for r in rows:
+        h = _number_or_none(r.get("height"))
+        if h is None:
+            continue
+        if hs and h > hs + ABOVE_SURFACE_CM:
+            too_high.append(_num_text(h))
+        if h < 0:
+            below.append(_num_text(h))
+    for heights, what in ((too_high, f"more than {_num_text(ABOVE_SURFACE_CM)} cm above the "
+                                     f"{_num_text(hs or 0)} cm snow surface"),
+                          (below, "below the ground (0 cm)")):
+        if heights:
+            return _rows_are("SSA height", heights, "is", "are", what)
     return None
 
 
@@ -558,14 +584,15 @@ def _interval_error(rows, hs, noun, readings, value_nouns, unit, in_range, range
     and interval, grouped by rule. Mirrors intervalChecks() in
     static/js/80_layer_density.js.
     """
-    inverted, above, below, outside = [], [], [], []
+    inverted, too_high, below, outside = [], [], [], []
     for r in rows:
         t, b = _number_or_none(r.get("top")), _number_or_none(r.get("bottom"))
         place = _interval_place(t, b)
         if t is not None and b is not None and t <= b:
             inverted.append(place)
-        if t is not None and hs and t > hs + 0.51:
-            above.append(place)
+        # up to ABOVE_SURFACE_CM above the surface only warns, in the form
+        if t is not None and hs and t > hs + ABOVE_SURFACE_CM:
+            too_high.append(place)
         if (t is not None and t < 0) or (b is not None and b < 0):
             below.append(place)
         cells = list(readings)
@@ -581,7 +608,8 @@ def _interval_error(rows, hs, noun, readings, value_nouns, unit, in_range, range
                 outside.append(f"{_num_text(v)}{unit}{where} at {place} cm")
     for places, one, many, what in (
             (inverted, "needs", "need", "a top greater than the bottom"),
-            (above, "starts", "start", f"above the {_num_text(hs or 0)} cm snow surface"),
+            (too_high, "starts", "start", f"more than {_num_text(ABOVE_SURFACE_CM)} cm above "
+                                          f"the {_num_text(hs or 0)} cm snow surface"),
             (below, "goes", "go", "below the ground (0 cm)")):
         if places:
             return _rows_are(noun, places, one, many, what)
@@ -692,6 +720,9 @@ def _validate_payload(payload):
     # temperature" in the CSV header) to 10 cm above the recorded surface (an
     # uneven pit-wall surface); readings from -40 to +10 °C.
     err = _temperature_error(payload.get("temperature") or [], hs)
+    if err:
+        return err
+    err = _ssa_error(payload.get("ssa") or [], hs)
     if err:
         return err
 

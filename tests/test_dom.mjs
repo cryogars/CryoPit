@@ -1759,7 +1759,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const sbox = document.getElementById("s-warn");
   check(/Stratigraphy layer 120–130 cm needs a top greater than the bottom/.test(sbox.textContent),
         "and says so in §7's own box, in the server's wording");
-  check(/Stratigraphy layer 120–130 cm starts above the 50 cm snow surface/.test(sbox.textContent),
+  check(/Stratigraphy layer 120–130 cm starts more than 10 cm above the 50 cm snow surface/.test(sbox.textContent),
         "both rules are reported, not just the first");
   const row = clRow(/Stratigraphy/);
   check(row && row.querySelector(".cd.bad"),

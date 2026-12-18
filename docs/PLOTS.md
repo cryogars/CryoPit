@@ -10,9 +10,10 @@ conventions, including CryoPit-specific display choices.
 
 The figure uses two panels sharing the height axis (surface at top, ground at
 0). The axis runs from just below the ground to just above the surface, and
-stretches to include every temperature reading, so soil readings (down to
-−10 cm) and readings above an uneven surface (up to 10 cm over total depth)
-are always drawn:
+stretches to include every temperature reading and layer, so soil readings
+(down to −10 cm), and readings and layers above an uneven surface (up to 10 cm
+over total depth), are always drawn. Layers are drawn where they were recorded;
+the density column stops at the total depth, as SWE does:
 
 * **Left - stratigraphy**: hand-hardness bars growing leftward on the
   quadratic scale F=1, 4F=2, 1F=5, P=10, K=17, I=26 (axis spans only the

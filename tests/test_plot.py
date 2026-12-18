@@ -250,6 +250,18 @@ def test_unrecorded_hardness_is_an_outline_not_an_f():
     assert "Hardness not recorded" not in keys, keys
 
 
+def test_a_layer_above_the_surface_stays_in_the_frame():
+    """A layer may start up to 10 cm above the total depth (an uneven pit
+    wall); the figure draws it where it was recorded, inside the frame."""
+    # 100 cm: the old frame stopped at 109 cm (HS x 1.07 + 2), short of 110
+    pit = _stack(30, hs=100.0, thin=1.0)
+    hs = pit["meta"]["total_depth"]
+    pit["stratigraphy"][0]["top"] = hs + 10
+    fig = _figure_of(pit)
+    assert all(ax.get_ylim()[1] >= hs + 10 for ax in fig.axes if ax.get_ylim()[1] > 1), \
+        [ax.get_ylim() for ax in fig.axes]
+
+
 def test_thin_layers_keep_their_grain_colour():
     """A 1 cm crust in a deep pit must still show its ICSSG colour.
 

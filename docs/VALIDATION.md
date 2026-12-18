@@ -125,7 +125,8 @@ measures snow. The height column's tooltip says so.
 | | severity | rule |
 |---|---|---|
 | Top ≤ bottom | ✖ | *"Density interval 50–60 cm needs a top greater than the bottom"* |
-| Top above total depth | ✖ | *"… starts above the 100 cm snow surface"* |
+| Top more than 10 cm above total depth | ✖ | *"… starts more than 10 cm above the 100 cm snow surface"* |
+| Top up to 10 cm above total depth | ⚠ | *"… starts above the 100 cm snow surface; SWE counts it from 100 cm down"*. The surface along the pit wall is rarely flat, as in §4; bulk density and SWE describe the pit from its total depth down, see `DENSITY.md` |
 | Negative depth | ✖ | *"… goes below the ground (0 cm)"* |
 | Reading outside 1–917 kg/m³ | ✖ | 917 is solid ice |
 | Reading outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers reach 917 |
@@ -138,7 +139,8 @@ measures snow. The height column's tooltip says so.
 | | severity | rule |
 |---|---|---|
 | Top ≤ bottom | ✖ | |
-| Top above total depth, negative depth | ✖ | |
+| Top more than 10 cm above total depth, negative depth | ✖ | |
+| Top up to 10 cm above total depth | ⚠ | as in §5 |
 | Permittivity not above 1 or above 12 | ✖ | *"Permittivity 13 in profile A at 100–90 cm is outside snow's range: above 1 (air), up to 12 (slush)"* |
 | Readings present, and no instrument chosen, no device named under Model, and none marked Used in §9 | ⚠ | |
 | Instrument chosen (Digital LWC or Lyte Probe) | | §9's row for it is set to Yes and locked, with §6's serial; clearing or changing the choice gives the row back its earlier answer. The server refuses a choice whose §9 row is not Used, or any other value |
@@ -149,7 +151,8 @@ measures snow. The height column's tooltip says so.
 | | severity | rule |
 |---|---|---|
 | Top ≤ bottom | ✖ | |
-| Top above total depth, negative depth | ✖ | |
+| Top more than 10 cm above total depth, negative depth | ✖ | |
+| Top up to 10 cm above total depth | ⚠ | as in §5 |
 | Layer density outside 1–917 kg/m³ | ✖ | *"Layer density 1000 kg/m³ in ρA at 100–50 cm is outside …"* |
 | Layer density outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers can reach 917 |
 | Layer missing its top or bottom | ⚠ | see *rows with no reading* |
@@ -175,6 +178,9 @@ form's, and to the profile figure's, by `tests/test_server_validation.py`.
 | Calibration time not a valid 24-hour `HHMM` | ✖ | |
 | Calibration time between `0000` and `0659` | ⚠ | the 12-hour slip, as in §1 |
 | Spectralon levels or calibration values, no SSA instrument selected | ✖ | the database never guesses which device was calibrated |
+| Height more than 10 cm above total depth | ✖ | *"SSA height 150 cm is more than 10 cm above the 100 cm snow surface"* |
+| Height up to 10 cm above total depth | ⚠ | *"SSA height 105 cm is above the 100 cm snow surface. Check the reading."* As in §4 |
+| Height below the ground | ✖ | *"SSA height -5 cm is below the ground (0 cm)"*: SSA measures snow; only §4 takes soil readings |
 | Values with no height | ⚠ | named by what the row holds: *"SSA 23.76 has no height"*, or its reflectance, signal, or *"a note"*; see *rows with no reading* |
 
 Recording SSA measurements forces *SSA / NIR Box* to Yes in §9 and locks it —
