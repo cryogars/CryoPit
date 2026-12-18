@@ -95,14 +95,23 @@ function addRow(t,focus){
   return tr;
 }
 
-// Auto-fill helpers ------------------------------------------------
+// Fill helpers ("↧ Fill every N cm" under the table) ----------------
 function _hs(){ return num(gv('depth'))||0; }   // total snow height (HS)
+// Filling replaces the table. Heights are cheap to lose; readings are not, so
+// ask before clearing a row that holds one. `skip` is the depth columns.
+function _okToReplace(tbodyId,skip,noun){
+  const rows=[...document.querySelectorAll(`#${tbodyId} tr`)];
+  const held=rows.filter(tr=>[...tr.querySelectorAll('input:not([readonly])')]
+    .slice(skip).some(i=>String(i.value).trim()!=='')).length;
+  return !held||confirm(`Replace all ${rows.length} rows? ${held} ${noun}${held===1?' has':'s have'} readings that will be cleared.`);
+}
 
 // Temperature: start at HS, snap to nearest interval boundary below, step to 0.
 // e.g. HS=83, step=10 -> 83,80,70,...,0 ; step=5 -> 83,80,75,...,0
 function autofillTemp(){
   const hs=_hs(), step=parseInt(gv('t-interval'))||10;
   if(!hs){setst('set Total depth (§1) first','err');return;}
+  if(!_okToReplace('tb',1,'row'))return;
   const depths=[hs];
   let d=Math.floor(hs/step)*step;          // snap down to interval boundary
   if(d===hs) d-=step;                       // if HS already on boundary, next one down
@@ -123,6 +132,7 @@ function autofillTemp(){
 function autofillDensity(){
   const hs=_hs(), step=parseInt(gv('d-interval'))||10;
   if(!hs){setst('set Total depth (§1) first','err');return;}
+  if(!_okToReplace('db',2,'interval'))return;
   const rows=[];
   for(let top=hs; top>0; top-=step) rows.push([top, Math.max(top-step,0)]);
   document.getElementById('db').innerHTML='';

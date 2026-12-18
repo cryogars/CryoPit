@@ -96,10 +96,12 @@ def test_density_setup_controls_share_one_compact_row():
         assert f'id="{cutter_id}"' in density
 
     assert '<div class="row" style="margin-bottom:16px">' in density
-    assert "Auto-fill depths" in density
-    assert '>every 10 cm</option>' in density
-    assert '>every 5 cm</option>' in density
-    assert "↧ generate from total depth" in density
+    # filling from total depth lives under the table, beside "+ add"
+    for html, kind, fn in ((temperature, "t", "autofillTemp"), (density, "d", "autofillDensity")):
+        assert "Auto-fill depths" not in html and "generate from total depth" not in html
+        foot = html.split('<div class="table-actions">', 1)[1]
+        assert foot.index(f"addRow('{kind}')") < foot.index(f'onclick="{fn}()"') < foot.index(f'id="{kind}-interval"')
+        assert "↧ Fill every" in foot and '<option value="10">10</option>' in foot
     assert "Density resolution method" in density
     assert 'id="density-method"' in density
     assert '>Interval precedence</option>' in density
@@ -108,14 +110,8 @@ def test_density_setup_controls_share_one_compact_row():
     assert "(current)" not in density and "(recommended)" not in density
     assert "density_resolution_method:gv('density-method')||'interval_precedence'" in form_io
     assert "sv('density-method',m.density_resolution_method||'interval_precedence')" in form_io
-    # All three controls appear before the density table, in their intended
-    # cutter -> auto-fill -> resolution order.
-    assert density.index("Density cutter (cc)") < density.index("Auto-fill depths") < density.index("Density resolution method") < density.index('<div class="pw">')
-
-    # Density deliberately reuses the compact field-card/autofill language
-    # already established by the Temperature section.
-    assert "Auto-fill depths" in temperature
-    assert "↧ generate from total depth" in temperature
+    # The two setup controls come before the density table: cutter, then method.
+    assert density.index("Density cutter (cc)") < density.index("Density resolution method") < density.index('<div class="pw">')
 
 
 def test_example_placeholders_are_opt_in_and_explicitly_classified():
@@ -210,8 +206,8 @@ def test_example_placeholder_contract_is_documented():
     prod = (ROOT / ".env.production.example").read_text(encoding="utf-8")
     assert '`CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS` | `false`' in cfg
     assert "otherwise follows the pit's Date (its water year)" in cfg
-    assert 'Temperature Auto-fill depths' in cfg
-    assert 'Density Auto-fill depths' in cfg
+    assert 'Temperature "Fill every N cm"' in cfg
+    assert 'Density "Fill every N cm"' in cfg
     assert 'LWC Copy intervals from Density' in cfg
     assert '#CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS=false' in env
     assert 'CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS=false' in prod

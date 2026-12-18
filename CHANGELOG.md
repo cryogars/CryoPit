@@ -226,6 +226,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **"Fill every N cm" sits under the table.** Temperature and Density fill
+  their heights from Total depth with "↧ Fill every [10] cm" beside "+ add",
+  replacing the "Auto-fill depths" card above the table. It now asks before
+  replacing rows that hold readings (it used to clear them silently).
+- **Attachments open from buttons.** "+ Add pit sheet" and "+ Add wall photos"
+  replace the browser's raw file inputs; how many files each takes is a hint
+  under the button, and the formats are listed once with the limits. A closed
+  picker is greyed and says why on hover.
 - **Completion is said in two places, not five.** The top bar's % is now a
   button that opens the **required items** (each one goes to its section);
   the Checklist section that listed them is gone, so the form has 11

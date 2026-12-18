@@ -11,15 +11,6 @@
           <label class="tog"><input type="checkbox" id="dc1000"><span>1000</span></label>
         </div>
       </div>
-      <div class="ri"><div class="rl">Auto-fill depths</div>
-        <div style="display:flex;gap:6px;align-items:center;padding:6px 12px">
-          <select id="d-interval" style="flex:0 0 auto;width:auto;padding:4px 8px;border:1px solid var(--rule);border-radius:6px">
-            <option value="10">every 10 cm</option>
-            <option value="5">every 5 cm</option>
-          </select>
-          <button class="add" style="width:auto;border:1px solid var(--rule);border-radius:999px;padding:4px 12px" onclick="autofillDensity()">↧ generate from total depth</button>
-        </div>
-      </div>
       <div class="ri" style="flex:1.25"><div class="rl">Density resolution method</div>
         <select id="density-method" onchange="densityMethodChanged()">
           <option value="interval_precedence">Interval precedence</option>
@@ -31,6 +22,9 @@
     <div class="pw"><table class="pt">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th>Profile A (kg/m³)</th><th>Profile B (kg/m³)</th><th>Extra (kg/m³)</th><th>Avg</th><th style="width:36px"></th></tr></thead>
       <tbody id="db"></tbody>
-    </table><button class="add" onclick="addRow('d')">+ add interval</button></div>
+    </table><div class="table-actions"><button class="add" onclick="addRow('d')">+ add interval</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillDensity()" title="Replace the rows with heights from Total depth (§1) down to the ground">↧ Fill every</button><select id="d-interval" aria-label="Spacing in cm">
+          <option value="10">10</option>
+          <option value="5">5</option>
+        </select><span class="fill-unit">cm</span></span></div></div>
   </div>
 </section>

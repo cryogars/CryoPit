@@ -148,8 +148,8 @@ behavior:
 | Campaign | Uses `CRYOPIT_CAMPAIGN` when configured; otherwise follows the pit's Date (its water year), updating as the date changes unless a campaign has been typed. |
 | Instructional placeholders | Prompts such as `Type location`, `Your name`, `notes…`, `Other instrument…`, and `if different from recorder` remain visible. |
 | UI-state placeholders | `auto` and `—` remain visible where they describe an automatic or empty/derived state. |
-| Temperature Auto-fill depths | Generated depth values remain available and populate normally. Example temperature placeholders remain hidden when this setting is `false`. |
-| Density Auto-fill depths | Generated top/bottom intervals remain available and populate normally. |
+| Temperature "Fill every N cm" | Generated depth values remain available and populate normally. Example temperature placeholders remain hidden when this setting is `false`. |
+| Density "Fill every N cm" | Generated top/bottom intervals remain available and populate normally. |
 | LWC Copy intervals from Density | Copied interval depths remain available and populate normally. Example permittivity placeholders remain hidden when this setting is `false`. |
 | Calculated / derived values | Density averages, layer-density averages, interval-board calculations, and other computed values are unchanged. |
 | Loaded saved pits and drafts | Real saved/restored values load identically regardless of this setting. |

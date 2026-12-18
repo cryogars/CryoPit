@@ -6,19 +6,13 @@
     <div class="row" style="margin-bottom:16px">
       <div class="ri"><div class="rl">Profile start</div><input id="ts" maxlength="4" data-example-placeholder="0808" oninput="milCheck(this)" style="font-family:var(--mono);letter-spacing:.05em"><div class="hint">HHMM</div></div>
       <div class="ri"><div class="rl">Profile end</div><input id="te" maxlength="4" data-example-placeholder="0828" oninput="milCheck(this)" style="font-family:var(--mono);letter-spacing:.05em"><div class="hint">HHMM</div></div>
-      <div class="ri"><div class="rl">Auto-fill depths</div>
-        <div style="display:flex;gap:6px;align-items:center;padding:6px 12px">
-          <select id="t-interval" style="flex:0 0 auto;width:auto;padding:4px 8px;border:1px solid var(--rule);border-radius:6px">
-            <option value="10">every 10 cm</option>
-            <option value="5">every 5 cm</option>
-          </select>
-          <button class="add" style="width:auto;border:1px solid var(--rule);border-radius:999px;padding:4px 12px" onclick="autofillTemp()">↧ generate from total depth</button>
-        </div>
-      </div>
     </div>
     <div class="pw"><table class="pt">
       <thead><tr><th>Height above ground (cm)</th><th>Temperature (°C)</th><th style="width:36px"></th></tr></thead>
       <tbody id="tb"></tbody>
-    </table><button class="add" onclick="addRow('t')">+ add measurement</button></div>
+    </table><div class="table-actions"><button class="add" onclick="addRow('t')">+ add measurement</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillTemp()" title="Replace the rows with heights from Total depth (§1) down to the ground">↧ Fill every</button><select id="t-interval" aria-label="Spacing in cm">
+          <option value="10">10</option>
+          <option value="5">5</option>
+        </select><span class="fill-unit">cm</span></span></div></div>
   </div>
 </section>

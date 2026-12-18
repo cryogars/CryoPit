@@ -2002,6 +2002,60 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("tick()");
 }
 
+// "↧ Fill every N cm" sits under each table, beside "+ add". It replaces the
+// rows, so it asks first when any row holds a reading, and only then.
+{
+  const asked = [];
+  const realConfirm = window.confirm;
+  let answer = false;
+  window.confirm = m => { asked.push(m); return answer; };
+  const foot = document.querySelector("#s4 .table-actions");
+  check(foot && foot.querySelector(".add") && foot.querySelector(".fill-btn") && foot.contains(document.getElementById("t-interval")),
+        "temperature's fill control sits beside + add measurement");
+  check(!!document.querySelector("#s5 .table-actions #d-interval"), "and density's beside + add interval");
+  document.getElementById("depth").value = "30";
+  document.getElementById("tb").innerHTML = "";
+  window.autofillTemp();
+  const heights = () => [...document.querySelectorAll("#tb tr")].map(r => r.querySelector("input").value).join(",");
+  check(heights() === "30,20,10,0" && asked.length === 0, `an empty table fills without asking (got ${heights()})`);
+  document.getElementById("t-interval").value = "5";
+  window.autofillTemp();
+  check(asked.length === 0 && heights() === "30,25,20,15,10,5,0", "heights alone are replaced without asking");
+  document.querySelectorAll("#tb tr")[1].querySelectorAll("input")[1].value = "-3.5";
+  document.getElementById("t-interval").value = "10";
+  window.autofillTemp();
+  check(asked.length === 1 && /Replace all 7 rows\? 1 row has readings/.test(asked[0]) && heights().split(",").length === 7,
+        `a row with a reading: asks, and Cancel keeps the rows (asked ${JSON.stringify(asked[0] || "")})`);
+  answer = true; window.autofillTemp();
+  check(heights() === "30,20,10,0", "OK replaces them");
+
+  document.getElementById("db").innerHTML = "";
+  window.autofillDensity();
+  document.querySelectorAll("#db tr")[0].querySelectorAll("input")[2].value = "250";
+  asked.length = 0; answer = false; window.autofillDensity();
+  check(asked.length === 1 && /1 interval has readings/.test(asked[0]) && document.querySelectorAll("#db tr")[0].querySelectorAll("input")[2].value === "250",
+        "density asks too, counting intervals with a reading");
+  window.confirm = realConfirm;
+  document.getElementById("tb").innerHTML = ""; document.getElementById("db").innerHTML = "";
+  document.getElementById("depth").value = "";
+  window.eval("tick()");
+}
+
+// The attachment pickers are labelled buttons around the file inputs; a
+// closed input shows on its button, with the reason.
+{
+  const pick = document.getElementById("att-pitwall").closest(".pick-btn");
+  check(pick && pick.tagName === "LABEL" && /Add wall photos/.test(pick.textContent),
+        "pit wall photos open from an 'Add wall photos' button");
+  check(document.getElementById("att-sheet").closest(".pick-btn"), "and the pit sheet from its own");
+  const nt = document.getElementById("none-task");
+  nt.checked = true; window.eval("onNoneGroup('task', false)");
+  check(pick.classList.contains("is-off") && /No tasks done/.test(pick.title),
+        "a closed input greys its button and says why on it");
+  nt.checked = false; window.eval("onNoneGroup('task', true)");
+  check(!pick.classList.contains("is-off") && !pick.title, "and reopening clears both");
+}
+
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

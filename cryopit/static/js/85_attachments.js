@@ -26,7 +26,7 @@ let _attachInfo={counts:{},limits:__LIM_JSON__,total:__LIM_TOTAL__,stratPerLayer
 // recovery copy lives in IndexedDB until the server confirms storage.
 let _pendingAttach={sheet:[],pitwall:[],stratigraphy:[]};
 function attachMsg(msg,kind){
-  // §12-local message line: attachment problems belong next to the inputs,
+  // §11-local message line: attachment problems belong next to the inputs,
   // not in a global toast (which stays for whole-pit operations)
   const el=document.getElementById('attach-msg');
   if(!el)return setst(msg,kind);
@@ -106,6 +106,9 @@ function refreshAttachUI(){
     inp.disabled=!!noTasks||!!row;
     inp.title=noTasks?'Untick “No tasks done” in §9 to attach photos'
       :(row?`“${row}” is marked N in §9. Change it to Y to attach photos.`:'');
+    // the visible button is the label around the input: it carries the reason
+    const pick=inp.closest('.pick-btn');
+    if(pick){pick.title=inp.title;pick.classList.toggle('is-off',inp.disabled);}
   });
   // the §7 cameras read the same state
   if(typeof refreshLayerCams==='function')refreshLayerCams();
