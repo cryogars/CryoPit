@@ -15,7 +15,6 @@ function validate(){
     const v=gv(id);
     if(v&&!goodTime(v))e.push(`${lbl} (${sec}, HHMM)`);
   });
-  _invertedIntervals().forEach(x=>e.push(x));
   _physicalBounds().forEach(x=>e.push(x));
   // Calibration data must name its device — the DB never guesses one.
   ssaCalibrationErrors().forEach(x=>e.push(x));

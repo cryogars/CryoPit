@@ -489,25 +489,104 @@ def _temperature_error(rows, hs):
     Rows are named by height and reading, not by position, and grouped by
     rule. Mirrors temperatureChecks() in static/js/80_layer_density.js.
     """
-    out, too_cold, too_warm = [], [], []
+    too_high, too_low, too_cold, too_warm = [], [], [], []
     for r in rows:
-        h, t = r.get("height"), r.get("temp")
-        h = h if isinstance(h, (int, float)) else None
-        if h is not None and (h < GROUND_PROBE_MIN_CM or (hs and h > hs + TEMP_ABOVE_SURFACE_CM)):
-            out.append(_num_text(h))
-        if isinstance(t, (int, float)) and not TEMP_MIN_C <= t <= TEMP_MAX_C:
+        h, t = _number_or_none(r.get("height")), _number_or_none(r.get("temp"))
+        if h is not None and hs and h > hs + TEMP_ABOVE_SURFACE_CM:
+            too_high.append(_num_text(h))
+        if h is not None and h < GROUND_PROBE_MIN_CM:
+            too_low.append(_num_text(h))
+        if t is not None and not TEMP_MIN_C <= t <= TEMP_MAX_C:
             where = "with no height" if h is None else f"at {_num_text(h)} cm"
             reading = f"{'+' if t > 0 else ''}{_num_text(t)} °C {where}"
             (too_cold if t < TEMP_MIN_C else too_warm).append(reading)
-    if out:
-        many = len(out) > 1
-        top = _num_text(hs + TEMP_ABOVE_SURFACE_CM) if hs else "?"
-        return (f"Temperature height{'s' if many else ''} {_place_list(out)} "
-                f"{'are' if many else 'is'} outside {_num_text(GROUND_PROBE_MIN_CM)} to {top} cm.")
+    above = _num_text(TEMP_ABOVE_SURFACE_CM)
+    below = _num_text(-GROUND_PROBE_MIN_CM)
+    for heights, what in ((too_high, f"more than {above} cm above the {_num_text(hs or 0)} cm snow surface"),
+                          (too_low, f"more than {below} cm below the ground")):
+        if heights:
+            return _rows_are("Temperature height", heights, "is", "are", what)
     for readings, side in ((too_cold, "below"), (too_warm, "above")):
         if readings:
-            verb = "are" if len(readings) > 1 else "is"
-            return f"{_and_list(readings)} {verb} {side} any plausible snow temperature."
+            return _values_are(("", ""), readings, f"{side} any plausible snow temperature")
+    return None
+
+
+def _number_or_none(v):
+    return v if _is_number(v) else None
+
+
+def _rows_are(noun, places, one, many, what):
+    """"Density interval 50–60 cm needs …", "Density intervals 50–60, 30–40 cm
+    need …". Mirrors _intervalsAre() in static/js/80_layer_density.js."""
+    plural = len(places) > 1
+    return f"{noun}{'s' if plural else ''} {_place_list(places)} {many if plural else one} {what}."
+
+
+def _values_are(nouns, items, what):
+    """"Density 1000 kg/m³ in profile A at 100–90 cm is …", "Densities … and …
+    are …". Mirrors _readingsAre() in static/js/80_layer_density.js."""
+    plural = len(items) > 1
+    noun = nouns[plural]
+    return f"{noun + ' ' if noun else ''}{_and_list(items)} {'are' if plural else 'is'} {what}."
+
+
+# §5–§7 tables: (payload key, row noun, (reading key, name), value nouns, unit,
+# in range, range text). Mirrors _IV in static/js/80_layer_density.js.
+_DENSITY_RANGE = "outside 1–917 kg/m³ (ice is 917)"
+_INTERVAL_TABLES = (
+    ("density", "Density interval",
+     (("a", "profile A"), ("b", "profile B"), ("c", "profile Extra")),
+     ("Density", "Densities"), " kg/m³", lambda v: 0 < v <= 917, _DENSITY_RANGE),
+    ("lwc", "LWC interval", (("a", "profile A"), ("b", "profile B")),
+     ("Permittivity", "Permittivities"), "", lambda v: 1 < v <= 12,
+     "outside snow's range: above 1 (air), up to 12 (slush)"),
+    ("stratigraphy", "Stratigraphy layer", (("layer_density_a", "ρA"), ("layer_density_b", "ρB")),
+     ("Layer density", "Layer densities"), " kg/m³", lambda v: 0 < v <= 917, _DENSITY_RANGE),
+)
+
+
+def _interval_place(t, b):
+    """"100–90", "40–?": an interval as the form's table shows it."""
+    return "–".join("?" if v is None else _num_text(v) for v in (t, b))
+
+
+def _interval_error(rows, hs, noun, readings, value_nouns, unit, in_range, range_text):
+    """The first rule a §5–§7 table breaks, worded as the form's Archive message.
+
+    Intervals are named as the table shows them and readings by value, profile
+    and interval, grouped by rule. Mirrors intervalChecks() in
+    static/js/80_layer_density.js.
+    """
+    inverted, above, below, outside = [], [], [], []
+    for r in rows:
+        t, b = _number_or_none(r.get("top")), _number_or_none(r.get("bottom"))
+        place = _interval_place(t, b)
+        if t is not None and b is not None and t <= b:
+            inverted.append(place)
+        if t is not None and hs and t > hs + 0.51:
+            above.append(place)
+        if (t is not None and t < 0) or (b is not None and b < 0):
+            below.append(place)
+        cells = list(readings)
+        # The combined layer density is derived from ρA and ρB, so it is held
+        # to the bounds itself only when a client sends it alone.
+        if noun == "Stratigraphy layer" and r.get("layer_density_a") is None \
+                and r.get("layer_density_b") is None:
+            cells.append(("layer_density", None))
+        for key, name in cells:
+            v = _number_or_none(r.get(key))
+            if v is not None and not in_range(v):
+                where = f" in {name}" if name else ""
+                outside.append(f"{_num_text(v)}{unit}{where} at {place} cm")
+    for places, one, many, what in (
+            (inverted, "needs", "need", "a top greater than the bottom"),
+            (above, "starts", "start", f"above the {_num_text(hs or 0)} cm snow surface"),
+            (below, "goes", "go", "below the ground (0 cm)")):
+        if places:
+            return _rows_are(noun, places, one, many, what)
+    if outside:
+        return _values_are(value_nouns, outside, range_text)
     return None
 
 
@@ -602,53 +681,19 @@ def _validate_payload(payload):
     if err:
         return err
 
-    for section, label in (("density", "Density"), ("lwc", "LWC"),
-                           ("stratigraphy", "Stratigraphy")):
-        for i, r in enumerate(payload.get(section) or []):
-            t, b = r.get("top"), r.get("bottom")
-            if t is not None and b is not None and t <= b:
-                return (f"{label} interval {i + 1}: top ({t}) must be greater "
-                        f"than bottom ({b}).")
-
     hs = m.get("total_depth")
-    hs = hs if isinstance(hs, (int, float)) and hs > 0 else None
-    for i, r in enumerate(payload.get("density") or []):
-        for key, lbl in (("a", "A"), ("b", "B"), ("c", "Extra")):
-            v = r.get(key)
-            if v is not None and isinstance(v, (int, float)) and not (0 < v <= 917):
-                return (f"Density interval {i + 1} profile {lbl}: {v} kg/m³ "
-                        "is outside 1–917 (ice).")
-    for i, r in enumerate(payload.get("stratigraphy") or []):
-        # The browser checks the A and B readings it shows; the combined value
-        # is derived from them, so all three are held to the same bounds.
-        for key, lbl in (("layer_density_a", " ρA"), ("layer_density_b", " ρB"),
-                         ("layer_density", "")):
-            v = r.get(key)
-            if v is not None and isinstance(v, (int, float)) and not (0 < v <= 917):
-                return f"Layer {i + 1} density{lbl}: {v} kg/m³ is outside 1–917 (ice)."
-    for section, lbl in (("density", "Density"), ("lwc", "LWC"),
-                         ("stratigraphy", "Stratigraphy")):
-        for i, r in enumerate(payload.get(section) or []):
-            for bound in ("top", "bottom"):
-                v = r.get(bound)
-                if isinstance(v, (int, float)) and v < 0:
-                    return f"{lbl} interval {i + 1}: {bound} cannot be negative."
-            top = r.get("top")
-            if hs and isinstance(top, (int, float)) and top > hs + 0.51:
-                return (f"{lbl} interval {i + 1}: top ({top}) exceeds total "
-                        f"depth ({hs}).")
+    hs = hs if _is_number(hs) and hs > 0 else None
+    # §5, §6, §7, then §4: the order of the form's Archive gate.
+    for section, *rules in _INTERVAL_TABLES:
+        err = _interval_error(payload.get(section) or [], hs, *rules)
+        if err:
+            return err
     # Heights run from 10 cm below the ground (soil readings, labelled "Soil
     # temperature" in the CSV header) to 10 cm above the recorded surface (an
     # uneven pit-wall surface); readings from -40 to +10 °C.
     err = _temperature_error(payload.get("temperature") or [], hs)
     if err:
         return err
-    for i, r in enumerate(payload.get("lwc") or []):
-        for key, lbl in (("a", "A"), ("b", "B")):
-            v = r.get(key)
-            if v is not None and isinstance(v, (int, float)) and not (1 < v <= 12):
-                return (f"LWC interval {i + 1} profile {lbl}: permittivity {v} "
-                        "is outside (1, 12].")
 
     for i, inst in enumerate(payload.get("instruments") or []):
         try:

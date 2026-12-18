@@ -207,9 +207,11 @@ check(![...document.querySelectorAll("#s10 button")].some(b => /render/i.test(b.
   if (!body.children.length) window.addRow("l", false);
   const ins = body.querySelector("tr").querySelectorAll("input[type=number]");
   ins[0].value = "50"; ins[1].value = "40"; ins[2].value = "15";
-  check(window._physicalBounds().some(e => /permittivity 15/.test(e)), "permittivity 15 blocked");
+  check(window._physicalBounds().includes(
+          "Permittivity 15 in profile A at 50–40 cm is outside snow's range: above 1 (air), up to 12 (slush)"),
+        "permittivity 15 blocked, named by value, profile and interval");
   ins[2].value = "1.5";
-  check(!window._physicalBounds().some(e => /permittivity/.test(e)), "permittivity 1.5 accepted");
+  check(!window._physicalBounds().some(e => /Permittivit/.test(e)), "permittivity 1.5 accepted");
 }
 // zero density is visible LIVE (blocking line in the §5 box), not only at action time
 {
@@ -1625,8 +1627,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 
   type(ti[0], "150"); type(ti[1], "-8");
   check(g() === "✖", "a height beyond total depth blocks, and shows at once");
-  check(/outside -10 to 110 cm/.test(box().textContent),
-        "the live message states the same range the server enforces");
+  check(/Temperature height 150 cm is more than 10 cm above the 100 cm snow surface/.test(box().textContent),
+        "the live message says how far above the surface is too far");
   type(ti[0], "105");
   check(g() === "⚠" && /height 105 cm is above the 100 cm snow surface\. Check the reading\./.test(box().textContent),
         "up to 10 cm above the surface warns rather than blocks (uneven surface)");
@@ -1750,9 +1752,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   type(si[0], "120"); type(si[1], "130");        // inverted AND beyond total depth
   check(glyph("s7") === "✖", "an inverted stratigraphy layer blocks §7");
   const sbox = document.getElementById("s-warn");
-  check(/must be greater than bottom/.test(sbox.textContent),
+  check(/Stratigraphy layer 120–130 cm needs a top greater than the bottom/.test(sbox.textContent),
         "and says so in §7's own box, in the server's wording");
-  check(/exceeds total depth/.test(sbox.textContent), "both rules are reported, not just the first");
+  check(/Stratigraphy layer 120–130 cm starts above the 50 cm snow surface/.test(sbox.textContent),
+        "both rules are reported, not just the first");
   const row = clRow(/Stratigraphy/);
   check(row && row.querySelector(".cd.bad"),
         "the §12 checklist marks it bad instead of green");
@@ -1768,7 +1771,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const li = document.querySelectorAll("#lb tr input");
   type(li[0], "10"); type(li[1], "90");
   check(glyph("s6") === "✖", "an inverted LWC interval blocks §6");
-  check(/must be greater than bottom/.test(document.getElementById("l-warn").textContent),
+  check(/LWC interval 10–90 cm needs a top greater than the bottom/.test(document.getElementById("l-warn").textContent),
         "with its own message");
 
   document.getElementById("sb").innerHTML = "";
@@ -1846,8 +1849,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "the height column says how to record one");
   c = set("-25", "-1");
   check(glyph() === "✖" && c[0].classList.contains("inp-bad"), "below -10 cm is a typo, and the cell is red");
-  check(lines().includes("✖ Blocks archive: Temperature height -25 cm is outside -10 to 50 cm"),
-        `the height is named by its value (got ${JSON.stringify(lines())})`);
+  check(lines().includes("✖ Blocks archive: Temperature height -25 cm is more than 10 cm below the ground"),
+        `the height is named by its value, and says what is wrong in words (got ${JSON.stringify(lines())})`);
 
   // each reading: is the cell coloured, and is there a line saying why?
   for (const [t, want] of [["-50", "block"], ["-40.1", "block"], ["-40", "warn"], ["-30", "warn"],
@@ -1887,9 +1890,39 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
                          + "+20 °C at 20 cm, +20 °C at 15 cm and 2 more are above any plausible snow temperature"),
         `a long list names six, then counts (got ${JSON.stringify(lines())})`);
   rows(["55", "-1"], ["60", "-2"], ["0", "-1"]);
-  check(lines().includes("✖ Blocks archive: Temperature heights 55, 60 cm are outside -10 to 50 cm"),
-        "heights are grouped the same way");
+  check(lines().includes("✖ Blocks archive: Temperature heights 55, 60 cm are more than 10 cm above the 40 cm snow surface"),
+        `heights are grouped the same way (got ${JSON.stringify(lines())})`);
   document.getElementById("tb").innerHTML = "";
+  if (window.densityWarnings) window.densityWarnings();
+  window.eval("tick()");
+}
+
+// §5–§7 name intervals as the table shows them, one line per rule, and colour a
+// cell exactly when a line says why, as §4 does.
+{
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const lines = id => [...document.querySelectorAll(`#${id} span`)].map(x => x.textContent);
+  document.getElementById("depth").value = "100";
+  const body = document.getElementById("db");
+  body.innerHTML = "";
+  const rows = [[100, 90, 30], [90, 80, 300], [80, 70, 1000], [70, 60, 20]].map(([t, b, a]) => {
+    window.addRow("d", false);
+    const i = body.lastElementChild.querySelectorAll("input[type=number]");
+    type(i[0], String(t)); type(i[1], String(b)); type(i[2], String(a));
+    return i;
+  });
+  const cell = i => i.classList.contains("inp-bad") ? "red" : i.classList.contains("inp-warn") ? "amber" : "plain";
+  check(rows.map(i => cell(i[2])).join() === "amber,plain,red,amber",
+        `density cells: unusual amber, impossible red, normal plain (got ${rows.map(i => cell(i[2])).join()})`);
+  check(lines("d-warn").includes("✖ Blocks archive: Density 1000 kg/m³ in profile A at 80–70 cm is outside 1–917 kg/m³ (ice is 917)"),
+        `an impossible density is named by value, profile and interval (got ${JSON.stringify(lines("d-warn"))})`);
+  check(lines("d-warn").includes("⚠ Densities 30 kg/m³ in profile A at 100–90 cm and 20 kg/m³ in profile A at 70–60 cm are "
+                                 + "unusual for snow (typical 50–700 kg/m³; ice layers reach 917). Check the readings."),
+        "two unusual densities are one line");
+  type(rows[2][2], "320"); type(rows[0][2], "310"); type(rows[3][2], "330");
+  check(rows.every(i => cell(i[2]) === "plain") && !lines("d-warn").some(l => /kg\/m³/.test(l)),
+        "corrected, the cells and the lines clear together");
+  body.innerHTML = "";
   if (window.densityWarnings) window.densityWarnings();
   window.eval("tick()");
 }

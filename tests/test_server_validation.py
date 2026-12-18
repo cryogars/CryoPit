@@ -213,21 +213,47 @@ def test_times_must_be_valid_hhmm():
 
 def test_layer_density_a_and_b_are_range_checked():
     assert_refused(lambda p: p["stratigraphy"][0].__setitem__("layer_density_a", 950),
-                   "Layer 1 density ρA: 950 kg/m³ is outside 1–917")
+                   "Layer density 950 kg/m³ in ρA at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
     assert_refused(lambda p: p["stratigraphy"][0].__setitem__("layer_density_b", 0),
-                   "Layer 1 density ρB: 0 kg/m³ is outside 1–917")
+                   "Layer density 0 kg/m³ in ρB at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
+    # a client that sends only the combined value is held to the same bounds
+    assert_refused(lambda p: p["stratigraphy"][0].update(layer_density_a=None, layer_density_b=None,
+                                                         layer_density=2000),
+                   "Layer density 2000 kg/m³ at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
 
 
 # -- rules that already held still hold -------------------------------------
 
 def test_existing_range_rules_still_hold():
+    """Named by interval and reading, as the form's Archive refusal names them."""
     assert_refused(lambda p: p["density"][0].__setitem__("a", 5000),
-                   "Density interval 1 profile A: 5000 kg/m³ is outside 1–917")
+                   "Density 5000 kg/m³ in profile A at 100–50 cm is outside 1–917 kg/m³ (ice is 917).")
     assert_refused(lambda p: p["density"][0].__setitem__("top", 400),
-                   "Density interval 1: top (400) exceeds total depth (100)")
+                   "Density interval 400–50 cm starts above the 100 cm snow surface.")
     assert_refused(lambda p: p["density"][0].update(top=40, bottom=50),
-                   "top (40) must be greater than bottom (50)")
-    assert_refused(lambda p: p["lwc"][0].__setitem__("a", 20), "permittivity 20 is outside (1, 12]")
+                   "Density interval 40–50 cm needs a top greater than the bottom.")
+    assert_refused(lambda p: p["density"][0].update(top=10, bottom=-5),
+                   "Density interval 10–-5 cm goes below the ground (0 cm).")
+    assert_refused(lambda p: p["lwc"][0].__setitem__("a", 20),
+                   "Permittivity 20 in profile A at 50–45 cm is outside snow's range: "
+                   "above 1 (air), up to 12 (slush).")
+    assert_refused(lambda p: p["stratigraphy"][0].update(top=40, bottom=60),
+                   "Stratigraphy layer 40–60 cm needs a top greater than the bottom.")
+
+
+def test_interval_rules_group_their_rows():
+    """One message per rule, naming every interval that breaks it."""
+    def density(*rows):
+        return lambda p: p.__setitem__("density", [dict(zip(("top", "bottom", "a", "b", "c"), r)) for r in rows])
+    assert_refused(density((100, 90, 250, None, None), (50, 60, 250, None, None), (30, 40, 260, None, None)),
+                   "Density intervals 50–60, 30–40 cm need a top greater than the bottom.")
+    assert_refused(density((100, 50, 1000, 950, None), (50, 0, 250, None, None)),
+                   "Densities 1000 kg/m³ in profile A at 100–50 cm and 950 kg/m³ in profile B at "
+                   "100–50 cm are outside 1–917 kg/m³ (ice is 917).")
+    assert_refused(density(*[(h + 5, h, 2000, None, None) for h in range(70, -10, -10)]),
+                   "Densities 2000 kg/m³ in profile A at 75–70 cm, 2000 kg/m³ in profile A at 65–60 cm, "
+                   "2000 kg/m³ in profile A at 55–50 cm, 2000 kg/m³ in profile A at 45–40 cm, "
+                   "2000 kg/m³ in profile A at 35–30 cm, 2000 kg/m³ in profile A at 25–20 cm and 2 more")
 
 
 def test_temperatures_outside_plausible_snow_are_refused_by_height_and_value():
@@ -249,9 +275,9 @@ def test_temperatures_outside_plausible_snow_are_refused_by_height_and_value():
                    "+20 °C at 90 cm, +20 °C at 80 cm, +20 °C at 70 cm, +20 °C at 60 cm, "
                    "+20 °C at 50 cm, +20 °C at 40 cm and 2 more are above")
     assert_refused(temps((150, -5), (120, -4), (0, -1)),
-                   "Temperature heights 150, 120 cm are outside -10 to 110 cm.")
+                   "Temperature heights 150, 120 cm are more than 10 cm above the 100 cm snow surface.")
     assert_refused(temps((100, -5), (-11, -1)),
-                   "Temperature height -11 cm is outside -10 to 110 cm.")
+                   "Temperature height -11 cm is more than 10 cm below the ground.")
 
 
 def test_temperature_limits_and_soil_readings_are_accepted():
@@ -288,7 +314,7 @@ def test_download_enforces_the_archive_rules():
     for edit, text in (
         (lambda p: p["meta"].__setitem__("location", ""), "Location"),
         (lambda p: p["density"][0].__setitem__("a", "5000"), "Density interval 1: a must be a number"),
-        (lambda p: p["density"][0].__setitem__("a", 5000), "outside 1–917"),
+        (lambda p: p["density"][0].__setitem__("a", 5000), "outside 1–917 kg/m³"),
         (lambda p: p["meta"].__setitem__("date", 20260210), "Date must be text"),
     ):
         r = client.post("/api/download", json=pit(edit), headers=HEADERS)

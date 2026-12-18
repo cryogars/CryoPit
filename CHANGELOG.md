@@ -7,6 +7,7 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+
 - **Any temperature above freezing archived, even 1000 °C.** Only the cold
   side had a limit (−40 °C). Above +10 °C now blocks Archive, in the form and
   on the server: it is not snow, but a dropped minus sign, °F, or a typo.
@@ -235,6 +236,20 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **Every measurement table names its rows by where they are, one line per
+  rule.** Density, LWC, stratigraphy and SSA now say what temperature says:
+  "Density intervals 50–60, 30–40 cm need a top greater than the bottom"
+  instead of one "Density interval 2: top (50) must be greater than bottom
+  (60)" per row, and "Density 1000 kg/m³ in profile A at 100–90 cm is outside
+  1–917 kg/m³ (ice is 917)". Permittivity says "outside snow's range: above 1
+  (air), up to 12 (slush)" instead of "(1, 12]", and an SSA row with no height
+  is named by what it holds ("SSA 23.76 has no height"). An unusual density
+  now colours its cell amber, like every other warned reading. The server
+  refuses with the form's words.
+- **Temperature heights outside the band say which end is wrong.** "Temperature
+  heights 150, 120 cm are outside -10 to 110 cm" is now "… are more than 10 cm
+  above the 100 cm snow surface", or "… more than 10 cm below the ground".
 
 - **Temperature names rows by height and reading, one line per rule.**
   "Temperature row 7: 18 °C is well above freezing" is now "+18 °C at 40 cm is

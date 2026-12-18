@@ -35,6 +35,23 @@ field, and nothing is written. The profile preview (`/api/profile`) checks
 field types only, because it renders unfinished pits and writes nothing.
 `tests/test_server_validation.py` covers this.
 
+**Problems are named by where they are, not by row number.** §4–§8 name a
+height or an interval as its table shows it (`40 cm`, `100–90 cm`, `50–? cm`)
+and a reading by its value, and by its profile where a row has more than one.
+Each rule is one line, however many rows break it; a long list names the first
+six, then counts the rest:
+
+> ✖ Blocks archive: Density intervals 50–60, 30–40 cm need a top greater than the bottom
+>
+> ✖ Blocks archive: Density 1000 kg/m³ in profile A at 100–90 cm is outside 1–917 kg/m³ (ice is 917)
+>
+> ⚠ +3 °C at 40 cm and +2 °C at 30 cm are above freezing. Check the readings.
+
+A measurement cell is coloured exactly when a line says why: red for ✖, amber
+for ⚠. The server refuses with the same words as the form's Archive message
+(`_interval_error` and `_temperature_error` in `repository.py`); only its
+field-type messages, which the form can never trigger, still number rows.
+
 ---
 
 ## §1 Identity
@@ -89,18 +106,12 @@ Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0
 | Temperature with no height | ⚠ | see *rows with no reading, readings with no position* below |
 | Readings that do not reach the ground or the surface | ⚠ | *"Temperature readings stop at 43 cm, above the ground (0 cm)"* |
 
-Rows are named by height and reading, one line per rule, so a dropped minus
-sign down a whole profile is one line, not twenty. A warm reading carries its
-sign. A long list names the first six, then counts the rest:
+A warm reading carries its sign (`+3 °C`), since a missing minus is the usual
+reason it is warm. The height limits say which end is wrong:
 
-> ✖ Blocks archive: Temperature height 150 cm is outside -10 to 110 cm
+> ✖ Blocks archive: Temperature height 150 cm is more than 10 cm above the 100 cm snow surface
 >
-> ✖ Blocks archive: +1000 °C at 30 cm is above any plausible snow temperature
->
-> ⚠ +3 °C at 40 cm and +2 °C at 30 cm are above freezing. Check the readings.
-
-A cell is coloured exactly when a line says why: red for ✖, amber for ⚠. The
-server refuses with the same words (`_temperature_error` in `repository.py`).
+> ✖ Blocks archive: Temperature height -25 cm is more than 10 cm below the ground
 
 **Soil temperature.** Occasionally a crew takes one reading below the
 snow-ground interface, recorded as a negative height down to −10 cm.
@@ -111,12 +122,14 @@ measures snow. The height column's tooltip says so.
 
 | | severity | rule |
 |---|---|---|
-| Top ≤ bottom | ✖ | inverted interval |
-| Top above total depth | ✖ | |
-| Negative depth | ✖ | |
+| Top ≤ bottom | ✖ | *"Density interval 50–60 cm needs a top greater than the bottom"* |
+| Top above total depth | ✖ | *"… starts above the 100 cm snow surface"* |
+| Negative depth | ✖ | *"… goes below the ground (0 cm)"* |
 | Reading outside 1–917 kg/m³ | ✖ | 917 is solid ice |
+| Reading outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers reach 917 |
+| Profiles A, B and Extra disagree by more than 25% of their mean | ⚠ | *"Density profiles disagree by more than 25% at 100–90 cm. Check the readings."* |
 | Reading whose interval lacks a top or a bottom | ⚠ | see *rows with no reading* |
-| Overlapping measured intervals | ⚠ | resolved by the selected Density resolution method; see `DENSITY.md` |
+| Overlapping measured intervals | ⚠ | *"Density interval 90–70 cm overlaps the interval above it; interval precedence clips it"*; resolved by the selected Density resolution method, see `DENSITY.md` |
 
 ## §6 LWC
 
@@ -124,7 +137,7 @@ measures snow. The height column's tooltip says so.
 |---|---|---|
 | Top ≤ bottom | ✖ | |
 | Top above total depth, negative depth | ✖ | |
-| Permittivity outside 1–12 | ✖ | |
+| Permittivity not above 1 or above 12 | ✖ | *"Permittivity 13 in profile A at 100–90 cm is outside snow's range: above 1 (air), up to 12 (slush)"* |
 | Readings present, and no instrument chosen, no device named under Model, and none marked Used in §9 | ⚠ | |
 | Instrument chosen (Digital LWC or Lyte Probe) | | §9's row for it is set to Yes and locked, with §6's serial; clearing or changing the choice gives the row back its earlier answer. The server refuses a choice whose §9 row is not Used, or any other value |
 | Permittivity whose interval lacks a top or a bottom | ⚠ | see *rows with no reading* |
@@ -135,7 +148,7 @@ measures snow. The height column's tooltip says so.
 |---|---|---|
 | Top ≤ bottom | ✖ | |
 | Top above total depth, negative depth | ✖ | |
-| Layer density outside 1–917 kg/m³ | ✖ | |
+| Layer density outside 1–917 kg/m³ | ✖ | *"Layer density 1000 kg/m³ in ρA at 100–50 cm is outside …"* |
 | Layer density outside 50–700 kg/m³ | ⚠ | unusual for snow; ice layers can reach 917 |
 | Layer missing its top or bottom | ⚠ | see *rows with no reading* |
 
@@ -159,7 +172,7 @@ form's, and to the profile figure's, by `tests/test_server_validation.py`.
 | Calibration time not a valid 24-hour `HHMM` | ✖ | |
 | Calibration time between `0000` and `0659` | ⚠ | the 12-hour slip, as in §1 |
 | Spectralon levels or calibration values, no SSA instrument selected | ✖ | the database never guesses which device was calibrated |
-| Values with no height | ⚠ | see *rows with no reading* |
+| Values with no height | ⚠ | named by what the row holds: *"SSA 23.76 has no height"*, or its reflectance, signal, or *"a note"*; see *rows with no reading* |
 
 Recording SSA measurements forces *SSA / NIR Box* to Yes in §9 and locks it —
 §8's instrument list (IceCube, IRIS2, IRIS) is entirely NIR boxes, so the data
@@ -202,14 +215,13 @@ downloaded. Archive and Download name them first and ask:
 
 After Archive the form drops them too, so it shows what was saved. The server
 applies the same rule to any client (`drop_unmeasured_rows` in
-`repository.py`), after validation, so a refusal's row numbers still match the
-rows sent.
+`repository.py`), after validation, so a refusal still names what was sent.
 
 **A reading with no position warns** (⚠, never ✖), because it cannot be placed
 in the profile. One line per table, naming the rows as the table shows them,
 with `?` for a missing depth; each row is marked in its left gutter:
 
-> ⚠ intervals ?–?, 90–? cm need a top and a bottom
+> ⚠ Density intervals ?–?, 90–? cm need a top and a bottom
 >
 > ⚠ -3.5, -2.1 °C have no height
 
@@ -222,7 +234,7 @@ with `?` for a missing depth; each row is marked in its left gutter:
 | §8 SSA | height | signal, reflectance, SSA, or a note (grain type always has a value, so it does not count) |
 
 Coverage ("Temperature readings stop at 40 cm, above the ground (0 cm)",
-"intervals start at 80 cm, below the 100 cm snow surface") counts measurements
+"Density intervals start at 80 cm, below the 100 cm snow surface") counts measurements
 only: an empty height cannot make a profile reach the ground.
 
 ## Photographs

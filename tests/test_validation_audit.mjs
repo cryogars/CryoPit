@@ -116,12 +116,12 @@ const CASES = [
   ["s2-rate-then-none", "s2", "none", "Precip rate Light, then None", h => {
     h.click('input[name=pr][value="Light (1 cm/hr)"]'); h.click('input[name=pr][value="None"]'); }],
   // §4 temperature
-  ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "Temperature height 150 cm is outside -10 to 110 cm"],
-  ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "Temperature height -11 cm is outside -10 to 110 cm"],
-  ["s4-heights-out", "s4", "block", "Heights 150 and 120 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [120, -4]); h.row("t", [0, -1]); }, "Temperature heights 150, 120 cm are outside -10 to 110 cm"],
+  ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "Temperature height 150 cm is more than 10 cm above the 100 cm snow surface"],
+  ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "Temperature height -11 cm is more than 10 cm below the ground"],
+  ["s4-heights-out", "s4", "block", "Heights 150 and 120 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [120, -4]); h.row("t", [0, -1]); }, "Temperature heights 150, 120 cm are more than 10 cm above the 100 cm snow surface"],
   ["s4-above-surface", "s4", "warn", "Height 105 in a 100 cm pit (uneven surface)", h => { h.row("t", [105, -5]); h.row("t", [0, -1]); }, "Temperature height 105 cm is above the 100 cm snow surface. Check the reading."],
   ["s4-above-surface-max", "s4", "warn", "Height 110, the edge of the band", h => { h.row("t", [110, -5]); h.row("t", [0, -1]); }, "above the 100 cm snow surface"],
-  ["s4-above-band", "s4", "block", "Height 110.5, past the band", h => { h.row("t", [110.5, -5]); h.row("t", [0, -1]); }, "Temperature height 110.5 cm is outside -10 to 110 cm"],
+  ["s4-above-band", "s4", "block", "Height 110.5, past the band", h => { h.row("t", [110.5, -5]); h.row("t", [0, -1]); }, "Temperature height 110.5 cm is more than 10 cm above the 100 cm snow surface"],
   ["s4-ground-reading", "s4", "quiet", "Height -5 (a soil reading, labelled in the CSV header)", h => { h.row("t", [100, -5]); h.row("t", [-5, -1]); }],
   ["s4-temp-minus41", "s4", "block", "-41 °C", h => { h.row("t", [100, -41]); h.row("t", [0, -1]); }, "-41 °C at 100 cm is below any plausible snow temperature"],
   ["s4-temp-minus40", "s4", "warn", "-40 °C exactly (warns, does not block)", h => { h.row("t", [100, -40]); h.row("t", [0, -1]); }, "-40 °C at 100 cm is unusually cold for snow. Check the reading."],
@@ -140,40 +140,43 @@ const CASES = [
   ["s4-bad-start", "s4", "block", "Profile start 2500", h => h.typeAndLeave("ts", "2500"), "Profile start (2500)"],
   ["s4-dawn-end", "s4", "warn", "Profile end 0600", h => h.set("te", "0600"), "should that be 18:00"],
   // §5 density
-  ["s5-inverted", "s5", "block", "Interval 50–60", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); }, "must be greater than bottom"],
-  ["s5-top-above-hs", "s5", "block", "Top 120 > 100", h => h.row("d", [120, 0, 250]), "exceeds total depth"],
-  ["s5-negative", "s5", "block", "Bottom -5", h => h.row("d", [100, -5, 250]), "cannot be negative"],
-  ["s5-rho-1000", "s5", "block", "Density 1000", h => h.row("d", [100, 0, 1000]), "1000"],
-  ["s5-rho-0", "s5", "block", "Density 0", h => h.row("d", [100, 0, 0]), "must be 1–917"],
-  ["s5-rho-30", "s5", "warn", "Density 30", h => h.row("d", [100, 0, 30]), "unusual for snow"],
+  ["s5-inverted", "s5", "block", "Interval 50–60", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); }, "Density interval 50–60 cm needs a top greater than the bottom"],
+  ["s5-inverted-pair", "s5", "block", "Intervals 50–60 and 30–40", h => { h.row("d", [100, 0, 250]); h.row("d", [50, 60, 250]); h.row("d", [30, 40, 250]); }, "Density intervals 50–60, 30–40 cm need a top greater than the bottom"],
+  ["s5-top-above-hs", "s5", "block", "Top 120 > 100", h => h.row("d", [120, 0, 250]), "Density interval 120–0 cm starts above the 100 cm snow surface"],
+  ["s5-negative", "s5", "block", "Bottom -5", h => h.row("d", [100, -5, 250]), "Density interval 100–-5 cm goes below the ground (0 cm)"],
+  ["s5-rho-1000", "s5", "block", "Density 1000", h => h.row("d", [100, 0, 1000]), "Density 1000 kg/m³ in profile A at 100–0 cm is outside 1–917 kg/m³ (ice is 917)"],
+  ["s5-rho-0", "s5", "block", "Density 0", h => h.row("d", [100, 0, 0]), "Density 0 kg/m³ in profile A at 100–0 cm is outside 1–917 kg/m³ (ice is 917)"],
+  ["s5-rho-pair", "s5", "block", "A 1000 and B 950 in one interval", h => { h.row("d", [100, 50, 1000, 950]); h.row("d", [50, 0, 250]); }, "Densities 1000 kg/m³ in profile A at 100–50 cm and 950 kg/m³ in profile B at 100–50 cm are outside 1–917 kg/m³ (ice is 917)"],
+  ["s5-rho-30", "s5", "warn", "Density 30", h => h.row("d", [100, 0, 30]), "Density 30 kg/m³ in profile A at 100–0 cm is unusual for snow (typical 50–700 kg/m³; ice layers reach 917). Check the reading."],
   ["s5-no-reading", "s5", "quiet", "Interval with no reading (left out at Archive)", h => { h.row("d", [100, 50, 250]); h.row("d", [50, 40]); h.row("d", [40, 0, 260]); }],
-  ["s5-reading-no-interval", "s5", "warn", "Reading with no interval", h => { h.row("d", [100, 0, 250]); h.row("d", [null, null, 250]); }, "interval ?–? cm needs a top and a bottom"],
-  ["s5-reading-no-bottom", "s5", "warn", "Reading with a top only", h => { h.row("d", [100, 0, 250]); h.row("d", [50, null, 250]); }, "interval 50–? cm needs a top and a bottom"],
-  ["s5-overlap", "s5", "warn", "100–40 and 60–0 overlap", h => { h.row("d", [100, 40, 250]); h.row("d", [60, 0, 260]); }, "overlap"],
-  ["s5-disagree", "s5", "warn", "A 200 vs B 400", h => h.row("d", [100, 0, 200, 400]), "disagree"],
-  ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "intervals stop at 40 cm, above the ground (0 cm)"],
+  ["s5-reading-no-interval", "s5", "warn", "Reading with no interval", h => { h.row("d", [100, 0, 250]); h.row("d", [null, null, 250]); }, "Density interval ?–? cm needs a top and a bottom"],
+  ["s5-reading-no-bottom", "s5", "warn", "Reading with a top only", h => { h.row("d", [100, 0, 250]); h.row("d", [50, null, 250]); }, "Density interval 50–? cm needs a top and a bottom"],
+  ["s5-overlap", "s5", "warn", "100–40 and 60–0 overlap", h => { h.row("d", [100, 40, 250]); h.row("d", [60, 0, 260]); }, "Density interval 60–0 cm overlaps the interval above it; interval precedence clips it"],
+  ["s5-disagree", "s5", "warn", "A 200 vs B 400", h => h.row("d", [100, 0, 200, 400]), "Density profiles disagree by more than 25% at 100–0 cm. Check the readings."],
+  ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "Density intervals stop at 40 cm, above the ground (0 cm)"],
   // §6 LWC
-  ["s6-inverted", "s6", "block", "40–60", h => h.row("l", [40, 60, 1.5]), "must be greater than bottom"],
-  ["s6-top-above-hs", "s6", "block", "Top 120", h => h.row("l", [120, 100, 1.5]), "exceeds total depth"],
-  ["s6-negative", "s6", "block", "Bottom -5", h => h.row("l", [10, -5, 1.5]), "cannot be negative"],
-  ["s6-perm-13", "s6", "block", "Permittivity 13", h => h.row("l", [100, 90, 13]), "permittivity 13 is outside (1, 12]"],
-  ["s6-perm-1", "s6", "block", "Permittivity 1", h => h.row("l", [100, 90, 1]), "permittivity 1 is outside (1, 12]"],
+  ["s6-inverted", "s6", "block", "40–60", h => h.row("l", [40, 60, 1.5]), "LWC interval 40–60 cm needs a top greater than the bottom"],
+  ["s6-top-above-hs", "s6", "block", "Top 120", h => h.row("l", [120, 100, 1.5]), "LWC interval 120–100 cm starts above the 100 cm snow surface"],
+  ["s6-negative", "s6", "block", "Bottom -5", h => h.row("l", [10, -5, 1.5]), "LWC interval 10–-5 cm goes below the ground (0 cm)"],
+  ["s6-perm-13", "s6", "block", "Permittivity 13", h => h.row("l", [100, 90, 13]), "Permittivity 13 in profile A at 100–90 cm is outside snow's range: above 1 (air), up to 12 (slush)"],
+  ["s6-perm-1", "s6", "block", "Permittivity 1", h => h.row("l", [100, 90, 1]), "Permittivity 1 in profile A at 100–90 cm is outside snow's range"],
   ["s6-no-instrument", "s6", "warn", "Readings, no LWC instrument Used", h => h.row("l", [100, 90, 1.5]), "no LWC instrument"],
   ["s6-no-perm", "s6", "quiet", "Interval with no permittivity (left out at Archive)", h => h.row("l", [100, 90])],
-  ["s6-perm-no-interval", "s6", "warn", "Permittivity with no interval", h => h.row("l", [null, null, 1.5]), "needs a top and a bottom"],
+  ["s6-perm-no-interval", "s6", "warn", "Permittivity with no interval", h => h.row("l", [null, null, 1.5]), "LWC interval ?–? cm needs a top and a bottom"],
   // §7 stratigraphy (row inputs: top, bottom, 3 grain sizes, ρA, ρB)
-  ["s7-inverted", "s7", "block", "Layer 40–60", h => { h.row("s", [100, 60]); h.row("s", [40, 60]); }, "must be greater than bottom"],
-  ["s7-top-above-hs", "s7", "block", "Top 120", h => h.row("s", [120, 0]), "exceeds total depth"],
-  ["s7-negative", "s7", "block", "Bottom -5", h => h.row("s", [100, -5]), "cannot be negative"],
-  ["s7-rho-1000", "s7", "block", "Layer ρA 1000", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 1000]); }, "Layer 1 density ρA: 1000"],
-  ["s7-rho-row2-b", "s7", "block", "Layer 2 ρB 0 is named Layer 2", h => {
-    h.w.setLayerDensity(true); h.row("s", [100, 50, null, null, null, 250, 250]); h.row("s", [50, 0, null, null, null, 250, 0]); }, "Layer 2 density ρB: 0"],
-  ["s7-rho-30", "s7", "warn", "Layer density 30", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 30]); }, "unusual for snow"],
-  ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "layer 50–? cm needs a top and a bottom"],
-  ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "layers stop at 50 cm, above the ground (0 cm)"],
+  ["s7-inverted", "s7", "block", "Layer 40–60", h => { h.row("s", [100, 60]); h.row("s", [40, 60]); }, "Stratigraphy layer 40–60 cm needs a top greater than the bottom"],
+  ["s7-top-above-hs", "s7", "block", "Top 120", h => h.row("s", [120, 0]), "Stratigraphy layer 120–0 cm starts above the 100 cm snow surface"],
+  ["s7-negative", "s7", "block", "Bottom -5", h => h.row("s", [100, -5]), "Stratigraphy layer 100–-5 cm goes below the ground (0 cm)"],
+  ["s7-rho-1000", "s7", "block", "Layer ρA 1000", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 1000]); }, "Layer density 1000 kg/m³ in ρA at 100–0 cm is outside 1–917 kg/m³ (ice is 917)"],
+  ["s7-rho-row2-b", "s7", "block", "Layer 50–0 ρB 0 is named by its layer", h => {
+    h.w.setLayerDensity(true); h.row("s", [100, 50, null, null, null, 250, 250]); h.row("s", [50, 0, null, null, null, 250, 0]); }, "Layer density 0 kg/m³ in ρB at 50–0 cm is outside 1–917 kg/m³ (ice is 917)"],
+  ["s7-rho-30", "s7", "warn", "Layer density 30", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 30]); }, "Layer density 30 kg/m³ in ρA at 100–0 cm is unusual for snow"],
+  ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "Stratigraphy layer 50–? cm needs a top and a bottom"],
+  ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "Stratigraphy layers stop at 50 cm, above the ground (0 cm)"],
   // §8 SSA
   ["s8-no-value", "s8", "quiet", "Height with no SSA value (left out at Archive)", h => h.row("sa", [30])],
-  ["s8-value-no-height", "s8", "warn", "SSA values with no height", h => h.row("sa", [null, 1.1, 20.5, 25]), "1 SSA row has values but no height"],
+  ["s8-value-no-height", "s8", "warn", "SSA values with no height", h => h.row("sa", [null, 1.1, 20.5, 25]), "SSA 25 has no height"],
+  ["s8-signal-no-height", "s8", "warn", "A signal alone, with no height", h => h.row("sa", [null, 1.1]), "Signal 1.1 has no height"],
   ["s8-bad-cal-time", "s8", "block", "Calibration time 2500", h => h.typeAndLeave("ssa-cal-time", "2500"), "Calibration time (2500)"],
   ["s8-dawn-cal-time", "s8", "warn", "Calibration time 0600", h => h.set("ssa-cal-time", "0600"), "should that be 18:00"],
   ["s8-cal-no-inst", "s8", "block", "Spectralon levels, no SSA instrument", h => h.set("ssa-spec", "99,60,40"), "Select the SSA instrument"],
@@ -223,8 +226,8 @@ results.forEach((r, i) => {
     if (r.text) check(r.st.text.includes(r.text), `${tag}: message names the problem ("${r.text}")`);
     check(r.gate.length > 0, `${tag}: Archive is blocked`);
     check(!!refused, `${tag}: server refuses${refused ? ` ("${refused}")` : ""}`);
-    // temperature's refusals are worded once, so the server says what Archive said
-    if (/^s4-(height|heights|above-band|temp)/.test(r.id))
+    // measurement refusals are worded once, so the server says what Archive said
+    if (/^s(4-(height|heights|above-band|temp)|[567]-)/.test(r.id))
       check(r.gate.some(g => g + "." === refused),
             `${tag}: the server's refusal is the form's, word for word (form: ${JSON.stringify(r.gate)})`);
   } else if (r.kind === "warn") {

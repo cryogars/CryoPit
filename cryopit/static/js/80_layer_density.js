@@ -76,66 +76,109 @@ function siteChecks(){
   return{hard,soft};
 }
 
-// Validation: inverted intervals are always typos and would corrupt
-// gap-filling and SWE — block them with a named message.
-// Physical-bounds validation (client mirror of the server checks):
-// densities must be positive and cannot exceed ice (917 kg/m3); depths
-// cannot be negative or exceed the total depth.
+// The Archive gate's measurement rules, in the order the server checks them:
+// site limits, §5, §6, §7, §4. Each section's blocking lines are computed once
+// and read by both this gate and the section's own box, so the two cannot
+// drift; the server mirrors them word for word.
 function _physicalBounds(){
-  const errs=[...siteChecks().hard];
-  const HS=num(document.getElementById('depth').value);
-  [...document.querySelectorAll('#db tr')].forEach((tr,i)=>{
-    const ins=tr.querySelectorAll('input[type=number]');
-    [['A',2],['B',3],['Extra',4]].forEach(([lbl,ix])=>{
-      const v=num(ins[ix]?.value);
-      if(v!==null&&!(v>0&&v<=917))errs.push(`Density interval ${i+1} profile ${lbl}: ${v} kg/m³ is outside 1–917 (ice)`);
-    });
-  });
-  errs.push(..._layerDensityErrors());
-  [['db','Density'],['lb','LWC'],['sb','Stratigraphy']].forEach(([id,lbl])=>{
-    [...document.querySelectorAll('#'+id+' tr')].forEach((tr,i)=>{
-      const ins=tr.querySelectorAll('input');
-      const t=num(ins[0]?.value),b=num(ins[1]?.value);
-      if((t!==null&&t<0)||(b!==null&&b<0))errs.push(`${lbl} interval ${i+1}: depths cannot be negative`);
-      if(HS&&t!==null&&t>HS+0.51)errs.push(`${lbl} interval ${i+1}: top (${t}) exceeds total depth (${HS})`);
-    });
-  });
-  errs.push(...temperatureChecks().hard);
-  errs.push(..._permittivityErrors());
-  return errs;
+  return [...siteChecks().hard,
+          ...['db','lb','sb'].flatMap(id=>intervalChecks(id).hard),
+          ...temperatureChecks().hard];
 }
 
-// Each blocking rule below is computed ONCE and read both by validate() (the
-// Archive gate) and by the section's live box, so the two cannot drift. Before
-// this, the live boxes for §6 permittivity and §7 layer density showed nothing
-// while Archive refused, and §4's "below −40 °C" box said "Blocks archive"
-// while nothing blocked. Wording mirrors repository.py.
-// permittivity: snow sits above vacuum (1) and far below water (88);
-// >12 is beyond even saturated slush — treat outside (1, 12] as a typo
-function _permittivityErrors(){
-  const errs=[];
-  [...document.querySelectorAll('#lb tr')].forEach((tr,i)=>{
-    const ins=tr.querySelectorAll('input[type=number]');
-    [['A',2],['B',3]].forEach(([lbl,ix])=>{
-      const v=num(ins[ix]?.value);
-      if(v!==null&&!(v>1&&v<=12))errs.push(`LWC interval ${i+1} profile ${lbl}: permittivity ${v} is outside (1, 12]`);
-    });
-  });
-  return errs;
+// §5 DENSITY, §6 LWC, §7 STRATIGRAPHY. Like temperatureChecks(): each table's
+// problems, one line per rule. An interval is named as the table shows it
+// ("100–90 cm") and a reading by its value, profile and interval, so a slip
+// repeated down a column is one line, not one per row. The cell colours, the
+// §5–§7 boxes and the Archive gate read this; the server mirrors the blocking
+// lines word for word (_interval_error in repository.py).
+const DENSITY_MAX=917;  // kg/m³, solid ice
+const _IV={
+  db:{noun:'Density interval',value:['Density','Densities'],unit:' kg/m³',unusual:true,
+      ok:v=>v>0&&v<=DENSITY_MAX, outside:'outside 1–917 kg/m³ (ice is 917)'},
+  // permittivity: snow sits above air (1) and far below water (88); above 12
+  // is beyond even saturated slush, so outside (1, 12] is a typo
+  lb:{noun:'LWC interval',value:['Permittivity','Permittivities'],unit:'',
+      ok:v=>v>1&&v<=12, outside:"outside snow's range: above 1 (air), up to 12 (slush)"},
+  sb:{noun:'Stratigraphy layer',value:['Layer density','Layer densities'],unit:' kg/m³',unusual:true,
+      ok:v=>v>0&&v<=DENSITY_MAX, outside:'outside 1–917 kg/m³ (ice is 917)'},
+};
+// A row's reading cells, each with the name a message gives it.
+function _readingCells(bodyId,tr){
+  if(bodyId==='sb'){
+    if(!_layerDensityOn)return[];
+    return [...tr.querySelectorAll('.s-den:not(.s-den-avg) input')].map((inp,k)=>[inp,k?'ρB':'ρA']);
+  }
+  const ins=tr.querySelectorAll('input[type=number]');
+  return (bodyId==='db'?['A','B','Extra']:['A','B']).map((l,k)=>[ins[2+k],'profile '+l]).filter(([inp])=>inp);
 }
-// Numbered by ROW, like the server. It used to number by input cell, and each
-// row has two (ρA, ρB), so layer 2's ρA was reported as "Layer 3".
-function _layerDensityErrors(){
-  if(!_layerDensityOn)return[];
-  const errs=[];
-  [...document.querySelectorAll('#sb tr')].forEach((tr,i)=>{
-    tr.querySelectorAll('.s-den:not(.s-den-avg) input').forEach((inp,k)=>{
-      const v=num(inp.value);
-      if(v!==null&&!(v>0&&v<=917))errs.push(`Layer ${i+1} density ${k?'ρB':'ρA'}: ${v} kg/m³ is outside 1–917 (ice)`);
+// "100–90" · "40–?" (cm)
+const _place=(t,b)=>`${t===null?'?':t}–${b===null?'?':b}`;
+// "Density interval 50–60 cm needs …" · "Density intervals 50–60, 30–40 cm need …"
+const _intervalsAre=(noun,places,one,many,what)=>
+  `${noun}${places.length>1?'s':''} ${placeList(places)} ${places.length>1?many:one} ${what}`;
+// "Density 1000 kg/m³ in profile A at 100–90 cm is …" · "Densities … and … are …"
+const _readingsAre=([one,many],items,what)=>
+  `${items.length>1?many:one} ${andList(items)} ${items.length>1?'are':'is'} ${what}`;
+const _checkThe=xs=>`. Check the reading${xs.length>1?'s':''}.`;
+const UNUSUAL='unusual for snow (typical 50–700 kg/m³; ice layers reach 917)';
+
+function intervalChecks(bodyId){
+  const s=_IV[bodyId], hs=num(gv('depth'));
+  const by={inverted:[],above:[],below:[],outside:[],unusual:[]};
+  const red=[], amber=[], spans=[];
+  [...document.querySelectorAll('#'+bodyId+' tr')].forEach(tr=>{
+    const ins=tr.querySelectorAll('input');
+    const t=num(ins[0]?.value), b=num(ins[1]?.value), place=_place(t,b);
+    const inverted=t!==null&&b!==null&&t<=b, above=t!==null&&hs&&t>hs+0.51;
+    if(inverted)by.inverted.push(place);
+    if(above)by.above.push(place);
+    if((t!==null&&t<0)||(b!==null&&b<0))by.below.push(place);
+    if(inverted||above||(t!==null&&t<0))red.push(ins[0]);
+    if(inverted||(b!==null&&b<0))red.push(ins[1]);
+    const vals=[];
+    let read=false;
+    _readingCells(bodyId,tr).forEach(([inp,name])=>{
+      const v=num(inp.value); if(v===null)return;
+      read=true;
+      const item=`${v}${s.unit} in ${name} at ${place} cm`;
+      if(!s.ok(v)){by.outside.push(item);red.push(inp);return;}
+      vals.push(v);
+      if(s.unusual&&(v<50||v>700)){by.unusual.push(item);amber.push(inp);}
     });
+    if(read&&t!==null&&b!==null&&t>b)spans.push({t,b,place,vals});
   });
-  return errs;
+  const hard=[], soft=[];
+  if(by.inverted.length)hard.push(_intervalsAre(s.noun,by.inverted,'needs','need','a top greater than the bottom'));
+  if(by.above.length)hard.push(_intervalsAre(s.noun,by.above,'starts','start',`above the ${hs} cm snow surface`));
+  if(by.below.length)hard.push(_intervalsAre(s.noun,by.below,'goes','go','below the ground (0 cm)'));
+  if(by.outside.length)hard.push(_readingsAre(s.value,by.outside,s.outside));
+  if(bodyId==='db')soft.push(..._densityProfileWarnings(spans));
+  if(by.unusual.length)soft.push(_readingsAre(s.value,by.unusual,UNUSUAL)+_checkThe(by.unusual));
+  return{hard,soft,red,amber};
 }
+// §5 only, and only advisory: the export resolves overlaps by the chosen
+// method, and profiles that disagree may both be right.
+function _densityProfileWarnings(spans){
+  const out=[], sorted=[...spans].sort((a,b)=>b.t-a.t), lower=[];
+  for(let k=1;k<sorted.length;k++)if(sorted[k].t>sorted[k-1].b+0.001)lower.push(sorted[k].place);
+  if(lower.length){
+    const many=lower.length>1;
+    const clips=(gv('density-method')||'interval_precedence')==='interval_precedence'
+      ? `interval precedence clips ${many?'them':'it'}`
+      : `the selected method averages the overlap${many?'s':''}`;
+    out.push(_intervalsAre('Density interval',lower,'overlaps','overlap',
+      `the interval${many?'s':''} above ${many?'them':'it'}; ${clips}`));
+  }
+  const split=spans.filter(r=>{
+    if(r.vals.length<2)return false;
+    const mean=r.vals.reduce((a,b)=>a+b)/r.vals.length, half=(Math.max(...r.vals)-Math.min(...r.vals))/2;
+    return half>0.25*mean;
+  }).map(r=>r.place);
+  if(split.length)out.push(`Density profiles disagree by more than 25% at ${placeList(split)}. Check the readings.`);
+  return out;
+}
+
 // HHMM fields, per warning box. A value being typed is not yet wrong: a field
 // that still has focus and fewer than four characters is skipped, and is
 // checked again when focus leaves it (initFormAutosave listens for focusout).
@@ -154,69 +197,28 @@ function ssaCalibrationErrors(){
     ? ['Select the SSA instrument (§8) before archiving calibration data'] : [];
 }
 
-// Live field marking + §5 blocking lines: hard violations shouldn't wait for
-// an Archive click to become visible. Runs on every rail redraw.
-function liveBoundsMark(){
-  const mark=(inp,bad)=>{if(inp)inp.classList.toggle('inp-bad',!!bad);};
-  const hard=[];
-  [...document.querySelectorAll('#db tr')].forEach((tr,i)=>{
-    const ins=tr.querySelectorAll('input[type=number]');
-    [['A',2],['B',3],['Extra',4]].forEach(([lbl,ix])=>{
-      const v=num(ins[ix]?.value);
-      const bad=v!==null&&!(v>0&&v<=917);
-      mark(ins[ix],bad);
-      if(bad)hard.push(`density interval ${i+1} ${lbl}: ${v} — must be 1–917 kg/m³ (ice)`);
+// Cells are coloured from the same checks as the messages, so a cell is red or
+// amber exactly when a line in its section's box says why.
+function _markCells(iv){
+  const paint=(inp,cls,on)=>{if(inp)inp.classList.toggle(cls,!!on);};
+  Object.entries(iv).forEach(([id,{red,amber}])=>{
+    document.querySelectorAll('#'+id+' input').forEach(inp=>{
+      paint(inp,'inp-bad',red.includes(inp));paint(inp,'inp-warn',amber.includes(inp));
     });
   });
-  [...document.querySelectorAll('#sb .s-den input')].forEach((inp,i)=>{
-    const v=num(inp.value);mark(inp,v!==null&&!(v>0&&v<=917));
-  });
-  [...document.querySelectorAll('#lb tr')].forEach(tr=>{
-    const ins=tr.querySelectorAll('input[type=number]');
-    [2,3].forEach(ix=>{const v=num(ins[ix]?.value);mark(ins[ix],v!==null&&!(v>1&&v<=12));});
-  });
-  // Interval geometry: red cells the moment a top/bottom goes impossible.
-  //
-  // All three tables were being MARKED red, but only density pushed a message
-  // — so an inverted stratigraphy layer reddened its inputs while §7's header
-  // glyph stayed ✓ and the checklist stayed green, and the only real symptom
-  // was Archive refusing at the end. The server has always rejected these
-  // (repository.py: "Stratigraphy interval 1: top (120) must be greater than
-  // bottom (130)"), so each section now reports its own blockers in its own
-  // box, using the server's wording.
-  const HS=num(document.getElementById('depth').value);
-  const bySection={db:hard,lb:[],sb:[]};
-  [['db','Density interval'],['lb','LWC interval'],['sb','Stratigraphy interval']].forEach(([id,lbl])=>{
-    [...document.querySelectorAll('#'+id+' tr')].forEach((tr,i)=>{
-      const ins=tr.querySelectorAll('input');
-      const t=num(ins[0]?.value),b=num(ins[1]?.value);
-      const badT=(t!==null&&(t<0||(HS&&t>HS+0.51)))||(t!==null&&b!==null&&t<=b);
-      const badB=(b!==null&&b<0)||(t!==null&&b!==null&&t<=b);
-      mark(ins[0],badT);mark(ins[1],badB);
-      const out=bySection[id];
-      if(t!==null&&b!==null&&t<=b)out.push(`${lbl} ${i+1}: top (${t}) must be greater than bottom (${b})`);
-      if(t!==null&&HS&&t>HS+0.51)out.push(`${lbl} ${i+1}: top (${t}) exceeds total depth (${HS})`);
-      if((t!==null&&t<0)||(b!==null&&b<0))out.push(`${lbl} ${i+1}: depths cannot be negative`);
-    });
-  });
-  liveBoundsMark._bySection=bySection;
-  // §4 cells take their colour from the same bands as §4's messages, so a cell
-  // is amber exactly when a line says why. They once disagreed: the reading
-  // cell went amber above 0 °C while the message waited for +1, so 0.5 °C in
-  // wet snow showed amber with nothing to read.
+  const hs=num(gv('depth'));
   [...document.querySelectorAll('#tb tr')].forEach(tr=>{
     const ins=tr.querySelectorAll('input');
-    const hb=tempHeightBand(num(ins[0]?.value),HS), rb=tempReadingBand(num(ins[1]?.value));
-    mark(ins[0],hb==='out');
-    if(ins[0])ins[0].classList.toggle('inp-warn',hb==='above');
-    mark(ins[1],rb==='too-cold'||rb==='too-warm');
-    if(ins[1])ins[1].classList.toggle('inp-warn',rb==='cold'||rb==='warm');
+    const hb=tempHeightBand(num(ins[0]?.value),hs), rb=tempReadingBand(num(ins[1]?.value));
+    paint(ins[0],'inp-bad',hb==='too-high'||hb==='too-low');
+    paint(ins[0],'inp-warn',hb==='above');
+    paint(ins[1],'inp-bad',rb==='too-cold'||rb==='too-warm');
+    paint(ins[1],'inp-warn',rb==='cold'||rb==='warm');
   });
-  return hard;
 }
 
 // §4 TEMPERATURE. One set of bands, read by the cell colours
-// (liveBoundsMark), the §4 box and the Archive gate (temperatureChecks), and
+// (_markCells), the §4 box and the Archive gate (temperatureChecks), and
 // mirrored with the same wording by the server (_temperature_error in
 // repository.py).
 const GROUND_MIN=-10;   // mirrors repository.GROUND_PROBE_MIN_CM
@@ -230,10 +232,11 @@ const TEMP_MAX_C=10;    // warmer blocks: a dropped minus sign, °F, or a typo,
 // Where a height sits. Down to 10 cm below the ground is a soil reading: a
 // real measurement, labelled in the CSV header, so it raises nothing. Up to
 // 10 cm above the recorded surface warns, because HS is measured at one spot
-// and the pit-wall surface is rarely flat. Outside that band blocks.
+// and the pit-wall surface is rarely flat. Beyond either blocks.
 function tempHeightBand(h,hs){
   if(h===null)return'';
-  if(h<GROUND_MIN||(hs&&h>hs+TEMP_ABOVE_CM))return'out';
+  if(h<GROUND_MIN)return'too-low';
+  if(hs&&h>hs+TEMP_ABOVE_CM)return'too-high';
   if(hs&&h>hs+0.51)return'above';
   return'';
 }
@@ -254,7 +257,7 @@ const _tempAt=(t,h)=>`${fmtC(t)} °C ${h===null?'with no height':`at ${h} cm`}`;
 // it, so a dropped minus sign down a whole profile is one line, not twenty.
 function temperatureChecks(){
   const hs=num(gv('depth'));
-  const by={out:[],above:[],'too-cold':[],'too-warm':[],cold:[],warm:[]};
+  const by={'too-low':[],'too-high':[],above:[],'too-cold':[],'too-warm':[],cold:[],warm:[]};
   [...document.querySelectorAll('#tb tr')].forEach(tr=>{
     const ins=tr.querySelectorAll('input');
     const h=num(ins[0]?.value), t=num(ins[1]?.value);
@@ -266,7 +269,8 @@ function temperatureChecks(){
   const readings=(xs,what)=>`${andList(xs)} ${xs.length>1?'are':'is'} ${what}`;
   const check=xs=>`. Check the reading${xs.length>1?'s':''}.`;
   const hard=[], soft=[];
-  if(by.out.length)hard.push(heights(by.out,`outside ${GROUND_MIN} to ${hs?hs+TEMP_ABOVE_CM:'?'} cm`));
+  if(by['too-high'].length)hard.push(heights(by['too-high'],`more than ${TEMP_ABOVE_CM} cm above the ${hs} cm snow surface`));
+  if(by['too-low'].length)hard.push(heights(by['too-low'],`more than ${-GROUND_MIN} cm below the ground`));
   if(by['too-cold'].length)hard.push(readings(by['too-cold'],'below any plausible snow temperature'));
   if(by['too-warm'].length)hard.push(readings(by['too-warm'],'above any plausible snow temperature'));
   if(by.above.length)soft.push(heights(by.above,`above the ${hs} cm snow surface`)+check(by.above));
@@ -275,9 +279,8 @@ function temperatureChecks(){
   return{hard,soft};
 }
 
-// Soft §5 warnings (non-blocking; export auto-resolves or the numbers may be
-// legitimate): overlapping intervals, big A/B/Extra disagreement, unusual
-// but possible values.
+// Every section's box (§1, §4–§8) and every measurement cell's colour, redrawn
+// together. Despite the name it is not only §5's.
 function densityWarnings(){
   document.querySelectorAll('#db tr,#lb tr,#sb tr,#tb tr,#ssab tr').forEach(tr=>{
     tr.classList.remove('row-warn');
@@ -285,43 +288,8 @@ function densityWarnings(){
     // claiming it is unfinished on hover
     if(tr.title)tr.removeAttribute('title');
   });
-  const w=[];
-  const rows=[...document.querySelectorAll('#db tr')].map((tr,i)=>{
-    const ins=tr.querySelectorAll('input[type=number]');
-    return{i:i+1,top:num(ins[0]?.value),bottom:num(ins[1]?.value),
-      v:[num(ins[2]?.value),num(ins[3]?.value),num(ins[4]?.value)].filter(x=>x!==null&&x>0)};
-  }).filter(r=>r.top!==null&&r.bottom!==null&&r.top>r.bottom);
-  const sorted=[...rows].sort((a,b)=>b.top-a.top);
-  const densityMethod=document.getElementById('density-method')?.value||'interval_precedence';
-  for(let k=1;k<sorted.length;k++){
-    if(sorted[k].top>sorted[k-1].bottom+0.001){
-      const handling=densityMethod==='interval_precedence'
-        ? 'interval precedence clips the lower interval'
-        : 'selected method averages the overlap';
-      w.push(`intervals ${sorted[k-1].i} & ${sorted[k].i} overlap — ${handling}`);
-    }
-  }
-  rows.forEach(r=>{
-    if(r.v.length>=2){
-      const mean=r.v.reduce((a,b)=>a+b)/r.v.length,half=(Math.max(...r.v)-Math.min(...r.v))/2;
-      if(half>0.25*mean)w.push(`interval ${r.i}: profiles disagree by ±${Math.round(half)} (>25% of mean) — check a typo?`);
-    }
-    r.v.forEach(v=>{if(v<50||v>700)w.push(`interval ${r.i}: ${v} kg/m³ is unusual for snow (typical 50–700; ice layers can reach 917)`);});
-  });
-  // §7 layer densities get the same unusual-value screening, shown locally
-  const lw=[];
-  if(_layerDensityOn)[...document.querySelectorAll('#sb .s-den:not(.s-den-avg) input')].forEach((inp,i)=>{
-    const v=num(inp.value);
-    if(v!==null&&v>0&&v<=917&&(v<50||v>700))
-      lw.push(`layer ${Math.floor(i/2)+1} ${i%2?'ρB':'ρA'}: ${v} kg/m³ is unusual for snow (typical 50–700; ice layers can reach 917)`);
-  });
-  // §4 had NO live validation at all — density, LWC and stratigraphy each had
-  // a warning box and temperature did not, so a height outside the pit was
-  // accepted silently on screen and only rejected when Archive was pressed.
-  // Mirrors repository.py's rule exactly, including the wording, so the live
-  // message and the refusal cannot disagree.
-  // populate liveBoundsMark._bySection before any box reads it
-  if(typeof liveBoundsMark==='function')liveBoundsMark();
+  const iv={db:intervalChecks('db'),lb:intervalChecks('lb'),sb:intervalChecks('sb')};
+  _markCells(iv);
   // Every time warning is rendered in the section that owns the field, so §1
   // shows only Pit open. §4 appends its two to the temperature box below, and
   // §8 has its own. See timeWarnings() in 20_tables.js.
@@ -329,29 +297,15 @@ function densityWarnings(){
   // coordinates, elevation), so a bad value is flagged beside its field.
   const tmEl=document.getElementById('time-warn');
   if(tmEl){
-    const tw=timeWarnings('time-warn');
     const site=siteChecks();
-    const hard1=[...site.hard,...timeErrors('time-warn')];
-    const lines=[...hard1.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-                 ...site.soft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`),
-                 ...tw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-    tmEl.innerHTML=lines.join('<br>');
-    tmEl.className='warn-box'+(hard1.length?' has-block':(lines.length?' has-warn':''));
-    tmEl.style.display=lines.length?'':'none';
+    _paintBox(tmEl,[...site.hard,...timeErrors('time-warn')],[...site.soft,...timeWarnings('time-warn')]);
   }
   // §8: the calibration time, the calibration device, and unfinished rows.
+  // A height with no values is quiet (it is left out at Archive); values with
+  // no height are not.
   const saEl=document.getElementById('ssa-warn');
-  if(saEl){
-    const sh=[...timeErrors('ssa-warn'),...ssaCalibrationErrors()];
-    // A height with no values is quiet (it is left out at Archive); values
-    // with no height are not.
-    const sw=[...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')];
-    const sl=[...sh.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-              ...sw.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-    saEl.innerHTML=sl.join('<br>');
-    saEl.className='warn-box'+(sh.length?' has-block':(sw.length?' has-warn':''));
-    saEl.style.display=sl.length?'':'none';
-  }
+  if(saEl)_paintBox(saEl,[...timeErrors('ssa-warn'),...ssaCalibrationErrors()],
+                    [...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')]);
   const tEl=document.getElementById('t-warn');
   if(tEl){
     const hs=num(gv('depth'));
@@ -371,17 +325,11 @@ function densityWarnings(){
     const hts=rowsWhere('tb','measured')
       .map(tr=>num(tr.querySelectorAll('input')[0]?.value));
     const reach=hts.length?_reach('Temperature readings',Math.min(...hts),Math.max(...hts),hs):[];
-    // §4 owns Profile start/end, so their small-hours warnings belong here
-    // rather than under Identity.
-    const tHard=[...hard,...timeErrors('t-warn')];
-    const tSoft=[...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn')];
-    const tl=[...tHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-              ...tSoft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-    tEl.innerHTML=tl.join('<br>');
-    tEl.className='warn-box'+(tHard.length?' has-block':(tSoft.length?' has-warn':''));
-    tEl.style.display=tl.length?'':'none';
+    // §4 owns Profile start/end, so their time warnings belong here rather
+    // than under Identity.
+    _paintBox(tEl,[...hard,...timeErrors('t-warn')],
+              [...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn')]);
   }
-
   // LWC readings with no instrument at all: none chosen or named in §6, and
   // none marked Used in §9.
   const lEl=document.getElementById('l-warn');
@@ -390,53 +338,33 @@ function densityWarnings(){
     const rows=rowsWhere('lb','measured','unplaced');
     const declared=(typeof _checklistYes==='function')&&
       (_checklistYes('Digital LWC')||_checklistYes('Lyte Probe'));
-    const lHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.lb)||[]),..._permittivityErrors()];
     const named=(typeof gr==='function'&&gr('lwc-inst'))||gv('lwc-dev').trim();
-    const show=rows.length&&!declared&&!named;
-    const ll=[...lHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`)];
-    if(show)ll.push('<span class="warn-soft">⚠ LWC readings recorded, but no LWC instrument is given. Choose it above, or name the device under Model.</span>');
-    unplacedWarnings('lb').forEach(x=>ll.push(`<span class="warn-soft">⚠ ${esc(x)}</span>`));
-    lEl.innerHTML=ll.join('<br>');
-    lEl.className='warn-box'+(lHard.length?' has-block':(ll.length?' has-warn':''));
-    lEl.style.display=ll.length?'':'none';
+    const noInstrument=rows.length&&!declared&&!named
+      ? ['LWC readings recorded, but no LWC instrument is given. Choose it above, or name the device under Model.'] : [];
+    _paintBox(lEl,iv.lb.hard,[...noInstrument,...unplacedWarnings('lb')]);
   }
+  // A stratigraphy profile describes the WHOLE pack, so it is not finished
+  // until the layers reach the ground, and the first layer starts at the
+  // surface. Without this, 112–96 of a 130 cm pit read as complete.
   const sEl=document.getElementById('s-warn');
-  if(sEl){
-    const sHard=[...((liveBoundsMark._bySection&&liveBoundsMark._bySection.sb)||[]),..._layerDensityErrors()];
-    // A stratigraphy profile describes the WHOLE pack, so it is not finished
-    // until the layers reach the ground. Without this, entering 112-96 of a
-    // 130 cm pit already showed the section complete.
-    // The top end was never checked, so a profile that began below the surface
-    // — the first layer logged as 96-74 in a 120 cm pit — read as complete.
-    const gap=_coverage('sb','layers');
-    const lw2=[...lw,...gap,...unplacedWarnings('sb')];
-    const sl=[...sHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-              ...lw2.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-    sEl.innerHTML=sl.join('<br>');
-    sEl.className='warn-box'+(sHard.length?' has-block':(lw2.length?' has-warn':''));
-    sEl.style.display=sl.length?'':'none';
-    if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
-  }
-  const hard=(typeof liveBoundsMark==='function')?liveBoundsMark():[];
+  if(sEl)_paintBox(sEl,iv.sb.hard,[...iv.sb.soft,..._coverage('sb','Stratigraphy layers'),...unplacedWarnings('sb')]);
+  // An interval with no reading is quiet (it is left out at Archive); a
+  // reading whose interval lacks a top or a bottom is not.
   const el=document.getElementById('d-warn');
-  if(el){
-    // A blocker and a soft warning are not the same thing and must not look
-    // the same: one stops the archive, the other is advisory. They shared the
-    // amber .soft-warn styling, so "Blocks archive: top (120) exceeds total
-    // depth (100)" read like a suggestion.
-    // An interval with no reading is quiet (it is left out at Archive); a
-    // reading whose interval lacks a top or a bottom is not.
-    const w2=[...w,...unplacedWarnings('db'),..._coverage('db','intervals')];
-    const lines=[
-      ...hard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-      ...w2.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-    el.innerHTML=lines.join('<br>');
-    el.className='warn-box'+(hard.length?' has-block':(w2.length?' has-warn':''));
-    el.style.display=lines.length?'':'none';
-    // the box just changed; the header glyph must not wait for the next tick()
-    if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
-  }
-  return w;
+  if(el)_paintBox(el,iv.db.hard,[...iv.db.soft,...unplacedWarnings('db'),..._coverage('db','Density intervals')]);
+  // the boxes just changed; the header glyphs must not wait for the next tick()
+  if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
+  return iv.db.soft;
+}
+// A blocker and a warning must not look the same: one stops the archive, the
+// other is advisory. They once shared the amber styling, so "Blocks archive:
+// top (120) exceeds total depth (100)" read like a suggestion.
+function _paintBox(el,hard,soft){
+  const lines=[...hard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
+               ...soft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
+  el.innerHTML=lines.join('<br>');
+  el.className='warn-box'+(hard.length?' has-block':(soft.length?' has-warn':''));
+  el.style.display=lines.length?'':'none';
 }
 
 // Does an interval profile span the pack?
@@ -460,17 +388,5 @@ function _reach(noun,lowest,highest,hs){
   if(lowest>0.51)out.push(`${noun} stop at ${lowest} cm, above the ground (0 cm)`);
   if(hs&&hs-highest>0.51)out.push(`${noun} start at ${highest} cm, below the ${hs} cm snow surface`);
   return out;
-}
-
-function _invertedIntervals(){
-  const errs=[];
-  [['db','Density'],['lb','LWC'],['sb','Stratigraphy']].forEach(([id,lbl])=>{
-    [...document.querySelectorAll('#'+id+' tr')].forEach((tr,i)=>{
-      const ins=tr.querySelectorAll('input');
-      const t=num(ins[0]?.value),b=num(ins[1]?.value);
-      if(t!==null&&b!==null&&t<=b)errs.push(`${lbl} interval ${i+1}: top (${t}) must be greater than bottom (${b})`);
-    });
-  });
-  return errs;
 }
 

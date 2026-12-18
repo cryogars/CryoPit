@@ -134,7 +134,7 @@ function rowsWhere(bodyId,...states){
 // Where a row is, as the table shows it: "30", "100–90", "40–?" (cm).
 function rowPlace(bodyId,tr){
   const c=_rowCells(tr);
-  return ROW_PARTS[bodyId].pos.map(i=>_typed(c[i])?String(c[i].value).trim():'?').join('–');
+  return ROW_PARTS[bodyId].pos.map(i=>_typed(c[i])?String(num(c[i].value)):'?').join('–');
 }
 // "30, 20, 10 cm" · "100–90, 90–80 cm" · the first six, then "and 7 more"
 function placeList(places,unit=' cm'){
@@ -149,23 +149,32 @@ function andList(items){
 // since a missing minus is the usual reason it is warm.
 const fmtC=t=>(t>0?'+':'')+t;
 
+// An SSA row with no height, named by what it holds: "SSA 23.76",
+// "reflectance 36.2", "signal 1.15", or "a note".
+function _ssaRowName(tr){
+  const c=_rowCells(tr);   // height, signal, reflectance, SSA, comments
+  for(const [i,name] of [[3,'SSA'],[2,'reflectance'],[1,'signal']])
+    if(_typed(c[i]))return `${name} ${num(c[i].value)}`;
+  return 'a note';
+}
 // A reading with no position cannot be used. Named by what the table shows,
 // marked on its row, and reported once per table.
 function unplacedWarnings(bodyId){
   const rows=rowsWhere(bodyId,'unplaced');
   if(!rows.length)return[];
-  const n=rows.length, many=n>1;
+  const many=rows.length>1;
   let msg,tip;
   if(bodyId==='tb'){
     msg=`${placeList(rows.map(tr=>fmtC(num(_rowCells(tr)[1].value))),' °C')} ${many?'have':'has'} no height`;
     tip='This temperature has no height';
   }else if(bodyId==='ssab'){
-    msg=`${n} SSA row${many?'s have':' has'} values but no height`;
+    const names=andList(rows.map(_ssaRowName));
+    msg=`${names[0].toUpperCase()+names.slice(1)} ${many?'have':'has'} no height`;
     tip='This row has values but no height';
   }else{
-    const noun=bodyId==='sb'?'layer':'interval';
+    const noun={db:'Density interval',lb:'LWC interval',sb:'Stratigraphy layer'}[bodyId];
     msg=`${noun}${many?'s':''} ${placeList(rows.map(tr=>rowPlace(bodyId,tr)))} ${many?'need':'needs'} a top and a bottom`;
-    tip=`This ${noun} needs a top and a bottom`;
+    tip=`This ${bodyId==='sb'?'layer':'interval'} needs a top and a bottom`;
   }
   rows.forEach(tr=>{tr.classList.add('row-warn');tr.title=tip;});
   return [msg];

@@ -71,9 +71,11 @@ def _validated_intervals(rows, kind_label="Density"):
         if top is None or bottom is None:
             continue
         if top <= bottom:
+            # Worded as the form's and the server's Archive refusal.
+            noun = "Stratigraphy layer" if kind_label == "Stratigraphy" else f"{kind_label} interval"
+            text = lambda v: str(int(v)) if v.is_integer() else str(v)
             raise DensityValidationError(
-                f"{kind_label} interval {i + 1}: top ({r.get('top')}) must be "
-                f"greater than bottom ({r.get('bottom')}).")
+                f"{noun} {text(top)}–{text(bottom)} cm needs a top greater than the bottom.")
         out.append({**r, "top": top, "bottom": bottom,
                     "top0": top, "bottom0": bottom, "clipped": False,
                     "_row_index": i})
