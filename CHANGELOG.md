@@ -284,6 +284,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The README no longer reads as if python.org's Python were required.** Any
+  Python 3.11 to 3.14 works, from any source; python.org is where to get one
+  if you have none.
+
 - **Stratigraphy and SSA choices start blank.** A layer with its depths but
   no grain type, hand hardness or wetness is named in §7's box. It is a
   warning, not a block.

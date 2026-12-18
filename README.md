@@ -17,9 +17,10 @@ CryoPit can run on a single Mac, Linux, or Windows laptop in the field, or as a 
 
 ## Install and run
 
-You need Python 3.12 ([python.org](https://www.python.org/downloads/); on
-Linux, your package manager); 3.11 to 3.14 also work. Unzip CryoPit somewhere
-permanent and outside iCloud or OneDrive, such as `~/CryoPit` or `C:\CryoPit`.
+You need Python 3.11 to 3.14 from any source, such as Homebrew or your Linux
+package manager. If you have none, [python.org](https://www.python.org/downloads/)
+has installers for macOS and Windows. Unzip CryoPit somewhere permanent and
+outside iCloud or OneDrive, such as `~/CryoPit` or `C:\CryoPit`.
 
 **1. Install** (once, and again after updating or moving CryoPit). Sets up
 CryoPit, using the internet this once, and puts **Start CryoPit** and **Back up
