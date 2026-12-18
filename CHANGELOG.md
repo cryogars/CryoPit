@@ -176,6 +176,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   and then refused the whole pit. The attachment limits are now defined once
   (`attachment_limits.py`) instead of separately in `web.py` and
   `repository.py`.
+- **A high-severity advisory in the test tools.** `ws`, which jsdom uses in
+  the DOM tests, moved from 8.21.1 to 8.23.3 (GHSA-37g9-w4hg-h9qr, memory
+  exhaustion). It was never part of CryoPit itself; `npm audit --prefix
+  tests` now reports nothing.
 
 ### Added
 
