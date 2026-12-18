@@ -230,6 +230,40 @@ def test_existing_range_rules_still_hold():
     assert_refused(lambda p: p["lwc"][0].__setitem__("a", 20), "permittivity 20 is outside (1, 12]")
 
 
+def test_temperatures_outside_plausible_snow_are_refused_by_height_and_value():
+    """Below -40 or above +10 °C is not snow; the message names the row by its
+    height and reading, in the words the form's Archive refusal uses."""
+    def temps(*rows):
+        return lambda p: p.__setitem__("temperature", [{"height": h, "temp": t} for h, t in rows])
+    assert_refused(temps((100, 1000), (0, -1)),
+                   "+1000 °C at 100 cm is above any plausible snow temperature.")
+    assert_refused(temps((100, 10.1), (0, -1)),
+                   "+10.1 °C at 100 cm is above any plausible snow temperature.")
+    assert_refused(temps((100, -45), (0, -1)),
+                   "-45 °C at 100 cm is below any plausible snow temperature.")
+    assert_refused(temps((100, 20), (50, 15), (0, -1)),
+                   "+20 °C at 100 cm and +15 °C at 50 cm are above any plausible snow temperature.")
+    assert_refused(temps((100, -5), (None, 28)),
+                   "+28 °C with no height is above any plausible snow temperature.")
+    assert_refused(temps(*[(h, 20) for h in (90, 80, 70, 60, 50, 40, 30, 20)]),
+                   "+20 °C at 90 cm, +20 °C at 80 cm, +20 °C at 70 cm, +20 °C at 60 cm, "
+                   "+20 °C at 50 cm, +20 °C at 40 cm and 2 more are above")
+    assert_refused(temps((150, -5), (120, -4), (0, -1)),
+                   "Temperature heights 150, 120 cm are outside -10 to 110 cm.")
+    assert_refused(temps((100, -5), (-11, -1)),
+                   "Temperature height -11 cm is outside -10 to 110 cm.")
+
+
+def test_temperature_limits_and_soil_readings_are_accepted():
+    """-40 and +10 °C themselves only warn in the form, and a soil reading down
+    to -10 cm is a real measurement: all archive."""
+    for rows in ([(100, -40), (0, -1)], [(100, 10), (0, 0.5)], [(100, -5), (0, -1), (-10, 1.5)],
+                 [(110, -5), (0, -1)]):
+        p = pit(lambda p: p.__setitem__("temperature", [{"height": h, "temp": t} for h, t in rows]))
+        r = client.post("/api/archive", json=p, headers=HEADERS)
+        assert r.status_code == 200, (rows, r.get_json())
+
+
 def test_blank_optional_values_are_still_accepted():
     """null and '' stay valid for every optional field: partial rows archive."""
     def edit(p):

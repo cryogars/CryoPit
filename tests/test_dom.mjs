@@ -1816,28 +1816,79 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // Temperature is the ONE table where a negative height is legitimate: the
 // profile runs down the pack and a crew may take a single ground reading below
 // the snow-ground interface. Every other table measures snow and cannot.
+// Rows are named by height and reading, one line per rule, and a cell is
+// coloured exactly when a line says why.
 {
   const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
   const glyph = () => { const e = document.querySelector("#s4 .sec-status"); return e ? e.textContent : ""; };
   const txt = () => document.getElementById("t-warn").textContent;
+  const lines = () => [...document.querySelectorAll("#t-warn span")].map(x => x.textContent);
+  // this page has no Location or Pit ID, so look at temperature's own refusals
+  const gate = () => window.validate().e.filter(e => /°C|Temperature/.test(e));
   document.getElementById("depth").value = "40";
-  const set = (h, t) => {
+  // [height, reading] rows; a surface and a ground row keep coverage quiet
+  const rows = (...rs) => {
     document.getElementById("tb").innerHTML = "";
-    window.addRow("t");
-    const i = document.querySelectorAll("#tb tr input");
-    type(i[0], h); type(i[1], t);
+    for (const [h, t] of rs) {
+      window.addRow("t");
+      const i = document.querySelectorAll("#tb tr:last-child input");
+      type(i[0], h); type(i[1], t);
+    }
+    return [...document.querySelectorAll("#tb tr")].map(tr => tr.querySelectorAll("input"));
   };
-  set("40", "-8");   check(glyph() !== "✖", "a normal reading is clean");
-  set("-10", "-0.5");
-  check(glyph() !== "✖", "a ground reading at -10 cm does NOT block");
-  check(/soil temperature/.test(txt()), "it is noted as a soil temperature");
-  set("-25", "-1");  check(glyph() === "✖", "anything below -10 cm is a typo, not a probe reading");
+  const set = (h, t) => rows(["40", "-8"], [h, t], ["0", "-1"])[1];
+
+  set("20", "-8");   check(lines().length === 0, "a normal reading is clean");
+  let c = set("-10", "-0.5");
+  check(lines().length === 0 && !c[0].classList.contains("inp-warn"),
+        "a soil reading at -10 cm is a real measurement: nothing raised, cell not amber");
+  check(/soil reading is a negative height/.test(document.querySelector("#s4 th").title),
+        "the height column says how to record one");
+  c = set("-25", "-1");
+  check(glyph() === "✖" && c[0].classList.contains("inp-bad"), "below -10 cm is a typo, and the cell is red");
+  check(lines().includes("✖ Blocks archive: Temperature height -25 cm is outside -10 to 50 cm"),
+        `the height is named by its value (got ${JSON.stringify(lines())})`);
+
+  // each reading: is the cell coloured, and is there a line saying why?
+  for (const [t, want] of [["-50", "block"], ["-40.1", "block"], ["-40", "warn"], ["-30", "warn"],
+                           ["-25", ""], ["-1", ""], ["0", ""], ["0.05", ""], ["0.5", ""], ["1", ""],
+                           ["1.5", "warn"], ["10", "warn"], ["10.1", "block"], ["1000", "block"]]) {
+    c = set("20", t);
+    const cell = c[1].classList.contains("inp-bad") ? "block" : c[1].classList.contains("inp-warn") ? "warn" : "";
+    const said = lines().some(l => l.startsWith("✖")) ? "block" : lines().some(l => l.startsWith("⚠")) ? "warn" : "";
+    const g = ({ "✖": "block", "⚠": "warn" })[glyph()] || "";
+    check(cell === want && said === want && g === want,
+          `${t} °C: cell ${cell || "plain"}, message ${said || "none"}, header ${g || "plain"} (want ${want || "neither"})`);
+  }
   set("20", "0.5");
-  check(glyph() !== "✖" && !/above freezing/.test(txt()),
-        "0.5 °C in wet snow does not warn — instruments read either side of zero");
-  set("20", "18");   check(/well above freezing/.test(txt()), "but 18 °C does");
-  set("20", "-45");  check(glyph() === "✖", "-45 °C is below any plausible snow temperature");
-  set("20", "-30");  check(glyph() === "⚠", "-30 °C is extreme but real, so it warns");
+  check(gate().length === 0, "0.5 °C in wet snow archives: instruments read either side of zero");
+  set("20", "1.5");
+  check(lines().includes("⚠ +1.5 °C at 20 cm is above freezing. Check the reading."),
+        `a warm reading carries its sign and its height (got ${JSON.stringify(lines())})`);
+  set("20", "-30");
+  check(lines().includes("⚠ -30 °C at 20 cm is unusually cold for snow. Check the reading."),
+        "a very cold one says so");
+  set("20", "1000");
+  check(lines().includes("✖ Blocks archive: +1000 °C at 20 cm is above any plausible snow temperature"),
+        "+1000 °C blocks with a named line");
+  check(gate().includes("+1000 °C at 20 cm is above any plausible snow temperature"),
+        "and Archive refuses with the same words");
+  set("20", "-45");
+  check(gate().includes("-45 °C at 20 cm is below any plausible snow temperature"),
+        "-45 °C too");
+
+  // a dropped minus sign down the profile: one line, not one per row
+  rows(["40", "3"], ["30", "2.5"], ["20", "-4"], ["0", "1.2"]);
+  check(lines().filter(l => /above freezing/.test(l)).length === 1 &&
+        lines().includes("⚠ +3 °C at 40 cm, +2.5 °C at 30 cm and +1.2 °C at 0 cm are above freezing. Check the readings."),
+        `warm readings are grouped into one line (got ${JSON.stringify(lines())})`);
+  rows(...[40, 35, 30, 25, 20, 15, 10, 5].map(h => [String(h), "20"]), ["0", "-1"]);
+  check(lines().includes("✖ Blocks archive: +20 °C at 40 cm, +20 °C at 35 cm, +20 °C at 30 cm, +20 °C at 25 cm, "
+                         + "+20 °C at 20 cm, +20 °C at 15 cm and 2 more are above any plausible snow temperature"),
+        `a long list names six, then counts (got ${JSON.stringify(lines())})`);
+  rows(["55", "-1"], ["60", "-2"], ["0", "-1"]);
+  check(lines().includes("✖ Blocks archive: Temperature heights 55, 60 cm are outside -10 to 50 cm"),
+        "heights are grouped the same way");
   document.getElementById("tb").innerHTML = "";
   if (window.densityWarnings) window.densityWarnings();
   window.eval("tick()");
@@ -2005,7 +2056,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const rows = [...document.querySelectorAll("#tb tr")];
   type(rows[0].querySelectorAll("input")[1], "-8");
   check(document.getElementById("tc-cnt").textContent === "1 measurement", "typing a reading counts at once");
-  check(/readings stop at 100 cm, not the ground surface/.test(t()),
+  check(/Temperature readings stop at 100 cm, above the ground \(0 cm\)/.test(t()),
         `coverage counts measured heights, not empty ones (got ${JSON.stringify(t().trim())})`);
   type(rows.at(-1).querySelectorAll("input")[1], "-0.5");
   check(!/readings stop/.test(t()), "a reading at the ground clears it");

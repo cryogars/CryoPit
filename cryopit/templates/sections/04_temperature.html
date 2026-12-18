@@ -8,7 +8,7 @@
       <div class="ri"><div class="rl">Profile end</div><input id="te" maxlength="4" data-example-placeholder="0828" oninput="milCheck(this)" style="font-family:var(--mono);letter-spacing:.05em"><div class="hint">HHMM</div></div>
     </div>
     <div class="pw"><table class="pt">
-      <thead><tr><th>Height above ground (cm)</th><th>Temperature (°C)</th><th style="width:36px"></th></tr></thead>
+      <thead><tr><th title="Measured up from the ground. A soil reading is a negative height, down to -10 cm.">Height above ground (cm)</th><th>Temperature (°C)</th><th style="width:36px"></th></tr></thead>
       <tbody id="tb"></tbody>
     </table><div class="table-actions"><button class="add" onclick="addRow('t')">+ add measurement</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillTemp()" title="Replace the rows with heights from Total depth (§1) down to the ground">↧ Fill every</button><select id="t-interval" aria-label="Spacing in cm">
           <option value="10">10</option>

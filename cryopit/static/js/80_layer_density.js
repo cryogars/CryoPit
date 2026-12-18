@@ -100,14 +100,7 @@ function _physicalBounds(){
       if(HS&&t!==null&&t>HS+0.51)errs.push(`${lbl} interval ${i+1}: top (${t}) exceeds total depth (${HS})`);
     });
   });
-  [...document.querySelectorAll('#tb tr')].forEach((tr,i)=>{
-    const h=num(tr.querySelector('input')?.value);
-    // GROUND_MIN, not 0: a single reading below the snow-ground interface is a
-    // real measurement and must not block the render.
-    if(tempHeightBand(h,HS)==='out')
-      errs.push(`Temperature row ${i+1}: height (${h}) outside ${GROUND_MIN} to ${HS?HS+TEMP_ABOVE_CM:'?'} cm`);
-  });
-  errs.push(..._coldTempErrors());
+  errs.push(...temperatureChecks().hard);
   errs.push(..._permittivityErrors());
   return errs;
 }
@@ -117,13 +110,6 @@ function _physicalBounds(){
 // this, the live boxes for §6 permittivity and §7 layer density showed nothing
 // while Archive refused, and §4's "below −40 °C" box said "Blocks archive"
 // while nothing blocked. Wording mirrors repository.py.
-const TEMP_MIN_C=-40;   // mirrors repository.TEMP_MIN_C
-function _coldTempErrors(){
-  return [...document.querySelectorAll('#tb tr')].flatMap((tr,i)=>{
-    const t=num(tr.querySelectorAll('input')[1]?.value);
-    return t!==null&&t<TEMP_MIN_C?[`Temperature row ${i+1}: ${t} °C is below any plausible snow temperature`]:[];
-  });
-}
 // permittivity: snow sits above vacuum (1) and far below water (88);
 // >12 is beyond even saturated slush — treat outside (1, 12] as a typo
 function _permittivityErrors(){
@@ -214,44 +200,84 @@ function liveBoundsMark(){
     });
   });
   liveBoundsMark._bySection=bySection;
+  // §4 cells take their colour from the same bands as §4's messages, so a cell
+  // is amber exactly when a line says why. They once disagreed: the reading
+  // cell went amber above 0 °C while the message waited for +1, so 0.5 °C in
+  // wet snow showed amber with nothing to read.
+  [...document.querySelectorAll('#tb tr')].forEach(tr=>{
+    const ins=tr.querySelectorAll('input');
+    const hb=tempHeightBand(num(ins[0]?.value),HS), rb=tempReadingBand(num(ins[1]?.value));
+    mark(ins[0],hb==='out');
+    if(ins[0])ins[0].classList.toggle('inp-warn',hb==='above');
+    mark(ins[1],rb==='too-cold'||rb==='too-warm');
+    if(ins[1])ins[1].classList.toggle('inp-warn',rb==='cold'||rb==='warm');
+  });
+  return hard;
+}
+
+// §4 TEMPERATURE. One set of bands, read by the cell colours
+// (liveBoundsMark), the §4 box and the Archive gate (temperatureChecks), and
+// mirrored with the same wording by the server (_temperature_error in
+// repository.py).
+const GROUND_MIN=-10;   // mirrors repository.GROUND_PROBE_MIN_CM
+const TEMP_ABOVE_CM=10; // mirrors repository.TEMP_ABOVE_SURFACE_CM
+const TEMP_MIN_C=-40;   // colder blocks; mirrors repository.TEMP_MIN_C
+const TEMP_COLD_C=-25;  // colder warns: extreme, but real in some climates
+const TEMP_WARM_C=1;    // warmer warns. Not 0: wet snow sits AT zero and
+                        // instruments read either side of it
+const TEMP_MAX_C=10;    // warmer blocks: a dropped minus sign, °F, or a typo,
+                        // never snow; mirrors repository.TEMP_MAX_C
+// Where a height sits. Down to 10 cm below the ground is a soil reading: a
+// real measurement, labelled in the CSV header, so it raises nothing. Up to
+// 10 cm above the recorded surface warns, because HS is measured at one spot
+// and the pit-wall surface is rarely flat. Outside that band blocks.
+function tempHeightBand(h,hs){
+  if(h===null)return'';
+  if(h<GROUND_MIN||(hs&&h>hs+TEMP_ABOVE_CM))return'out';
+  if(hs&&h>hs+0.51)return'above';
+  return'';
+}
+// What a reading is: '' (fine), 'cold' or 'warm' (warn), 'too-cold' or
+// 'too-warm' (block). The limits themselves are fine: -40 and +10 warn.
+function tempReadingBand(t){
+  if(t===null)return'';
+  if(t<TEMP_MIN_C)return'too-cold';
+  if(t>TEMP_MAX_C)return'too-warm';
+  if(t<TEMP_COLD_C)return'cold';
+  if(t>TEMP_WARM_C)return'warm';
+  return'';
+}
+// "+3 °C at 40 cm" · "-3.5 °C with no height"
+const _tempAt=(t,h)=>`${fmtC(t)} °C ${h===null?'with no height':`at ${h} cm`}`;
+// The §4 table's problems, one line per rule, naming each row by its height
+// and reading. A row is named once per rule it breaks, however many rows break
+// it, so a dropped minus sign down a whole profile is one line, not twenty.
+function temperatureChecks(){
+  const hs=num(gv('depth'));
+  const by={out:[],above:[],'too-cold':[],'too-warm':[],cold:[],warm:[]};
   [...document.querySelectorAll('#tb tr')].forEach(tr=>{
     const ins=tr.querySelectorAll('input');
     const h=num(ins[0]?.value), t=num(ins[1]?.value);
-    // -50..HS, not 0..HS: see the ground-reading note in densityWarnings()
-    const band=tempHeightBand(h,HS);
-    mark(ins[0],band==='out');
-    if(ins[0])ins[0].classList.toggle('inp-warn',band==='soil'||band==='above');
-    // The READING cell was never marked at all. Every other table points at the
-    // offending cell — a density outside 1–917, an inverted interval — but a
-    // temperature of -60 blocked the archive while naming only the row number,
-    // and -30 warned with nothing on screen to look at. In a forty-row profile
-    // that is a hunt. Blocking (below -40) is red like the rest; the softer
-    // ones (above freezing, or colder than -25) get the amber ring.
-    mark(ins[1],t!==null&&t<-40);
-    if(ins[1])ins[1].classList.toggle('inp-warn',
-      t!==null&&t>=-40&&(t>0||t<-25));
+    const hb=tempHeightBand(h,hs), rb=tempReadingBand(t);
+    if(hb)by[hb].push(String(h));
+    if(rb)by[rb].push(_tempAt(t,h));
   });
-  return hard;
+  const heights=(xs,what)=>`Temperature height${xs.length>1?'s':''} ${placeList(xs)} ${xs.length>1?'are':'is'} ${what}`;
+  const readings=(xs,what)=>`${andList(xs)} ${xs.length>1?'are':'is'} ${what}`;
+  const check=xs=>`. Check the reading${xs.length>1?'s':''}.`;
+  const hard=[], soft=[];
+  if(by.out.length)hard.push(heights(by.out,`outside ${GROUND_MIN} to ${hs?hs+TEMP_ABOVE_CM:'?'} cm`));
+  if(by['too-cold'].length)hard.push(readings(by['too-cold'],'below any plausible snow temperature'));
+  if(by['too-warm'].length)hard.push(readings(by['too-warm'],'above any plausible snow temperature'));
+  if(by.above.length)soft.push(heights(by.above,`above the ${hs} cm snow surface`)+check(by.above));
+  if(by.warm.length)soft.push(readings(by.warm,'above freezing')+check(by.warm));
+  if(by.cold.length)soft.push(readings(by.cold,'unusually cold for snow')+check(by.cold));
+  return{hard,soft};
 }
 
 // Soft §5 warnings (non-blocking; export auto-resolves or the numbers may be
 // legitimate): overlapping intervals, big A/B/Extra disagreement, unusual
 // but possible values.
-const GROUND_MIN=-10;   // mirrors repository.GROUND_PROBE_MIN_CM
-const TEMP_ABOVE_CM=10; // mirrors repository.TEMP_ABOVE_SURFACE_CM
-// Where a temperature height sits. Up to 10 cm below the ground is a soil
-// reading; up to 10 cm above the recorded surface is allowed because HS is
-// measured at one spot and the pit-wall surface is rarely flat. Both warn;
-// outside the band blocks. One function, so the box, the cell marking and
-// the Archive gate cannot disagree.
-function tempHeightBand(h,hs){
-  if(h===null)return'';
-  if(h<GROUND_MIN||(hs&&h>hs+TEMP_ABOVE_CM))return'out';
-  if(h<0)return'soil';
-  if(hs&&h>hs+0.51)return'above';
-  return'';
-}
-
 function densityWarnings(){
   document.querySelectorAll('#db tr,#lb tr,#sb tr,#tb tr,#ssab tr').forEach(tr=>{
     tr.classList.remove('row-warn');
@@ -329,67 +355,30 @@ function densityWarnings(){
   const tEl=document.getElementById('t-warn');
   if(tEl){
     const hs=num(gv('depth'));
-    const th=[],ts=[];
-    [...document.querySelectorAll('#tb tr')].forEach((tr,i)=>{
-      const ins=tr.querySelectorAll('input');
-      const h=num(ins[0]?.value), t=num(ins[1]?.value);
-      // A NEGATIVE height is legitimate here and nowhere else: the profile runs
-      // down the pack (40, 30, 20, 10, 0) and a crew may take one ground
-      // reading below the snow-ground interface. Mirrors GROUND_PROBE_MIN_CM.
-      const band=tempHeightBand(h,hs);
-      if(band==='out')
-        th.push(`row ${i+1}: height (${h}) outside ${GROUND_MIN} to ${hs?hs+TEMP_ABOVE_CM:'?'} cm`);
-      else if(band==='soil')
-        ts.push(`row ${i+1}: height ${h} cm is below the snow, so it is recorded as a soil temperature (marked in the CSV header)`);
-      else if(band==='above')
-        ts.push(`row ${i+1}: height ${h} cm is above the ${hs} cm snow surface. Check the reading.`);
-      // +1 rather than 0: wet snow sits AT zero and instruments read either
-      // side of it, so warning above freezing fired on correct readings.
-      if(t!==null&&t>1)
-        ts.push(`row ${i+1}: ${t} °C is well above freezing. Check the reading.`);
-      // below TEMP_MIN_C blocks; that line comes from _coldTempErrors()
-      if(t!==null&&t>=TEMP_MIN_C&&t<-25)
-        ts.push(`row ${i+1}: ${t} °C is extreme. Check the reading.`);
-    });
-    // COVERAGE — the temperature analogue of §7's "layers do not reach the
-    // ground". §7 can demand an exact partition of the pack; a temperature
-    // profile is a set of point readings, so the question is only whether the
-    // readings span it.
-    //
-    // The thresholds are the app's OWN generator, not a guess: autofillTemp()
-    // builds [HS, …snapped intervals…, 0], starting exactly at the surface and
-    // ending exactly at the ground. So a profile is covered when its lowest
-    // reading reaches 0 (or below — a negative height IS a ground reading) and
-    // its highest reaches HS. Anything short of that is a real gap: no basal
-    // temperature at one end, no surface temperature at the other.
-    //
-    // An earlier version cleared one sampling step above the ground, which let
-    // a profile stopping at 10 cm count as finished even though the basal
-    // reading — the one that says whether the pack is isothermal at its base —
-    // was missing. Soft only: it never blocks the archive.
-    // measured heights only: a height with no temperature is left out at
-    // Archive, so it cannot be what makes the profile reach the ground
+    const {hard,soft}=temperatureChecks();
+    // COVERAGE — the temperature analogue of §7's layers reaching the ground.
+    // §7 can demand an exact partition of the pack; a temperature profile is
+    // a set of point readings, so the question is only whether they span it.
+    // The thresholds are the app's own generator: autofillTemp() builds
+    // [HS, …, 0], starting at the surface and ending at the ground, so a
+    // profile is covered when its lowest reading reaches 0 (a soil reading,
+    // below 0, does too) and its highest reaches HS. An earlier version
+    // cleared one sampling step above the ground, which let a profile stopping
+    // at 10 cm read as finished without the basal reading, the one that says
+    // whether the pack is isothermal at its base. Soft only.
+    // Measured heights only: a height with no temperature is left out at
+    // Archive, so it cannot be what makes the profile reach the ground.
     const hts=rowsWhere('tb','measured')
       .map(tr=>num(tr.querySelectorAll('input')[0]?.value));
-    if(hs&&hts.length){
-      const lo=Math.min(...hts), hi=Math.max(...hts);
-      if(lo>0.51)      ts.push(`readings stop at ${lo} cm, not the ground surface`);
-      if(hs-hi>0.51)   ts.push(`readings start at ${hi} cm, below the ${hs} cm surface`);
-    }
-    const hard=th, soft=ts, unplaced=unplacedWarnings('tb');
+    const reach=hts.length?_reach('Temperature readings',Math.min(...hts),Math.max(...hts),hs):[];
     // §4 owns Profile start/end, so their small-hours warnings belong here
-    // rather than under Identity. They are NOT prefixed "Temperature" — they
-    // are about the clock, not about a reading.
-    const timeW=timeWarnings('t-warn');
-    const otherHard=[..._coldTempErrors(),...timeErrors('t-warn')];
-    const tl=[...hard.map(x=>`<span class="warn-block">✖ Blocks archive: Temperature ${esc(x)}</span>`),
-              ...otherHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-              ...soft.map(x=>`<span class="warn-soft">⚠ Temperature ${esc(x)}</span>`),
-              ...unplaced.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`),
-              ...timeW.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
+    // rather than under Identity.
+    const tHard=[...hard,...timeErrors('t-warn')];
+    const tSoft=[...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn')];
+    const tl=[...tHard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
+              ...tSoft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
     tEl.innerHTML=tl.join('<br>');
-    tEl.className='warn-box'+((hard.length||otherHard.length)?' has-block'
-                              :((soft.length||unplaced.length||timeW.length)?' has-warn':''));
+    tEl.className='warn-box'+(tHard.length?' has-block':(tSoft.length?' has-warn':''));
     tEl.style.display=tl.length?'':'none';
   }
 
@@ -457,18 +446,19 @@ function densityWarnings(){
 // it have left part of the pack undescribed. §4 asks the same thing of point
 // readings. Soft only — it never blocks the archive.
 function _coverage(bodyId,noun){
-  const hs=num(gv('depth'));
   // measured rows only: an interval with no reading is left out at Archive
   const rows=rowsWhere(bodyId,'measured')
     .map(tr=>tr.querySelectorAll('input'))
     .map(ins=>({t:num(ins[0]?.value),b:num(ins[1]?.value)}));
   if(!rows.length)return[];
-  const lowest=Math.min(...rows.map(r=>r.b)), highest=Math.max(...rows.map(r=>r.t));
+  return _reach(noun,Math.min(...rows.map(r=>r.b)),Math.max(...rows.map(r=>r.t)),num(gv('depth')));
+}
+// The two coverage sentences, worded once for §4, §5 and §7. "the ground (0 cm)"
+// and "snow surface", because "the ground surface" read as the snow's surface.
+function _reach(noun,lowest,highest,hs){
   const out=[];
-  if(lowest>0.51)
-    out.push(`${noun} stop at ${lowest} cm, not the ground surface`);
-  if(hs&&hs-highest>0.51)
-    out.push(`${noun} start at ${highest} cm, below the ${hs} cm surface`);
+  if(lowest>0.51)out.push(`${noun} stop at ${lowest} cm, above the ground (0 cm)`);
+  if(hs&&hs-highest>0.51)out.push(`${noun} start at ${highest} cm, below the ${hs} cm snow surface`);
   return out;
 }
 

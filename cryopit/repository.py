@@ -339,8 +339,11 @@ _REQUIRED_META = (("location", "Location"), ("site", "Site"), ("pit_id", "Pit ID
 # 500 cm warning (a likely mm/cm slip) lives in the form only, since warnings
 # never block.
 HS_MAX_CM = 1200
-# Colder than any plausible snow temperature. Mirrors TEMP_MIN_C in the form.
+# Outside these, a reading is not snow: colder than any plausible snow
+# temperature, or warmer (a dropped minus sign, °F, or a typo). The limits
+# themselves only warn. Mirrors TEMP_MIN_C and TEMP_MAX_C in the form.
 TEMP_MIN_C = -40
+TEMP_MAX_C = 10
 _SITE_RANGES = (("slope_angle", "Slope", 0, 90, "°"),
                 ("latitude", "Latitude", -90, 90, "°"),
                 ("longitude", "Longitude", -180, 180, "°"),
@@ -464,6 +467,48 @@ def payload_shape_error(payload):
 def _num_text(v):
     """Format a number the way the browser prints it: 1300, not 1300.0."""
     return str(int(v)) if float(v).is_integer() else str(v)
+
+
+def _place_list(places, unit=" cm"):
+    """"30, 20, 10 cm"; the first six, then "and 7 more". Mirrors placeList()."""
+    more = f" and {len(places) - 6} more" if len(places) > 6 else ""
+    return ", ".join(places[:6]) + unit + more
+
+
+def _and_list(items):
+    """"a", "a and b", "a, b and c"; the first six, then "and 7 more".
+    Mirrors andList() in static/js/20_tables.js."""
+    if len(items) > 6:
+        return ", ".join(items[:6]) + f" and {len(items) - 6} more"
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _temperature_error(rows, hs):
+    """The first temperature rule broken, worded as the form's Archive message.
+
+    Rows are named by height and reading, not by position, and grouped by
+    rule. Mirrors temperatureChecks() in static/js/80_layer_density.js.
+    """
+    out, too_cold, too_warm = [], [], []
+    for r in rows:
+        h, t = r.get("height"), r.get("temp")
+        h = h if isinstance(h, (int, float)) else None
+        if h is not None and (h < GROUND_PROBE_MIN_CM or (hs and h > hs + TEMP_ABOVE_SURFACE_CM)):
+            out.append(_num_text(h))
+        if isinstance(t, (int, float)) and not TEMP_MIN_C <= t <= TEMP_MAX_C:
+            where = "with no height" if h is None else f"at {_num_text(h)} cm"
+            reading = f"{'+' if t > 0 else ''}{_num_text(t)} °C {where}"
+            (too_cold if t < TEMP_MIN_C else too_warm).append(reading)
+    if out:
+        many = len(out) > 1
+        top = _num_text(hs + TEMP_ABOVE_SURFACE_CM) if hs else "?"
+        return (f"Temperature height{'s' if many else ''} {_place_list(out)} "
+                f"{'are' if many else 'is'} outside {_num_text(GROUND_PROBE_MIN_CM)} to {top} cm.")
+    for readings, side in ((too_cold, "below"), (too_warm, "above")):
+        if readings:
+            verb = "are" if len(readings) > 1 else "is"
+            return f"{_and_list(readings)} {verb} {side} any plausible snow temperature."
+    return None
 
 
 def _site_limit_error(m):
@@ -592,24 +637,12 @@ def _validate_payload(payload):
             if hs and isinstance(top, (int, float)) and top > hs + 0.51:
                 return (f"{lbl} interval {i + 1}: top ({top}) exceeds total "
                         f"depth ({hs}).")
-    for i, r in enumerate(payload.get("temperature") or []):
-        h = r.get("height")
-        if isinstance(h, (int, float)) and (h < GROUND_PROBE_MIN_CM or
-                                            (hs and h > hs + TEMP_ABOVE_SURFACE_CM)):
-            # The allowed band runs from 10 cm below the ground (soil readings,
-            # labelled "Soil temperature" in the CSV header) to 10 cm above the
-            # recorded surface (an uneven pit-wall surface). Mirrors
-            # tempHeightBand() in static/js/80_layer_density.js.
-            top = _num_text(hs + TEMP_ABOVE_SURFACE_CM) if hs else "?"
-            return (f"Temperature row {i + 1}: height ({_num_text(h)}) outside "
-                    f"{_num_text(GROUND_PROBE_MIN_CM)} to {top} cm (negative heights "
-                    "are soil readings, below the snow-ground interface).")
-        t = r.get("temp")
-        if isinstance(t, (int, float)) and t < TEMP_MIN_C:
-            # Mirrors _coldTempErrors() in static/js/80_layer_density.js. The
-            # form has always said this "Blocks archive"; now it does.
-            return (f"Temperature row {i + 1}: {_num_text(t)} °C is below any "
-                    "plausible snow temperature.")
+    # Heights run from 10 cm below the ground (soil readings, labelled "Soil
+    # temperature" in the CSV header) to 10 cm above the recorded surface (an
+    # uneven pit-wall surface); readings from -40 to +10 °C.
+    err = _temperature_error(payload.get("temperature") or [], hs)
+    if err:
+        return err
     for i, r in enumerate(payload.get("lwc") or []):
         for key, lbl in (("a", "A"), ("b", "B")):
             v = r.get(key)

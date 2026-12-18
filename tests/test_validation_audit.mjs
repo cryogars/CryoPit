@@ -116,19 +116,27 @@ const CASES = [
   ["s2-rate-then-none", "s2", "none", "Precip rate Light, then None", h => {
     h.click('input[name=pr][value="Light (1 cm/hr)"]'); h.click('input[name=pr][value="None"]'); }],
   // §4 temperature
-  ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "height (150)"],
-  ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "height (-11)"],
-  ["s4-above-surface", "s4", "warn", "Height 105 in a 100 cm pit (uneven surface)", h => { h.row("t", [105, -5]); h.row("t", [0, -1]); }, "height 105 cm is above the 100 cm snow surface. Check the reading."],
+  ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "Temperature height 150 cm is outside -10 to 110 cm"],
+  ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "Temperature height -11 cm is outside -10 to 110 cm"],
+  ["s4-heights-out", "s4", "block", "Heights 150 and 120 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [120, -4]); h.row("t", [0, -1]); }, "Temperature heights 150, 120 cm are outside -10 to 110 cm"],
+  ["s4-above-surface", "s4", "warn", "Height 105 in a 100 cm pit (uneven surface)", h => { h.row("t", [105, -5]); h.row("t", [0, -1]); }, "Temperature height 105 cm is above the 100 cm snow surface. Check the reading."],
   ["s4-above-surface-max", "s4", "warn", "Height 110, the edge of the band", h => { h.row("t", [110, -5]); h.row("t", [0, -1]); }, "above the 100 cm snow surface"],
-  ["s4-above-band", "s4", "block", "Height 110.5, past the band", h => { h.row("t", [110.5, -5]); h.row("t", [0, -1]); }, "height (110.5) outside -10 to 110 cm"],
-  ["s4-ground-reading", "s4", "warn", "Height -5 (soil)", h => { h.row("t", [100, -5]); h.row("t", [-5, -1]); }, "soil temperature"],
-  ["s4-temp-minus41", "s4", "block", "-41 °C", h => { h.row("t", [100, -41]); h.row("t", [0, -1]); }, "below any plausible snow temperature"],
-  ["s4-temp-minus40", "s4", "warn", "-40 °C exactly (warns, does not block)", h => { h.row("t", [100, -40]); h.row("t", [0, -1]); }, "is extreme"],
-  ["s4-temp-minus30", "s4", "warn", "-30 °C", h => { h.row("t", [100, -30]); h.row("t", [0, -1]); }, "is extreme"],
-  ["s4-temp-plus2", "s4", "warn", "+2 °C", h => { h.row("t", [100, 2]); h.row("t", [0, -1]); }, "above freezing"],
+  ["s4-above-band", "s4", "block", "Height 110.5, past the band", h => { h.row("t", [110.5, -5]); h.row("t", [0, -1]); }, "Temperature height 110.5 cm is outside -10 to 110 cm"],
+  ["s4-ground-reading", "s4", "quiet", "Height -5 (a soil reading, labelled in the CSV header)", h => { h.row("t", [100, -5]); h.row("t", [-5, -1]); }],
+  ["s4-temp-minus41", "s4", "block", "-41 °C", h => { h.row("t", [100, -41]); h.row("t", [0, -1]); }, "-41 °C at 100 cm is below any plausible snow temperature"],
+  ["s4-temp-minus40", "s4", "warn", "-40 °C exactly (warns, does not block)", h => { h.row("t", [100, -40]); h.row("t", [0, -1]); }, "-40 °C at 100 cm is unusually cold for snow. Check the reading."],
+  ["s4-temp-minus30", "s4", "warn", "-30 °C", h => { h.row("t", [100, -30]); h.row("t", [0, -1]); }, "unusually cold for snow"],
+  ["s4-temp-half", "s4", "quiet", "+0.5 °C (wet snow: instruments read either side of zero)", h => { h.row("t", [100, 0.5]); h.row("t", [0, 0]); }],
+  ["s4-temp-plus2", "s4", "warn", "+2 °C", h => { h.row("t", [100, 2]); h.row("t", [0, -1]); }, "+2 °C at 100 cm is above freezing. Check the reading."],
+  ["s4-temp-plus10", "s4", "warn", "+10 °C exactly (warns, does not block)", h => { h.row("t", [100, 10]); h.row("t", [0, -1]); }, "+10 °C at 100 cm is above freezing"],
+  ["s4-temp-plus10.1", "s4", "block", "+10.1 °C", h => { h.row("t", [100, 10.1]); h.row("t", [0, -1]); }, "+10.1 °C at 100 cm is above any plausible snow temperature"],
+  ["s4-temp-1000", "s4", "block", "+1000 °C", h => { h.row("t", [100, 1000]); h.row("t", [0, -1]); }, "+1000 °C at 100 cm is above any plausible snow temperature"],
+  ["s4-temp-warm-pair", "s4", "block", "+20 and +15 °C", h => { h.row("t", [100, 20]); h.row("t", [50, 15]); h.row("t", [0, -1]); }, "+20 °C at 100 cm and +15 °C at 50 cm are above any plausible snow temperature"],
+  ["s4-temp-hot-no-height", "s4", "block", "+20 °C with no height", h => { h.row("t", [100, -5]); h.row("t", [null, 20]); h.row("t", [0, -1]); }, "+20 °C with no height is above any plausible snow temperature"],
   ["s4-no-temp", "s4", "quiet", "Height with no temperature (left out at Archive)", h => { h.row("t", [100, -5]); h.row("t", [50, null]); h.row("t", [0, -1]); }],
   ["s4-temp-no-height", "s4", "warn", "Temperature with no height", h => { h.row("t", [100, -5]); h.row("t", [null, -3.5]); h.row("t", [0, -1]); }, "-3.5 °C has no height"],
-  ["s4-coverage", "s4", "warn", "Readings only at 50 cm", h => h.row("t", [50, -5]), "readings stop at 50"],
+  ["s4-coverage", "s4", "warn", "Readings only at 50 cm", h => h.row("t", [50, -5]), "Temperature readings stop at 50 cm, above the ground (0 cm)"],
+  ["s4-coverage-top", "s4", "warn", "Readings start at 80 cm in a 100 cm pit", h => { h.row("t", [80, -5]); h.row("t", [0, -1]); }, "Temperature readings start at 80 cm, below the 100 cm snow surface"],
   ["s4-bad-start", "s4", "block", "Profile start 2500", h => h.typeAndLeave("ts", "2500"), "Profile start (2500)"],
   ["s4-dawn-end", "s4", "warn", "Profile end 0600", h => h.set("te", "0600"), "should that be 18:00"],
   // §5 density
@@ -143,7 +151,7 @@ const CASES = [
   ["s5-reading-no-bottom", "s5", "warn", "Reading with a top only", h => { h.row("d", [100, 0, 250]); h.row("d", [50, null, 250]); }, "interval 50–? cm needs a top and a bottom"],
   ["s5-overlap", "s5", "warn", "100–40 and 60–0 overlap", h => { h.row("d", [100, 40, 250]); h.row("d", [60, 0, 260]); }, "overlap"],
   ["s5-disagree", "s5", "warn", "A 200 vs B 400", h => h.row("d", [100, 0, 200, 400]), "disagree"],
-  ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "intervals stop at 40"],
+  ["s5-coverage", "s5", "warn", "Only 50–40 sampled", h => h.row("d", [50, 40, 250]), "intervals stop at 40 cm, above the ground (0 cm)"],
   // §6 LWC
   ["s6-inverted", "s6", "block", "40–60", h => h.row("l", [40, 60, 1.5]), "must be greater than bottom"],
   ["s6-top-above-hs", "s6", "block", "Top 120", h => h.row("l", [120, 100, 1.5]), "exceeds total depth"],
@@ -162,7 +170,7 @@ const CASES = [
     h.w.setLayerDensity(true); h.row("s", [100, 50, null, null, null, 250, 250]); h.row("s", [50, 0, null, null, null, 250, 0]); }, "Layer 2 density ρB: 0"],
   ["s7-rho-30", "s7", "warn", "Layer density 30", h => { h.w.setLayerDensity(true); h.row("s", [100, 0, null, null, null, 30]); }, "unusual for snow"],
   ["s7-no-bottom", "s7", "warn", "Top only", h => { h.row("s", [100, 50]); h.row("s", [50, null]); }, "layer 50–? cm needs a top and a bottom"],
-  ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "layers stop at 50"],
+  ["s7-coverage", "s7", "warn", "Layers 100–50 only", h => h.row("s", [100, 50]), "layers stop at 50 cm, above the ground (0 cm)"],
   // §8 SSA
   ["s8-no-value", "s8", "quiet", "Height with no SSA value (left out at Archive)", h => h.row("sa", [30])],
   ["s8-value-no-height", "s8", "warn", "SSA values with no height", h => h.row("sa", [null, 1.1, 20.5, 25]), "1 SSA row has values but no height"],
@@ -215,6 +223,10 @@ results.forEach((r, i) => {
     if (r.text) check(r.st.text.includes(r.text), `${tag}: message names the problem ("${r.text}")`);
     check(r.gate.length > 0, `${tag}: Archive is blocked`);
     check(!!refused, `${tag}: server refuses${refused ? ` ("${refused}")` : ""}`);
+    // temperature's refusals are worded once, so the server says what Archive said
+    if (/^s4-(height|heights|above-band|temp)/.test(r.id))
+      check(r.gate.some(g => g + "." === refused),
+            `${tag}: the server's refusal is the form's, word for word (form: ${JSON.stringify(r.gate)})`);
   } else if (r.kind === "warn") {
     check(r.st.box === "warn", `${tag}: ⚠ in the section box [${where}]`);
     check(r.st.header === "warn" && r.st.pip === "warn" && (r.st.checklist ?? "warn") === "warn",

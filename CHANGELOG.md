@@ -7,6 +7,16 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Any temperature above freezing archived, even 1000 °C.** Only the cold
+  side had a limit (−40 °C). Above +10 °C now blocks Archive, in the form and
+  on the server: it is not snow, but a dropped minus sign, °F, or a typo.
+  +1 to +10 °C still warns.
+- **A temperature cell went amber with nothing to say why.** The cell turned
+  amber above 0 °C, but the message waited for +1 °C, so 0.05 or 0.5 °C in wet
+  snow was flagged without a reason. The cells, the §4 box, Archive and the
+  server now read one set of bands, so a cell is coloured exactly when a line
+  explains it.
+
 - **The live profile's density read "P BULK".** Its labels are upper-cased,
   and a capital ρ is drawn exactly like P. The rail now says **Density**, and
   its coverage line says **measured density** or **gap-filled density** in
@@ -225,6 +235,21 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **Temperature names rows by height and reading, one line per rule.**
+  "Temperature row 7: 18 °C is well above freezing" is now "+18 °C at 40 cm is
+  above freezing. Check the reading.", and a dropped minus sign down a whole
+  profile is one line ("+3 °C at 40 cm and +2 °C at 30 cm are above
+  freezing"), not one per row. A warm reading carries its sign. Archive's
+  refusal and the server's use the same words.
+- **A soil reading no longer warns.** A height from −10 to 0 cm is a real
+  measurement, labelled in the CSV header; it was amber every time. The height
+  column's tooltip says how to record one.
+- **Coverage says "the ground (0 cm)" and "the snow surface".** "Readings stop
+  at 43 cm, not the ground surface" read as the snow's surface. §4, §5 and §7
+  now say "stop at 43 cm, above the ground (0 cm)" and "start at 120 cm, below
+  the 143 cm snow surface". §4 now checks the ground end before Total depth
+  is entered, as §5 and §7 already did.
 
 - **One button for the section list.** The top bar's ☰ now works at every
   width: on wide screens it shrinks the list to its section numbers (what the

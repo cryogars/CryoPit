@@ -79,17 +79,33 @@ Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0
 | | severity | rule |
 |---|---|---|
 | Height more than 10 cm above total depth | ✖ | beyond any uneven surface; a typo |
-| Height up to 10 cm above total depth | ⚠ | *"height 105 cm is above the 100 cm snow surface. Check the reading."* Legitimate: total depth is measured at one spot, and the surface along the pit wall is rarely flat |
+| Height up to 10 cm above total depth | ⚠ | legitimate: total depth is measured at one spot, and the surface along the pit wall is rarely flat |
 | Height below −10 cm | ✖ | a probe sits just under the interface; deeper is a typo |
-| Height between −10 and 0 | ⚠ | *"recorded as a ground temperature"* — legitimate, and noted so a mistyped `-10` for `10` is still visible |
+| Height from −10 to 0 cm | — | a soil reading, labelled in the CSV header |
 | Temperature below −40 °C | ✖ | below any plausible snow temperature; −40 itself warns |
 | Temperature −40 to −25 °C | ⚠ | extreme but real in some climates |
-| Temperature above +1 °C | ⚠ | wet snow sits *at* zero and instruments read either side, so the threshold is +1, not 0 |
+| Temperature +1 to +10 °C | ⚠ | wet snow sits *at* zero and instruments read either side, so the threshold is +1, not 0 |
+| Temperature above +10 °C | ✖ | not snow: a dropped minus sign, °F, or a typo; +10 itself warns |
 | Temperature with no height | ⚠ | see *rows with no reading, readings with no position* below |
+| Readings that do not reach the ground or the surface | ⚠ | *"Temperature readings stop at 43 cm, above the ground (0 cm)"* |
 
-**Ground temperature.** Occasionally a crew takes one reading below the
-snow-ground interface, recorded as a negative height. Temperature is the only
-table where that is allowed — every other table measures snow.
+Rows are named by height and reading, one line per rule, so a dropped minus
+sign down a whole profile is one line, not twenty. A warm reading carries its
+sign. A long list names the first six, then counts the rest:
+
+> ✖ Blocks archive: Temperature height 150 cm is outside -10 to 110 cm
+>
+> ✖ Blocks archive: +1000 °C at 30 cm is above any plausible snow temperature
+>
+> ⚠ +3 °C at 40 cm and +2 °C at 30 cm are above freezing. Check the readings.
+
+A cell is coloured exactly when a line says why: red for ✖, amber for ⚠. The
+server refuses with the same words (`_temperature_error` in `repository.py`).
+
+**Soil temperature.** Occasionally a crew takes one reading below the
+snow-ground interface, recorded as a negative height down to −10 cm.
+Temperature is the only table where that is allowed — every other table
+measures snow. The height column's tooltip says so.
 
 ## §5 Density
 
@@ -205,7 +221,8 @@ with `?` for a missing depth; each row is marked in its left gutter:
 | §7 Stratigraphy | top and bottom | (a layer is always kept; its dropdowns describe it) |
 | §8 SSA | height | signal, reflectance, SSA, or a note (grain type always has a value, so it does not count) |
 
-Coverage ("readings stop at 40 cm, not the ground surface") counts measurements
+Coverage ("Temperature readings stop at 40 cm, above the ground (0 cm)",
+"intervals start at 80 cm, below the 100 cm snow surface") counts measurements
 only: an empty height cannot make a profile reach the ground.
 
 ## Photographs

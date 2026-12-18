@@ -140,6 +140,14 @@ function rowPlace(bodyId,tr){
 function placeList(places,unit=' cm'){
   return places.slice(0,6).join(', ')+unit+(places.length>6?` and ${places.length-6} more`:'');
 }
+// "a" · "a and b" · "a, b and c" · the first six, then "and 7 more"
+function andList(items){
+  if(items.length>6)return items.slice(0,6).join(', ')+` and ${items.length-6} more`;
+  return items.length<2?items.join(''):items.slice(0,-1).join(', ')+' and '+items.at(-1);
+}
+// A temperature as messages print it: a warm one carries its sign ("+3"),
+// since a missing minus is the usual reason it is warm.
+const fmtC=t=>(t>0?'+':'')+t;
 
 // A reading with no position cannot be used. Named by what the table shows,
 // marked on its row, and reported once per table.
@@ -149,7 +157,7 @@ function unplacedWarnings(bodyId){
   const n=rows.length, many=n>1;
   let msg,tip;
   if(bodyId==='tb'){
-    msg=`${placeList(rows.map(tr=>String(_rowCells(tr)[1].value).trim()),' °C')} ${many?'have':'has'} no height`;
+    msg=`${placeList(rows.map(tr=>fmtC(num(_rowCells(tr)[1].value))),' °C')} ${many?'have':'has'} no height`;
     tip='This temperature has no height';
   }else if(bodyId==='ssab'){
     msg=`${n} SSA row${many?'s have':' has'} values but no height`;

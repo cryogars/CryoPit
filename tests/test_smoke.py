@@ -499,8 +499,8 @@ gp2 = dict(gp)
 gp2["temperature"] = [{"height": -25, "temp": -1}]
 r = archive(gp2).get_json()
 check(not r.get("ok"), "but anything below -10 cm is still refused")
-check("soil readings" in (r.get("msg") or ""),
-      "and the message explains that negative heights are soil readings")
+check(r.get("msg") == "Temperature height -25 cm is outside -10 to 50 cm.",
+      f"and the message names the height and the allowed band (got {r.get('msg')!r})")
 
 gp3 = dict(gp)
 gp3["temperature"] = [{"height": 60, "temp": -1}]
