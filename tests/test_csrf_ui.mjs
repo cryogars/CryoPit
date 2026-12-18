@@ -10,7 +10,6 @@ import vm from 'node:vm';
 const KNOWN_PLACEHOLDERS = {
   __CSRF_TOKEN__: "csrf-test-token",
   __ENABLE_EDIT__: "true",
-  __SHOW_EXAMPLE_PLACEHOLDERS__: "false",
 };
 const substitutePlaceholders = src =>
   src.replace(/__[A-Z0-9_]+__/g, m =>

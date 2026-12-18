@@ -284,6 +284,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Empty fields are empty.** Elevation, LWC serial no., SSA calibration notes
+  and Permittivity B showed a "—" placeholder, which read like an entry. Pit ID
+  started as a literal "—" that the form and the server had to treat as blank;
+  it now starts empty, and the hint under it says it fills from site and date.
+  The density table's read-only average keeps its "—": there it means nothing
+  to calculate yet.
+
 - **The README no longer reads as if python.org's Python were required.** Any
   Python 3.11 to 3.14 works, from any source; python.org is where to get one
   if you have none.
@@ -498,6 +505,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   no longer reports that it "is not initialized for Stage 14".
 
 ### Removed
+
+- **`CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS`.** The setting filled empty fields with
+  sample values (coordinates, depths, times); off by default, and a sample in an
+  empty field reads as data. The setting, its markers and its docs are gone.
 
 - **The "Interval averaging" density method.** Two remain: interval
   precedence (the default) and depth-grid averaging. A pit that names the

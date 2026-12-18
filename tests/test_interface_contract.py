@@ -120,103 +120,54 @@ def test_density_setup_controls_share_one_compact_row():
     assert density.index("Density cutter (cc)") < density.index("Density resolution method") < density.index('<div class="pw">')
 
 
-def test_example_placeholders_are_opt_in_and_explicitly_classified():
-    config = (ROOT / "cryopit/config.py").read_text(encoding="utf-8")
-    web = (ROOT / "cryopit/web.py").read_text(encoding="utf-8")
-    core = (ROOT / "cryopit/static/js/00_core.js").read_text(encoding="utf-8")
-    tables = (ROOT / "cryopit/static/js/20_tables.js").read_text(encoding="utf-8")
-    layers = (ROOT / "cryopit/static/js/80_layer_density.js").read_text(encoding="utf-8")
-    identity = (ROOT / "cryopit/templates/sections/01_identity.html").read_text(encoding="utf-8")
+def test_empty_fields_start_empty():
+    """No sample values, no "—" in fields you type in, no setting to bring
+    examples back: a sample-looking value in an empty field reads as data."""
+    sources = {rel: (ROOT / rel).read_text(encoding="utf-8") for rel in (
+        "cryopit/config.py", "cryopit/web.py", "cryopit/static/js/00_core.js",
+        "cryopit/static/js/20_tables.js", "cryopit/static/js/80_layer_density.js",
+        "docs/CONFIGURATION.md", ".env.example", ".env.production.example")}
+    sources.update({p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8")
+                    for p in (ROOT / "cryopit/templates/sections").glob("*.html")})
+    for rel, text in sources.items():
+        for gone in ("SHOW_EXAMPLE_PLACEHOLDERS", "examplePlaceholder", "data-example-placeholder"):
+            assert gone not in text, f"{gone} is still in {rel}"
 
-    assert 'SHOW_EXAMPLE_PLACEHOLDERS = _bool("CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS", "false")' in config
-    assert '__SHOW_EXAMPLE_PLACEHOLDERS__' in core
-    assert 'function examplePlaceholder(value)' in core
-    assert 'data-example-placeholder="120"' in identity
-    assert 'data-example-placeholder="65.157650"' in identity
-    assert '_render_example_placeholders' in web
-    assert 'if not SHOW_EXAMPLE_PLACEHOLDERS:' in web
-    assert 'examplePlaceholder(\'-2.0\')' in tables
-    assert 'examplePlaceholder(\'250\')' in layers
-
-    # Instructional and UI-state placeholders are deliberately not classified
-    # as sample data and must survive when examples are off.
+    identity = sources["cryopit/templates/sections/01_identity.html"]
+    tables = sources["cryopit/static/js/20_tables.js"]
+    assert '<input type="number" id="elev">' in identity
+    assert 'oninput="onPitEdit()"></div>' in identity        # Pit ID starts empty
+    assert '<input id="lwc-sn"' in sources["cryopit/templates/sections/06_lwc.html"]
+    assert 'placeholder="—"' not in sources["cryopit/templates/sections/08_ssa.html"]
+    assert '<td><input type="number" step="0.001"></td>' in tables   # Permittivity B
+    # The density average is a readout: "—" there means nothing to calculate yet.
+    assert tables.count('<td class="avg"><input readonly placeholder="—" tabindex="-1"></td>') == 2
+    # Prompts that say what goes in a field stay.
     assert 'placeholder="Your name"' in identity
     assert 'placeholder="Type location"' in identity
-    assert 'placeholder="—"' in identity
 
 
-def test_static_example_placeholder_renderer_materializes_only_when_enabled():
-    source = (ROOT / "cryopit/web.py").read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    wanted = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id == "_EXAMPLE_PLACEHOLDER_ATTR"
-            for t in node.targets
-        ):
-            wanted.append(node)
-        elif isinstance(node, ast.FunctionDef) and node.name == "_render_example_placeholders":
-            wanted.append(node)
-    assert len(wanted) == 2
-    module = ast.Module(body=wanted, type_ignores=[])
-
-    sample = '<input data-example-placeholder="120">'
-    off = {"re": re, "SHOW_EXAMPLE_PLACEHOLDERS": False}
-    exec(compile(module, "web.py", "exec"), off)
-    assert off["_render_example_placeholders"](sample) == sample
-
-    on = {"re": re, "SHOW_EXAMPLE_PLACEHOLDERS": True}
-    exec(compile(module, "web.py", "exec"), on)
-    rendered = on["_render_example_placeholders"](sample)
-    assert 'data-example-placeholder="120"' in rendered
-    assert 'placeholder="120"' in rendered
-
-
-def test_example_placeholder_env_boolean_and_campaign_fallback():
-    code = (
-        "import cryopit.config as c; "
-        "print(str(c.SHOW_EXAMPLE_PLACEHOLDERS).lower()); "
-        "print(c.CAMPAIGN)"
-    )
+def test_campaign_follows_the_date_unless_configured():
+    code = "import cryopit.config as c; print(c.CAMPAIGN)"
     base = os.environ.copy()
-    base.pop("CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS", None)
     base.pop("CRYOPIT_CAMPAIGN", None)
     proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=base,
                           text=True, capture_output=True, check=True)
-    lines = proc.stdout.strip().splitlines()
-    assert lines[0] == "false"
-    assert re.fullmatch(r"WY\d{4}", lines[1])
+    assert re.fullmatch(r"WY\d{4}", proc.stdout.strip())
 
-    enabled = base.copy()
-    enabled["CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS"] = "true"
-    enabled["CRYOPIT_CAMPAIGN"] = "FIELDTEST"
-    proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=enabled,
+    configured = base.copy()
+    configured["CRYOPIT_CAMPAIGN"] = "FIELDTEST"
+    proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=configured,
                           text=True, capture_output=True, check=True)
-    assert proc.stdout.strip().splitlines() == ["true", "FIELDTEST"]
+    assert proc.stdout.strip() == "FIELDTEST"
 
 
-def test_autofill_and_copy_remain_real_values_not_example_placeholders():
+def test_autofill_and_copy_write_real_values():
     tables = (ROOT / "cryopit/static/js/20_tables.js").read_text(encoding="utf-8")
-    # User-triggered depth generation/copy must continue writing actual values.
+    # User-triggered depth generation/copy writes actual values.
     assert 'value="${h}"' in tables
     assert 'value="${top}"' in tables
     assert 'value="${bot}"' in tables
-    # Only the companion sample-looking measurement prompt is conditional.
-    assert 'placeholder="${examplePlaceholder(\'-2.0\')}"' in tables
-    assert 'placeholder="${examplePlaceholder(\'1.173\')}"' in tables
-
-
-def test_example_placeholder_contract_is_documented():
-    cfg = (ROOT / "docs" / "CONFIGURATION.md").read_text(encoding="utf-8")
-    env = (ROOT / ".env.example").read_text(encoding="utf-8")
-    prod = (ROOT / ".env.production.example").read_text(encoding="utf-8")
-    assert '`CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS` | `false`' in cfg
-    assert "otherwise follows the pit's Date (its water year)" in cfg
-    assert 'Temperature "Fill every N cm"' in cfg
-    assert 'Density "Fill every N cm"' in cfg
-    assert 'LWC Copy intervals from Density' in cfg
-    assert '#CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS=false' in env
-    assert 'CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS=false' in prod
 
 
 def test_responsive_contrast_motion_and_print_modes_exist():

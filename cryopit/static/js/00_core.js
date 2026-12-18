@@ -63,13 +63,6 @@ const ENABLE_EDIT = __ENABLE_EDIT__;
 /* True when CRYOPIT_CAMPAIGN is set: every pit then gets that fixed campaign.
    Otherwise the campaign follows the pit's date (syncCampaign in 40_ui.js). */
 const CAMPAIGN_CONFIGURED = __CAMPAIGN_CONFIGURED__;
-/* Presentation-only switch for sample-looking field placeholders. Real values,
-   configured defaults, instructional prompts, derived values, and autofill/copy
-   results never pass through this helper. */
-const SHOW_EXAMPLE_PLACEHOLDERS = __SHOW_EXAMPLE_PLACEHOLDERS__;
-function examplePlaceholder(value){
-  return SHOW_EXAMPLE_PLACEHOLDERS?String(value):'';
-}
 const G=['PP','RG','FC','SH','MM','DF','DH','MF','IF',
   'PPsd','PPgp','PPrm','DFbk','RGwp','RGxf','RGlr',
   'FCsf','FCxr','FCso',

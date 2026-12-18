@@ -4,7 +4,7 @@ function validate(){
   const blank=v=>!String(v??'').trim();
   if(blank(p.meta.location))e.push('Location');
   if(blank(p.meta.site))e.push('Site');
-  if(blank(p.meta.pit_id)||p.meta.pit_id.trim()==='—')e.push('Pit ID');
+  if(blank(p.meta.pit_id))e.push('Pit ID');
   if(blank(p.meta.recorded_by))e.push('Recorded by');
   if(blank(p.meta.surveyors))e.push('Field observers');
   if(blank(p.meta.date))e.push('Date');
@@ -368,7 +368,7 @@ function formDirty(){
   if((typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
   if(_blankForm)return _draftDiffersFromBlank(collect(),_blankForm);
   const pid=document.getElementById('pitid').textContent.trim();   // before startup finishes
-  return !!((pid&&pid!=='—')||gv('recby').trim()||
+  return !!(pid||gv('recby').trim()||
     document.getElementById('tb').children.length>0||
     document.getElementById('sb').children.length>0);
 }

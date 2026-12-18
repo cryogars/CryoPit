@@ -14,7 +14,7 @@ function syncFigTitlePlaceholder(){
   if(!el)return;
   const pid=(document.getElementById('pitid')?.textContent||'').trim();
   const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim();
-  el.placeholder=[pid!=='—'?pid:'',loc,gv('date')].filter(Boolean).join(' · ')||'Pit · location · date';
+  el.placeholder=[pid,loc,gv('date')].filter(Boolean).join(' · ')||'Pit · location · date';
 }
 
 // §10 draws itself. It used to wait for a "render profile" button or a click

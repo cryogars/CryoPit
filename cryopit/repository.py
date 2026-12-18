@@ -660,7 +660,7 @@ def _validate_payload(payload):
         return err
     m = payload.get("meta") or {}
     missing = [label for key, label in _REQUIRED_META
-               if not (m.get(key) or "").strip() or (key == "pit_id" and m[key].strip() == "—")]
+               if not (m.get(key) or "").strip()]
     if missing:
         return "Missing required field(s): " + ", ".join(missing) + "."
     date_text = m["date"].strip()

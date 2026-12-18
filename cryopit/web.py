@@ -13,8 +13,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 
 from .auth import current_user
 from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED, CSRF_TTL_SECONDS, ENABLE_EDIT,
-                     SECRET_KEY,
-                     SHOW_EXAMPLE_PLACEHOLDERS, TRUST_PROXY_AUTH)
+                     SECRET_KEY, TRUST_PROXY_AUTH)
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
 from .density import DensityValidationError
@@ -51,22 +50,6 @@ _LOGO = os.path.join(_HERE, "static", "logo.svg")
 def _read(path):
     with open(path, encoding="utf-8") as f:
         return f.read()
-
-
-_EXAMPLE_PLACEHOLDER_ATTR = re.compile(r'data-example-placeholder="([^"]*)"')
-
-def _render_example_placeholders(html):
-    """Materialize only placeholders explicitly classified as example data.
-
-    The data-example-placeholder marker stays in the HTML so the distinction
-    remains inspectable/testable. When examples are disabled, the field simply
-    has no visible placeholder. Instructional placeholders never use this marker.
-    """
-    if not SHOW_EXAMPLE_PLACEHOLDERS:
-        return html
-    return _EXAMPLE_PLACEHOLDER_ATTR.sub(
-        lambda m: f'{m.group(0)} placeholder="{m.group(1)}"', html
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +158,6 @@ def _render_form(user=None):
                 .replace("__CAMPAIGN_CONFIGURED__", "true" if CAMPAIGN_CONFIGURED else "false")
                 .replace("__CAMPAIGN__", CAMPAIGN)
                 .replace("__ENABLE_EDIT__", "true" if ENABLE_EDIT else "false")
-                .replace("__SHOW_EXAMPLE_PLACEHOLDERS__", "true" if SHOW_EXAMPLE_PLACEHOLDERS else "false")
                 # Limits are written into the page from attachment_limits rather than
                 # typed into the template. They were hardcoded in three places
                 # (server, client default, and this label) and the labels still read
@@ -191,7 +173,6 @@ def _render_form(user=None):
                 # Only true behind institutional sign-in. On a laptop there is
                 # no sign-in and every pit appears, so the note would mislead.
                 .replace("__SSO_SCOPE_NOTE__", _SSO_SCOPE_NOTE if TRUST_PROXY_AUTH else ""))
-        html = _render_example_placeholders(html)
         if stamp is not None:
             # Cache the owner-independent page with the CSRF placeholder intact.
             # The per-owner token is applied only to the returned copy below.

@@ -38,22 +38,22 @@ function addRow(t,focus){
   const map={t:'tb',d:'db',l:'lb',s:'sb',sa:'ssab'};
   const tr=document.createElement('tr');
   if(t==='t'){
-    tr.innerHTML=`<td><input type="number" placeholder="${examplePlaceholder('100')}"></td>
-      <td><input type="number" step="0.1" placeholder="${examplePlaceholder('-2.0')}"></td>
+    tr.innerHTML=`<td><input type="number"></td>
+      <td><input type="number" step="0.1"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('t')">×</button></td>`;
   } else if(t==='d'){
-    tr.innerHTML=`<td><input type="number" placeholder="${examplePlaceholder('120')}"></td>
-      <td><input type="number" placeholder="${examplePlaceholder('110')}"></td>
+    tr.innerHTML=`<td><input type="number"></td>
+      <td><input type="number"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td class="avg"><input readonly placeholder="—" tabindex="-1"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('d')">×</button></td>`;
   } else if(t==='l'){
-    tr.innerHTML=`<td><input type="number" placeholder="${examplePlaceholder('120')}"></td>
-      <td><input type="number" placeholder="${examplePlaceholder('110')}"></td>
-      <td><input type="number" step="0.001" placeholder="${examplePlaceholder('1.173')}"></td>
-      <td><input type="number" step="0.001" placeholder="—"></td>
+    tr.innerHTML=`<td><input type="number"></td>
+      <td><input type="number"></td>
+      <td><input type="number" step="0.001"></td>
+      <td><input type="number" step="0.001"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
   } else if(t==='s'){
     // Top/Bottom/G columns tightened (54/56px) so digits stay fully visible
@@ -61,15 +61,15 @@ function addRow(t,focus){
     // three cells or none — setLayerDensity() inserts the same trio when the
     // toggle is flipped, and a row built while it is already on must match
     const dcell=_layerDensityOn
-      ? `<td class="s-den"><input type="number" placeholder="${examplePlaceholder('250')}" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
-      + `<td class="s-den"><input type="number" placeholder="${examplePlaceholder('252')}" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
+      ? `<td class="s-den"><input type="number" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
+      + `<td class="s-den"><input type="number" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
       + `<td class="s-den s-den-avg"><input type="number" readonly tabindex="-1" style="min-width:52px" title="mean of ρA and ρB"></td>`
       : '';
-    tr.innerHTML=`<td><input type="number" placeholder="${examplePlaceholder('120')}" style="min-width:54px"></td>
-      <td><input type="number" placeholder="${examplePlaceholder('110')}" style="min-width:54px"></td>
-      <td><input type="number" step="0.1" placeholder="${examplePlaceholder('0.5')}" style="min-width:56px"></td>
-      <td><input type="number" step="0.1" placeholder="${examplePlaceholder('1.0')}" style="min-width:56px"></td>
-      <td><input type="number" step="0.1" placeholder="${examplePlaceholder('0.7')}" style="min-width:56px"></td>
+    tr.innerHTML=`<td><input type="number" style="min-width:54px"></td>
+      <td><input type="number" style="min-width:54px"></td>
+      <td><input type="number" step="0.1" style="min-width:56px"></td>
+      <td><input type="number" step="0.1" style="min-width:56px"></td>
+      <td><input type="number" step="0.1" style="min-width:56px"></td>
       <td><select style="min-width:60px">${so(G)}</select></td>
       <td><select style="min-width:52px">${so(H)}</select></td>
       <td><select style="min-width:50px">${so(W)}</select></td>
@@ -81,10 +81,10 @@ function addRow(t,focus){
         aria-label="Show this layer's photographs" style="display:none">▾</button></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('s')">×</button></td>`;
   } else if(t==='sa'){
-    tr.innerHTML=`<td><input type="number" placeholder="${examplePlaceholder('35')}"></td>
-      <td><input type="number" step="0.001" placeholder="${examplePlaceholder('1.147')}"></td>
-      <td><input type="number" step="0.01" placeholder="${examplePlaceholder('36.22')}"></td>
-      <td><input type="number" step="0.01" placeholder="${examplePlaceholder('23.76')}"></td>
+    tr.innerHTML=`<td><input type="number"></td>
+      <td><input type="number" step="0.001"></td>
+      <td><input type="number" step="0.01"></td>
+      <td><input type="number" step="0.01"></td>
       <td><select style="min-width:60px">${so(G)}</select></td>
       <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('sa')">×</button></td>`;
@@ -222,7 +222,7 @@ function autofillTemp(){
   depths.forEach(h=>{
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="number" value="${h}"></td>
-      <td><input type="number" step="0.1" placeholder="${examplePlaceholder('-2.0')}"></td>
+      <td><input type="number" step="0.1"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('t')">×</button></td>`;
     document.getElementById('tb').appendChild(tr);
   });
@@ -262,8 +262,8 @@ function copyDensityIntervals(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="number" value="${top}"></td>
       <td><input type="number" value="${bot}"></td>
-      <td><input type="number" step="0.001" placeholder="${examplePlaceholder('1.173')}"></td>
-      <td><input type="number" step="0.001" placeholder="—"></td>
+      <td><input type="number" step="0.001"></td>
+      <td><input type="number" step="0.001"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
     document.getElementById('lb').appendChild(tr);
   });

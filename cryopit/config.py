@@ -95,10 +95,6 @@ THREADS        = _int("CRYOPIT_THREADS", 8, 1, 256)
 # Saved-pits / edit workflow. When disabled, the sidebar list and load route are
 # off. A deployer can set this false to disallow editing.
 ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", "true")
-# Field-entry example placeholders are presentation-only. Disabled by default for
-# production/field use; instructional placeholders, configured defaults, derived
-# values, and user-triggered autofill/copy features are unaffected.
-SHOW_EXAMPLE_PLACEHOLDERS = _bool("CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS", "false")
 
 # ---------------------------------------------------------------------------
 # Identity.

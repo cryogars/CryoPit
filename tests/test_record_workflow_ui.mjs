@@ -19,7 +19,7 @@ const els={
   'record-mode':el({hidden:true}), 'record-mode-title':el(),
   'record-mode-detail':el(), 'archive-btn':el({textContent:'Archive'}),
   'post-archive':el({hidden:true}), 'tb-st':el(),
-  pitid:el({textContent:'—'}), tb:el({children:[]}), sb:el({children:[]}),
+  pitid:el({textContent:''}), tb:el({children:[]}), sb:el({children:[]}),
 };
 let confirmText=''; let reloaded=false; let populated=null; let fetched=''; let discarded=0; let switched=null;
 const context={
@@ -90,7 +90,7 @@ context.formDirty=realFormDirty; delete context.startBlankForm; delete context.o
 
 // Loading is by immutable site_id, then binds the returned identity.
 reloaded=false; confirmText='';
-els.pitid.textContent='—';
+els.pitid.textContent='';
 context.loadPit('site-9','PIT-9');
 await new Promise(resolve=>setTimeout(resolve,0));
 check(fetched==='/api/load/site-9','Load Pit requests the immutable site_id route');

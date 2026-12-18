@@ -103,7 +103,7 @@ def assert_refused(edit, expected_text):
     assert r.status_code == 400, f"expected 400, got {r.status_code}: {body}"
     assert body.get("ok") is False
     assert expected_text in (body.get("msg") or ""), f"{expected_text!r} not in {body.get('msg')!r}"
-    if isinstance(pid, str) and pid.strip() and pid != "—":
+    if isinstance(pid, str) and pid.strip():
         assert not archived(pid), f"{pid} was archived despite being refused"
 
 
@@ -183,7 +183,6 @@ def test_every_required_identity_field_is_enforced():
                        ("date", "Date")):
         assert_refused(lambda p, k=key: p["meta"].__setitem__(k, ""), label)
         assert_refused(lambda p, k=key: p["meta"].__setitem__(k, "   "), label)
-    assert_refused(lambda p: p["meta"].__setitem__("pit_id", "—"), "Pit ID")
 
 
 def test_missing_fields_are_listed_together():

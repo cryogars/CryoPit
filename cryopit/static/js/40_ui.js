@@ -233,7 +233,7 @@ function initSectionSpy(){
 // pit; "New pit" until Site and Date give it an ID.
 function setTopbarPit(id){
   const crumb=document.getElementById('tb-pid');
-  if(crumb)crumb.textContent=(id&&id!=='—')?id:'New pit';
+  if(crumb)crumb.textContent=id||'New pit';
   syncTitle();
 }
 function syncTitle(){
@@ -273,9 +273,9 @@ function updateId(){
   const d=document.getElementById('date').value;
   // Pit ID is site + date. BOTH are required — without a site we'd generate a
   // malformed id like "PIT20260210" that could collide across pits. So if either
-  // is missing, leave the id as a placeholder rather than auto-generating.
+  // is missing, leave the id empty rather than auto-generating.
   if(!d || !site){
-    document.getElementById('pitid').textContent='—';
+    document.getElementById('pitid').textContent='';
     setTopbarPit('');
     tick();
     return;
@@ -409,7 +409,7 @@ function tick(){
   // an explicit "none". Computed before chk[] because it is a member of it.
   const instDone=(typeof instChecklistDone==='function')?instChecklistDone():false;
   const chk=[
-    lok&&pid&&pid!=='—',
+    lok&&pid,
     gv('recby').trim(), gv('surv').trim(),
     gv('utme').trim()||gv('lat').trim(),
     gcs('pr').length>0, gr('gc'),

@@ -184,8 +184,8 @@ function populate(p){
     // following it; any other value is the crew's own and is left alone
     sv('campaign',isAutoCampaign(m)?defaultCampaign():m.campaign);
     _campaignAuto=defaultCampaign();
-    if(m.pit_id&&m.pit_id!=='—')_pe=true;   // keep the stored ID, don't regenerate
-    document.getElementById('pitid').textContent=m.pit_id||'—';
+    if(m.pit_id)_pe=true;   // keep the stored ID, don't regenerate
+    document.getElementById('pitid').textContent=m.pit_id||'';
     setTopbarPit(m.pit_id);
     sv('depth',m.total_depth);sv('po',m.pit_open_time);sv('slope',m.slope_angle);
     sv('recby',m.recorded_by);sv('surv',m.surveyors);
@@ -309,7 +309,7 @@ function populate(p){
       const used=it.used==='Y'?'Y':(it.used==='N'?'N':null);
       if(document.getElementById('yy'+i))setyn(i,used);
       const snEl=document.getElementById('sn'+i);
-      if(snEl)snEl.value=(used==='Y'&&it.sn&&it.sn!=='—')?it.sn:'';
+      if(snEl)snEl.value=(used==='Y'&&it.sn)?it.sn:'';
     });
     // applied AFTER the rows so the lock lands on restored values
     if(typeof onNoneGroup==='function'){onNoneGroup('inst');onNoneGroup('task');}

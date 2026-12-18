@@ -104,59 +104,6 @@ space for approximately the size of the largest download that may be generated.
 |---|---|---|
 | `CRYOPIT_CAMPAIGN` | the water year of each pit's date | Fixed campaign code (e.g. `SnowEx2026`) for every pit. When unset, each pit's campaign is the water year of **its own date** (1 Oct – 30 Sep, named for the year it ends), so sheets entered months later land in the right year. A campaign typed in the form always wins. |
 
-## Field-entry interface
-
-| Variable | Default | Notes |
-|---|---|---|
-| `CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS` | `false` | Show sample-looking responses in otherwise-empty field-entry controls. This is presentation-only: it never changes stored data, configured defaults, calculations, or autofill/copy behavior. |
-
-When the setting is `true`, CryoPit shows the following example placeholders.
-When it is `false`, those fields are visually blank until the user enters data
-or invokes a feature that generates real values.
-
-| Section / field | `true` example | `false` |
-|---|---|---|
-| Identity — Site / transect | `LSOS, Transect A…` | blank |
-| Identity — Total depth | `120` | blank |
-| Identity — Pit open | `0830` | blank |
-| Identity — Slope | `0` | blank |
-| Identity — Field observers | `A. Jones, B. Lee` | blank |
-| Identity — GPS device | `GAIA GPSMAP 66` | blank |
-| Identity — GPS uncertainty | `3` | blank |
-| Identity — UTM Easting / Northing / Zone | `476455` / `7226118` / `11N` | blank |
-| Identity — Latitude / Longitude | `65.157650` / `-147.502260` | blank |
-| Identity — Flags | `None` | blank |
-| Ground — Vegetation height | `0` | blank |
-| Temperature — Profile start / end | `0808` / `0828` | blank |
-| Manually added Temperature row | height `100`, temperature `-2.0` | blank |
-| Manually added Density row | top `120`, bottom `110` | blank |
-| LWC — Device | `Snow Fork, WISe, Denoth…` | blank |
-| Manually added LWC row | top `120`, bottom `110`, permittivity A `1.173` | blank |
-| Manually added Stratigraphy row | top `120`, bottom `110`, grain sizes `0.5` / `1.0` / `0.7` | blank |
-| Stratigraphy layer density ρA / ρB | `250` / `252` | blank |
-| SSA — Calibration time | `0800` | blank |
-| SSA — Spectralon levels | `99,60,40,20,5,0` | blank |
-| SSA — Calibration values | `2.024,1.686,1.226,0.705,0.328,0.062` | blank |
-| Manually added SSA row | height `35`, signal `1.147`, reflectance `36.22`, SSA `23.76` | blank |
-
-The following are **unaffected** by this setting and always keep their existing
-behavior:
-
-| Content / feature | Behavior |
-|---|---|
-| Campaign | Uses `CRYOPIT_CAMPAIGN` when configured; otherwise follows the pit's Date (its water year), updating as the date changes unless a campaign has been typed. |
-| Instructional placeholders | Prompts such as `Type location`, `Your name`, `notes…`, `Other instrument…`, and `if different from recorder` remain visible. |
-| UI-state placeholders | `auto` and `—` remain visible where they describe an automatic or empty/derived state. |
-| Temperature "Fill every N cm" | Generated depth values remain available and populate normally. Example temperature placeholders remain hidden when this setting is `false`. |
-| Density "Fill every N cm" | Generated top/bottom intervals remain available and populate normally. |
-| LWC Copy intervals from Density | Copied interval depths remain available and populate normally. Example permittivity placeholders remain hidden when this setting is `false`. |
-| Calculated / derived values | Density averages, layer-density averages, interval-board calculations, and other computed values are unchanged. |
-| Reopened pits and drafts | Real saved/restored values load identically regardless of this setting. |
-| Saved/exported data | Unchanged. Placeholders are never treated as measurements or responses. |
-
-Changing this variable requires an application restart, like the other
-environment-driven settings.
-
 ## Health and maintenance
 
 `/healthz` is a minimal liveness check. `/readyz` validates SQLite access, export-directory permissions, and the absence of the maintenance marker. `python -m cryopit.ops backup` creates that marker while taking a consistent database-plus-files bundle.
