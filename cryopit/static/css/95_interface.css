@@ -62,14 +62,6 @@ body{
 .idx-item.active::before{width:4px;border-radius:0 4px 4px 0}
 .idx-num{font-size:10px}
 .idx-lbl{font-size:12px}
-.nav-foot{background:color-mix(in srgb,var(--bg) 90%,var(--w));}
-.saved-pits-search-row input,.saved-pits-filter-more select,.saved-pits-filter-more input{
-  min-height:36px;border-radius:var(--r-sm);background:var(--surface-raised)}
-.saved-pits-search-row button,.saved-pits-more{border-radius:var(--r-sm);background:var(--surface-raised)}
-.saved-pits-filter-more summary{min-height:32px;display:flex;align-items:center;color:var(--ink2)}
-.pit-entry{margin-inline:10px;width:calc(100% - 20px);padding:10px 6px 9px}
-.pit-entry:hover,.pit-entry:focus-visible{background:var(--surface-soft)}
-.pit-entry .pit-id{font-size:11.5px}
 
 /* ---------- form frame ---------- */
 .main{background:transparent}
@@ -147,89 +139,9 @@ body{
 .post-archive{background:color-mix(in srgb,var(--grn) 9%,var(--surface-raised))}
 .post-archive button{min-height:32px;border-radius:999px;padding:6px 11px;background:var(--surface-raised)}
 
-/* ---------- workspace ---------- */
-.workspace{background:
-  radial-gradient(circle at 82% 7%,color-mix(in srgb,var(--acc2) 15%,transparent),transparent 27rem),
-  radial-gradient(circle at 10% 10%,color-mix(in srgb,var(--acc) 11%,transparent),transparent 32rem),
-  var(--bg);padding:clamp(30px,5vw,64px) clamp(18px,5vw,64px) 20px}
-/* A column at least the window's height, so the credit (last, margin-top:auto)
-   sits at the bottom of the window, or below the cards when they run longer. */
-.workspace-inner{width:min(1120px,100%);min-height:100%;display:flex;flex-direction:column}
-.workspace-hero{max-width:none;margin-bottom:28px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:30px}
-.workspace-hero-copy{max-width:720px}
-.workspace-hero h1{font-size:clamp(48px,6vw,78px);letter-spacing:-.065em}
-.workspace-hero p{max-width:680px;margin-top:14px;font-size:17px}
-/* Authorship credit: who designed CryoPit, as the page's footer. */
-.workspace-credit{margin:auto auto 0;padding-top:36px;text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:.02em;color:var(--ink2)}
-.workspace-credit a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-.workspace-credit a:hover,.workspace-credit a:focus-visible{color:var(--acc)}
-.workspace-actions{gap:18px;margin-bottom:20px}
-.workspace-action{position:relative;min-height:124px;padding:24px;border-radius:18px;border-color:color-mix(in srgb,var(--rule2) 84%,transparent);
-  background:color-mix(in srgb,var(--surface-raised) 94%,transparent);box-shadow:var(--shadow-card);overflow:hidden}
-.workspace-action::before{content:'';position:absolute;inset:auto -36px -56px auto;width:150px;height:150px;border-radius:50%;
-  background:color-mix(in srgb,var(--acc2) 8%,transparent);transition:transform .25s ease}
-.workspace-action:hover::before{transform:scale(1.15)}
-.workspace-action.primary{background:linear-gradient(145deg,color-mix(in srgb,var(--acc) 92%,#0b4d92),var(--acc));box-shadow:0 18px 44px -24px color-mix(in srgb,var(--acc) 88%,#000)}
-.workspace-action-mark{width:52px;height:52px;flex-basis:52px;font-size:24px}
-.workspace-action-copy{position:relative;z-index:1;min-width:0}
-.workspace-action strong{font-size:19px}
-.workspace-action small{font-size:13.5px}
-.workspace-action-arrow{position:relative;z-index:1;margin-left:auto;font-size:20px;color:var(--ink3);transition:transform .16s}
-.workspace-action.primary .workspace-action-arrow{color:rgba(255,255,255,.8)}
-.workspace-action:hover .workspace-action-arrow{transform:translateX(4px)}
-.workspace-current{padding:16px 18px;border-radius:16px;background:var(--surface-accent);box-shadow:var(--shadow-card)}
-/* --accent-ink, not #fff: white on the dark theme's lighter accent is 2.54:1 */
-.workspace-current-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--acc);color:var(--accent-ink);font-size:17px}
-.workspace-current-copy{min-width:0;flex:1}
-.workspace-current strong{font-size:16px}
-.workspace-current-actions button{min-height:36px;padding:7px 12px;background:var(--surface-raised)}
-.workspace-current-actions button.workspace-continue{background:var(--acc);border-color:var(--acc);color:var(--accent-ink)}
-.workspace-current-actions .workspace-continue:hover,
-.workspace-current-actions .workspace-continue:focus-visible,
-.workspace-current-actions .workspace-continue:active{background:var(--acc);border-color:var(--acc);color:var(--accent-ink)}
-.workspace-grid{grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:18px}
-.workspace-card{padding:22px;border-radius:18px;background:color-mix(in srgb,var(--surface-raised) 96%,transparent);box-shadow:var(--shadow-card)}
-.workspace-card:hover{border-color:color-mix(in srgb,var(--acc) 25%,var(--rule2))}
-.workspace-card-heading{display:flex;align-items:center;gap:11px}
-.workspace-card-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:var(--surface-soft);color:var(--acc);font:700 15px var(--mono)}
-.workspace-attention-card .workspace-card-icon{color:var(--amber);background:color-mix(in srgb,var(--amber) 10%,var(--surface-raised))}
-.workspace-photo-card .workspace-card-icon{color:var(--acc2)}
-.workspace-card h2{font-size:18px}
-.workspace-link{min-height:34px;padding:6px 11px;background:var(--surface-raised);font-weight:600}
-.workspace-count{height:32px;min-width:32px;background:var(--surface-soft)}
-.workspace-pit,.workspace-recovery-item{min-height:58px;padding:11px 12px;border-radius:12px;background:var(--surface-soft)}
-.workspace-pit:hover,.workspace-recovery-item:hover{transform:translateX(2px)}
-.workspace-pit strong,.workspace-recovery-item strong{font-size:12.5px}
-.workspace-pit-status{border:1px solid var(--rule2);border-radius:999px;padding:4px 7px;background:var(--surface-raised)}
-.workspace-photo-card{padding-block:18px}
-/* Needs attention and Photo queue appear only when they have something;
-   their display rules must not override [hidden]. */
-.workspace-card[hidden]{display:none!important}
-.workspace-grid.no-attention .workspace-recent-card{grid-column:1/-1}
-.workspace-scope{display:flex;align-items:center;justify-content:center;gap:8px}
-.workspace-scope span{color:var(--acc2)}
-
-/* Loading states retain layout rather than flashing an empty card. */
-.workspace-list[aria-busy="true"] .workspace-empty{display:block;min-height:50px;border-radius:10px;
-  color:transparent;background:linear-gradient(90deg,var(--surface-soft),color-mix(in srgb,var(--rule) 65%,var(--surface-raised)),var(--surface-soft));
-  background-size:220% 100%;animation:cp-shimmer 1.25s linear infinite}
-@keyframes cp-shimmer{to{background-position:-220% 0}}
 
 /* ---------- responsive and accessibility ---------- */
-@media(max-width:1050px){
-  .workspace-hero{grid-template-columns:1fr;align-items:start}
-}
-@media(max-width:900px){
-  .workspace{padding-top:32px}
-  .workspace-grid{grid-template-columns:1fr}
-  .workspace-photo-card{grid-column:auto}
-}
 @media(max-width:720px){
-  .workspace-actions{grid-template-columns:1fr}
-  .workspace-action{min-height:104px;padding:19px}
-  .workspace-current{align-items:flex-start}
-  .workspace-current-icon{display:none}
-  .workspace-card{padding:18px}
   .topbar{padding-inline:10px}
   .tb-brand{margin-right:0;gap:7px}
   .tb-pitid{max-width:none}
@@ -240,12 +152,6 @@ body{
   .sec-meta{margin-top:1px}
 }
 @media(max-width:520px){
-  .workspace-hero h1{font-size:48px}
-  .workspace-hero p{font-size:15px}
-  .workspace-action-mark{width:44px;height:44px;flex-basis:44px}
-  .workspace-current-actions{width:100%}
-  .workspace-current-actions button{flex:1}
-  .workspace-card-head{align-items:flex-start}
   .tb-wordmark{display:none}
   #new-pit-btn{display:none}
   .tb-csv{min-width:36px}
@@ -256,12 +162,8 @@ body{
 @media(prefers-contrast:more){
   :root{--rule:#9dafbf;--rule2:#71879a}
   html[data-theme="dark"]{--rule:#607b92;--rule2:#88a2b8}
-  .row,.pw,.it,.workspace-card,.workspace-action{box-shadow:none;border-width:2px}
+  .row,.pw,.it{box-shadow:none;border-width:2px}
   .ink3,.hint,.workspace-label{color:var(--ink2)}
-}
-@media(prefers-reduced-motion:reduce){
-  .workspace-action::before,.workspace-action-arrow,.workspace-pit,.workspace-recovery-item{transition:none!important}
-  .workspace-list[aria-busy="true"] .workspace-empty{animation:none}
 }
 @media print{
   .topbar,.index,.rail,.workspace,.record-mode,.post-archive{display:none!important}

@@ -56,7 +56,7 @@ async function apiFetch(path,options={}){
   if(_csrfToken===sent&&!(await refreshCsrfToken()))return response;
   return fetch(API+path,_withCsrf(options));
 }
-/* Whether the saved-pits/load workflow is enabled (injected from config).
+/* Whether archived pits can be listed and reopened (injected from config).
    Draft autosave/restore is INDEPENDENT of this — it uses localStorage, not the
    DB, so it stays active even when edit is off. */
 const ENABLE_EDIT = __ENABLE_EDIT__;

@@ -99,8 +99,6 @@ ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", "true")
 # production/field use; instructional placeholders, configured defaults, derived
 # values, and user-triggered autofill/copy features are unaffected.
 SHOW_EXAMPLE_PLACEHOLDERS = _bool("CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS", "false")
-# Saved Pits result-page size (per user); the API caps each request at 50.
-SAVED_PITS_LIMIT = _int("CRYOPIT_SAVED_PITS_LIMIT", 10, 1, 50)
 
 # ---------------------------------------------------------------------------
 # Identity.

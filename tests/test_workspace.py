@@ -76,9 +76,6 @@ def reset():
                  None if pending else f"WY2026_{pit_id}_20260120", pending, updated, updated),
             )
 
-        # The most recently modified pit deliberately has the older observation
-        # date. Workspace Recent Pits must remain update-ordered even though the
-        # Saved Pits finder now defaults to observation date.
         add_site("a-new", "ALICE-NEW", "alice", "2026-03-03 12:00:00", date="2025-12-01")
         add_site("a-old", "ALICE-OLD", "alice", "2026-02-01 12:00:00", date="2026-02-01")
         add_site("a-recover", "ALICE-RECOVER", "alice", "2026-03-02 12:00:00",
@@ -114,12 +111,9 @@ def reset():
 
 def test_workspace_summary_is_owner_scoped():
     reset()
-    summary = repository.workspace_summary(recent_limit=3)
-    assert [p["pit_id"] for p in summary["recent"]] == ["ALICE-NEW", "ALICE-OLD"]
-    assert summary["total_pits"] == 2
+    summary = repository.workspace_summary()
     assert [p["pit_id"] for p in summary["recovery"]] == ["ALICE-RECOVER"]
-    assert summary["recovery_count"] == 1
-    assert summary["expected_photos"] == 1
+    assert summary["recovery"][0]["site"] == "Upper Ridge"
     assert summary["missing_attachments"] == 1
     assert "BOB-PRIVATE" not in repr(summary)
 
@@ -128,8 +122,8 @@ def test_workspace_api_uses_authenticated_identity_only():
     reset()
     request.args = {"owner": "bob"}
     response = web.api_workspace()
-    assert response["total_pits"] == 2
-    assert response["recent"][0]["pit_id"] == "ALICE-NEW"
+    assert [p["pit_id"] for p in response["recovery"]] == ["ALICE-RECOVER"]
+    assert response["missing_attachments"] == 1
     assert "owner" not in response
     assert "BOB-PRIVATE" not in repr(response)
 
@@ -139,12 +133,13 @@ def test_workspace_page_is_the_initial_operational_view():
     html = web._render_form()
     assert 'id="workspace"' in html
     assert 'id="workspace-new"' in html
-    assert 'id="workspace-find"' in html
-    assert '>New pit<' in html and '>Edit existing pit<' in html
-    assert 'Search archived pits and load one for editing' in html
-    assert 'Find pit to edit' not in html   # Edit existing pit is the one way
+    assert '<h1 id="workspace-title">Pits</h1>' in html
+    # Home is the list: one search field, no separate way to find a pit.
+    assert html.count('type="search"') == 1 and 'id="lib-q"' in html
+    assert 'id="lib-list"' in html
+    for gone in ('workspace-find', 'Edit existing pit', 'workspace-recent', 'Recent pits'):
+        assert gone not in html, gone
     assert 'id="workspace-current"' in html
-    assert 'id="workspace-recent"' in html
     assert 'id="workspace-recovery"' in html
     assert 'id="workspace-photo-summary"' in html
     assert 'id="app-shell" hidden' in html
@@ -166,10 +161,7 @@ def test_workspace_page_is_the_initial_operational_view():
 def test_workspace_endpoint_does_not_expose_browser_local_photo_bytes():
     reset()
     response = web.api_workspace()
-    assert set(response) == {
-        "recent", "total_pits", "recovery", "recovery_count",
-        "expected_photos", "missing_attachments",
-    }
+    assert set(response) == {"recovery", "missing_attachments"}
     assert "file" not in repr(response).lower()
     assert "blob" not in repr(response).lower()
 
@@ -180,11 +172,9 @@ def test_workspace_listing_is_empty_when_saved_record_access_is_disabled():
     try:
         web.ENABLE_EDIT = False
         response = web.api_workspace()
-        assert response == {
-            "recent": [], "total_pits": 0, "recovery": [],
-            "recovery_count": 0, "expected_photos": 0,
-            "missing_attachments": 0,
-        }
+        assert response == {"recovery": [], "missing_attachments": 0}
+        request.args = {}
+        assert web.api_pits()["pits"] == []
     finally:
         web.ENABLE_EDIT = original
 

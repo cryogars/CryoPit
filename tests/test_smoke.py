@@ -476,9 +476,9 @@ check("Recorded pit folder is missing" in (_body.get("msg") or ""),
       f"the failure names the missing folder (got {_body.get('msg')!r})")
 check(_folder_name(_loaded["pit"]) in (_body.get("msg") or ""),
       "and identifies it by path, so it can be restored from backup")
-_pending = c.get("/api/pits").get_json().get("pending", [])
+_pending = c.get("/api/workspace").get_json().get("recovery", [])
 check(any(x.get("site_id") == site_id("REGEN20260210") for x in _pending),
-      "the interrupted pit appears under Needs recovery")
+      "the interrupted pit appears under Needs attention on Home")
 
 # --- ground temperature: the one table where a negative height is real ------
 # The profile runs down the pack (40, 30, 20, 10, 0) and a crew may take a

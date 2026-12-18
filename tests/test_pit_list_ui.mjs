@@ -1,0 +1,267 @@
+// Home's pit list, in the real assembled page under jsdom: what a row shows,
+// grouping by water year, search and its highlighting, paging, the keyboard,
+// and keeping the list while a pit is open. The server is a stub over a few
+// pits, filtering and paging the way /api/pits does.
+// Run:  node tests/test_pit_list_ui.mjs  (needs `npm ci --prefix tests`)
+import { JSDOM, VirtualConsole } from "jsdom";
+import { execSync } from "child_process";
+
+let pass = 0, fail = 0;
+function check(cond, label) {
+  if (cond) { pass++; console.log("PASS " + label); }
+  else { fail++; console.log("FAIL " + label); }
+}
+const settle = (ms = 40) => new Promise(r => setTimeout(r, ms));
+
+function render(env) {
+  return execSync(
+    `python3 -c "import sys; sys.path.insert(0,'.'); ` +
+    `from cryopit.web import _render_form; sys.stdout.write(_render_form())"`,
+    { cwd: new URL("..", import.meta.url).pathname, maxBuffer: 1 << 24,
+      env: { ...process.env, ...env } }).toString();
+}
+
+const PITS = [
+  { site_id: "s1", pit_id: "PUTNEY20260304", site: "Putney", location: "Senator Beck Basin, CO",
+    date: "2026-03-04", campaign: "WY2026", recorded_by: "D. Kim", surveyors: "D. Kim, A. Jones",
+    pending_photos: 2, missing_attachments: 0 },
+  { site_id: "s2", pit_id: "MESAMIDDLE20260212", site: "Mesa Middle", location: "Grand Mesa, CO",
+    date: "2026-02-12", campaign: "SnowEx2026", recorded_by: "B. Lee", surveyors: "B. Lee, Émilie Roy",
+    pending_photos: 1, missing_attachments: 1 },
+  // October belongs to the next water year.
+  { site_id: "s3", pit_id: "LSOS20251002", site: "LSOS", location: "Grand Mesa, CO",
+    date: "2025-10-02", campaign: "WY2026", recorded_by: "A. Jones", surveyors: "A. Jones",
+    pending_photos: 0, missing_attachments: 0 },
+  { site_id: "s4", pit_id: "BANNEROPEN20250218", site: "Banner Open", location: "Banner Summit, ID",
+    date: "2025-02-18", campaign: "WY2025", recorded_by: "C. Morales", surveyors: "C. Morales, A. Jones",
+    pending_photos: 0, missing_attachments: 0 },
+  { site_id: "s5", pit_id: "MORESCREEK20250114", site: "Mores Creek Summit", location: "Mores Creek, ID",
+    date: "2025-01-14", campaign: "WY2025", recorded_by: "P. Marshall", surveyors: "E. Park, B. Lee",
+    pending_photos: 0, missing_attachments: 0 },
+];
+const PAGE = 4;   // the stub's page, so five pits take two
+const calls = [];
+let slowQuery = null;
+function stubFetch(window) {
+  return async (url) => {
+    const u = new URL(url, "http://localhost:8502");
+    calls.push(u.pathname + u.search);
+    const json = body => ({ ok: true, status: 200, json: async () => body });
+    if (u.pathname === "/api/workspace") {
+      return json({ recovery: [{ site_id: "r1", pit_id: "SWAMPANGEL20260302", site: "Swamp Angel",
+        location: "Senator Beck Basin, CO", date: "2026-03-02", updated_at: "2026-12-18 08:00:00" }],
+        missing_attachments: 1 });
+    }
+    if (u.pathname === "/api/pits") {
+      const q = (u.searchParams.get("q") || "").toLowerCase();
+      const offset = Number(u.searchParams.get("offset") || 0);
+      if (q && q === slowQuery) await new Promise(r => setTimeout(r, 120));
+      const hits = PITS.filter(p => !q || ["site", "location", "surveyors", "recorded_by", "date", "campaign", "pit_id"]
+        .some(k => String(p[k] || "").toLowerCase().includes(q)));
+      const pits = hits.slice(offset, offset + PAGE);
+      return json({ pits, total: hits.length, limit: PAGE, offset, has_more: offset + pits.length < hits.length });
+    }
+    return json({ ok: true });
+  };
+}
+
+function open(env) {
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on("jsdomError", e => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message)));
+  vc.on("error", (...a) => errors.push("console.error: " + a.join(" ")));
+  const io = { callback: null, options: null };
+  const dom = new JSDOM(render(env), {
+    runScripts: "dangerously", url: "http://localhost:8502/", virtualConsole: vc, pretendToBeVisual: true,
+    beforeParse(window) {
+      window.fetch = stubFetch(window);
+      window.confirm = () => true;
+      window.IntersectionObserver = class {
+        constructor(cb, options) { io.callback = cb; io.options = options; }
+        observe() {} unobserve() {} disconnect() {}
+      };
+    },
+  });
+  return { dom, window: dom.window, document: dom.window.document, errors, io };
+}
+
+const { window, document, errors, io } = open({ CRYOPIT_ENABLE_EDIT: "1" });
+await settle(80);
+const rows = () => [...document.querySelectorAll("#lib-list .lib-row")];
+const groups = () => [...document.querySelectorAll("#lib-list .lib-group")].map(h => h.textContent);
+const text = el => el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+const q = document.getElementById("lib-q");
+const status = document.getElementById("lib-status");
+const workspace = document.getElementById("workspace");
+async function search(value) {
+  q.value = value;
+  q.dispatchEvent(new window.Event("input"));
+  await settle(260);   // past the 180 ms pause after typing
+}
+function key(target, k, extra = {}) {
+  target.dispatchEvent(new window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...extra }));
+}
+
+check(errors.length === 0, "no runtime errors on load" + (errors.length ? " -> " + errors.slice(0, 2).join(" | ") : ""));
+
+// ---------- what the list shows ----------
+check(calls.includes("/api/pits?offset=0"), "Home asks for the first page, with no query, sort or filters");
+check(rows().length === 4, `the first page is listed (${rows().length} rows)`);
+check(JSON.stringify(groups()) === JSON.stringify(["WY2026", "WY2025"]),
+  `grouped by water year, newest first (${groups().join(", ")})`);
+check(rows()[2].querySelector(".lib-title").textContent === "LSOS" &&
+  rows()[2].closest(".lib-section").querySelector(".lib-group").textContent === "WY2026",
+  "a pit dug in October counts in the next water year");
+const putney = rows()[0];
+check(text(putney.querySelector(".lib-title")) === "Putney", "a row leads with the site name");
+check(text(putney.querySelector(".lib-sub")) === "Senator Beck Basin, CO · D. Kim, A. Jones",
+  "then location and observers");
+check(text(putney.querySelector(".lib-date")) === "2026-03-04", "and the observation date");
+check(text(putney.querySelector(".lib-flag.pending")) === "2 photos to upload", "photos still expected are flagged");
+check(!/archived/i.test(text(putney)) && !text(putney).includes("PUTNEY20260304"),
+  "no ARCHIVED tag and no Pit ID on an ordinary row");
+check(putney.tagName === "BUTTON" && putney.getAttribute("aria-label") ===
+  "Putney, Senator Beck Basin, CO, 2026-03-04, 2 photos to upload", "a row is a button with a readable name");
+const mesa = rows()[1];
+check(text(mesa.querySelector(".lib-flag")) === "1 file missing" && mesa.querySelector(".lib-flag.missing"),
+  "missing files outrank photos to upload");
+check(text(mesa.querySelector(".lib-why")) === "Campaign SnowEx2026", "a campaign other than the default is named");
+check(!rows()[2].querySelector(".lib-why"), "the default campaign (its water year) is not repeated on the row");
+check(text(status) === "5 pits", `the total shows under the list (${text(status)})`);
+check(!document.querySelector("#section-index input"), "the sidebar holds no search; it lists the pit's sections");
+
+// ---------- Needs attention ----------
+const attention = document.getElementById("workspace-attention-card");
+const recovery = document.getElementById("workspace-recovery");
+check(!attention.hidden && document.getElementById("workspace-recovery-count").textContent === "2",
+  "Needs attention shows an interrupted archive and the missing files");
+check(text(recovery.children[0]).startsWith("Swamp Angel") && text(recovery.children[0]).includes("Archive interrupted"),
+  "an interrupted pit is named by its site, as in the list");
+check(text(recovery.children[0]).includes("Senator Beck Basin, CO · 2026-03-02") && !text(recovery.children[0]).includes("2026-12-18"),
+  "with its observation date, as in the list, not when the archive stopped");
+{
+  const date = recovery.querySelector(".lib-nowrap"), style = date && window.getComputedStyle(date);
+  check(date && date.textContent === "2026-03-02" && style.whiteSpace === "nowrap" && style.display !== "block",
+    "the date stays whole, and on the same line, on a narrow screen");
+}
+check(recovery.children[1].tagName === "DIV" && text(recovery.children[1]).includes("1 stored attachment file is missing"),
+  "missing files are a note, not a button that goes nowhere");
+// jsdom has no IndexedDB, so the browser cannot keep queued photos: the one
+// case where the photo card shows with nothing queued.
+check(!document.getElementById("workspace-photo-card").hidden &&
+  text(document.getElementById("workspace-photo-summary")).includes("storage is unavailable"),
+  "without durable photo storage, Home warns before anything is queued");
+
+// ---------- paging ----------
+check(io.options && io.options.root === workspace && io.options.rootMargin === "600px 0px",
+  "the next page is fetched as the end of the list nears");
+io.callback([{ isIntersecting: true }]);
+await settle();
+check(calls.includes("/api/pits?offset=4"), "the next page continues from the last row");
+check(rows().length === 5 && groups().length === 2,
+  "it is appended, and a pit in the same water year joins that group");
+io.callback([{ isIntersecting: true }]);
+await settle();
+check(calls.filter(c => c.startsWith("/api/pits")).length === 2, "nothing more is fetched at the end");
+
+// ---------- search ----------
+await search("lee");
+check(calls.includes("/api/pits?offset=0&q=lee"), "typing searches on the server");
+check(workspace.classList.contains("lib-searching"), "while searching, Continue and the attention cards step aside");
+check(rows().length === 2 && [...document.querySelectorAll("#lib-list mark")].every(m => m.textContent === "Lee"),
+  "matches are listed with the matched text marked");
+check(text(status) === "2 pits match", `the status counts matches (${text(status)})`);
+
+await search("banneropen2025");
+const banner = rows()[0];
+check(rows().length === 1 && text(banner.querySelector(".lib-why")) === "Pit ID BANNEROPEN20250218" &&
+  text(banner.querySelector(".lib-why mark")) === "BANNEROPEN2025",
+  "a match on something the row does not show says what matched");
+check(banner.getAttribute("aria-label").endsWith("Pit ID BANNEROPEN20250218"), "and so does its readable name");
+await search("marshall");
+check(text(rows()[0].querySelector(".lib-why")) === "Recorded by P. Marshall", "so does a match on the recorder");
+await search("zzz");
+check(rows().length === 0 && status.classList.contains("empty") && text(status).startsWith("No pits match “zzz”"),
+  "no matches says so, and what search looks in");
+
+// A slow answer to an earlier query never replaces a later one.
+slowQuery = "putney";
+q.value = "putney"; const first = window.loadPitList();
+q.value = "banner"; const second = window.loadPitList();
+await Promise.all([first, second]); await settle(160);
+check(rows().length === 1 && text(rows()[0].querySelector(".lib-title")) === "Banner Open",
+  "a stale response is dropped");
+slowQuery = null;
+
+// ---------- keyboard ----------
+await search("a");
+key(q, "ArrowDown");
+check(document.activeElement === rows()[0], "↓ from the search moves to the first pit");
+key(document.activeElement, "ArrowDown");
+check(document.activeElement === rows()[1], "↓ moves down the list");
+key(document.activeElement, "ArrowUp"); key(document.activeElement, "ArrowUp");
+check(document.activeElement === q, "↑ from the first pit returns to the search");
+key(q, "Escape");
+await settle();
+check(q.value === "" && rows().length === 4 && !workspace.classList.contains("lib-searching"),
+  "Esc clears the search and brings back the list");
+const opened = [];
+window.loadPit = (siteId, pitId) => { opened.push(siteId); };
+rows()[1].click();
+check(opened[0] === "s2", "clicking a row opens that pit by its site_id");
+opened.length = 0;
+key(q, "Enter");
+await settle();
+check(opened.length === 0, "Enter in an empty search opens nothing");
+q.value = "mores"; key(q, "Enter");
+await settle();
+check(opened[0] === "s5", "Enter opens the first match");
+
+q.blur(); document.body.focus();
+key(document.body, "/");
+check(document.activeElement === q, "/ puts the cursor in the search");
+q.blur();
+key(document.body, "k", { metaKey: true });
+check(document.activeElement === q, "⌘K does too");
+window.openRecord({ focus: false });
+q.blur();
+key(document.body, "/");
+check(document.activeElement !== q, "but not while a pit is open");
+
+// ---------- the list waits while a pit is open ----------
+const before = calls.length;
+window.openWorkspace({ focus: false });
+await settle();
+check(calls.slice(before).every(c => !c.startsWith("/api/pits")), "coming back Home keeps the list as it was");
+window.openRecord({ focus: false });
+window.pitsChanged();
+await settle();
+check(calls.slice(before).filter(c => c === "/api/workspace").length === 1 &&
+  calls.slice(before).every(c => !c.startsWith("/api/pits")),
+  "after an archive, Needs attention refreshes at once and the hidden list waits");
+window.openWorkspace({ focus: false });
+await settle();
+check(calls.slice(before).some(c => c.startsWith("/api/pits")), "and the list refreshes when Home opens");
+
+// ---------- the top-bar status stays off Home ----------
+window.setchip("● editing · PUTNEY20260304", "ok");
+check(document.getElementById("tb-st").classList.contains("tb-form-only"),
+  "the form's status chip keeps its form-only class, so Home never shows it");
+
+check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + errors.slice(0, 2).join(" | ") : ""));
+
+// ---------- reopening turned off ----------
+{
+  calls.length = 0;
+  const off = open({ CRYOPIT_ENABLE_EDIT: "0" });
+  await settle(80);
+  const d = off.document;
+  check(d.getElementById("lib-search").hidden && !calls.some(c => c.startsWith("/api/pits")),
+    "with reopening turned off there is no search and no list request");
+  check(d.getElementById("lib-status").textContent === "Archived pits can’t be reopened on this server.",
+    "and Home says why the list is empty");
+  check(off.errors.length === 0, "no runtime errors with reopening off");
+}
+
+if (fail) { console.error(`${fail} pit list UI tests failed`); process.exit(1); }
+console.log(`${pass} pit list UI tests passed`);

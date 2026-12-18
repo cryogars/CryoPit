@@ -18,17 +18,30 @@ Changes, theme, and server status. **CryoPit** (logo and name) is the one way
 Home. The pit crumb and the pit actions appear only in the pit form, not on
 Home, as does the ☰ section-list button on narrow screens; the browser tab
 names the open pit too. On a phone the name shortens to the logo and a long
-pit ID to "…". The Home page presents the two primary paths, **New pit** and
-**Edit existing pit**, then Recent pits.
-**Needs attention** (an interrupted archive, missing attachment files) and
-**Photo queue** (photos queued or expected, or browser storage unable to keep
-them) appear only when they have something; on a normal day neither is
-shown. Its footer, at the bottom of the window, credits CryoPit's designers
+pit ID to "…".
+
+Home is the list of pits: a **Pits** title with **New pit**, one search field,
+then every archived pit, newest observation first, grouped by water year
+(October to September, named for the year it ends). A row leads with the site
+name, then location and observers, with the date on the right. Only problems
+get a label (photos to upload, files missing). A campaign other than the pit's
+default is named on its row, and when a search matched something a row does
+not show (the Pit ID, the recorder), the row says so; matches are highlighted.
+`/` or ⌘K moves to the search, ↑ and ↓ through the list, Enter opens the first
+match, and Esc clears the search. More pits load as the list scrolls. Coming
+back from a pit keeps the search and the place in the list. Inside a pit, the
+sidebar lists only that pit's sections; finding another pit happens on Home.
+**Continue** (the open draft or record), **Needs attention** (an interrupted
+archive, missing attachment files) and **Photo queue** (photos queued in this
+browser, or browser storage unable to keep them) appear above the list only
+when they have something, and step aside while a search is showing results.
+Home's footer, at the bottom of the window, credits CryoPit's designers
 (the CryoGARS group at Boise State University, linked to cryogars.com). Behind institutional sign-in (`CRYOPIT_TRUST_PROXY_AUTH=true`)
 it also notes that only the signed-in identity's pits appear; on a laptop,
 where there is no sign-in and every pit appears, that note is left out.
-The current-work card names its return action by lifecycle state: **Continue
-draft** for unarchived work and **Continue record** for a loaded archived pit.
+Continue names the open pit as the list does (site, then location and date);
+its button reads **Continue**, announced as Continue draft for unarchived work
+and Continue record for a reopened pit.
 
 **Drafts.** Every edit in any section is saved to the browser half a second
 after typing stops, so a refresh, crash, or closed tab never loses work. On the

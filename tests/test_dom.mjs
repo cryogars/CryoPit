@@ -14,9 +14,10 @@ let html = execSync(
   `python3 -c "import sys; sys.path.insert(0,'.'); ` +
   `from cryopit.web import _render_form; sys.stdout.write(_render_form())"`,
   { cwd: new URL("..", import.meta.url).pathname, maxBuffer: 1 << 24,
-    // Saved pits calls fetch() on load, which jsdom has no server for. Turn the
-    // feature off through the SAME config switch a deployment would use, rather
-    // than editing the rendered HTML.
+    // Home's pit list calls fetch() on load, which jsdom has no server for.
+    // Turn reopening off through the SAME config switch a deployment would
+    // use, rather than editing the rendered HTML. test_pit_list_ui.mjs runs
+    // the list against a stub server.
     env: { ...process.env, CRYOPIT_ENABLE_EDIT: "0" } }).toString();
 
 // Nothing may reach the browser unsubstituted. Record this as a real failure,

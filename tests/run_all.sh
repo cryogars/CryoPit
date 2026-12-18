@@ -28,7 +28,7 @@ run "instrument states"     "$PYTHON_BIN" tests/test_instrument_state.py
 run "archive integration"  "$PYTHON_BIN" tests/test_archive_integration.py
 run "photo manifest" "$PYTHON_BIN" tests/test_photo_manifest.py
 run "attachment consistency" "$PYTHON_BIN" tests/test_attachment_consistency.py
-run "Saved Pits" "$PYTHON_BIN" tests/test_saved_pits.py
+run "pit search" "$PYTHON_BIN" tests/test_pit_search.py
 run "workspace" "$PYTHON_BIN" tests/test_workspace.py
 run "security core" "$PYTHON_BIN" tests/test_security_core.py
 run "backup / restore" "$PYTHON_BIN" tests/test_backup_restore.py
@@ -65,7 +65,7 @@ run "campaign UI"          "$NODE_BIN"    tests/test_campaign_ui.mjs
 run "attachment outbox"    "$NODE_BIN"    tests/test_attachment_outbox.mjs
 run "attachment uploads"   "$NODE_BIN"    tests/test_attachment_flush.mjs
 run "attachment manifest UI" "$NODE_BIN"   tests/test_attachment_manifest_ui.mjs
-run "Saved Pits finder UI" "$NODE_BIN"   tests/test_saved_pits_ui.mjs
+run "pit list UI" "$NODE_BIN"   tests/test_pit_list_ui.mjs
 run "workspace UI" "$NODE_BIN"   tests/test_workspace_ui.mjs
 run "profile empty-state API" "$PYTHON_BIN" tests/test_profile_empty_state.py
 run "profile empty states" "$NODE_BIN" tests/test_profile_empty_state_ui.mjs

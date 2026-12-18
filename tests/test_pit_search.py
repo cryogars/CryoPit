@@ -1,4 +1,4 @@
-"""Owner-scoped Saved Pits search, filters and pagination tests."""
+"""Home's pit list: owner-scoped search and paging, newest observation first."""
 from __future__ import annotations
 
 import importlib
@@ -11,13 +11,12 @@ import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP = Path(tempfile.mkdtemp(prefix="cryopit-saved-pits-"))
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-pit-search-"))
 os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
 DB_FILE = str(TMP / "cryopit.db")
 EXPORTS_DIR = str(TMP / "exports")
-os.environ["CRYOPIT_SAVED_PITS_LIMIT"] = "2"
 
-PKG = "_cryopit_saved_pits_test"
+PKG = "_cryopit_pit_search_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
 sys.modules[PKG] = pkg
@@ -134,6 +133,9 @@ def test_owner_scope_and_recovery_separation():
     assert all(p["pit_id"] != "BOB-PRIVATE" for p in result["pits"])
     pending = repository.list_pending_pits()
     assert [p["site_id"] for p in pending] == ["a-pending"]
+    # Needs attention names an interrupted pit as the list does.
+    assert (pending[0]["site"], pending[0]["location"], pending[0]["date"]) == (
+        "Upper Ridge", "Grand Mesa", "2026-03-01")
 
 
 def test_searches_pit_site_campaign_date_and_observer():
@@ -170,95 +172,77 @@ def test_search_ignores_case_in_every_alphabet():
     assert [p["site_id"] for p in repository.search_pits(query="ALPHA")["pits"]] == ["a-1"]
 
 
-def test_filters_sort_and_pagination_are_stable():
+def test_pages_are_stable_and_newest_first():
     reset()
-    filtered = repository.search_pits(campaign="WY2026", date_from="2026-02-01",
-                                      date_to="2026-02-28", sort="pit_id", limit=20)
-    assert [p["pit_id"] for p in filtered["pits"]] == ["CHARLIE-03", "PIT%20"]
-
-    page1 = repository.search_pits(limit=2, offset=0, sort="pit_id")
-    page2 = repository.search_pits(limit=2, offset=2, sort="pit_id")
+    page1 = repository.search_pits(limit=2, offset=0)
+    page2 = repository.search_pits(limit=2, offset=2)
     assert page1["total"] == page2["total"] == 4
     assert page1["has_more"] is True and page2["has_more"] is False
-    ids = [p["site_id"] for p in page1["pits"] + page2["pits"]]
-    assert len(ids) == len(set(ids)) == 4
     assert [p["pit_id"] for p in page1["pits"] + page2["pits"]] == [
-        "ALPHA-01", "BRAVO-02", "CHARLIE-03", "PIT%20"]
+        "BRAVO-02", "PIT%20", "CHARLIE-03", "ALPHA-01"]
+    past_end = repository.search_pits(limit=2, offset=10)
+    assert past_end["pits"] == [] and past_end["has_more"] is False
+    assert repository.search_pits(limit=500)["limit"] == repository.PIT_PAGE == 50
 
 
-def test_status_counts_and_campaign_facets():
+def test_status_counts():
     reset()
     alpha = repository.search_pits(query="ALPHA")["pits"][0]
     assert alpha["pending_photos"] == 1
     assert alpha["attachment_count"] == 2
     assert alpha["missing_attachments"] == 1
-    assert repository.list_owner_campaigns() == [
-        {"name": "WY2026", "count": 3}, {"name": "WY2027", "count": 1}]
 
 
-def test_api_defaults_to_newest_observation_date():
+def test_api_lists_newest_observation_first():
     reset()
     request.args = {}
     response = web.api_pits()
-    assert [p["pit_id"] for p in response["pits"]] == ["BRAVO-02", "PIT%20"]
+    assert [p["pit_id"] for p in response["pits"]] == [
+        "BRAVO-02", "PIT%20", "CHARLIE-03", "ALPHA-01"]
+    assert response["limit"] == 50
 
 
-def test_api_exposes_filters_without_accepting_an_owner():
+def test_api_searches_and_pages_without_accepting_an_owner():
     reset()
-    request.args = {"q": "Upper Ridge", "campaign": "WY2026", "sort": "pit_id",
-                    "limit": "1", "offset": "0"}
+    request.args = {"q": "Upper Ridge", "limit": "1", "offset": "0", "owner": "bob"}
     response = web.api_pits()
     assert response["total"] == 2 and len(response["pits"]) == 1
-    assert response["pits"][0]["site_id"] == "a-1"
+    assert response["pits"][0]["site_id"] == "a-3"
     assert response["has_more"] is True
-    assert response["campaigns"][0] == {"name": "WY2026", "count": 3}
-    assert response["pending"][0]["site_id"] == "a-pending"
-    assert "owner" not in response
+    assert set(response) == {"pits", "total", "limit", "offset", "has_more"}
 
 
-def test_api_rejects_invalid_dates_and_sort():
+def test_api_rejects_bad_paging():
     reset()
-    request.args = {"date_from": "02/01/2026"}
-    try:
-        web.api_pits()
-    except _Abort as exc:
-        assert str(exc).startswith("400:")
-    else:
-        raise AssertionError("invalid date was accepted")
-    request.args = {"sort": "owner"}
-    try:
-        web.api_pits()
-    except _Abort as exc:
-        assert str(exc).startswith("400:")
-    else:
-        raise AssertionError("arbitrary sort was accepted")
-    request.args = {"date_from": "2027-01-01", "date_to": "2026-01-01"}
-    try:
-        web.api_pits()
-    except _Abort as exc:
-        assert "date_from" in str(exc)
-    else:
-        raise AssertionError("inverted date range was accepted")
+    for args in ({"limit": "ten"}, {"offset": "-1"}):
+        request.args = args
+        try:
+            web.api_pits()
+        except _Abort as exc:
+            assert str(exc).startswith("400:"), exc
+        else:
+            raise AssertionError(f"{args} was accepted")
 
 
-
-def test_assembled_page_contains_accessible_finder_controls():
+def test_assembled_page_has_one_search_on_home():
     html = web._render_form()
-    assert 'id="saved-pits-search"' in html
-    assert 'role="search"' in html
-    assert 'id="saved-pits-more"' in html
-    assert 'id="recovery-pits"' in html
-    assert '<option value="date" selected>Observation date — newest first</option>' in html
-    assert 'initSavedPitsFinder(); loadSavedPits();' in html
+    assert 'id="lib-q"' in html and 'role="search"' in html and 'id="lib-list"' in html
+    assert "saved-pits" not in html and "loadSavedPits" not in html
+    # The sidebar lists only the open pit's sections.
+    nav = html[html.index('id="section-index"'):]
+    nav = nav[:nav.index("</nav>")]
+    assert "search" not in nav.lower()
 
 
-def test_saved_pit_indexes_migrate_on_existing_database():
+def test_list_indexes():
     reset()
     conn = sqlite3.connect(DB_FILE)
     try:
         names = {row[1] for row in conn.execute("PRAGMA index_list('sites')")}
-        assert {"idx_sites_owner_pit_search", "idx_sites_owner_site_search",
-                "idx_sites_owner_campaign_date", "idx_sites_pending"} <= names
+        assert {"idx_sites_owner_date", "idx_sites_pending"} <= names
+        # Only the removed sort and filter options used these.
+        assert not {"idx_sites_owner_updated", "idx_sites_owner_pit_search",
+                    "idx_sites_owner_site_search", "idx_sites_owner_campaign_date"} & names
         attachment_names = {row[1] for row in conn.execute("PRAGMA index_list('attachments')")}
         assert "idx_attachments_site_storage" in attachment_names
     finally:
@@ -276,5 +260,5 @@ if __name__ == "__main__":
             failures += 1
             print("FAIL", test.__name__, repr(exc))
     if failures:
-        raise SystemExit(f"{failures} Saved Pits tests failed")
-    print(f"{len(TESTS)} Saved Pits tests passed")
+        raise SystemExit(f"{failures} pit search tests failed")
+    print(f"{len(TESTS)} pit search tests passed")

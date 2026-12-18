@@ -8,13 +8,12 @@ import json
 import logging
 import os
 import re
-from datetime import date as _date
 
 from flask import Blueprint, Response, abort, jsonify, request
 
 from .auth import current_user
 from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED, CSRF_TTL_SECONDS, ENABLE_EDIT,
-                     SAVED_PITS_LIMIT, SECRET_KEY,
+                     SECRET_KEY,
                      SHOW_EXAMPLE_PLACEHOLDERS, TRUST_PROXY_AUTH)
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
@@ -33,11 +32,10 @@ from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
 from .profile_rendering import profile_render_slot
-from .repository import (_validate_payload, attachment_upload_summary,
+from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
                          drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
-                         list_attachment_uploads, list_owner_campaigns,
-                         list_pending_pits, load_pit, normalize_queue_id,
+                         list_attachment_uploads, load_pit, normalize_queue_id,
                          payload_shape_error, search_pits, workspace_summary)
 
 bp = Blueprint("cryopit", __name__)
@@ -158,47 +156,6 @@ def _build_nav(section_parts):
             f'<span class="idx-pip" id="p{n}" aria-hidden="true"></span></button>')
     return "\n  ".join(items)
 
-_SAVED_PITS_SECTION = """
-  <div class="nav-foot" id="saved-pits-panel">
-    <div class="saved-pits-heading">
-      <div class="nav-foot-label">Saved pits</div>
-      <span id="saved-pits-count" class="saved-pits-count" aria-live="polite"></span>
-    </div>
-    <form id="saved-pits-filters" class="saved-pits-filters" role="search">
-      <label class="sr-only" for="saved-pits-search">Search your saved pits</label>
-      <div class="saved-pits-search-row">
-        <input id="saved-pits-search" type="search" maxlength="200"
-               placeholder="Pit, site, campaign, observer…" autocomplete="off">
-        <button id="saved-pits-clear" type="reset" title="Clear saved-pit filters"
-                aria-label="Clear saved-pit filters">×</button>
-      </div>
-      <details class="saved-pits-filter-more">
-        <summary>Filters and sort</summary>
-        <label>Campaign
-          <select id="saved-pits-campaign"><option value="">All campaigns</option></select>
-        </label>
-        <div class="saved-pits-date-row">
-          <label>From<input id="saved-pits-date-from" type="date"></label>
-          <label>To<input id="saved-pits-date-to" type="date"></label>
-        </div>
-        <label>Sort
-          <select id="saved-pits-sort">
-            <option value="date" selected>Observation date — newest first</option>
-            <option value="updated">Recently updated</option>
-            <option value="pit_id">Pit ID</option>
-          </select>
-        </label>
-      </details>
-    </form>
-    <div id="recovery-pits" class="recovery-pits" hidden></div>
-    <div id="saved-pits-list" aria-live="polite" aria-busy="true">
-      <span class="nav-foot-empty">loading…</span>
-    </div>
-    <button id="saved-pits-more" class="saved-pits-more" type="button" hidden>Load more</button>
-  </div>
-"""
-
-
 _SSO_SCOPE_NOTE = ('    <p class="workspace-scope"><span aria-hidden="true">◆</span> '
                    "Hosted CryoPit is designed to use your institution’s SSO identity. "
                    "Only pits owned by that authenticated identity appear here.</p>")
@@ -231,7 +188,6 @@ def _render_form(user=None):
                 .replace("__LIM_TOTAL__", str(ATTACH_TOTAL))
                 .replace("__LIM_MB__", str(ATTACHMENT_MAX_MB))
                 .replace("__LIM_BYTES__", str(ATTACH_MAX_BYTES))
-                .replace("__SAVED_PITS_SECTION__", _SAVED_PITS_SECTION if ENABLE_EDIT else "")
                 # Only true behind institutional sign-in. On a laptop there is
                 # no sign-in and every pit appears, so the note would mislead.
                 .replace("__SSO_SCOPE_NOTE__", _SSO_SCOPE_NOTE if TRUST_PROXY_AUTH else ""))
@@ -288,14 +244,6 @@ def index():
     }
 
 
-def _pit_date_arg(name):
-    value = (request.args.get(name) or "").strip()
-    if not value:
-        return ""
-    try:
-        return _date.fromisoformat(value).isoformat()
-    except ValueError:
-        abort(400, description=f"{name} must be an ISO date (YYYY-MM-DD)")
 
 
 @bp.get("/api/csrf-token")
@@ -322,37 +270,25 @@ def api_csrf_token():
 
 @bp.get("/api/pits")
 def api_pits():
+    """One page of the owner's archived pits for Home, newest observation first.
+
+    ``q`` searches site, location, observers, date, campaign and Pit ID;
+    ``offset`` pages through the result, 50 pits a page.
+    """
     if not ENABLE_EDIT:
-        return jsonify({"pits": [], "pending": [], "campaigns": [],
-                        "total": 0, "has_more": False, "offset": 0,
-                        "limit": SAVED_PITS_LIMIT})
+        return jsonify({"pits": [], "total": 0, "limit": PIT_PAGE, "offset": 0,
+                        "has_more": False})
     try:
-        limit = int(request.args.get("limit", SAVED_PITS_LIMIT))
+        limit = int(request.args.get("limit", PIT_PAGE))
         offset = int(request.args.get("offset", 0))
     except (TypeError, ValueError):
         abort(400, description="limit and offset must be integers")
     if offset < 0:
         abort(400, description="offset must not be negative")
-    sort = (request.args.get("sort") or "date").strip()
-    if sort not in {"updated", "date", "pit_id"}:
-        abort(400, description="sort must be updated, date, or pit_id")
-    date_from = _pit_date_arg("date_from")
-    date_to = _pit_date_arg("date_to")
-    if date_from and date_to and date_from > date_to:
-        abort(400, description="date_from must not be later than date_to")
-    result = search_pits(
-        limit=limit, offset=offset,
-        query=(request.args.get("q") or "").strip(),
-        campaign=(request.args.get("campaign") or "").strip(),
-        date_from=date_from, date_to=date_to, sort=sort,
-    )
-    if result["offset"] and result["offset"] >= result["total"]:
-        # A concurrent deletion or a newly narrowed filter can make a stale
-        # load-more offset land beyond the result set. Return a valid empty page
-        # rather than treating that normal race as an error.
-        result["has_more"] = False
-    return jsonify({**result, "pending": list_pending_pits(),
-                    "campaigns": list_owner_campaigns()})
+    # A pit deleted while someone scrolls can leave the next offset past the
+    # end; search_pits then returns an empty last page, not an error.
+    return jsonify(search_pits(limit=limit, offset=offset,
+                               query=(request.args.get("q") or "").strip()))
 
 
 @bp.get("/api/workspace")
@@ -363,10 +299,8 @@ def api_workspace():
     query parameter or browser-supplied owner field.
     """
     if not ENABLE_EDIT:
-        return jsonify({"recent": [], "total_pits": 0, "recovery": [],
-                        "recovery_count": 0, "expected_photos": 0,
-                        "missing_attachments": 0})
-    return jsonify(workspace_summary(recent_limit=3))
+        return jsonify({"recovery": [], "missing_attachments": 0})
+    return jsonify(workspace_summary())
 
 
 @bp.get("/api/load/<site_id>")

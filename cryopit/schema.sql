@@ -279,15 +279,9 @@ CREATE TABLE IF NOT EXISTS swe_samples (
 -- Fetch a pit's measurements by kind — the load/export hot path.
 CREATE INDEX IF NOT EXISTS idx_layers_pit ON layers(site_id, kind);
 
--- The Saved Pits finder always scopes by owner first, then filters or sorts.
+-- Home lists an owner's pits newest observation first, and their
+-- interrupted archives under Needs attention.
 CREATE INDEX IF NOT EXISTS idx_sites_owner_date ON sites(owner, date DESC);
-CREATE INDEX IF NOT EXISTS idx_sites_owner_updated ON sites(owner, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_sites_owner_pit_search
-    ON sites(owner, pit_id COLLATE NOCASE);
-CREATE INDEX IF NOT EXISTS idx_sites_owner_site_search
-    ON sites(owner, site COLLATE NOCASE);
-CREATE INDEX IF NOT EXISTS idx_sites_owner_campaign_date
-    ON sites(owner, campaign_id, date DESC);
 CREATE INDEX IF NOT EXISTS idx_sites_pending
     ON sites(owner, pending_export_folder, updated_at DESC);
 

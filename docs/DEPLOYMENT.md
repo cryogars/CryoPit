@@ -66,7 +66,7 @@ CRYOPIT_HOST=0.0.0.0 CRYOPIT_DATA_DIR=/var/lib/cryopit python -m cryopit
 ```
 
 Leave `CRYOPIT_ENABLE_EDIT` **off** on a shared instance without
-authentication — otherwise everyone on the network shares the same development owner and can load or update the same saved pits.
+authentication — otherwise everyone on the network shares the same development owner and can open or update the same pits.
 
 A minimal systemd unit (`/etc/systemd/system/cryopit.service`):
 
@@ -299,7 +299,7 @@ Before institutional release, complete `docs/RELEASE_CHECKLIST.md`, run `tests/r
 ## Importing records from field laptops
 
 CryoPit uses one-way transfer bundles rather than attached SQLite databases or
-row copying. On each field laptop, resolve **Needs recovery**, allow available
+row copying. On each field laptop, resolve **Needs attention** on Home, allow available
 photo uploads to finish, and create a bundle outside the configured export root:
 
 ```bash

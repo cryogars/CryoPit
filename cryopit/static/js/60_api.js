@@ -25,7 +25,8 @@ function validate(){
 // info/success, 12 s for errors, hover pauses). The topbar chip (#tb-st)
 // keeps only the pit's persistent STATE — see setchip().
 function setst(msg,cls,opts){toast(msg,cls,opts);}
-function setchip(msg,cls){const el=document.getElementById('tb-st');el.textContent=msg;el.className='tb-status'+(cls?' '+cls:' unsaved');}
+// tb-form-only keeps the chip off Home, as the page first renders it.
+function setchip(msg,cls){const el=document.getElementById('tb-st');el.textContent=msg;el.className='tb-status tb-form-only'+(cls?' '+cls:' unsaved');}
 function toast(msg,kind,opts={}){
   let wrap=document.getElementById('toasts');
   if(!wrap){
@@ -76,7 +77,7 @@ function fetchErr(err,opts={}){
   // is safe, so never imply the work didn't happen.
   return opts.write
     ? 'timed out waiting for the server. The pit MAY still have been archived — '
-      + 'check Saved pits before archiving again.'
+      + 'check the list on Home before archiving again.'
     : 'no response — is the app running?';
 }
 
@@ -204,7 +205,7 @@ async function newPit(){
   if(_loaded_site_id)bits.push('The archived pit will remain saved.');
   else bits.push('This form has not been archived. What you entered will be cleared.');
   if(queued)bits.push(`${queued} locally queued photograph${queued===1?'':'s'} will be permanently discarded from this browser.`);
-  bits.push('CryoPit does not use saved pits as templates; the new form starts clean.');
+  bits.push('CryoPit does not use archived pits as templates; the new form starts clean.');
   if(!confirm('Start a new pit?\n\n'+bits.join('\n')))return;
   try{
     if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
@@ -271,7 +272,7 @@ function _archive(p){
     .then(async response=>{
       const r=await response.json().catch(()=>({ok:false,msg:'archive failed ('+response.status+')'}));
       if(r.exists){
-        setst('● not archived — that Pit ID already exists. Load it from Saved pits to edit it.','err');
+        setst('● not archived — that Pit ID already exists. Open it from Home to edit it.','err');
         return;
       }
       if(!r.ok){
@@ -279,10 +280,9 @@ function _archive(p){
           setRecordMode(r.site_id,r.pit_id||p.meta.pit_id,true);
           if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
           scheduleDraft();
-          loadSavedPits();
-          if(typeof loadWorkspaceSummary==='function')loadWorkspaceSummary();
+          if(typeof pitsChanged==='function')pitsChanged();
           setchip('● archive needs recovery · '+(r.pit_id||p.meta.pit_id),'err');
-          setst('Archive interrupted: '+r.msg+' Retry Archive or use Needs recovery.','err');
+          setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err');
         }else setst('● error: '+r.msg,'err');
         return;
       }
@@ -290,8 +290,7 @@ function _archive(p){
       _dropUnmeasuredRows(unmeasured);
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
-      loadSavedPits();
-      if(typeof loadWorkspaceSummary==='function')loadWorkspaceSummary();
+      if(typeof pitsChanged==='function')pitsChanged();
       setchip('● archived · '+r.pit_id,'ok');
       const lines=[r.updated?'Changes archived':'Pit archived'];
       if(r.recovered)lines[0]+=' (recovered interrupted operation)';
@@ -320,7 +319,7 @@ function _archive(p){
     })
     .catch(err=>{
       setst(fetchErr(err,{write:true}),'err');
-      loadSavedPits();
+      if(typeof pitsChanged==='function')pitsChanged();
     })
     .finally(()=>{_archiveBusy=false;if(btn)btn.disabled=false;});
 }
@@ -343,172 +342,14 @@ function shortPath(pth){
   return parts.length<=2?pth:'…/'+parts.slice(-2).join('/');
 }
 
-// Saved Pits finder + loading -----------------------------------------
-let _savedPitsOffset=0;
-let _savedPitsShown=0;
-let _savedPitsLoading=false;
-let _savedPitsReloadQueued=false;
-let _savedPitsSearchTimer=null;
-
-function savedPitsQuery(offset=0){
-  const qs=new URLSearchParams();
-  qs.set('offset',String(Math.max(0,offset||0)));
-  const search=document.getElementById('saved-pits-search');
-  const campaign=document.getElementById('saved-pits-campaign');
-  const from=document.getElementById('saved-pits-date-from');
-  const to=document.getElementById('saved-pits-date-to');
-  const sort=document.getElementById('saved-pits-sort');
-  if(search&&search.value.trim())qs.set('q',search.value.trim());
-  if(campaign&&campaign.value)qs.set('campaign',campaign.value);
-  if(from&&from.value)qs.set('date_from',from.value);
-  if(to&&to.value)qs.set('date_to',to.value);
-  if(sort&&sort.value&&sort.value!=='date')qs.set('sort',sort.value);
-  return qs.toString();
-}
-
-function _savedPitLine(className,text){
-  const span=document.createElement('span');span.className=className;span.textContent=text;return span;
-}
-
-function _renderSavedPit(p){
-  const button=document.createElement('button');
-  button.type='button';button.className='pit-entry';button.title='Load '+p.pit_id;
-  button.appendChild(_savedPitLine('pit-id',p.pit_id||'Unnamed pit'));
-
-  // The sidebar is fast access, not a second workspace. Keep ordinary rows to
-  // two quiet lines: identity first, then the most useful field context.
-  // Campaign remains searchable/filterable and is only shown as a fallback
-  // when site/location context is unavailable.
-  const place=[p.site,p.location].filter(Boolean).join(' · ');
-  const meta=[];
-  if(place)meta.push(place);
-  else if(p.campaign)meta.push(p.campaign);
-  if(p.date)meta.push(p.date);
-  if(meta.length)button.appendChild(_savedPitLine('pit-meta',meta.join(' · ')));
-
-  // Saved pits are archived by definition, so only show states that require
-  // attention. Plain alert text is easier to scan in a 206 px sidebar than a
-  // row of status pills.
-  if(p.pending_photos||p.missing_attachments){
-    const alerts=document.createElement('span');alerts.className='pit-alerts';
-    if(p.pending_photos)alerts.appendChild(_savedPitLine('pit-alert pending',`${p.pending_photos} photo${p.pending_photos===1?'':'s'} pending`));
-    if(p.missing_attachments)alerts.appendChild(_savedPitLine('pit-alert missing',`${p.missing_attachments} missing`));
-    button.appendChild(alerts);
-  }
-  button.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
-  return button;
-}
-
-function _renderRecoveryPits(pending){
-  const box=document.getElementById('recovery-pits');
-  if(!box)return;
-  box.innerHTML='';
-  if(!pending.length){box.hidden=true;return;}
-  box.hidden=false;
-  const head=document.createElement('div');head.className='recovery-heading';
-  head.textContent=`Needs recovery · ${pending.length}`;box.appendChild(head);
-  pending.forEach(p=>{
-    const row=document.createElement('div');row.className='pending-entry';
-    const text=document.createElement('span');text.className='pending-entry-text';
-    text.appendChild(_savedPitLine('pit-id',p.pit_id||'Unnamed pit'));
-    if(p.updated_at)text.appendChild(_savedPitLine('pit-date',`updated ${String(p.updated_at).slice(0,10)}`));
-    row.appendChild(text);
-    const b=document.createElement('button');b.type='button';b.textContent='Recover';
-    b.addEventListener('click',()=>recoverPit(p.site_id,p.pit_id,b));row.appendChild(b);
-    box.appendChild(row);
-  });
-}
-
-function _updateSavedPitCampaigns(campaigns){
-  const select=document.getElementById('saved-pits-campaign');
-  if(!select)return;
-  const selected=select.value;
-  select.innerHTML='';
-  const all=document.createElement('option');all.value='';all.textContent='All campaigns';select.appendChild(all);
-  (campaigns||[]).forEach(c=>{
-    const option=document.createElement('option');option.value=c.name;
-    option.textContent=`${c.name} (${c.count})`;select.appendChild(option);
-  });
-  if(Array.from(select.options).some(o=>o.value===selected))select.value=selected;
-}
-
-function loadSavedPits(opts={}){
-  if(!ENABLE_EDIT)return Promise.resolve();
-  const list=document.getElementById('saved-pits-list');
-  if(!list)return Promise.resolve();
-  const append=!!opts.append;
-  const from=document.getElementById('saved-pits-date-from');
-  const to=document.getElementById('saved-pits-date-to');
-  if(from&&to&&from.value&&to.value&&from.value>to.value){
-    setst('Saved pits: From date must not be later than To date.','err');
-    return Promise.resolve();
-  }
-  if(_savedPitsLoading){_savedPitsReloadQueued=true;return Promise.resolve();}
-  _savedPitsLoading=true;
-  if(!append){_savedPitsOffset=0;_savedPitsShown=0;}
-  list.setAttribute('aria-busy','true');
-  const more=document.getElementById('saved-pits-more');if(more)more.disabled=true;
-  return apiFetch('/api/pits?'+savedPitsQuery(append?_savedPitsOffset:0))
-    .then(r=>{if(!r.ok)throw new Error('saved pits request failed ('+r.status+')');return r.json();})
-    .then(r=>{
-      const pits=r.pits||[], pending=r.pending||[];
-      if(!append)list.innerHTML='';
-      pits.forEach(p=>list.appendChild(_renderSavedPit(p)));
-      _savedPitsOffset=(r.offset||0)+pits.length;
-      _savedPitsShown=append?_savedPitsShown+pits.length:pits.length;
-      if(!_savedPitsShown){
-        const empty=document.createElement('span');empty.className='nav-foot-empty';
-        empty.textContent=(savedPitsQuery(0).replace('offset=0','').replace(/^&|&$/g,''))?'No matching pits':'none yet';
-        list.appendChild(empty);
-      }
-      const count=document.getElementById('saved-pits-count');
-      if(count)count.textContent=r.total?`${_savedPitsShown} of ${r.total}`:'0';
-      if(more){more.hidden=!r.has_more;more.disabled=false;}
-      _renderRecoveryPits(pending);
-      _updateSavedPitCampaigns(r.campaigns||[]);
-    })
-    .catch(err=>{
-      if(!append){
-        list.innerHTML='';
-        const empty=document.createElement('span');empty.className='nav-foot-empty';
-        empty.textContent='Could not load saved pits';list.appendChild(empty);
-        if(more)more.hidden=true;
-      }
-      setst('Saved pits: '+err.message,'err');
-    })
-    .finally(()=>{
-      list.setAttribute('aria-busy','false');_savedPitsLoading=false;
-      if(more)more.disabled=false;
-      if(_savedPitsReloadQueued){_savedPitsReloadQueued=false;loadSavedPits();}
-    });
-}
-
-function initSavedPitsFinder(){
-  if(!ENABLE_EDIT)return;
-  const form=document.getElementById('saved-pits-filters');
-  const search=document.getElementById('saved-pits-search');
-  const campaign=document.getElementById('saved-pits-campaign');
-  const from=document.getElementById('saved-pits-date-from');
-  const to=document.getElementById('saved-pits-date-to');
-  const sort=document.getElementById('saved-pits-sort');
-  const more=document.getElementById('saved-pits-more');
-  if(search)search.addEventListener('input',()=>{
-    clearTimeout(_savedPitsSearchTimer);
-    _savedPitsSearchTimer=setTimeout(()=>loadSavedPits(),250);
-  });
-  [campaign,from,to,sort].filter(Boolean).forEach(el=>el.addEventListener('change',()=>loadSavedPits()));
-  if(form)form.addEventListener('submit',e=>{e.preventDefault();loadSavedPits();});
-  if(form)form.addEventListener('reset',()=>setTimeout(()=>loadSavedPits(),0));
-  if(more)more.addEventListener('click',()=>loadSavedPits({append:true}));
-}
-
+// Reopening and recovering archived pits ------------------------------
 function recoverPit(siteId,pitId,button){
   if(button)button.disabled=true;
   return apiFetch('/api/recover/'+encodeURIComponent(siteId),{method:'POST'})
     .then(r=>r.json()).then(r=>{
       if(!r.ok){setst('Recovery failed: '+r.msg,'err');return r;}
-      setst('Recovered '+pitId,'ok');loadSavedPits();
-      if(typeof loadWorkspaceSummary==='function')loadWorkspaceSummary();
+      setst('Recovered '+pitId,'ok');
+      if(typeof pitsChanged==='function')pitsChanged();
       return r;
     }).catch(err=>{setst(fetchErr(err,{write:true}),'err');return{ok:false};})
     .finally(()=>{if(button)button.disabled=false;});

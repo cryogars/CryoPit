@@ -51,25 +51,26 @@ If they differ, CryoPit records the wanted name in
 then finalizes the recorded location. The `uploads/` tree therefore moves with
 the pit; photographs are not stranded when campaign, date, or Pit ID changes.
 
-A pending value means an operation was interrupted. Such pits are omitted from
-the normal Saved Pits finder and shown under **Needs recovery**. Recovery checks
+A pending value means an operation was interrupted. Such pits are left out of
+the pit list and shown on Home under **Needs attention**. Recovery checks
 which of the recorded and desired folders actually exists before continuing; it
 never guesses when both or neither exists.
 
-The normal finder is owner-scoped at the repository layer. It searches Pit ID,
-site, location, campaign, date, recorder, and normalized observers, ignoring
-letter case in every alphabet ("émilie" finds "Émilie"); filters by
-campaign and date range; and returns bounded pages ordered by observation date
-(newest first) by default, update time, or Pit ID. Attachment-status counts are calculated from the
-server manifest and attachment rows, not inferred from the filesystem.
+The pit list (`/api/pits`) is owner-scoped at the repository layer. Its one
+query searches Pit ID, site, location, campaign, date, recorder, and normalized
+observers, ignoring letter case in every alphabet ("émilie" finds "Émilie"),
+and it returns pages of 50, newest observation first. Attachment-status counts
+are calculated from the server manifest and attachment rows, not inferred from
+the filesystem.
 
 The Home page (called the workspace in the code) is the initial application
-view. It requests a compact
-owner-scoped summary from `/api/workspace`, shows recent pits and recovery work,
-and combines server-side expected-photo counts with the current browser's
-IndexedDB outbox summary. Home and the field form remain in one assembled
-page, so opening the finder or returning to a record preserves finder filters,
-form state, and local photo-queue contexts.
+view and the one place to find a pit: a search field over the pit list,
+grouped by water year, which fetches the next page as its end comes into view.
+`/api/workspace` adds what needs attention (interrupted archives, missing
+attachment files), and the browser adds its own IndexedDB photo outbox. Home
+and the field form remain in one assembled page, so opening a pit and coming
+back keeps the search, the place in the list, the form state, and local
+photo-queue contexts. Inside a pit, the sidebar lists only its sections.
 
 ## Data, figures, and photographs
 
@@ -106,8 +107,8 @@ Do not delete the whole recorded pit folder merely because its generated output
 can be recreated. The folder may contain irreplaceable photographs. If the
 entire recorded folder is missing, CryoPit reports a storage-integrity problem
 instead of silently creating a new empty folder that would conceal the loss.
-Restore the directory from backup, then use **Needs recovery** or **Archive
-Changes**.
+Restore the directory from backup, then use **Needs attention** on Home or
+**Archive Changes**.
 
 ## Why stratigraphy photographs use depth folders
 

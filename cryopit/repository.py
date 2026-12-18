@@ -1180,11 +1180,8 @@ def load_pit(site_id):
         return None, "The stored pit payload is unreadable; recovery is required."
 
 
-_PIT_SORTS = {
-    "updated": "COALESCE(s.updated_at, s.created_at) DESC, s.date DESC, s.pit_id COLLATE NOCASE ASC",
-    "date": "s.date DESC, s.pit_id COLLATE NOCASE ASC",
-    "pit_id": "s.pit_id COLLATE NOCASE ASC, s.date DESC",
-}
+# One page of the pit list on Home; also the most one request may ask for.
+PIT_PAGE = 50
 
 
 def _like_pattern(value):
@@ -1199,7 +1196,7 @@ def _like_pattern(value):
 
 
 def _search_fold(value):
-    """Case-fold for Saved Pits search, for every alphabet.
+    """Case-fold for pit search, for every alphabet.
 
     SQLite's lower() and LIKE fold only A-Z, so "émilie" missed "Émilie" and
     "cañón" missed "CAÑÓN". NFC first, so an accent typed as a separate
@@ -1209,31 +1206,20 @@ def _search_fold(value):
     return unicodedata.normalize("NFC", value).casefold() if isinstance(value, str) else value
 
 
-def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
-                date_to="", sort="date"):
-    """Search the current owner's archived pits with stable pagination.
+def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
+    """One page of the current owner's archived pits, newest observation first.
 
-    Recovery-required rows are deliberately excluded; callers render those in
-    a separate workflow via :func:`list_pending_pits`. The owner predicate is
-    always present and cannot be supplied by the client.
+    ``query`` matches site, location, observers, date, campaign and Pit ID,
+    ignoring case. Pits whose archive was interrupted are left out: Home lists
+    them under Needs attention via :func:`list_pending_pits`. The owner
+    predicate is always present and cannot be supplied by the client.
     """
-    limit = max(1, min(int(limit), 50))
+    limit = max(1, min(int(limit), PIT_PAGE))
     offset = max(0, int(offset))
     query = (query or "").strip()[:200]
-    campaign = (campaign or "").strip()[:200]
-    sort_sql = _PIT_SORTS.get(sort, _PIT_SORTS["date"])
 
     where = ["s.owner=?", "s.pending_export_folder IS NULL"]
     params = [current_user()]
-    if campaign:
-        where.append("c.name=?")
-        params.append(campaign)
-    if date_from:
-        where.append("s.date>=?")
-        params.append(date_from)
-    if date_to:
-        where.append("s.date<=?")
-        params.append(date_to)
     if query:
         pattern = _like_pattern(_search_fold(query))
         where.append("""(
@@ -1274,7 +1260,7 @@ def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
                            AND COALESCE(a.storage_status,'stored')='missing')
                   FROM sites s LEFT JOIN campaigns c ON c.campaign_id=s.campaign_id
                  WHERE {where_sql}
-                 ORDER BY {sort_sql}
+                 ORDER BY s.date DESC, s.pit_id COLLATE NOCASE ASC
                  LIMIT ? OFFSET ?""", [*params, limit, offset]).fetchall()
         pits = [{
             "site_id": r[0], "pit_id": r[1], "location": r[2], "site": r[3],
@@ -1290,69 +1276,38 @@ def search_pits(*, limit=10, offset=0, query="", campaign="", date_from="",
         conn.close()
 
 
-def workspace_summary(recent_limit=3):
-    """Compact owner-scoped data for the Home page (the workspace).
+def workspace_summary():
+    """What on Home needs the owner: interrupted archives and missing files.
 
-    The authenticated owner predicate is applied inside the repository. The
-    browser cannot request another owner's summary. Browser-local IndexedDB
-    photo counts are intentionally not included here; the client adds those
-    separately because the server cannot see files that have not been
-    registered or uploaded yet.
+    The authenticated owner predicate is applied inside the repository, so the
+    browser cannot request another owner's summary. Photos queued in the
+    browser are counted there, since the server cannot see them.
     """
-    recent_limit = max(1, min(int(recent_limit), 10))
-    recent = search_pits(limit=recent_limit, offset=0, sort="updated")
-    recovery = list_pending_pits(limit=25)
     conn = get_conn()
     try:
-        owner = current_user()
-        expected_photos = conn.execute(
-            """SELECT COUNT(*) FROM attachment_uploads u
-               JOIN sites s ON s.site_id=u.site_id
-               WHERE s.owner=? AND u.status='pending'""",
-            (owner,)).fetchone()[0]
         missing_attachments = conn.execute(
             """SELECT COUNT(*) FROM attachments a
                JOIN sites s ON s.site_id=a.site_id
                WHERE s.owner=? AND a.pending_delete=0
                  AND COALESCE(a.storage_status,'stored')='missing'""",
-            (owner,)).fetchone()[0]
-        return {
-            "recent": recent["pits"],
-            "total_pits": recent["total"],
-            "recovery": recovery,
-            "recovery_count": len(recovery),
-            "expected_photos": expected_photos,
-            "missing_attachments": missing_attachments,
-        }
+            (current_user(),)).fetchone()[0]
     finally:
         conn.close()
-
-
-def list_owner_campaigns():
-    """Campaign filters available to the current owner, with pit counts."""
-    conn = get_conn()
-    try:
-        rows = conn.execute(
-            """SELECT c.name, COUNT(*)
-                 FROM sites s JOIN campaigns c ON c.campaign_id=s.campaign_id
-                WHERE s.owner=? AND s.pending_export_folder IS NULL
-                GROUP BY c.campaign_id, c.name
-                ORDER BY c.name COLLATE NOCASE""",
-            (current_user(),)).fetchall()
-        return [{"name": name, "count": count} for name, count in rows]
-    finally:
-        conn.close()
+    return {"recovery": list_pending_pits(), "missing_attachments": missing_attachments}
 
 
 def list_pending_pits(limit=25):
+    """The owner's pits whose archive was interrupted, most recent first."""
     conn = get_conn()
     try:
         rows = conn.execute(
-            """SELECT site_id, pit_id, export_folder, pending_export_folder, updated_at
+            """SELECT site_id, pit_id, site, location, date, export_folder,
+                      pending_export_folder, updated_at
                FROM sites WHERE owner=? AND pending_export_folder IS NOT NULL
                ORDER BY COALESCE(updated_at, created_at) DESC LIMIT ?""",
             (current_user(), limit)).fetchall()
-        return [{"site_id": r[0], "pit_id": r[1], "export_folder": r[2],
-                 "pending_export_folder": r[3], "updated_at": r[4]} for r in rows]
+        return [{"site_id": r[0], "pit_id": r[1], "site": r[2], "location": r[3],
+                 "date": r[4], "export_folder": r[5], "pending_export_folder": r[6],
+                 "updated_at": r[7]} for r in rows]
     finally:
         conn.close()

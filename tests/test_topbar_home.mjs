@@ -27,7 +27,7 @@ const dom = new JSDOM(html, {
   pretendToBeVisual: true, virtualConsole: vc,
   beforeParse(w) {
     w.fetch = () => Promise.resolve({ ok: true,
-      json: () => Promise.resolve({ pits: [], attachments: [], recent: [], recovery: [] }) });
+      json: () => Promise.resolve({ pits: [], total: 0, attachments: [], recovery: [] }) });
   },
 });
 await wait(700);
@@ -94,14 +94,12 @@ for (const lbl of ["Your archive", "Operations", "This browser"])
   check(!doc.getElementById("workspace").textContent.includes(lbl), `no "${lbl}" label on Home`);
 const attention = doc.getElementById("workspace-attention-card");
 const photos = doc.getElementById("workspace-photo-card");
-const grid = attention.parentElement;
 const hiddenByCss = el => w.getComputedStyle(el).display === "none";
 w.eval("_renderWorkspaceRecovery")([], 0);
-check(attention.hidden && hiddenByCss(attention) && grid.classList.contains("no-attention"),
-  "Needs attention is hidden when nothing needs doing, and Recent pits takes the full width");
-w.eval("_renderWorkspaceRecovery")([{ site_id: "s1", pit_id: "BANNER20261216", updated_at: "2026-12-16" }], 0);
-check(!attention.hidden && !hiddenByCss(attention) && !grid.classList.contains("no-attention") &&
-  attention.textContent.includes("BANNER20261216"), "Needs attention appears when a pit needs recovery");
+check(attention.hidden && hiddenByCss(attention), "Needs attention is hidden when nothing needs doing");
+w.eval("_renderWorkspaceRecovery")([{ site_id: "s1", pit_id: "BANNER20261216", site: "Banner Open", updated_at: "2026-12-16" }], 0);
+check(!attention.hidden && !hiddenByCss(attention) &&
+  attention.textContent.includes("Banner Open"), "Needs attention appears when a pit needs recovery");
 w.eval("_renderWorkspaceRecovery")([], 2);
 check(!attention.hidden && attention.textContent.includes("2 stored attachment files are missing"),
   "Needs attention appears when attachment files are missing");

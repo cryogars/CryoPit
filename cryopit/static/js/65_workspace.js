@@ -1,21 +1,21 @@
 // Home page (the workspace) ------------------------------------------------
-// The workspace and field form live in the same page. Switching views never
-// destroys the form, the Saved Pits finder state, or the IndexedDB photo outbox.
+// Home and the field form live in the same page. Switching views never
+// destroys the form, the pit list and its search, or the IndexedDB photo outbox.
 let _workspaceSummary=null;
-let _workspaceLoading=false;
+let _workspaceLoading=false,_workspaceReloadQueued=false;
 let _workspacePhotoTimer=null;
 
 function _workspaceEl(id){return document.getElementById(id);}
 function _workspaceText(className,text){
   const span=document.createElement('span');span.className=className;span.textContent=text;return span;
 }
-function _workspaceContext(){
-  const bits=[];
-  const site=gv('site').trim();
-  const campaign=gv('campaign').trim();
-  const date=gv('date').trim();
-  if(site)bits.push(site);if(campaign)bits.push(campaign);if(date)bits.push(date);
-  return bits.join(' · ');
+// "Location · 2026-03-02": parts joined by " · ", the date kept on one line,
+// since a line may break after a hyphen ("2026-03-" then "03").
+function _workspaceDetail(el,parts,date){
+  const text=parts.filter(Boolean).join(' · ');
+  el.textContent=text&&date?text+' · ':text;
+  if(date)el.appendChild(_workspaceText('lib-nowrap',date));
+  return el;
 }
 function refreshWorkspaceCurrent(){
   const card=_workspaceEl('workspace-current');if(!card)return;
@@ -28,14 +28,17 @@ function refreshWorkspaceCurrent(){
   const continueButton=_workspaceEl('workspace-current-continue');
   if(label)label.textContent=_loaded_site_id?'Currently editing':'Current draft';
   if(continueButton){
-    const continueLabel=_loaded_site_id?'Continue record':'Continue draft';
-    continueButton.textContent=continueLabel;
-    continueButton.setAttribute('aria-label',continueLabel);
+    continueButton.textContent='Continue';
+    continueButton.setAttribute('aria-label',_loaded_site_id?'Continue record':'Continue draft');
   }
+  // Named as the list names it: site, then location and date.
   const visible=document.getElementById('pitid')?.textContent?.trim();
-  if(pit)pit.textContent=(visible&&visible!=='—')?visible:(_loaded_pit_id||'Unarchived pit');
-  const context=_workspaceContext();
-  if(detail)detail.textContent=context||(_loaded_site_id?'Archived record loaded':'Not yet archived');
+  if(pit)pit.textContent=gv('site').trim()||((visible&&visible!=='—')?visible:(_loaded_pit_id||'New pit'));
+  const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim(),date=gv('date').trim();
+  if(detail){
+    if(loc||date)_workspaceDetail(detail,[loc],date);
+    else detail.textContent=_loaded_site_id?'Archived record loaded':'Not yet archived';
+  }
 }
 // On Home the CryoPit crumb is the current page; in the form the pit crumb is.
 function _markHome(home){
@@ -48,29 +51,29 @@ function openWorkspace(opts={}){
   if(!workspace||!shell)return;
   workspace.hidden=false;shell.hidden=true;
   document.body.classList.add('workspace-open');
+  workspace.scrollTop=_libScroll;   // back where the list was left
   _markHome(true);
   if(typeof toggleNav==='function')toggleNav(false);
   if(typeof toggleTodo==='function')toggleTodo(false);
   refreshWorkspaceCurrent();
   if(!_workspaceSummary||opts.reload)loadWorkspaceSummary();
+  if(_libStale)loadPitList();
   refreshWorkspacePhotoQueue();
   if(opts.focus!==false){try{workspace.focus({preventScroll:true});}catch(e){workspace.focus();}}
 }
 function openRecord(opts={}){
   const workspace=_workspaceEl('workspace'),shell=_workspaceEl('app-shell');
   if(!workspace||!shell)return;
+  if(!workspace.hidden)_libScroll=workspace.scrollTop;
   workspace.hidden=true;shell.hidden=false;
   document.body.classList.remove('workspace-open');
   _markHome(false);
   if(opts.focus!==false){const main=_workspaceEl('main');if(main)main.focus();}
 }
-function openSavedPitsFinder(){
-  if(!ENABLE_EDIT){setst('Saved pits are disabled in this deployment.','err');return;}
-  openRecord({focus:false});
-  if(typeof toggleIndex==='function')toggleIndex(false);
-  if(globalThis.matchMedia&&matchMedia('(max-width:900px)').matches&&typeof toggleNav==='function')toggleNav(true);
-  const search=_workspaceEl('saved-pits-search');
-  if(search){search.focus();try{search.scrollIntoView({block:'center'});}catch(e){}}
+// Home, with the cursor in the search field.
+function openPitSearch(){
+  openWorkspace({focus:false});
+  focusPitSearch();
 }
 function openAttachmentsSection(){
   openRecord({focus:false});
@@ -80,7 +83,7 @@ function openAttachmentsSection(){
 }
 function openWorkspacePhotoQueue(){
   const current=(typeof formDirty==='function'&&formDirty())||_loaded_site_id;
-  if(current)openAttachmentsSection();else openSavedPitsFinder();
+  if(current)openAttachmentsSection();else openPitSearch();
 }
 async function workspaceStartNewPit(){
   const dirty=(typeof formDirty==='function')&&formDirty();
@@ -103,24 +106,12 @@ function _newFormRequested(){
   }catch(e){return false;}
 }
 
-function _renderWorkspaceRecent(pits){
-  const box=_workspaceEl('workspace-recent');if(!box)return;
-  box.innerHTML='';
-  if(!pits.length){box.appendChild(_workspaceText('workspace-empty','No archived pits yet.'));return;}
-  pits.forEach(p=>{
-    const button=document.createElement('button');button.type='button';button.className='workspace-pit';
-    const copy=document.createElement('span');copy.className='workspace-pit-copy';
-    const name=document.createElement('strong');name.textContent=p.pit_id||'Unnamed pit';copy.appendChild(name);
-    const context=[p.site,p.campaign,p.date].filter(Boolean).join(' · ');
-    if(context)copy.appendChild(_workspaceText('',context));
-    button.appendChild(copy);
-    const status=[];
-    if(p.pending_photos)status.push(`${p.pending_photos} photo${p.pending_photos===1?'':'s'} pending`);
-    if(p.missing_attachments)status.push(`${p.missing_attachments} missing`);
-    button.appendChild(_workspaceText('workspace-pit-status',status.join(' · ')||'archived'));
-    button.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
-    box.appendChild(button);
-  });
+// Needs attention: interrupted archives, then missing attachment files.
+function _attentionCopy(title,parts,date){
+  const copy=document.createElement('span');copy.className='workspace-recovery-copy';
+  const name=document.createElement('strong');name.textContent=title;copy.appendChild(name);
+  copy.appendChild(_workspaceDetail(document.createElement('span'),parts,date));
+  return copy;
 }
 function _renderWorkspaceRecovery(pending,missing=0){
   const box=_workspaceEl('workspace-recovery'),count=_workspaceEl('workspace-recovery-count');
@@ -128,53 +119,46 @@ function _renderWorkspaceRecovery(pending,missing=0){
   box.innerHTML='';if(count)count.textContent=String(pending.length+Number(missing||0));
   // Shown only when something needs doing: an always-present "nothing to do"
   // card is easy to stop reading, which is exactly when it would matter.
-  const nothing=!pending.length&&!missing;
-  const card=_workspaceEl('workspace-attention-card');if(card)card.hidden=nothing;
-  const grid=card&&card.parentElement;if(grid)grid.classList.toggle('no-attention',nothing);
-  if(nothing)return;
+  const card=_workspaceEl('workspace-attention-card');if(card)card.hidden=!pending.length&&!missing;
   pending.slice(0,4).forEach(p=>{
     const button=document.createElement('button');button.type='button';button.className='workspace-recovery-item';
-    const copy=document.createElement('span');copy.className='workspace-recovery-copy';
-    const name=document.createElement('strong');name.textContent=p.pit_id||'Unnamed pit';copy.appendChild(name);
-    copy.appendChild(_workspaceText('',p.updated_at?`Interrupted · ${String(p.updated_at).slice(0,10)}`:'Interrupted archive operation'));
-    button.appendChild(copy);button.appendChild(_workspaceText('workspace-pit-status','Recover'));
+    // Named as the list names it (site, location, observation date), so it
+    // reads as the same pit.
+    button.appendChild(_attentionCopy(p.site||p.pit_id||'Unnamed pit',['Archive interrupted',p.location],p.date));
+    button.appendChild(_workspaceText('workspace-pit-status','Recover'));
     button.addEventListener('click',()=>recoverPit(p.site_id,p.pit_id,button));
     box.appendChild(button);
   });
   if(missing){
-    const button=document.createElement('button');button.type='button';button.className='workspace-recovery-item';
-    const copy=document.createElement('span');copy.className='workspace-recovery-copy';
-    const name=document.createElement('strong');name.textContent='Attachment integrity';copy.appendChild(name);
-    copy.appendChild(_workspaceText('',`${missing} stored attachment file${missing===1?' is':'s are'} missing`));
-    button.appendChild(copy);button.appendChild(_workspaceText('workspace-pit-status','Find'));
-    button.addEventListener('click',openSavedPitsFinder);box.appendChild(button);
+    // Nothing to press: each pit with missing files is flagged in the list.
+    const note=document.createElement('div');note.className='workspace-recovery-note';
+    note.appendChild(_attentionCopy('Missing files',
+      [`${missing} stored attachment file${missing===1?' is':'s are'} missing. Their pits are marked in the list.`]));
+    box.appendChild(note);
   }
 }
 function loadWorkspaceSummary(){
-  if(!ENABLE_EDIT){
-    _renderWorkspaceRecent([]);_renderWorkspaceRecovery([],0);
-    const find=_workspaceEl('workspace-find');if(find)find.hidden=true;
-    return Promise.resolve();
-  }
-  if(_workspaceLoading)return Promise.resolve();
+  if(!ENABLE_EDIT){_renderWorkspaceRecovery([],0);return Promise.resolve();}
+  if(_workspaceLoading){_workspaceReloadQueued=true;return Promise.resolve();}
   _workspaceLoading=true;
-  const recent=_workspaceEl('workspace-recent'),recovery=_workspaceEl('workspace-recovery');
-  if(recent)recent.setAttribute('aria-busy','true');if(recovery)recovery.setAttribute('aria-busy','true');
+  const recovery=_workspaceEl('workspace-recovery');
+  if(recovery)recovery.setAttribute('aria-busy','true');
   return apiFetch('/api/workspace')
     .then(r=>{if(!r.ok)throw new Error('workspace request failed ('+r.status+')');return r.json();})
-    .then(r=>{
-      _workspaceSummary=r;_renderWorkspaceRecent(r.recent||[]);_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));
-      refreshWorkspacePhotoQueue();
-    })
-    .catch(err=>{
-      if(recent){recent.innerHTML='';recent.appendChild(_workspaceText('workspace-empty','Could not load recent pits.'));}
-      if(recovery){recovery.innerHTML='';recovery.appendChild(_workspaceText('workspace-empty','Could not check recovery state.'));}
-      setst('Home: '+err.message,'err');
-    })
+    .then(r=>{_workspaceSummary=r;_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));})
+    .catch(err=>setst('Home: '+err.message,'err'))
     .finally(()=>{
       _workspaceLoading=false;
-      if(recent)recent.setAttribute('aria-busy','false');if(recovery)recovery.setAttribute('aria-busy','false');
+      if(recovery)recovery.setAttribute('aria-busy','false');
+      if(_workspaceReloadQueued){_workspaceReloadQueued=false;loadWorkspaceSummary();}
     });
+}
+// Pits were archived or recovered: refresh Needs attention and the list, the
+// list now if Home is showing, otherwise the next time it opens.
+function pitsChanged(){
+  _libStale=true;
+  loadWorkspaceSummary();
+  if(document.body.classList.contains('workspace-open'))loadPitList();
 }
 async function _refreshWorkspacePhotoQueueNow(){
   const count=_workspaceEl('workspace-photo-count');
@@ -185,7 +169,6 @@ async function _refreshWorkspacePhotoQueueNow(){
   try{
     if(typeof attachmentOutboxAllSummary==='function')local=await attachmentOutboxAllSummary();
   }catch(e){local.available=false;}
-  const expected=Number(_workspaceSummary?.expected_photos||0);
   count.textContent=String(local.total||0);
   if(!local.available){
     summaryEl.textContent='Durable browser photo storage is unavailable. Files selected now survive only while this page remains open.';
@@ -196,14 +179,11 @@ async function _refreshWorkspacePhotoQueueNow(){
   }else{
     summaryEl.textContent='';
   }
-  if(expected){
-    summaryEl.textContent=(summaryEl.textContent+` The server expects ${expected} pending photograph${expected===1?'':'s'} across your pits.`).trim();
-  }
-  if(action)action.hidden=!(local.total||expected);
-  // Like Needs attention: shown only when photos are queued or expected, or
-  // when the browser cannot keep them safe.
+  if(action)action.hidden=!local.total;
+  // Shown only while this browser holds queued photos, or cannot keep them
+  // safe. Photos the server still expects show on their pit's row.
   const card=_workspaceEl('workspace-photo-card');
-  if(card)card.hidden=!(!local.available||local.total||expected);
+  if(card)card.hidden=local.available&&!local.total;
 }
 function refreshWorkspacePhotoQueue(){
   clearTimeout(_workspacePhotoTimer);
@@ -215,5 +195,178 @@ function initWorkspace(){
   refreshWorkspaceCurrent();
   loadWorkspaceSummary();
   refreshWorkspacePhotoQueue();
+  initPitList();
   if(_newFormRequested())startBlankForm();
+}
+
+// Pit list -----------------------------------------------------------------
+// Home is the one place to find a pit: one search field over every archived
+// pit, newest observation first, grouped by water year, a page at a time as
+// the list scrolls. The sidebar lists only the open pit's sections.
+let _libOffset=0,_libTotal=0,_libHasMore=false,_libSeq=0,_libTimer=null;
+let _libLoading=false,_libStale=true,_libScroll=0,_libLastGroup=null,_libObserver=null;
+
+function _libFold(s){return String(s||'').normalize('NFC').toLowerCase();}
+function _libQuery(){const q=_workspaceEl('lib-q');return q?q.value.trim():'';}
+function _libHas(text,q){return !!q&&_libFold(text).includes(_libFold(q));}
+// Text with each occurrence of the query marked, as the server's
+// case-insensitive search matched it. Left unmarked where lower-casing
+// changes the text's length, so the offsets would no longer line up.
+function _libMarked(text,q){
+  const frag=document.createDocumentFragment(),t=String(text||'');
+  const hay=_libFold(t),needle=_libFold(q);
+  if(!needle||hay.length!==t.length){frag.append(t);return frag;}
+  let i=0,j;
+  while((j=hay.indexOf(needle,i))!==-1){
+    frag.append(t.slice(i,j));
+    const m=document.createElement('mark');m.textContent=t.slice(j,j+needle.length);frag.append(m);
+    i=j+needle.length;
+  }
+  frag.append(t.slice(i));
+  return frag;
+}
+function _libSpan(className,content){
+  const span=document.createElement('span');span.className=className;
+  if(typeof content==='string')span.textContent=content;else span.append(content);
+  return span;
+}
+const _LIB_CHEVRON='<svg class="lib-chev" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function _libRow(p,q){
+  const row=document.createElement('button');row.type='button';row.className='lib-row';
+  row.append(_libSpan('lib-title',_libMarked(p.site||p.pit_id||'Unnamed pit',q)));
+  row.append(_libSpan('lib-date',_libMarked(p.date||'',q)));
+  const sub=[p.location,p.surveyors||p.recorded_by].filter(Boolean).join(' · ');
+  row.append(_libSpan('lib-sub',_libMarked(sub,q)));
+  // Only problems get a label.
+  const missing=Number(p.missing_attachments||0),pending=Number(p.pending_photos||0);
+  const flag=missing?`${missing} file${missing===1?'':'s'} missing`
+    :pending?`${pending} photo${pending===1?'':'s'} to upload`:'';
+  if(flag)row.append(_libSpan('lib-flag '+(missing?'missing':'pending'),flag));
+  // A campaign other than the pit's default is named, and so is what the
+  // search matched when the row does not already show it.
+  const seen=[p.site,sub,p.date].some(v=>_libHas(v,q));
+  const why=[];
+  if(p.campaign&&!isAutoCampaign(p))why.push(['Campaign',p.campaign]);
+  if(!seen&&_libHas(p.pit_id,q))why.push(['Pit ID',p.pit_id]);
+  if(!seen&&_libHas(p.recorded_by,q))why.push(['Recorded by',p.recorded_by]);
+  if(why.length){
+    const box=_libSpan('lib-why','');
+    why.forEach(([label,value])=>{
+      const line=_libSpan('lib-why-line',label+' ');
+      line.append(_libSpan('lib-why-value',_libMarked(value,q)));
+      box.append(line);
+    });
+    row.append(box);
+  }
+  row.insertAdjacentHTML('beforeend',_LIB_CHEVRON);
+  row.setAttribute('aria-label',[p.site||p.pit_id,p.location,p.date,flag,
+    ...why.map(([label,value])=>label+' '+value)].filter(Boolean).join(', '));
+  row.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
+  return row;
+}
+function _libGroup(list,name){
+  const section=document.createElement('section');section.className='lib-section';
+  const heading=document.createElement('h2');heading.className='lib-group';heading.textContent=name;
+  const card=document.createElement('div');card.className='lib-card';
+  section.append(heading,card);list.append(section);
+  return card;
+}
+function _libRender(pits,append){
+  const list=_workspaceEl('lib-list');if(!list)return;
+  const q=_libQuery();
+  if(!append){list.innerHTML='';_libLastGroup=null;}
+  let card=append?list.querySelector('.lib-section:last-child .lib-card'):null;
+  pits.forEach(p=>{
+    const group=p.date?waterYearCampaign(p.date):'No date';
+    if(group!==_libLastGroup||!card){card=_libGroup(list,group);_libLastGroup=group;}
+    card.append(_libRow(p,q));
+  });
+  const status=_workspaceEl('lib-status');
+  if(status){
+    if(!_libTotal&&q)status.textContent=`No pits match “${q}”. Search looks in site, location, observers, date, campaign and Pit ID.`;
+    else if(!_libTotal)status.textContent='No pits yet. Archived pits appear here.';
+    else status.textContent=q?`${_libTotal} ${_libTotal===1?'pit matches':'pits match'}`:`${_libTotal} pit${_libTotal===1?'':'s'}`;
+    status.classList.toggle('empty',!_libTotal);
+  }
+}
+function loadPitList(opts={}){
+  if(!ENABLE_EDIT)return Promise.resolve();
+  const list=_workspaceEl('lib-list');if(!list)return Promise.resolve();
+  const append=!!opts.append;
+  if(append&&(!_libHasMore||_libLoading))return Promise.resolve();
+  const seq=++_libSeq;
+  _libLoading=true;list.setAttribute('aria-busy','true');
+  const q=_libQuery();
+  const qs=new URLSearchParams({offset:String(append?_libOffset:0)});
+  if(q)qs.set('q',q);
+  // While searching, only the results show.
+  const workspace=_workspaceEl('workspace');if(workspace)workspace.classList.toggle('lib-searching',!!q);
+  return apiFetch('/api/pits?'+qs.toString())
+    .then(r=>{if(!r.ok)throw new Error('could not load pits ('+r.status+')');return r.json();})
+    .then(r=>{
+      if(seq!==_libSeq)return;            // a newer search has started
+      const pits=r.pits||[];
+      _libTotal=r.total||0;_libHasMore=!!r.has_more;
+      _libOffset=(append?_libOffset:0)+pits.length;
+      if(!append)_libStale=false;
+      _libRender(pits,append);
+    })
+    .catch(err=>{if(seq===_libSeq)setst('Pits: '+err.message,'err');})
+    .finally(()=>{
+      if(seq!==_libSeq)return;
+      _libLoading=false;list.setAttribute('aria-busy','false');
+      // Observing again reports at once whether the end of the list is still
+      // in view (a tall window), so the next page follows without a scroll.
+      const end=_workspaceEl('lib-more');
+      if(_libObserver&&end&&_libHasMore){_libObserver.unobserve(end);_libObserver.observe(end);}
+    });
+}
+function focusPitSearch(){
+  const q=_workspaceEl('lib-q');if(!q)return;
+  q.focus();q.select();
+}
+function _libRows(){return [...document.querySelectorAll('#lib-list .lib-row')];}
+function initPitList(){
+  const q=_workspaceEl('lib-q'),list=_workspaceEl('lib-list');
+  if(!q||!list)return;
+  if(!ENABLE_EDIT){
+    const search=_workspaceEl('lib-search');if(search)search.hidden=true;
+    const status=_workspaceEl('lib-status');if(status)status.textContent='Archived pits can’t be reopened on this server.';
+    list.setAttribute('aria-busy','false');
+    return;
+  }
+  q.addEventListener('input',()=>{clearTimeout(_libTimer);_libTimer=setTimeout(()=>loadPitList(),180);});
+  q.addEventListener('keydown',e=>{
+    if(e.key==='ArrowDown'){const first=_libRows()[0];if(first){e.preventDefault();first.focus();}}
+    else if(e.key==='Escape'&&q.value){e.preventDefault();q.value='';clearTimeout(_libTimer);loadPitList();}
+    else if(e.key==='Enter'&&q.value.trim()){
+      // Opens the first match, once the list matches what was typed.
+      e.preventDefault();clearTimeout(_libTimer);
+      loadPitList().then(()=>{const first=_libRows()[0];if(first)first.click();});
+    }
+  });
+  list.addEventListener('keydown',e=>{
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    const rows=_libRows(),i=rows.indexOf(document.activeElement);if(i<0)return;
+    e.preventDefault();
+    if(e.key==='ArrowDown'&&rows[i+1])rows[i+1].focus();
+    else if(e.key==='ArrowUp')(rows[i-1]||q).focus();
+  });
+  // "/" or ⌘K (Ctrl+K) anywhere on Home puts the cursor in the search.
+  document.addEventListener('keydown',e=>{
+    if(!document.body.classList.contains('workspace-open'))return;
+    const t=e.target,typing=t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if((e.key==='k'&&(e.metaKey||e.ctrlKey)&&!e.altKey&&!e.shiftKey)||(e.key==='/'&&!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey)){
+      e.preventDefault();focusPitSearch();
+    }
+  });
+  // The next page loads as the end of the list comes near.
+  const end=_workspaceEl('lib-more');
+  if(end&&typeof IntersectionObserver==='function'){
+    _libObserver=new IntersectionObserver(entries=>{
+      if(entries.some(en=>en.isIntersecting))loadPitList({append:true});
+    },{root:_workspaceEl('workspace'),rootMargin:'600px 0px'});
+    _libObserver.observe(end);
+  }
+  loadPitList();
 }

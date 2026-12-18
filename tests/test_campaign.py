@@ -70,7 +70,7 @@ def archive(p):
 
 
 def recorded(pid):
-    """(export folder name, CSV '# Campaign' value, campaign in Saved Pits)"""
+    """(export folder name, CSV '# Campaign' value, campaign in the pit list)"""
     folder = next((TMP / "exports").glob(f"*_{pid}_*"))
     csv = next(folder.rglob("*_siteDetails_*.csv")).read_text(encoding="utf-8")
     header = re.search(r"^# Campaign,([^\r\n]*)", csv, re.M)
@@ -94,7 +94,7 @@ if not CONFIGURED:
     folder, header, listed = recorded("LATE")
     check(folder.startswith("WY2026_LATE_"), f"a Feb 2026 pit with no campaign is archived as WY2026 ({folder})")
     check(header == "WY2026", f"its CSV header says WY2026 ({header})")
-    check(listed == "WY2026", f"Saved Pits lists it under WY2026 ({listed})")
+    check(listed == "WY2026", f"the pit list shows it under WY2026 ({listed})")
     archive(pit("OCTOBER", "2026-10-05"))
     check(recorded("OCTOBER")[0].startswith("WY2027_"), "an October pit belongs to the next water year")
     archive(pit("NAMED", "2026-02-10", "SnowEx2026"))
@@ -113,7 +113,7 @@ else:
     archive(pit("CONF", "2026-10-05"))
     folder, header, listed = recorded("CONF")
     check(folder.startswith(CONFIGURED + "_") and header == CONFIGURED and listed == CONFIGURED,
-          f"[configured] folder, CSV and Saved Pits all use {CONFIGURED} ({folder}, {header}, {listed})")
+          f"[configured] folder, CSV and pit list all use {CONFIGURED} ({folder}, {header}, {listed})")
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

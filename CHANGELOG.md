@@ -7,6 +7,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **"Edit existing pit" opened a blank New pit form.** It switched to the
+  form, headed "New pit", and put the cursor in a small search box at the foot
+  of its sidebar. Pits are now found on Home, where the search is (see
+  Changed).
+- **The form's "● editing · Pit ID" status showed on Home** once a pit had
+  been opened or archived: updating it dropped the class that hides it there.
 - **"Start new" on Home took two clicks when the form held unsaved work.** It
   asked, cleared the form, and reloaded onto Home, so you pressed Start new
   again. It now opens the new form. "New pit" in the top bar does the same,
@@ -249,6 +255,24 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **Home is the list of pits.** A **Pits** title with **New pit**, one search
+  field, then every archived pit, newest observation first and grouped by
+  water year, loading 50 at a time as the list scrolls. A row leads with the
+  site, then location, observers and date. Only problems get a label (photos
+  to upload, files missing), and a row says what a search matched when it is
+  not already showing (Pit ID, recorder); matches are highlighted. `/` or ⌘K
+  goes to the search; ↑/↓, Enter and Esc work the list. This replaces the
+  "Edit existing pit" card, Recent pits and the sidebar's Saved pits, so each
+  pit is listed once and the sidebar lists only the open pit's sections.
+  Coming back from a pit keeps the search and your place in the list.
+  Continue, Needs attention and the photo queue appear above the list only
+  when they have something. Continue and Needs attention name a pit by its
+  site, as the list does, and the photo card counts only photos queued in
+  this browser: a pit's expected photos show on its row.
+- **`/api/pits` takes a search (`q`) and a page offset**, 50 pits a page,
+  newest observation first. `/api/workspace` returns only what needs
+  attention: `recovery` (now with each pit's site, location and date) and
+  `missing_attachments`.
 - **Every measurement table names its rows by where they are, one line per
   rule.** Density, LWC, stratigraphy and SSA now say what temperature says:
   "Density intervals 50–60, 30–40 cm need a top greater than the bottom"
@@ -417,6 +441,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Removed
 
+- **The Saved pits finder's campaign, date-range and sort controls**, with
+  `/api/pits`'s `campaign`, `date_from`, `date_to` and `sort` parameters and
+  its `pending` and `campaigns` fields. The one search covers them: "wy2025",
+  "2026-02", a name.
+- **`CRYOPIT_SAVED_PITS_LIMIT`.** Home pages through pits 50 at a time.
+- **Recent pits** on Home, and `recent`, `total_pits`, `recovery_count` and
+  `expected_photos` in `/api/workspace`.
+- The database indexes that served only the removed sort and filter options
+  (new databases no longer create them).
 - **The second pit-notes box.** Instruments had a "Pit" notes box beside
   Identity's; Identity's is the one. Its `comment_pit` field and the export's
   `# Pit Notes` row are gone (`# Pit Comments` remains).

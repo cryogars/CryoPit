@@ -3,5 +3,5 @@
 try{if(localStorage.getItem('cryopit-index-collapsed')==='1')toggleIndex(true);}catch(e){}
 _syncSectionsButton();   // a phone opens with the drawer closed
 initTableEnterNavigation(); initToggleRadios();
-buildInst(); initCollapse(); initFormAutosave(); initProfileAutoDraw(); tick(); initSavedPitsFinder(); loadSavedPits(); restoreDraft(); initWorkspace(); drawMini(); refreshAttachUI();
+buildInst(); initCollapse(); initFormAutosave(); initProfileAutoDraw(); tick(); restoreDraft(); initWorkspace(); drawMini(); refreshAttachUI();
 if(typeof initAttachmentOutbox==='function')initAttachmentOutbox();

@@ -1,78 +1,46 @@
 <section class="workspace" id="workspace" tabindex="-1" aria-labelledby="workspace-title">
   <div class="workspace-inner">
-    <header class="workspace-hero">
-      <div class="workspace-hero-copy">
-        <h1 id="workspace-title">Cryo<strong>Pit</strong></h1>
-        <p>Build a new snow-pit record, continue work already underway, or edit an archived pit.</p>
-      </div>
+    <header class="lib-head">
+      <h1 id="workspace-title">Pits</h1>
+      <button type="button" class="lib-new" id="workspace-new" onclick="workspaceStartNewPit()">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        New pit
+      </button>
     </header>
 
-    <div class="workspace-actions" aria-label="Primary CryoPit actions">
-      <button type="button" class="workspace-action primary" id="workspace-new"
-              onclick="workspaceStartNewPit()">
-        <span class="workspace-action-mark" aria-hidden="true">＋</span>
-        <span class="workspace-action-copy"><strong>New pit</strong><small>Open a clean field record</small></span>
-        <span class="workspace-action-arrow" aria-hidden="true">→</span>
-      </button>
-      <button type="button" class="workspace-action" id="workspace-find"
-              onclick="openSavedPitsFinder()">
-        <span class="workspace-action-mark" aria-hidden="true">⌕</span>
-        <span class="workspace-action-copy"><strong>Edit existing pit</strong><small>Search archived pits and load one for editing</small></span>
-        <span class="workspace-action-arrow" aria-hidden="true">→</span>
-      </button>
+    <div class="lib-search" id="lib-search" role="search">
+      <svg class="lib-search-icon" viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4.25 4.25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <label class="sr-only" for="lib-q">Search pits</label>
+      <input id="lib-q" type="search" placeholder="Search" autocomplete="off" spellcheck="false" maxlength="200" aria-controls="lib-list">
+      <kbd class="lib-kbd" aria-hidden="true">/</kbd>
     </div>
 
     <section class="workspace-current" id="workspace-current" hidden aria-labelledby="workspace-current-title">
-      <div class="workspace-current-icon" aria-hidden="true">↗</div>
       <div class="workspace-current-copy">
         <span class="workspace-label" id="workspace-current-title">Currently editing</span>
         <strong id="workspace-current-pit">—</strong>
         <span id="workspace-current-detail"></span>
       </div>
-      <div class="workspace-current-actions">
-        <button type="button" class="workspace-continue" id="workspace-current-continue" onclick="openRecord()">Continue draft</button>
+      <button type="button" class="workspace-continue" id="workspace-current-continue" onclick="openRecord()">Continue</button>
+    </section>
+
+    <section class="lib-section" id="workspace-attention-card" hidden aria-labelledby="workspace-recovery-title">
+      <h2 class="lib-group" id="workspace-recovery-title">Needs attention <span class="lib-group-count" id="workspace-recovery-count">0</span></h2>
+      <div id="workspace-recovery" class="lib-card" aria-live="polite"></div>
+    </section>
+
+    <section class="lib-section" id="workspace-photo-card" hidden aria-labelledby="workspace-photo-title">
+      <h2 class="lib-group" id="workspace-photo-title">Photo queue <span class="lib-group-count" id="workspace-photo-count">0</span></h2>
+      <div class="lib-card lib-photos">
+        <p id="workspace-photo-summary" class="lib-photos-summary"></p>
+        <button type="button" class="lib-photos-action" id="workspace-photo-action"
+                onclick="openWorkspacePhotoQueue()" hidden>Review</button>
       </div>
     </section>
 
-    <div class="workspace-grid">
-      <section class="workspace-card workspace-recent-card" aria-labelledby="workspace-recent-title">
-        <div class="workspace-card-head">
-          <div class="workspace-card-heading">
-            <span class="workspace-card-icon" aria-hidden="true">◫</span>
-            <div><h2 id="workspace-recent-title">Recent pits</h2></div>
-          </div>
-        </div>
-        <div id="workspace-recent" class="workspace-list" aria-live="polite" aria-busy="true">
-          <span class="workspace-empty">Loading recent pits…</span>
-        </div>
-      </section>
-
-      <section class="workspace-card workspace-attention-card" id="workspace-attention-card" hidden aria-labelledby="workspace-recovery-title">
-        <div class="workspace-card-head">
-          <div class="workspace-card-heading">
-            <span class="workspace-card-icon" aria-hidden="true">!</span>
-            <div><h2 id="workspace-recovery-title">Needs attention</h2></div>
-          </div>
-          <span class="workspace-count" id="workspace-recovery-count">0</span>
-        </div>
-        <div id="workspace-recovery" class="workspace-list" aria-live="polite" aria-busy="true">
-          <span class="workspace-empty">Checking archive state…</span>
-        </div>
-      </section>
-
-      <section class="workspace-card workspace-photo-card" id="workspace-photo-card" hidden aria-labelledby="workspace-photo-title">
-        <div class="workspace-card-head">
-          <div class="workspace-card-heading">
-            <span class="workspace-card-icon" aria-hidden="true">▣</span>
-            <div><h2 id="workspace-photo-title">Photo queue</h2></div>
-          </div>
-          <span class="workspace-count" id="workspace-photo-count">0</span>
-        </div>
-        <p id="workspace-photo-summary" class="workspace-photo-summary">Checking local recovery storage…</p>
-        <button type="button" class="workspace-link workspace-photo-action" id="workspace-photo-action"
-                onclick="openWorkspacePhotoQueue()" hidden>Review queued photos</button>
-      </section>
-    </div>
+    <div id="lib-list" class="lib-list" aria-busy="true"></div>
+    <p id="lib-status" class="lib-status" role="status" aria-live="polite"></p>
+    <div id="lib-more" aria-hidden="true"></div>
 
 __SSO_SCOPE_NOTE__
     <p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>

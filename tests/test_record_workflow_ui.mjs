@@ -61,7 +61,7 @@ check(els['record-mode'].hidden===true && els['archive-btn'].textContent==='Arch
 context.setRecordMode('site-2','PIT-2',false);
 await context.newPit();
 check(reloaded,'New pit reloads a clean form after confirmation');
-check(confirmText.includes('does not use saved pits as templates'),'New pit explicitly rejects templating');
+check(confirmText.includes('does not use archived pits as templates'),'New pit explicitly rejects templating');
 check(confirmText.includes('archived pit will remain saved'),'New pit explains the existing record is retained');
 
 // Unsaved work: the question says it will be cleared, and the reload is asked

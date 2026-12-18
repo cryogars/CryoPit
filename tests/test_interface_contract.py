@@ -13,6 +13,7 @@ BASE = (ROOT / "cryopit/templates/base.html").read_text(encoding="utf-8")
 WORKSPACE = (ROOT / "cryopit/templates/workspace.html").read_text(encoding="utf-8")
 CSS = (ROOT / "cryopit/static/css/95_interface.css").read_text(encoding="utf-8")
 CSS_BASE = (ROOT / "cryopit/static/css/00_base.css").read_text(encoding="utf-8")
+CSS_HOME = (ROOT / "cryopit/static/css/96_home.css").read_text(encoding="utf-8")
 JS = (ROOT / "cryopit/static/js/95_accessibility.js").read_text(encoding="utf-8")
 UI_JS = (ROOT / "cryopit/static/js/40_ui.js").read_text(encoding="utf-8")
 SECTIONS = list((ROOT / "cryopit/templates/sections").glob("*.html"))
@@ -39,10 +40,9 @@ def test_home_has_clear_actions_and_no_badges():
     assert '<nav class="tb-brand" aria-label="Breadcrumb">' in BASE
     assert 'id="workspace-btn"' not in BASE and ">Home<" not in BASE and "RESEARCH_GROUP" not in BASE
     assert 'id="workspace-new"' in WORKSPACE
-    assert 'id="workspace-find"' in WORKSPACE
-    # One way to search for a pit to edit, and one name for a new pit.
+    # One way to find a pit to edit (the search on Home), and one name for a new pit.
+    assert WORKSPACE.count('type="search"') == 1 and 'id="workspace-find"' not in WORKSPACE
     assert "Find pit to edit" not in WORKSPACE and "Start New Pit" not in WORKSPACE + BASE
-    assert 'class="workspace-action-arrow"' in WORKSPACE
 
 
 def test_section_headings_are_number_and_title():
@@ -219,7 +219,8 @@ def test_responsive_contrast_motion_and_print_modes_exist():
     assert "@media(max-width:720px)" in CSS
     assert "@media(max-width:520px)" in CSS
     assert "@media(prefers-contrast:more)" in CSS
-    assert "@media(prefers-reduced-motion:reduce)" in CSS
+    # One rule in the base sheet stops every transition and animation.
+    assert "@media(prefers-reduced-motion:reduce)" in CSS_BASE
     assert "@media print" in CSS
 
 
@@ -248,25 +249,18 @@ def test_form_select_chevrons_survive_late_visual_overrides():
 
 
 def test_buttons_and_attachment_states_are_explicitly_styled():
-    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS)
-    for selector in (".workspace-action", ".workspace-link", ".workspace-current-actions button"):
-        assert re.search(re.escape(selector) + r"\{[^}]*background", flat), selector
-    primary_default = re.search(
-        r"\.workspace-current-actions button\.workspace-continue\{([^}]*)\}",
-        flat,
-    )
-    assert primary_default, "current-work primary default state"
-    assert "background:var(--acc)" in primary_default.group(1)
-    assert "color:var(--accent-ink)" in primary_default.group(1)
-    primary_states = re.search(
-        r"\.workspace-current-actions \.workspace-continue:hover,\s*"
-        r"\.workspace-current-actions \.workspace-continue:focus-visible,\s*"
-        r"\.workspace-current-actions \.workspace-continue:active\{([^}]*)\}",
-        flat,
-    )
-    assert primary_states, "current-work primary interaction states"
-    assert "background:var(--acc)" in primary_states.group(1)
-    assert "color:var(--accent-ink)" in primary_states.group(1)
+    home = re.sub(r"/\*[\s\S]*?\*/", "", CSS_HOME)
+    # Every Home button names its own background, never the browser default.
+    for selector in (".lib-new", ".workspace-continue", ".lib-photos-action"):
+        rule = re.search(r"(?m)^" + re.escape(selector) + r"\{([^}]*)\}", home)
+        assert rule and "background:" in rule.group(1), selector
+    assert re.search(r"\.lib-row,\.workspace-recovery-item,\.workspace-recovery-note\{[^}]*background:transparent", home)
+    # The two accent buttons: --accent-ink on --acc, and hover only brightens.
+    for selector in (".lib-new", ".workspace-continue"):
+        rule = re.search(r"(?m)^" + re.escape(selector) + r"\{([^}]*)\}", home).group(1)
+        assert "background:var(--acc)" in rule and "color:var(--accent-ink)" in rule, selector
+        hover = re.search(re.escape(selector) + r":hover\{([^}]*)\}", home).group(1)
+        assert "background" not in hover, selector
     assert "--accent-ink:#ffffff" in CSS_BASE
     assert "--accent-ink:#08161f" in CSS_BASE
     assert ".att-chip::before" in CSS
@@ -279,10 +273,9 @@ def test_buttons_and_attachment_states_are_explicitly_styled():
 
 def test_current_work_button_has_stable_hook_and_draft_fallback():
     assert 'id="workspace-current-continue"' in WORKSPACE
-    assert '>Continue draft</button>' in WORKSPACE
+    assert '>Continue</button>' in WORKSPACE
     workspace_js = (ROOT / "cryopit/static/js/65_workspace.js").read_text(encoding="utf-8")
-    assert "_loaded_site_id?'Continue record':'Continue draft'" in workspace_js
-    assert "setAttribute('aria-label',continueLabel)" in workspace_js
+    assert "setAttribute('aria-label',_loaded_site_id?'Continue record':'Continue draft')" in workspace_js
 
 
 def test_toggle_card_native_input_fills_the_whole_pill():
@@ -364,14 +357,15 @@ def test_every_pill_group_unselects_by_tapping_again():
 
 def test_welcome_page_credits_cryogars_in_its_footer():
     """The credit names who designed CryoPit. It is the page's footer: last,
-    and pushed to the bottom of the window when the cards are shorter."""
+    and pushed to the bottom of the window when the list is shorter."""
     ws = (ROOT / "cryopit/templates/workspace.html").read_text(encoding="utf-8")
     credit = ('<p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" '
               'rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>')
     assert credit in ws
     assert re.sub(r"\s+", "", ws.split(credit, 1)[1]) == "</div></section>", "credit is not last"
-    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS)
-    assert re.search(r"\.workspace-inner\{[^}]*min-height:100%;display:flex;flex-direction:column", flat)
+    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_HOME)
+    inner = re.search(r"\.workspace-inner\{([^}]*)\}", flat).group(1)
+    assert all(d in inner for d in ("min-height:100%", "display:flex", "flex-direction:column"))
     assert re.search(r"\.workspace-credit\{margin:auto auto 0", flat)
 
 
