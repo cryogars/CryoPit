@@ -214,7 +214,7 @@ async function newPit(){
 function doDownload(){
   const{p,e}=validate();
   if(e.length){setst('Download blocked: '+e.join('; '),'err');return;}
-  if(!confirmUnmeasured('Download'))return;
+  if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Download'))return;
   setst('exporting…','');
   post('/api/download',p)
     .then(async r=>{
@@ -243,7 +243,7 @@ async function doArchive(){
   }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
   const{p,e}=validate();
   if(e.length){setst('Archive blocked: '+e.join('; '),'err');return;}
-  if(!confirmUnmeasured('Archive'))return;
+  if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Archive'))return;
   if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
   _archive(p);
 }
@@ -254,7 +254,8 @@ function _dropUnmeasuredRows(rows){
   if(rows.length){['t','d','l','sa'].forEach(k=>cnt(k));tick();}
 }
 function _archive(p){
-  const unmeasured=['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr})));
+  const unmeasured=(typeof rowsWhere==='function')
+    ?['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr}))):[];
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
   setst(_loaded_site_id?'archiving changes…':'archiving…','');
