@@ -214,6 +214,42 @@ def test_crowding_is_shared_not_accumulated():
     assert worst < 3.0, f"worst label drift {worst:.1f} cm — crowding is piling up"
 
 
+def _figure_of(pit):
+    """The matplotlib figure render_profile draws, captured as it is saved."""
+    import matplotlib.figure
+    captured = []
+    orig = matplotlib.figure.Figure.savefig
+
+    def grab(self, *args, **kwargs):
+        captured.append(self)
+        return orig(self, *args, **kwargs)
+    matplotlib.figure.Figure.savefig = grab
+    try:
+        render_profile(pit, dpi=72)
+    finally:
+        matplotlib.figure.Figure.savefig = orig
+    return captured[-1]
+
+
+def test_unrecorded_hardness_is_an_outline_not_an_f():
+    """Layer choices start blank. A layer with no hardness drew as an F bar,
+    the softest class; it is a dashed, unfilled outline, named in the key."""
+    pit = _stack(30, thin=1.0)
+    pit["stratigraphy"][0]["hardness"] = ""
+    fig = _figure_of(pit)
+    outlines = [p for ax in fig.axes for p in ax.patches
+                if p.get_linestyle() in ("--", "dashed") and p.get_facecolor()[3] == 0]
+    assert len(outlines) == 1, len(outlines)
+    keys = [t.get_text() for leg in fig.legends for t in leg.get_texts()]
+    assert "Hardness not recorded" in keys, keys
+
+    for r in pit["stratigraphy"]:
+        r["hardness"] = "4F"
+    fig = _figure_of(pit)
+    keys = [t.get_text() for leg in fig.legends for t in leg.get_texts()]
+    assert "Hardness not recorded" not in keys, keys
+
+
 def test_thin_layers_keep_their_grain_colour():
     """A 1 cm crust in a deep pit must still show its ICSSG colour.
 

@@ -7,6 +7,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **A layer with no hardness drew as F in the profile**, the softest class:
+  a value nobody gave. It is a grey dashed outline, named in the key as
+  "Hardness not recorded".
 - **A reopened layer with no hardness showed F, and Archive Changes saved
   it.** Stratigraphy and SSA dropdowns started on their first option (PP, F,
   D), so an untouched layer read as recorded, and a missing value came back

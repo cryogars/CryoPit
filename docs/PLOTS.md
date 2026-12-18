@@ -17,7 +17,11 @@ are always drawn:
 * **Left - stratigraphy**: hand-hardness bars growing leftward on the
   quadratic scale F=1, 4F=2, 1F=5, P=10, K=17, I=26 (axis spans only the
   hardnesses present, plus annotation space); grain-type fill and symbols;
-  the wetness strip at the panel's inner edge.
+  the wetness strip at the panel's inner edge. A layer with no hardness
+  recorded is a grey dashed outline across the bars' width, unfilled, and the
+  key says "Hardness not recorded": it is not drawn as F, the softest class.
+* **Temperature axis**: spans every reading, 0 °C always in view, so a soil
+  reading below the ground or a warm reading is never cut off.
 * **Right - density + temperature**: the gap-filled density column as
   horizontal bars, with the temperature curve on a secondary top axis
   (dotted 0 °C reference; axis bounds are isothermal-safe).

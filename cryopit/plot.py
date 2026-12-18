@@ -62,6 +62,7 @@ HH_ORDER = ["F", "4F", "1F", "P", "K", "I"]
 HH_VALUE = {h: i ** 2 + 1 for i, h in enumerate(HH_ORDER)}   # quadratic hardness scale
 
 GAPFILL_FC, GAPFILL_EC = "#f2f2f2", "#333333"
+NOHARD_EC = "#8a8a8a"   # edge of a layer whose hardness was not recorded
 SYMBOL_PX = 16          # rendered symbol size
 CODE_FONTSIZE = 9
 
@@ -288,7 +289,10 @@ def render_profile(payload, dpi=150, fmt="png"):
         fig.suptitle(title, fontsize=13, y=0.97)
 
     # ---- stratigraphy panel -------------------------------------------------
-    hmax = max([HH_VALUE.get(r.get("hardness"), 1) for r in strat] or [1])
+    # A layer with no hardness recorded claims no width, so the panel spans the
+    # recorded ones (to P when none is, rather than a sliver).
+    hmax = max([HH_VALUE[r["hardness"]] for r in strat if r.get("hardness") in HH_VALUE]
+               or [HH_VALUE["P"]])
     pad = 8.5
     strip_l, strip_w = -0.30, -1.45
     # HAIRLINE EDGE TAPER.
@@ -347,9 +351,15 @@ def render_profile(payload, dpi=150, fmt="png"):
         # and codes live in the annotation lane with leader lines to the true
         # midpoint, and wetness letters for <3 cm layers ride the lane code.
         dth = th
-        hh = HH_VALUE.get(r.get("hardness"), 1)
+        hh = HH_VALUE.get(r.get("hardness"))
         code = r.get("gtype") or ""
-        if code == "MFcr":
+        if hh is None:
+            # Not recorded. It drew as an F bar, the softest class: a value
+            # nobody gave. A dashed, unfilled outline across the panel marks the
+            # layer without a width to read; the key says what it means.
+            ax3.barh(mid, hmax, height=dth, left=0, facecolor="none",
+                     edgecolor=NOHARD_EC, linestyle="--", lw=_edge_lw(th, "white"), zorder=3)
+        elif code == "MFcr":
             ax3.barh(mid, hh, height=dth, left=0, color="white", hatch="|||",
                      edgecolor="black", lw=_edge_lw(th, "white"), zorder=3)
         else:
@@ -458,7 +468,7 @@ def render_profile(payload, dpi=150, fmt="png"):
         _lane_texts.append(ax3.text(lane_t, y, lane_code, ha="center", va="center",
                                     fontsize=CODE_FONTSIZE, color="black"))
         mid = (_num(r["top"]) + _num(r["bottom"])) / 2
-        ax3.plot([HH_VALUE.get(r.get("hardness"), 1) + 0.3, lane_s - sym_w / 2 - gap * 0.4],
+        ax3.plot([HH_VALUE.get(r.get("hardness"), hmax) + 0.3, lane_s - sym_w / 2 - gap * 0.4],
                  [mid, y], color="gray", lw=0.5, alpha=0.55)
 
     # WIDEN THE PANEL TO FIT THE LANE.
@@ -551,6 +561,9 @@ def render_profile(payload, dpi=150, fmt="png"):
     if any((r.get("wetness") or "").strip() in ("M", "W", "V", "S") for r in strat):
         den_leg.append(Patch(facecolor=WET_COLOR["W"], alpha=0.25,
                              label="Moist+ layer"))
+    if any(r.get("hardness") not in HH_VALUE for r in strat):
+        den_leg.append(Patch(facecolor="none", edgecolor=NOHARD_EC, linestyle="--",
+                             label="Hardness not recorded"))
     if wet_leg:
         fig.legend(handles=wet_leg, loc="lower left", bbox_to_anchor=(0.02, -0.035),
                    ncol=len(wet_leg), fontsize=8, title="Wetness (strip)",
