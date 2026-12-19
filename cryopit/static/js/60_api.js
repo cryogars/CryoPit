@@ -272,12 +272,13 @@ function _archive(p){
     ?['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr}))):[];
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
-  setst(_loaded_site_id?'archiving changes…':'archiving…','');
+  // One toast for the whole archive: "archiving…" turns into the outcome.
+  setst(_loaded_site_id?'archiving changes…':'archiving…','',{id:'archive'});
   post('/api/archive',p)
     .then(async response=>{
       const r=await response.json().catch(()=>({ok:false,msg:'archive failed ('+response.status+')'}));
       if(r.exists){
-        setst('● not archived — that Pit ID already exists. Open it from Home to edit it.','err');
+        setst('● not archived — that Pit ID already exists. Open it from Home to edit it.','err',{id:'archive'});
         return;
       }
       if(!r.ok){
@@ -287,8 +288,8 @@ function _archive(p){
           scheduleDraft();
           if(typeof pitsChanged==='function')pitsChanged();
           setchip('● archive needs recovery','err');
-          setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err');
-        }else setst('● error: '+r.msg,'err');
+          setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err',{id:'archive'});
+        }else setst('● error: '+r.msg,'err',{id:'archive'});
         return;
       }
       setRecordMode(r.site_id,r.pit_id,false);
@@ -323,7 +324,7 @@ function _archive(p){
       toast(lines.join('\n'),(a.failed||rej)?'err':'ok',{id:'archive'});
     })
     .catch(err=>{
-      setst(fetchErr(err,{write:true}),'err');
+      setst(fetchErr(err,{write:true}),'err',{id:'archive'});
       if(typeof pitsChanged==='function')pitsChanged();
     })
     .finally(()=>{_archiveBusy=false;if(btn)btn.disabled=false;});

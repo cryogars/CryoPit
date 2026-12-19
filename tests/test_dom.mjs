@@ -1158,6 +1158,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(!/GM120260210/.test(toasts.split("Export:")[0]),
         "the pit id is not repeated in the toast (the topbar chip carries it)");
   check(/Export: /.test(toasts), "export location is labelled");
+  check(![...document.querySelectorAll("#toasts .toast")].some(t => /^archiving/.test(t.textContent)),
+        "the outcome replaces the archiving… toast instead of joining it");
   check(/CSVs: 7 · profile figure: PNG \+ PDF/.test(toasts),
         "CSV count and both figure formats are named separately");
   check(/Photos: 1 attached; 2 skipped \(duplicate\)/.test(toasts),
@@ -1227,6 +1229,30 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.fetch = realFetch; window.confirm = realConfirm;
   q.sheet.length = 0; q.pitwall.length = 0; q.stratigraphy.length = 0;
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
+}
+
+// A failed archive also turns "archiving…" into its outcome. The opening
+// line had no toast id, so it stayed up beside the error for six seconds,
+// saying both at once.
+{
+  const realFetch = window.fetch, realConfirm = window.confirm;
+  window.confirm = () => true;
+  const answer = body => Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve(body) });
+  for (const [name, reply, said] of [
+    ["refused", () => answer({ ok: false, msg: "synthetic refusal" }), /^● error: synthetic refusal/],
+    ["already exists", () => answer({ ok: false, exists: true }), /^● not archived — that Pit ID already exists/],
+    ["unreachable", () => Promise.reject(new TypeError("Failed to fetch")), /^error: Failed to fetch/],
+  ]) {
+    document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
+    window.fetch = (u, o) => String(u).includes("/api/archive") ? reply() : realFetch(u, o);
+    window.eval("doArchive()");
+    await new Promise(r => setTimeout(r, 300));
+    const shown = [...document.querySelectorAll("#toasts .toast")].map(t => t.textContent);
+    check(!shown.some(t => /^archiving/.test(t)) &&
+          said.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""),
+          `${name}: the outcome replaces "archiving…" (shown: ${JSON.stringify(shown)})`);
+  }
+  window.fetch = realFetch; window.confirm = realConfirm;
 }
 
 // Blocking errors and soft warnings must not look alike: one stops Archive,

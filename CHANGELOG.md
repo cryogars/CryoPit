@@ -7,6 +7,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **"archiving…" stayed on screen beside the outcome.** The result of an
+  archive was meant to replace the "archiving…" toast, but that toast was
+  posted without the id the result uses, so for up to six seconds both showed:
+  "archiving…" above "Pit archived", or above an error. Every outcome now
+  replaces it: archived, refused, Pit ID already exists, interrupted, or no
+  response.
 - **Two profile figures drawn at once could fail** with an HTTP 500 on
   Archive, Download or the profile preview. Matplotlib is not thread-safe, and
   CryoPit drew up to two figures at a time: on a cold cache, two threads
