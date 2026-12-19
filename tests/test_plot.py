@@ -408,16 +408,11 @@ def test_lane_labels_stay_inside_the_panel():
 def test_grain_symbols_do_not_overlap():
     """The lane must leave room for the SYMBOL, not just the text beside it.
 
-    _symbol_image() sets its zoom from SYMBOL_PX / image WIDTH, so 16 is a width
-    and a tall glyph renders proportionally taller — the ice column is 212x507
-    and comes out two and a half times the assumed size. The lane pitch was
-    derived from SYMBOL_PX alone, so on a 17-layer pit with ice layers eight
-    pairs of symbols overlapped by up to 14 px while the text labels beside them
-    sat perfectly spaced, because only the text had been accounted for.
-
-    SYMBOL_PX also behaves as POINTS rather than pixels (OffsetImage draws at
-    zoom * dpi/72), which is why the pitch divides by 72 — that is what makes it
-    agree between the PNG and the vector PDF.
+    On this 17-layer pit with ice layers, eight pairs of symbols once overlapped
+    by up to 14 px while the text labels beside them sat perfectly spaced,
+    because only the text had been accounted for. Every symbol fits one
+    SYMBOL_PT square and the pitch is sized from it, in points, which is what
+    makes it agree between the PNG and the vector PDF.
     """
     rows = [(130, 126, "FCxr"), (126, 112, "FCxr"), (112, 96, "RGxf"), (96, 93, "RG"),
             (93, 91, "MFcr"), (91, 74, "RGxf"), (74, 71, "IFil"), (71, 67, "RG"),
@@ -428,28 +423,34 @@ def test_grain_symbols_do_not_overlap():
 
 
 def test_tall_ice_column_symbols_do_not_overlap():
-    """IFic draws the tall 212x507 ice-column glyph, the case the lane pitch
-    was sized for. Thin ice-column layers stacked between other grain types,
-    including the other glyph-bearing subtypes, must still never collide."""
+    """Thin ice-column layers (IFic, the tallest symbol) stacked between other
+    grain types must never collide, and every symbol takes the same square at
+    the figure's scale, the square the pitch is computed from."""
+    import cryopit.plot as P
     rows = [(120, 112, "DFbk"), (112, 110, "IFic"), (110, 101, "RG"), (101, 100, "IFic"),
             (100, 92, "SHcv"), (92, 90.5, "IFic"), (90.5, 80, "FC"), (80, 79, "IFic"),
             (79, 60, "DHch"), (60, 58, "IFic"), (58, 40, "DH"), (40, 39, "IFic"),
             (39, 20, "DHch"), (20, 19, "IFic"), (19, 0, "DH")]
-    boxes = _assert_lane_symbols_do_not_overlap(rows, total_depth=120)
-    # Guard that the tall glyph is really in play (ice_column is ~2.4x taller
-    # than wide); a fallback to the short IF bar would make this test vacuous.
-    assert any(bb.height > 2 * bb.width for bb in boxes), "no tall ice-column glyph drawn"
+    boxes, fig = _assert_lane_symbols_do_not_overlap(rows, total_depth=120)
+    side = P.SYMBOL_PT * fig.dpi / 72    # the square, in px at the figure's own dpi
+    off = [(round(bb.width, 1), round(bb.height, 1)) for bb in boxes
+           if abs(bb.width - side) > 0.5 or abs(bb.height - side) > 0.5]
+    assert not off, f"symbols that are not the {side:.1f} px square: {off}"
+
+
+def _lane_pit(rows, total_depth):
+    return {"meta": {"pit_id": "LANE", "total_depth": total_depth, "date": "2026-01-20"},
+            "stratigraphy": [{"top": t, "bottom": b, "gtype": g,
+                              "hardness": "1F", "wetness": "D"} for t, b, g in rows],
+            "density": [{"top": total_depth, "bottom": 0, "a": 320, "b": 330}],
+            "temperature": [{"height": h, "temp": -4} for h in range(total_depth, -1, -10)]}
 
 
 def _assert_lane_symbols_do_not_overlap(rows, total_depth):
     import cryopit.plot as P
     from matplotlib.figure import Figure as _Real
     from matplotlib.offsetbox import AnnotationBbox
-    pit = {"meta": {"pit_id": "LANE", "total_depth": total_depth, "date": "2026-01-20"},
-           "stratigraphy": [{"top": t, "bottom": b, "gtype": g,
-                             "hardness": "1F", "wetness": "D"} for t, b, g in rows],
-           "density": [{"top": total_depth, "bottom": 0, "a": 320, "b": 330}],
-           "temperature": [{"height": h, "temp": -4} for h in range(total_depth, -1, -10)]}
+    pit = _lane_pit(rows, total_depth)
     seen = {}
 
     class _Spy(_Real):
@@ -486,7 +487,7 @@ def _assert_lane_symbols_do_not_overlap(rows, total_depth):
     assert not overlaps, (
         f"{len(overlaps)} pairs of grain symbols overlap within a column "
         f"({len(columns)} column(s) in the lane), worst {min(overlaps)} px")
-    return all_boxes
+    return all_boxes, fig
 
 
 def test_pale_hairline_layers_keep_their_outline():
@@ -600,55 +601,22 @@ def test_empty_stratigraphy_is_defensive_for_direct_renderer_calls():
     }
     assert render_profile(pit)[:4] == b"\x89PNG"
 
-def _form_grain_codes():
-    """The grain-type dropdown list `G` from the browser module."""
+def test_every_grain_type_draws_its_symbol_as_vectors():
+    """All 46 codes in one pit: each layer gets its symbol in its class's
+    colour, no two collide, and the PDF holds them as paths. The bitmaps the
+    symbols replaced went into a 22-layer pit's PDF as 43 embedded images."""
     import re
-    with open(os.path.join(os.path.dirname(__file__), "..", "cryopit", "static", "js",
-                           "00_core.js"), encoding="utf-8") as fh:
-        src = fh.read()
-    body = re.search(r"const G=\[(.*?)\];", src, re.S).group(1)
-    return re.findall(r"'([A-Za-z]+)'", body)
-
-
-def test_form_grain_codes_and_symbol_glyphs_agree():
-    """Every grain code the form offers resolves to a bundled glyph, every code
-    with its own glyph is offered by the form, and every bundled glyph is used.
-    The last rule is what keeps symbol images from being bundled but unreachable,
-    as DFbk/DHch/SHcv/IFic once were."""
     import cryopit.plot as P
-    codes = _form_grain_codes()
-    assert len(codes) == len(set(codes)), "duplicate grain code in the form list"
-    unresolved = [c for c in codes
-                  if not (P.IACS_SYMBOL.get(c) or P.IACS_SYMBOL.get(c[:2]))]
-    assert not unresolved, f"form codes with no symbol: {unresolved}"
-    not_offered = sorted(set(P.IACS_SYMBOL) - set(codes))
-    assert not not_offered, f"symbol-mapped codes missing from the form: {not_offered}"
-    bundled = {f[:-4] for f in os.listdir(P._ASSET_DIR) if f.endswith(".png")}
-    missing = sorted(set(P.IACS_SYMBOL.values()) - bundled)
-    assert not missing, f"mapped glyphs with no image file: {missing}"
-    unused = sorted(bundled - set(P.IACS_SYMBOL.values()))
-    assert not unused, f"bundled glyphs no grain code uses: {unused}"
-
-
-def test_added_subtypes_draw_their_own_glyph():
-    """The four ICSSG subtypes must not silently fall back to the main class."""
-    import cryopit.plot as P
-    expected = {"DFbk": "wind_broken_precip", "DHch": "chains_of_depth_hoar",
-                "SHcv": "cavity_crevasse_hoar", "IFic": "ice_column"}
-    for code, glyph in expected.items():
-        assert P.IACS_SYMBOL[code] == glyph, code
-        assert P.IACS_SYMBOL[code] != P.IACS_SYMBOL[code[:2]], code
-        assert P._symbol_image(code) is not None, f"{code} glyph failed to load"
+    from cryopit import grains
+    codes = grains.GRAIN_TYPES
+    for code in codes:
         assert P._grain_color(code) == P.ICSSG_COLOR[code[:2]], code
-    pit = {"meta": {"pit_id": "SUBTYPES", "total_depth": 80, "date": "2026-02-01"},
-           "stratigraphy": [{"top": 80, "bottom": 60, "gtype": "DFbk", "hardness": "F", "wetness": "D"},
-                            {"top": 60, "bottom": 58, "gtype": "IFic", "hardness": "I", "wetness": "D"},
-                            {"top": 58, "bottom": 30, "gtype": "DHch", "hardness": "1F", "wetness": "D"},
-                            {"top": 30, "bottom": 0, "gtype": "SHcv", "hardness": "4F", "wetness": "D"}],
-           "density": [{"top": 80, "bottom": 0, "a": 300}],
-           "temperature": [{"height": 80, "temp": -6}, {"height": 0, "temp": -1}]}
-    png, pdf = render_profile(pit, fmt="both")
+    depth = 2 * len(codes)
+    rows = [(depth - 2 * i, depth - 2 * i - 2, code) for i, code in enumerate(codes)]
+    _assert_lane_symbols_do_not_overlap(rows, total_depth=depth)
+    png, pdf = render_profile(_lane_pit(rows, depth), fmt="both")
     assert png[:4] == b"\x89PNG" and pdf[:4] == b"%PDF"
+    assert not re.search(rb"/Subtype\s*/Image", pdf), "the PDF embeds images"
 
 
 def test_temperature_readings_outside_the_pack_stay_on_the_figure():

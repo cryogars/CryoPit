@@ -21,6 +21,7 @@ from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
                                stream_staged_zip)
 from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import safe_name
+from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
@@ -109,6 +110,8 @@ def _assemble_page():
     css = "\n".join(_read(os.path.join(_CSS_DIR, f))
                      for f in sorted(os.listdir(_CSS_DIR)) if f.endswith(".css"))
     return (base.replace("__CSS__", css)
+                # the grain symbols, once, for the grain picker's <use href="#g-CODE">
+                .replace("__GRAIN_SYMBOLS__", grains.svg_sprite())
                 .replace("__NAV__", _build_nav(parts))
                 .replace("__SECTIONS__", sections)
                 .replace("__WORKSPACE__", workspace)

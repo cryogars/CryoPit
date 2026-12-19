@@ -413,7 +413,10 @@ body.workspace-open .tb-home-link{cursor:default}
 /* ============================================================
    MEASUREMENT TABLES
    ============================================================ */
-.pw{border:1px solid var(--rule);border-radius:var(--r);overflow:hidden;
+/* A table wider than its card scrolls sideways rather than lose its last
+   columns (hidden overflow cut the stratigraphy delete buttons in half). It
+   never scrolls up and down: what passes the card's bottom edge is clipped. */
+.pw{border:1px solid var(--rule);border-radius:var(--r);overflow-x:auto;overflow-y:hidden;
   margin-bottom:10px;background:var(--w);box-shadow:var(--shadow)}
 .pt{width:100%;border-collapse:collapse}
 .pt thead tr{background:color-mix(in srgb,var(--bg) 62%,var(--w))}
@@ -908,7 +911,6 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
   .tb-pitid{font-size:12px}
   .tb-right{gap:6px}
   /* wide measurement tables scroll sideways instead of crushing their cells */
-  .pw{overflow-x:auto;-webkit-overflow-scrolling:touch}
   .pt{min-width:580px}
   /* the drawer owns the spine here; collapsing is a wide-screen idea and would
      fight it */

@@ -259,6 +259,13 @@ body.post-banner-open:not(.workspace-open) .shell{
    than widening a 14-column table. */
 #s7 .pt th{white-space:normal;vertical-align:bottom;line-height:1.3;padding-inline:10px}
 #s7 .pt td input,#s7 .pt td select{padding-inline:10px}
+/* A grain code is up to four letters: MFcr, FCxr. */
+.pt td select.gsel{min-width:78px}
+/* Numbers in the tables are typed, not spun. The spinner took ~15px of every
+   number cell: enough to hide the third digit of a 168 cm top. */
+.pt input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.pt input[type=number]::-webkit-inner-spin-button,
+.pt input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
 /* Narrow command bar: the % stays (it is the way to the required items), its
    bar goes, as it did before the % became a button. */
@@ -340,8 +347,9 @@ body.post-banner-open:not(.workspace-open) .shell{
   .tb-pitid{max-width:none;font-size:13px}
 }
 
-/* §7: the notes column gets the room; it was cut to "new snow fro" */
-#s7 .pt td.s-note input{min-width:200px}
+/* §7: the notes column takes the room the row leaves. Wider, and the row no
+   longer fits a 1280px laptop's card. */
+#s7 .pt td.s-note input{min-width:140px}
 
 /* the pill's mark (circle: pick one, square: pick several) stays, but quiet */
 .tog > input[type="radio"] + span::before,.tog > input[type="checkbox"] + span::before{opacity:.45}

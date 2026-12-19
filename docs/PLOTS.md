@@ -52,14 +52,16 @@ subtypes inherit their main class via the two-letter prefix:
 **MFcr** is special-cased: white fill with vertical striping and a black edge,
 so a melt-freeze crust can never disappear white-on-white.
 
-Grain symbols are the official IACS glyphs (bundled from the MIT-licensed
-snowpyt package - `cryopit/assets/iacs/ATTRIBUTION.md`). Subtypes with an
-official glyph of their own draw it, including wind-broken particles (`DFbk`),
-chains of depth hoar (`DHch`), cavity/crevasse hoar (`SHcv`), and ice columns
-(`IFic`); the tall ice-column glyph gets the lane height it needs. Subtypes
-without their own glyph fall back to the main-class symbol; the text code printed beside
-every symbol keeps each layer unambiguous regardless. Codes for layers thinner
-than 3 cm carry the wetness letter too: `IF (D)`.
+Grain symbols follow the classification's figures (Fierz et al., 2009,
+Appendix A.1): one for each of the 46 codes, the nine classes and their 37
+subclasses. Seven subclasses share their class's symbol, as the classification
+draws them: `MMrp`, `DFdc`, `RGlr`, `FCso`, `DHcp`, `SHsu` and `IFil`. CryoPit
+draws the symbols itself, as vector paths in a 16 pt square
+(`cryopit/grains.py`), so they stay sharp in the PDF, and the lane is sized
+from that square. The form's grain picker shows the same drawings. The code
+printed beside every symbol keeps each layer unambiguous, the shared symbols
+included. Codes for layers thinner than 3 cm carry the wetness letter too:
+`IF (D)`.
 
 ## Wetness (CryoPit's own scale)
 

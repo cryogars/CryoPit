@@ -76,6 +76,14 @@ function setyn(i,v){
 // with no hardness showed (and re-archived) F.
 function so(a){return '<option value=""></option>'+a.map(v=>`<option value="${v}">${v}</option>`).join('')}
 
+// A grain-type dropdown: a blank, then one group per class, the class's own
+// code first. The options are codes only, so the closed control stays narrow
+// and typing a code picks it; the grain picker shows the names and symbols.
+function grainOptions(){
+  return '<option value=""></option>'+GRAINS.map(([c,name,subs])=>`<optgroup label="${name}">`
+    +[c,...subs.map(s=>s[0])].map(v=>`<option value="${v}">${v}</option>`).join('')+'</optgroup>').join('');
+}
+
 
 
 // "No instruments used" / "No tasks done": one explicit statement per group.

@@ -56,8 +56,9 @@ function addRow(t,focus){
       <td><input type="number" step="0.001"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
   } else if(t==='s'){
-    // Top/Bottom/G columns tightened (54/56px) so digits stay fully visible
-    // while leaving room for the optional per-layer density column.
+    // Each column is as narrow as its values allow — a 168.5 cm top, a
+    // four-letter grain code — so the row fits a laptop's card; with the
+    // optional per-layer density columns the table scrolls sideways.
     // three cells or none — setLayerDensity() inserts the same trio when the
     // toggle is flipped, and a row built while it is already on must match
     const dcell=_layerDensityOn
@@ -65,12 +66,12 @@ function addRow(t,focus){
       + `<td class="s-den"><input type="number" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
       + `<td class="s-den s-den-avg"><input type="number" readonly tabindex="-1" style="min-width:52px" title="mean of ρA and ρB"></td>`
       : '';
-    tr.innerHTML=`<td><input type="number" style="min-width:54px"></td>
-      <td><input type="number" style="min-width:54px"></td>
+    tr.innerHTML=`<td><input type="number" style="min-width:60px"></td>
+      <td><input type="number" style="min-width:60px"></td>
       <td><input type="number" step="0.1" style="min-width:56px"></td>
       <td><input type="number" step="0.1" style="min-width:56px"></td>
       <td><input type="number" step="0.1" style="min-width:56px"></td>
-      <td><select style="min-width:60px">${so(G)}</select></td>
+      <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
       <td><select style="min-width:52px">${so(H)}</select></td>
       <td><select style="min-width:50px">${so(W)}</select></td>
       ${dcell}
@@ -85,7 +86,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.001"></td>
       <td><input type="number" step="0.01"></td>
       <td><input type="number" step="0.01"></td>
-      <td><select style="min-width:60px">${so(G)}</select></td>
+      <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
       <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
       <td><button class="del" onclick="this.closest('tr').remove();cnt('sa')">×</button></td>`;
   }

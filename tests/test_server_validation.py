@@ -473,12 +473,22 @@ def _form_list(name):
     return tuple(re.findall(r"'([^']+)'", body))
 
 
+def _form_grain_types():
+    """The codes in the form's GRAINS, in the order its dropdowns list them."""
+    src = (ROOT / "cryopit/static/js/00_core.js").read_text(encoding="utf-8")
+    body = re.search(r"const GRAINS=(\[.*?\]);\n", src, re.S).group(1)
+    return tuple(re.findall(r"'([A-Z]{2}(?:[a-z]{2})?)'", body))
+
+
 def test_server_vocabularies_match_the_form_and_the_figure():
     """The server lists must be exactly what the form offers (and what the
     profile figure knows how to draw), in the same order."""
     import cryopit.plot as plot
+    from cryopit import grains
     from cryopit.repository import GRAIN_TYPES, HAND_HARDNESS, WETNESS
-    assert GRAIN_TYPES == _form_list("G"), "server grain types differ from the form's G list"
+    assert GRAIN_TYPES == _form_grain_types(), "server grain types differ from the form's GRAINS"
+    assert len(GRAIN_TYPES) == 46
+    assert set(GRAIN_TYPES) == set(grains.SYMBOLS), "a grain type the figure cannot draw"
     assert HAND_HARDNESS == _form_list("H"), "server hand hardness differs from the form's H list"
     assert WETNESS == _form_list("W"), "server wetness differs from the form's W list"
     assert tuple(plot.HH_ORDER) == HAND_HARDNESS, "profile figure hardness scale differs"

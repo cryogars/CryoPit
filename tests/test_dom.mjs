@@ -928,13 +928,14 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   method.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
 
-// A ring drawn OUTSIDE a control that sits flush inside an overflow:hidden
-// container gets three of its four sides clipped. `.add` spans the full width
-// of `.pw` and touches its bottom edge, so it needs an inset ring.
+// A ring drawn OUTSIDE a control that sits flush inside a clipping container
+// gets three of its four sides clipped. `.pw` clips at every edge (it scrolls
+// sideways and hides what passes its bottom), and `.add` spans its full width
+// and touches its bottom edge, so it needs an inset ring.
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
-  check(/\.pw\{[^}]*overflow:hidden/.test(css), ".pw still clips (the constraint this guards)");
+  check(/\.pw\{[^}]*overflow-x:auto;overflow-y:hidden/.test(css), ".pw still clips (the constraint this guards)");
   check(/\.add:focus-visible\{[^}]*outline-offset:-2px/.test(css),
         "the add-row button uses an INSET focus ring so it is not clipped");
 }

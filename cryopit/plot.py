@@ -8,22 +8,23 @@ whiskers (whiskers span the full extent of edge-extended intervals);
 gap-filled intervals dashed, grey, whisker-free.
 
 Thread-safety: uses the object-oriented Figure/Agg API only (no pyplot
-global state), so it is safe under waitress's thread pool. IACS grain symbol
-images (assets/iacs, MIT — see ATTRIBUTION.md) are cached at import scope.
+global state), so it is safe under waitress's thread pool. Grain symbols are
+vector paths from cryopit.grains, so they stay sharp in the PDF.
 """
 import io
-import os
 
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.patches import Patch
+from matplotlib.patches import Patch, PathPatch
 from matplotlib.lines import Line2D
-from matplotlib.offsetbox import OffsetImage, AnnotationBbox
-from matplotlib import image as mpimage, rcParams
+from matplotlib.offsetbox import DrawingArea, AnnotationBbox
+from matplotlib.path import Path
+from matplotlib import rcParams
 from matplotlib.colors import to_rgba
 
+from . import grains
 from .density import analyze, SRC_MEASURED, SRC_CLIPPED, SRC_EXT_TOP, SRC_EXT_BOTTOM
 
 rcParams["hatch.linewidth"] = 0.6
@@ -34,22 +35,6 @@ rcParams["hatch.linewidth"] = 0.6
 ICSSG_COLOR = {"PP": "#00FF00", "MM": "#FFD700", "DF": "#228B22", "RG": "#FFB6C1",
                "FC": "#ADD8E6", "DH": "#0000FF", "SH": "#FA00FF", "MF": "#FF0000",
                "IF": "#00FFFF"}
-
-# CryoPit grain code -> bundled IACS symbol image. Codes without their own
-# glyph fall back to the main class via prefix; the printed text code keeps
-# every layer unambiguous either way.
-IACS_SYMBOL = {
-    "PP": "recent_snow", "PPsd": "recent_snow", "PPgp": "recent_snow", "PPrm": "recent_snow",
-    "MM": "rounded_polycrystals",
-    "DF": "partly_decomposed", "DFbk": "wind_broken_precip",
-    "RG": "large_rounded", "RGwp": "wind_packed", "RGxf": "faceted_rounded", "RGlr": "large_rounded",
-    "FC": "faceted", "FCsf": "near_surface_faceted", "FCxr": "rounding_faceted", "FCso": "faceted",
-    "DH": "hollow_cups", "DHcp": "hollow_cups", "DHpr": "hollow_prism", "DHch": "chains_of_depth_hoar",
-    "DHla": "hollow_cups", "DHxr": "rounding_depth_hoar",
-    "SH": "surface_hoar", "SHcv": "cavity_crevasse_hoar", "SHxr": "rounding_surface_hoar",
-    "MF": "cluster_rounded", "MFcl": "cluster_rounded", "MFsl": "slush", "MFcr": "melt_freeze_crust",
-    "IF": "ice", "IFic": "ice_column", "IFsc": "sun_crust", "IFrc": "rain_crust", "IFbi": "basal_ice",
-}
 
 # D is WHITE by design: "color means water" everywhere — a dry segment
 # shows none in the strip just as it casts no band in the guides.
@@ -63,7 +48,7 @@ HH_VALUE = {h: i ** 2 + 1 for i, h in enumerate(HH_ORDER)}   # quadratic hardnes
 
 GAPFILL_FC, GAPFILL_EC = "#f2f2f2", "#333333"
 NOHARD_EC = "#8a8a8a"   # edge of a layer whose hardness was not recorded
-SYMBOL_PX = 16          # rendered symbol size
+SYMBOL_PT = 16          # a grain symbol's square, in points
 CODE_FONTSIZE = 9
 
 # Layer boundaries are the only thing separating two consecutive layers of the
@@ -71,23 +56,46 @@ CODE_FONTSIZE = 9
 # an alpha-faded one.
 EDGE_LW = 1.3
 
-_ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "iacs")
-_IMG_CACHE = {}
+_PATH_CODES = {"M": Path.MOVETO, "L": Path.LINETO}
 
 
 def _grain_color(code):
     return ICSSG_COLOR.get(code, ICSSG_COLOR.get((code or "")[:2], "grey"))
 
 
-def _symbol_image(code):
-    name = IACS_SYMBOL.get(code) or IACS_SYMBOL.get((code or "")[:2])
-    if not name:
+def _symbol_path(ops):
+    """grains.py path operations as a matplotlib Path in the 2 x 2 box."""
+    verts, codes = [], []
+    for op in ops:
+        if op[0] == "Z":
+            verts.append(verts[-1])
+            codes.append(Path.CLOSEPOLY)
+        elif op[0] == "C":
+            verts += [op[1:3], op[3:5], op[5:7]]
+            codes += [Path.CURVE4] * 3
+        else:
+            verts.append(op[1:3])
+            codes.append(_PATH_CODES[op[0]])
+    return Path(verts, codes)
+
+
+def _symbol_box(code):
+    """The ICSSG symbol for a grain code as vector paths in a SYMBOL_PT square,
+    or None when the code has none (blank): the code is printed beside it."""
+    shapes = grains.SYMBOLS.get(code)
+    if not shapes:
         return None
-    if name not in _IMG_CACHE:
-        path = os.path.join(_ASSET_DIR, name + ".png")
-        _IMG_CACHE[name] = mpimage.imread(path) if os.path.exists(path) else None
-    img = _IMG_CACHE[name]
-    return OffsetImage(img, zoom=SYMBOL_PX / img.shape[1]) if img is not None else None
+    half = SYMBOL_PT / 2
+    box = DrawingArea(SYMBOL_PT, SYMBOL_PT)
+    for kind, ops, width in shapes:
+        path = _symbol_path(ops)
+        path = Path(path.vertices * half + half, path.codes)
+        if kind == "fill":
+            box.add_artist(PathPatch(path, facecolor="black", edgecolor="none", lw=0))
+        else:
+            box.add_artist(PathPatch(path, facecolor="none", edgecolor="black", lw=width * half,
+                                     joinstyle="miter", capstyle="butt"))
+    return box
 
 
 def _num(v):
@@ -215,30 +223,13 @@ def render_profile(payload, dpi=150, fmt="png"):
     # layers at the same time. The width follows gently so a 16-inch figure does
     # not come out as a ribbon.
     n_lay = len(strat)
-    # LANE PITCH comes from the tallest symbol ACTUALLY USED in this pit.
-    #
-    # _symbol_image() sets its zoom from SYMBOL_PX / image WIDTH, so the 16 px
-    # is a width, not a height: a tall glyph renders proportionally taller. The
-    # ice column is 212x507, so it comes out 38 px — two and a half times what a
-    # pitch derived from SYMBOL_PX assumes. Measured on a 17-layer pit with ice
-    # layers, eight pairs of symbols overlapped by up to 14 px while the text
-    # labels beside them sat perfectly spaced, because only the text had been
-    # accounted for.
-    # SYMBOL_PX behaves as POINTS, not pixels: OffsetImage draws the array at
-    # zoom * dpi/72, so a symbol set to 16 occupies 16 pt of page and its height
-    # follows the glyph's aspect ratio. Dividing by 72 rather than 100 is what
-    # makes the pitch resolution-independent and correct in both the PNG and the
-    # vector PDF.
-    sym_h_pt = 0.0
-    for _code in {(r.get("gtype") or "") for r in strat}:
-        _oi = _symbol_image(_code)
-        if _oi is not None:
-            _img = _oi.get_data()
-            sym_h_pt = max(sym_h_pt, SYMBOL_PX * _img.shape[0] / max(_img.shape[1], 1))
+    # LANE PITCH: every grain symbol fits one SYMBOL_PT square (grains.py), so
+    # a lane is that tall when the pit has symbols, or one line of code text,
+    # plus a hair. Points, not pixels, so the pitch agrees in PNG and PDF.
+    sym_h_pt = SYMBOL_PT if any(grains.SYMBOLS.get(r.get("gtype") or "") for r in strat) else 0.0
     lane_in = max(sym_h_pt / 72.0, CODE_FONTSIZE * 1.35 / 72.0) + 0.035
 
-    # The figure then grows to fit that pitch, not a fixed guess: a pit of tall
-    # ice-column symbols needs more page than the same number of rounded grains.
+    # The figure then grows to fit that pitch, not a fixed guess.
     #
     # The 1.5 is slack, and it is what keeps labels ON their layers. At 1.06 the
     # lane is exactly full, so the placer has to spread labels evenly and a
@@ -434,7 +425,7 @@ def render_profile(payload, dpi=150, fmt="png"):
     _pb = _probe.get_window_extent(_r0)
     code_w = abs(_inv0.transform((_pb.x1, 0))[0] - _inv0.transform((_pb.x0, 0))[0])
     _probe.remove()
-    sym_w = SYMBOL_PX * (fig.dpi / 72.0) * _dx_per_px
+    sym_w = SYMBOL_PT * (fig.dpi / 72.0) * _dx_per_px
     gap = 4.0 * (fig.dpi / 72.0) * _dx_per_px          # 4 pt between elements
 
     # data x grows leftwards (the axis is inverted), so each successive slot
@@ -454,14 +445,14 @@ def render_profile(payload, dpi=150, fmt="png"):
     _lane_texts = []
     for r, y in zip(strat, _declutter(mids, min_sep, y_lo, y_hi)):
         code = r.get("gtype") or ""
-        oi = _symbol_image(code)
-        if oi is not None:
+        box = _symbol_box(code)
+        if box is not None:
             # pad=0: AnnotationBbox otherwise adds 0.4 * font size of padding on
             # every side. With frameon=False that padding draws nothing, but it
             # still occupies space, so the symbol's real footprint was about
-            # 8 pt taller than the glyph and the lane pitch could not be
-            # predicted from the image alone.
-            ax3.add_artist(AnnotationBbox(oi, (lane_s, y), frameon=False, pad=0.0))
+            # 8 pt taller than its square and the lane pitch could not be
+            # predicted from the symbol alone.
+            ax3.add_artist(AnnotationBbox(box, (lane_s, y), frameon=False, pad=0.0))
         # layers too thin to inscribe their wetness letter in the strip get it
         # appended to the lane code instead: "IF (D)"
         th_true = _num(r["top"]) - _num(r["bottom"])

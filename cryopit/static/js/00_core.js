@@ -63,11 +63,31 @@ const ENABLE_EDIT = __ENABLE_EDIT__;
 /* True when CRYOPIT_CAMPAIGN is set: every pit then gets that fixed campaign.
    Otherwise the campaign follows the pit's date (syncCampaign in 40_ui.js). */
 const CAMPAIGN_CONFIGURED = __CAMPAIGN_CONFIGURED__;
-const G=['PP','RG','FC','SH','MM','DF','DH','MF','IF',
-  'PPsd','PPgp','PPrm','DFbk','RGwp','RGxf','RGlr',
-  'FCsf','FCxr','FCso',
-  'DHcp','DHpr','DHch','DHla','DHxr','SHcv','SHxr',
-  'MFcl','MFsl','MFcr','IFil','IFic','IFsc','IFrc','IFbi'];
+// ICSSG grain shapes (Fierz et al. 2009, Appendix A.1): the nine classes, each
+// with its subclasses, as [code, name, [[code, name], ...]]. The dropdowns hold
+// the codes; the grain picker (78_grain_picker.js) shows them with their names
+// and symbols. The same list as CLASSES in cryopit/grains.py, which the server
+// and the figure use: the tests keep the two identical.
+const GRAINS=[
+  ['PP','Precipitation particles',[['PPco','Columns'],['PPnd','Needles'],['PPpl','Plates'],
+    ['PPsd','Stellars, dendrites'],['PPir','Irregular crystals'],['PPgp','Graupel'],['PPhl','Hail'],
+    ['PPip','Ice pellets'],['PPrm','Rime']]],
+  ['MM','Machine made snow',[['MMrp','Round polycrystalline particles'],['MMci','Crushed ice particles']]],
+  ['DF','Decomposing and fragmented precipitation particles',[
+    ['DFdc','Partly decomposed precipitation particles'],['DFbk','Wind-broken precipitation particles']]],
+  ['RG','Rounded grains',[['RGsr','Small rounded particles'],['RGlr','Large rounded particles'],
+    ['RGwp','Wind packed'],['RGxf','Faceted rounded particles']]],
+  ['FC','Faceted crystals',[['FCso','Solid faceted particles'],['FCsf','Near surface faceted particles'],
+    ['FCxr','Rounding faceted particles']]],
+  ['DH','Depth hoar',[['DHcp','Hollow cups'],['DHpr','Hollow prisms'],['DHch','Chains of depth hoar'],
+    ['DHla','Large striated crystals'],['DHxr','Rounding depth hoar']]],
+  ['SH','Surface hoar',[['SHsu','Surface hoar crystals'],['SHcv','Cavity or crevasse hoar'],
+    ['SHxr','Rounding surface hoar']]],
+  ['MF','Melt forms',[['MFcl','Clustered rounded grains'],['MFpc','Rounded polycrystals'],['MFsl','Slush'],
+    ['MFcr','Melt-freeze crust']]],
+  ['IF','Ice formations',[['IFil','Ice layer'],['IFic','Ice column'],['IFbi','Basal ice'],
+    ['IFrc','Rain crust'],['IFsc','Sun crust, firnspiegel']]]];
+const G=GRAINS.flatMap(([c,,subs])=>[c,...subs.map(s=>s[0])]);
 const H=['F','4F','1F','P','K','I'];
 const W=['D','M','W','V','S'];
 // Canonical instrument checklist — derived from the field sheet. This is a

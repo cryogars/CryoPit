@@ -21,6 +21,7 @@ from .auth import current_user
 from .config import ATTACHMENT_MAX_MB, campaign_for
 from .db import get_conn
 from .density import DEFAULT_DENSITY_METHOD, DENSITY_METHODS
+from . import grains
 from .revisions import record_revision
 
 GROUND_PROBE_MIN_CM = -10.0
@@ -351,16 +352,10 @@ _SITE_RANGES = (("slope_angle", "Slope", 0, 90, "°"),
                 ("longitude", "Longitude", -180, 180, "°"),
                 ("elevation", "Elevation", -430, 8850, " m"))
 
-# Dropdown vocabularies. Mirrors G, H and W in static/js/00_core.js; the form
+# Dropdown vocabularies. Mirrors GRAINS, H and W in static/js/00_core.js; the form
 # can only send these, and tests/test_server_validation.py fails if the lists
 # drift apart. A blank value means "not recorded" and is allowed.
-GRAIN_TYPES = (
-    "PP", "RG", "FC", "SH", "MM", "DF", "DH", "MF", "IF",
-    "PPsd", "PPgp", "PPrm", "DFbk", "RGwp", "RGxf", "RGlr",
-    "FCsf", "FCxr", "FCso",
-    "DHcp", "DHpr", "DHch", "DHla", "DHxr", "SHcv", "SHxr",
-    "MFcl", "MFsl", "MFcr", "IFil", "IFic", "IFsc", "IFrc", "IFbi",
-)
+GRAIN_TYPES = grains.GRAIN_TYPES   # the ICSSG classes and subclasses, in order
 HAND_HARDNESS = ("F", "4F", "1F", "P", "K", "I")
 WETNESS = ("D", "M", "W", "V", "S")
 # (section, row label, field, label in message, allowed values)
@@ -650,7 +645,8 @@ def _good_hhmm(value):
 # the form's "Fill every" and "Copy intervals" make them, and a skipped height
 # leaves one. They are not saved or exported. The form names them before
 # Archive or Download and applies the same rule (rowState() in 20_tables.js).
-# SSA's grain type is not counted: the form's dropdown always holds one.
+# SSA's grain type is not counted: with no reading beside it, there is no SSA
+# measurement to describe.
 _RECORDED = {
     "temperature": ("temp",),
     "density": ("a", "b", "c"),

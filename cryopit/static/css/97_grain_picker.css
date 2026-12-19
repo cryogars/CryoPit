@@ -1,0 +1,38 @@
+/* GRAIN PICKER: the list a grain-type dropdown opens (78_grain_picker.js).
+   A floating panel like the to-do list: opaque, hairline border, soft shadow.
+   Rows read symbol · code · name; a class's row is set a little heavier than
+   its subclasses, and a hairline separates the classes. */
+.gpick{position:fixed;z-index:220;width:min(372px,calc(100vw - 20px));
+  display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid var(--rule2);border-radius:12px;background:var(--w);
+  box-shadow:var(--shadow-float),0 1px 3px rgba(10,26,41,.08)}
+.gpick-q{flex:none;margin:8px 8px 6px;padding:7px 10px 7px 30px;font:inherit;font-size:14px;
+  color:var(--ink);border:1px solid var(--rule2);border-radius:8px;outline:none;
+  background:var(--surface-soft) no-repeat 10px center/13px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.5' cy='6.5' r='5' fill='none' stroke='%237d8fa1' stroke-width='1.8'/%3E%3Cpath d='M10.3 10.3 15 15' stroke='%237d8fa1' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+.gpick-q::placeholder{color:var(--ink3)}
+.gpick-q:focus{border-color:var(--acc);box-shadow:var(--ring)}
+.gpick-list{position:relative;overflow-y:auto;min-height:0;padding:0 6px 6px;overscroll-behavior:contain}
+.gpick-grp{margin-top:4px;padding-top:4px;border-top:1px solid var(--rule)}
+.gpick-grp.gpick-lead{margin-top:0;padding-top:0;border-top:0}
+.gpick-it{display:grid;grid-template-columns:18px 40px minmax(0,1fr) 12px;align-items:baseline;gap:9px;
+  padding:5px 8px;border-radius:7px;font-size:13.5px;line-height:1.3;color:var(--ink);cursor:default}
+.gpick-it[hidden],.gpick-grp[hidden]{display:none}
+.gpick-sym{width:18px;height:18px;align-self:center;overflow:visible;color:var(--ink)}
+.gpick-code{font-family:var(--mono);font-size:12.5px;color:var(--ink2)}
+.gpick-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gpick-cls .gpick-name,.gpick-cls .gpick-code{font-weight:600;color:var(--ink)}
+.gpick-none .gpick-code,.gpick-none .gpick-name{color:var(--ink3)}
+.gpick-it[aria-selected="true"]::after{content:"";align-self:center;width:10px;height:6px;margin-top:-3px;
+  border:solid var(--acc);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+/* the active row, as in a system menu: the accent, its ink on it */
+.gpick-it.is-active{background:var(--acc)}
+.gpick-it.is-active,.gpick-it.is-active .gpick-sym,.gpick-it.is-active .gpick-code,
+.gpick-it.is-active .gpick-name{color:var(--accent-ink)}
+.gpick-it.is-active[aria-selected="true"]::after{border-color:var(--accent-ink)}
+.gpick-empty{padding:18px 10px;text-align:center;font-size:13px;color:var(--ink3)}
+.gpick-empty[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .gpick{animation:gpick-in .12s ease-out}
+  @keyframes gpick-in{from{opacity:0;transform:translateY(-3px)}}
+}

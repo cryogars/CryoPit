@@ -7,6 +7,18 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Six grain types drew the wrong symbol.** `PPsd`, `PPgp` and `PPrm` drew
+  the + of precipitation particles; `MM` drew the rounded-polycrystal cluster
+  of melt forms instead of its two circles; `MF` drew clustered rounded grains
+  (`MFcl`) instead of its one circle; `DHla` drew the hollow-cup symbol. Each
+  now draws the classification's own.
+- **The stratigraphy table did not fit a laptop's card.** At 1280 px it was
+  803 px wide in a 784 px card, and the card cut off what did not fit: only
+  half of each delete button showed, and a top of 168 read "16", its last
+  digit under the number spinner. The spinners are gone from the measurement
+  tables (numbers are typed), the columns are sized to their values, and a
+  table wider than its card now scrolls sideways.
+
 - **SSA heights were never checked.** A reading at 500 cm in a 100 cm pit, or
   below the ground, archived without a word. SSA heights now follow the band
   the other tables use (below), and a height below the ground blocks: SSA
@@ -267,10 +279,21 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   CryoGARS group at Boise State University", linking to cryogars.com. It is
   fixed text, so it stays when another group runs CryoPit under its own name.
 
-- **Grain subtypes** `DFbk` (wind-broken particles), `DHch` (chains of depth
-  hoar), `SHcv` (cavity/crevasse hoar), and `IFic` (ice column) in the
-  stratigraphy and SSA dropdowns, each drawn with its own ICSSG glyph. The
-  glyph images were already bundled but unused.
+- **Every ICSSG grain shape** (Fierz et al., 2009): the nine classes and
+  their 37 subclasses, 46 codes, in the stratigraphy and SSA dropdowns grouped
+  by class, and on the server. Sixteen subclasses are new: `PPco` columns,
+  `PPnd` needles, `PPpl` plates, `PPir` irregular crystals, `PPhl` hail, `PPip`
+  ice pellets, `MMrp` round polycrystalline particles, `MMci` crushed ice,
+  `DFdc` partly decomposed particles, `DFbk` wind-broken particles, `RGsr`
+  small rounded particles, `DHch` chains of depth hoar, `SHsu` surface hoar
+  crystals, `SHcv` cavity or crevasse hoar, `MFpc` rounded polycrystals and
+  `IFic` ice column. The figure draws each with its symbol.
+- **A grain-type picker.** Clicking a grain-type dropdown, or pressing Space,
+  Enter or an arrow key on it, lists every class and subclass with its symbol
+  and name, and a search field: "hoar" finds every hoar, "fcx" finds FCxr. The
+  dropdown itself still shows the code, and typing a code on it still picks
+  it. Touch screens keep the system menu, which lists the codes under their
+  class names.
 - **Site-measurement limits** in §1, in the form and on the server with the
   same wording: total depth above 1200 cm or negative, slope outside 0–90°,
   latitude/longitude outside their ranges, and elevation outside −430 to
@@ -279,7 +302,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   and wetness must be values the form offers (blank is allowed).
 - Tests: `test_validation_audit.mjs` (every warning and blocker, end to end),
   `test_draft_restore_ui.mjs`, `test_site_limits_ui.mjs`,
-  `test_server_validation.py`, and new checks in `test_plot.py`.
+  `test_server_validation.py`, `test_grains.py`, `test_grain_picker.mjs`, and
+  new checks in `test_plot.py`.
 - **`CRYOPIT_PYTHON` names the Python the installer builds CryoPit from**,
   such as one from pyenv or Conda, in `.env` or the environment. Unset, the
   installer searches as before. Set, it is used as given: a Python that
@@ -288,6 +312,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - This changelog.
 
 ### Changed
+
+- **Grain symbols are CryoPit's own vector drawings** of the classification's
+  figures (`cryopit/grains.py`), one per code. The profile figure and the
+  grain picker draw the same paths, so the symbols stay sharp in the PDF at any
+  zoom; they were bitmaps, 43 of them embedded in a 22-layer pit's PDF. Every
+  symbol fits the same 16 pt square, so the lane no longer grows for one tall
+  symbol.
 
 - **Stratigraphy, density, LWC and SSA allow up to 10 cm above the total
   depth, as temperature does.** The surface along a pit wall is rarely flat, so
@@ -518,6 +549,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   no longer reports that it "is not initialized for Stage 14".
 
 ### Removed
+
+- **`cryopit/assets/iacs/`**: the 25 grain-symbol PNGs from the snowpyt
+  package and their attribution file. The figure draws its own symbols.
 
 - **`CRYOPIT_SHOW_EXAMPLE_PLACEHOLDERS`.** The setting filled empty fields with
   sample values (coordinates, depths, times); off by default, and a sample in an

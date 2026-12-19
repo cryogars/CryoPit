@@ -71,6 +71,8 @@ run "workspace UI" "$NODE_BIN"   tests/test_workspace_ui.mjs
 run "profile empty-state API" "$PYTHON_BIN" tests/test_profile_empty_state.py
 run "profile empty states" "$NODE_BIN" tests/test_profile_empty_state_ui.mjs
 run "profile figure"       "$PYTHON_BIN" tests/test_plot.py
+run "grain shapes"         "$PYTHON_BIN" tests/test_grains.py
+run "grain picker"         "$NODE_BIN"    tests/test_grain_picker.mjs
 run "end-to-end smoke"     "$PYTHON_BIN" tests/test_smoke.py
 run "Flask security" "$PYTHON_BIN" tests/test_flask_security.py
 run "server validation" "$PYTHON_BIN" tests/test_server_validation.py
