@@ -76,6 +76,7 @@ run "grain shapes"         "$PYTHON_BIN" tests/test_grains.py
 run "grain picker"         "$NODE_BIN"    tests/test_grain_picker.mjs
 run "end-to-end smoke"     "$PYTHON_BIN" tests/test_smoke.py
 run "Flask security" "$PYTHON_BIN" tests/test_flask_security.py
+run "server logging" "$PYTHON_BIN" tests/test_server_logging.py
 run "server validation" "$PYTHON_BIN" tests/test_server_validation.py
 run "campaign" "$PYTHON_BIN" tests/test_campaign.py
 run "coordinate transform" "$NODE_BIN"    tests/test_coords.mjs

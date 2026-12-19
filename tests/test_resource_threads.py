@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import os
 import subprocess
 import sys
@@ -43,6 +44,8 @@ def test_waitress_receives_configured_thread_count_and_startup_reports_caps():
     calls = []
 
     class FakeApp:
+        logger = logging.getLogger("cryopit-test-fake-app")   # main() sets up logging through it
+
         def run(self, **kwargs):
             raise AssertionError("Flask fallback should not run when fake Waitress is present")
 

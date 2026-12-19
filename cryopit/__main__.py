@@ -9,6 +9,7 @@ one being served.
 import argparse
 import errno
 import json
+import logging
 import os
 import socket
 import threading
@@ -101,6 +102,20 @@ def _preflight_bind():
         probe.close()
 
 
+def _one_log_handler(app):
+    """Send every log line through one handler, in one format.
+
+    Flask gives the app's logger a handler of its own, and Waitress's serve()
+    calls logging.basicConfig(), which adds another on the root logger, so
+    each CryoPit error reached both and was printed twice, in two formats.
+    Configuring the root logger first makes Waitress's call do nothing, and
+    without Flask's handler the app's records reach that one handler alone.
+    """
+    from flask.logging import default_handler
+    app.logger.removeHandler(default_handler)
+    logging.basicConfig(format="[%(asctime)s] %(levelname)s in %(name)s: %(message)s")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m cryopit", description="Start CryoPit.")
     parser.add_argument("--open", action="store_true",
@@ -113,6 +128,7 @@ def main(argv=None):
         return
 
     app = make_app()
+    _one_log_handler(app)
     _preflight_bind()
     print(f"CryoPit v{__version__} · campaign {CAMPAIGN}")
     print(f"  data     : {DATA_DIR}")

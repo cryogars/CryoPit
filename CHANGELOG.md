@@ -7,6 +7,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Every server error was logged twice,** in two formats: once by Flask's
+  handler on the app's logger and once by the root handler that Waitress's
+  `serve()` sets up with `logging.basicConfig()`. `python -m cryopit` now
+  sets up the one root handler itself and drops Flask's, so each line is
+  written once, as `[time] LEVEL in logger: message`, Waitress's included.
 - **"archiving…" stayed on screen beside the outcome.** The result of an
   archive was meant to replace the "archiving…" toast, but that toast was
   posted without the id the result uses, so for up to six seconds both showed:
