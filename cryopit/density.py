@@ -22,6 +22,9 @@ DENSITY_METHODS = {
     METHOD_INTERVAL_PRECEDENCE,
     METHOD_DEPTH_GRID_AVERAGING,
 }
+# A pit always names its method; nothing fills one in.
+METHOD_REQUIRED = ("Density resolution method must be interval_precedence "
+                   "or depth_grid_averaging.")
 DEPTH_GRID_DZ_CM = 1.0
 
 # Source tags (also written to the density_gap_filled CSV)
@@ -36,19 +39,6 @@ SRC_NEAREST = "gap-filled (nearest-neighbor)"
 SRC_NEAREST_TOP = "gap-filled (nearest-neighbor to HS)"
 SRC_NEAREST_BOTTOM = "gap-filled (nearest-neighbor to 0)"
 
-
-def normalize_method(value):
-    """Return a canonical density-resolution method.
-
-    Older pits have no method in ``meta``; those records intentionally retain
-    CryoPit's historical interval-precedence behavior.
-    """
-    if value is None or str(value).strip() == "":
-        return DEFAULT_DENSITY_METHOD
-    value = str(value).strip()
-    if value not in DENSITY_METHODS:
-        raise DensityValidationError(f"Unknown density resolution method: {value!r}")
-    return value
 
 class DensityValidationError(ValueError):
     """Blocking data problem (e.g. an inverted interval)."""
@@ -474,13 +464,14 @@ def _analyze_alternative(density_rows, hs, layer_rows, method):
             "grid_spacing_cm": DEPTH_GRID_DZ_CM if method == METHOD_DEPTH_GRID_AVERAGING else None}
 
 
-def analyze(density_rows, hs, layer_rows=None, method=None):
+def analyze(density_rows, hs, layer_rows=None, method=DEFAULT_DENSITY_METHOD):
     """Resolve density geometry/gaps and return bulk density/SWE.
 
-    ``method`` is ``interval_precedence`` (historical default) or
+    ``method`` is ``interval_precedence`` (the form's default) or
     ``depth_grid_averaging`` (1 cm center grid + nearest-neighbor fill).
     """
-    method = normalize_method(method)
+    if method not in DENSITY_METHODS:
+        raise DensityValidationError(METHOD_REQUIRED)
     if method == METHOD_INTERVAL_PRECEDENCE:
         return _analyze_interval_precedence(density_rows, hs, layer_rows)
     return _analyze_alternative(density_rows, hs, layer_rows, method)

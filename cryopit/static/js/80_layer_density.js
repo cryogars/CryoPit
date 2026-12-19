@@ -174,7 +174,7 @@ function _densityProfileWarnings(spans){
   for(let k=1;k<sorted.length;k++)if(sorted[k].t>sorted[k-1].b+0.001)lower.push(sorted[k].place);
   if(lower.length){
     const many=lower.length>1;
-    const clips=(gv('density-method')||'interval_precedence')==='interval_precedence'
+    const clips=gv('density-method')==='interval_precedence'
       ? `interval precedence clips ${many?'them':'it'}`
       : `the selected method averages the overlap${many?'s':''}`;
     out.push(_intervalsAre('Density interval',lower,'overlaps','overlap',

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.export import export_from_payload
 from cryopit.density import (
     DENSITY_METHODS, METHOD_DEPTH_GRID_AVERAGING,
-    METHOD_INTERVAL_PRECEDENCE, SRC_CLIPPED, DensityValidationError, analyze, normalize_method,
+    METHOD_INTERVAL_PRECEDENCE, SRC_CLIPPED, DensityValidationError, analyze,
 )
 
 MEAS = [{"top": 88, "bottom": 78, "a": 180, "b": 184},
@@ -142,12 +142,14 @@ def test_interval_averaging_is_gone():
     # Two methods: interval precedence and the depth grid. A pit naming the
     # removed one is refused, not resolved some other way.
     assert DENSITY_METHODS == {METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING}
-    try:
-        normalize_method("interval_averaging")
-    except DensityValidationError:
-        pass
-    else:
-        raise AssertionError("interval_averaging was accepted")
+    # Nor is a missing one: a pit always names its method.
+    for bad in ("interval_averaging", None, ""):
+        try:
+            analyze([{"top": 50, "bottom": 0, "a": 300}], 50, method=bad)
+        except DensityValidationError:
+            pass
+        else:
+            raise AssertionError(f"{bad!r} was accepted")
 
 
 def test_clean_regular_profile_agrees_across_methods():

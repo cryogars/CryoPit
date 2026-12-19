@@ -17,7 +17,8 @@ import cryopit.plot as plot
 import cryopit.profile_rendering as profiles
 
 PIT = {
-    "meta": {"pit_id": "R4", "total_depth": 95, "date": "2026-01-01"},
+    "meta": {"pit_id": "R4", "total_depth": 95, "date": "2026-01-01",
+             "density_resolution_method": "interval_precedence"},
     "stratigraphy": [
         {"top": 95, "bottom": 40, "gtype": "RG", "hardness": "1F", "wetness": "D"},
         {"top": 40, "bottom": 0, "gtype": "DH", "hardness": "4F", "wetness": "D"},

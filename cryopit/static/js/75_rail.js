@@ -131,7 +131,7 @@ function drawMini(){
       .map((l,i)=>({top:l.top,bottom:l.bottom,rho:l.layer_density,rowId:i}));
     fromLayers=meas.length>0;
   }
-  const method=p.meta.density_resolution_method||'interval_precedence';
+  const method=p.meta.density_resolution_method;
   const resolved=resolveDensityLive(meas,HS,method);
   const bulk=resolved.bulk,swe_mm=resolved.swe,filledCm=resolved.filledCm;
 

@@ -49,6 +49,7 @@ def payload(pid, campaign="WY2026", date="2026-02-10"):
             "pit_id": pid, "campaign": campaign, "date": date,
             "location": "Grand Mesa", "site": "Upper Ridge",
             "total_depth": 100, "recorded_by": "A", "surveyors": "B",
+            "density_resolution_method": "interval_precedence",
             "no_instruments": False, "no_tasks": False,
         },
         "weather": {}, "ground": {},
@@ -300,7 +301,7 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
     assert "Both recorded and desired" in retry["msg"]
 
 
-def test_density_resolution_method_defaults_validates_and_persists():
+def test_density_resolution_method_is_required_validated_and_persists():
     reset()
     p = payload("DENSITYMETHOD")
     p["meta"]["density_resolution_method"] = "depth_grid_averaging"
@@ -320,20 +321,20 @@ def test_density_resolution_method_defaults_validates_and_persists():
     loaded, err = repository.load_pit(sid)
     assert err is None and loaded["meta"]["density_resolution_method"] == "depth_grid_averaging"
 
-    # Older/new payloads that omit the field keep historical behavior and are
-    # normalized before revision/raw-json persistence.
+    # A pit names its method: none is filled in, and an unknown one is refused.
     reset()
-    legacy = payload("DENSITYDEFAULT")
-    status, info = repository.save_pit(legacy)
-    assert status == "ok"
-    loaded, err = repository.load_pit(info["site_id"])
-    assert err is None
-    assert loaded["meta"]["density_resolution_method"] == "interval_precedence"
-
-    bad = payload("DENSITYBAD")
-    bad["meta"]["density_resolution_method"] = "not-a-method"
-    status, msg = repository.save_pit(bad)
-    assert status == "error" and "resolution method" in msg.lower()
+    for pid, method in (("DENSITYNONE", None), ("DENSITYBAD", "not-a-method")):
+        p = payload(pid)
+        p["meta"]["density_resolution_method"] = method
+        status, msg = repository.save_pit(p)
+        assert status == "error", pid
+        assert msg == ("Density resolution method must be interval_precedence "
+                       "or depth_grid_averaging."), msg
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 0
+    finally:
+        conn.close()
 
 
 

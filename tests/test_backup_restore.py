@@ -284,7 +284,7 @@ for pit_id in sys.argv[1:]:
     token = client.get("/api/csrf-token").get_json()["token"]
     pit = {"meta": {"pit_id": pit_id, "campaign": "WY2026", "date": "2026-02-10",
                     "location": "Grand Mesa", "site": "Upper Ridge", "total_depth": 100,
-                    "recorded_by": "A", "surveyors": "B",
+                    "recorded_by": "A", "surveyors": "B", "density_resolution_method": "interval_precedence",
                     "no_instruments": True, "no_tasks": True},
            "weather": {}, "ground": {}, "lwc": [], "ssa": [], "ssa_calibration": {},
            "temperature": [{"height": 100, "temp": -8}, {"height": 0, "temp": -2}],

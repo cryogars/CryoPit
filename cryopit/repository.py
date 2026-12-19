@@ -20,7 +20,7 @@ from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_
 from .auth import current_user
 from .config import ATTACHMENT_MAX_MB, campaign_for
 from .db import get_conn
-from .density import DEFAULT_DENSITY_METHOD, DENSITY_METHODS
+from .density import DENSITY_METHODS, METHOD_REQUIRED
 from . import grains
 from .revisions import record_revision
 
@@ -277,24 +277,6 @@ def _sync_attachment_manifest(conn, site_id, manifest):
                 (item["queue_id"], site_id, item["category"], item["filename"],
                  item["mime_type"], item["size_bytes"], item["client_sha256"],
                  item["top_cm"], item["bottom_cm"]))
-
-
-def _normalize_density_resolution(payload, *, mutate=False):
-    meta = payload.get("meta")
-    if meta is None:
-        meta = {}
-        if mutate:
-            payload["meta"] = meta
-    if not isinstance(meta, dict):
-        raise ValueError("meta must be an object")
-    method = meta.get("density_resolution_method") or DEFAULT_DENSITY_METHOD
-    # isinstance first: a list or object here is unhashable, and the set
-    # lookup would raise TypeError (a 500) instead of this message.
-    if not isinstance(method, str) or method not in DENSITY_METHODS:
-        raise ValueError("Density resolution method is invalid.")
-    if mutate:
-        meta["density_resolution_method"] = method
-    return method
 
 
 # ---------------------------------------------------------------------------
@@ -670,7 +652,6 @@ def _validate_payload(payload):
         _attachment_manifest(payload)
         _normalize_weather(payload)
         _normalize_ground(payload)
-        _normalize_density_resolution(payload)
     except ValueError as exc:
         return str(exc)
     err = payload_shape_error(payload)
@@ -681,6 +662,8 @@ def _validate_payload(payload):
                if not (m.get(key) or "").strip()]
     if missing:
         return "Missing required field(s): " + ", ".join(missing) + "."
+    if m.get("density_resolution_method") not in DENSITY_METHODS:
+        return METHOD_REQUIRED
     date_text = m["date"].strip()
     try:
         if not _ISO_DATE_RE.match(date_text):
@@ -786,7 +769,7 @@ def _site_values(payload, owner, raw_json, campaign_id):
         "veg_height_cm": g.get("veg_height"),
         "swe_melt_evidence": g.get("melt_evidence"),
         "density_cutter": m.get("density_cutter"),
-        "density_resolution_method": m.get("density_resolution_method") or DEFAULT_DENSITY_METHOD,
+        "density_resolution_method": m["density_resolution_method"],
         "comments": m.get("comments"), "comment_weather": m.get("comment_weather"),
         "comment_hardness": m.get("comment_hardness"),
         "comment_misc": m.get("comment_misc"),
@@ -971,10 +954,6 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     err = _validate_payload(payload)
     if err:
         return "error", err
-    # Persist the implicit legacy default explicitly on every new local
-    # revision. Validation itself stays non-mutating so transfer verification
-    # never changes a historical revision's hashed payload in memory.
-    _normalize_density_resolution(payload, mutate=True)
     # Mutates the caller's payload: the export published from it after this
     # leaves the same rows out as the database and raw_json.
     drop_unmeasured_rows(payload)

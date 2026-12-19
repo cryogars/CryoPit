@@ -4,14 +4,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.plot import render_profile
 from cryopit.density import DensityValidationError
 
-DRY = {"meta": {"pit_id": "T", "total_depth": 95, "date": "2026-01-01"},
+DRY = {"meta": {"pit_id": "T", "total_depth": 95, "date": "2026-01-01",
+                "density_resolution_method": "interval_precedence"},
        "stratigraphy": [{"top": 95, "bottom": 40, "gtype": "RG", "hardness": "1F", "wetness": "D"},
                         {"top": 40, "bottom": 0, "gtype": "DH", "hardness": "4F", "wetness": "D"}],
        "density": [{"top": 95, "bottom": 40, "a": 220, "b": 226},
                    {"top": 40, "bottom": 0, "a": 330, "b": 336}],
        "temperature": [{"height": 95, "temp": -8}, {"height": 0, "temp": -0.2}]}
 
-WET = {"meta": {"pit_id": "T2", "total_depth": 80, "date": "2026-04-18"},
+WET = {"meta": {"pit_id": "T2", "total_depth": 80, "date": "2026-04-18",
+                "density_resolution_method": "interval_precedence"},
        "stratigraphy": [{"top": 80, "bottom": 72, "gtype": "PP", "hardness": "F", "wetness": "D"},
                         {"top": 72, "bottom": 45, "gtype": "MF", "hardness": "4F", "wetness": "W"},
                         {"top": 45, "bottom": 0, "gtype": "MFsl", "hardness": "F", "wetness": "S"}],
@@ -28,7 +30,8 @@ def test_renders_are_valid_png():
 
 
 def test_all_soft_pit_with_layer_fallback():
-    p = {"meta": {"pit_id": "S", "total_depth": 60, "date": "2026-01-05"},
+    p = {"meta": {"pit_id": "S", "total_depth": 60, "date": "2026-01-05",
+                  "density_resolution_method": "interval_precedence"},
          "stratigraphy": [
              {"top": 60, "bottom": 30, "gtype": "PP", "hardness": "F",
               "wetness": "D", "layer_density": 110},
@@ -41,7 +44,8 @@ def test_all_soft_pit_with_layer_fallback():
 
 def test_stacked_hairline_layers_render_at_true_height():
     # five layers within 1.3 cm — the variant-B edge case
-    p = {"meta": {"pit_id": "RC", "total_depth": 95, "date": "2026-02-01"},
+    p = {"meta": {"pit_id": "RC", "total_depth": 95, "date": "2026-02-01",
+                  "density_resolution_method": "interval_precedence"},
          "stratigraphy": [
              {"top": 95, "bottom": 52, "gtype": "RG", "hardness": "1F", "wetness": "D"},
              {"top": 52.0, "bottom": 51.7, "gtype": "IF", "hardness": "K", "wetness": "D"},
@@ -125,7 +129,8 @@ def _stack(n, hs=130.0, thin=None):
         rows.append({"top": top, "bottom": top - th, "gtype": "RG",
                      "hardness": "1F", "wetness": "D"})
         top -= th
-    return {"meta": {"pit_id": "L", "total_depth": hs, "date": "2026-01-20"},
+    return {"meta": {"pit_id": "L", "total_depth": hs, "date": "2026-01-20",
+                     "density_resolution_method": "interval_precedence"},
             "stratigraphy": rows,
             "density": [{"top": r["top"], "bottom": r["bottom"], "a": 300, "b": 310}
                         for r in rows],
@@ -325,7 +330,8 @@ def test_stacked_sub_centimetre_layers_keep_distinct_colours():
                      "hardness": "P", "wetness": "D"})
         top -= 0.5
     rows.append({"top": top, "bottom": 0, "gtype": "RG", "hardness": "4F", "wetness": "D"})
-    pit = {"meta": {"pit_id": "CRUSTS", "total_depth": 130, "date": "2026-01-20"},
+    pit = {"meta": {"pit_id": "CRUSTS", "total_depth": 130, "date": "2026-01-20",
+                    "density_resolution_method": "interval_precedence"},
            "stratigraphy": rows,
            "density": [{"top": 130, "bottom": 0, "a": 320, "b": 330}],
            "temperature": [{"height": h, "temp": -4} for h in range(130, -1, -10)]}
@@ -371,7 +377,8 @@ def test_lane_labels_stay_inside_the_panel():
     rows = [(130, 126, "FCxr", "F"), (96, 93, "RG", "1F"), (93, 91, "MFcr", "P"),
             (74, 71, "IFil", "I"), (59.5, 59, "MFcr", "F"), (48, 44, "MFcr", "K"),
             (30, 27.5, "IFil", "I"), (27.5, 10, "MFcr", "P"), (10, 0, "IF", "1F")]
-    pit = {"meta": {"pit_id": "WIDE", "total_depth": 130, "date": "2026-01-20"},
+    pit = {"meta": {"pit_id": "WIDE", "total_depth": 130, "date": "2026-01-20",
+                    "density_resolution_method": "interval_precedence"},
            "stratigraphy": [{"top": t, "bottom": b, "gtype": g,
                              "hardness": h, "wetness": "D"} for t, b, g, h in rows],
            "density": [{"top": 130, "bottom": 0, "a": 320, "b": 330}],
@@ -439,7 +446,8 @@ def test_tall_ice_column_symbols_do_not_overlap():
 
 
 def _lane_pit(rows, total_depth):
-    return {"meta": {"pit_id": "LANE", "total_depth": total_depth, "date": "2026-01-20"},
+    return {"meta": {"pit_id": "LANE", "total_depth": total_depth, "date": "2026-01-20",
+                     "density_resolution_method": "interval_precedence"},
             "stratigraphy": [{"top": t, "bottom": b, "gtype": g,
                               "hardness": "1F", "wetness": "D"} for t, b, g in rows],
             "density": [{"top": total_depth, "bottom": 0, "a": 320, "b": 330}],
@@ -513,7 +521,8 @@ def test_pale_hairline_layers_keep_their_outline():
                      "hardness": "1F", "wetness": "D"})
         top -= 1.5
     rows.append({"top": top, "bottom": 0, "gtype": "RG", "hardness": "4F", "wetness": "D"})
-    pit = {"meta": {"pit_id": "PALE", "total_depth": 130, "date": "2026-01-20"},
+    pit = {"meta": {"pit_id": "PALE", "total_depth": 130, "date": "2026-01-20",
+                    "density_resolution_method": "interval_precedence"},
            "stratigraphy": rows,
            "density": [{"top": 130, "bottom": 0, "a": 320, "b": 330}],
            "temperature": [{"height": h, "temp": -4} for h in range(130, -1, -10)]}
@@ -559,7 +568,8 @@ def test_thick_layers_keep_a_full_boundary():
     assert edge_for(0.5) < EDGE_LW, "a 0.5 cm crust kept the full stroke"
     assert edge_for(0.2) == 0.0, "a 0.2 cm crust is all stroke and no colour"
     # and the pit still renders
-    pit = {"meta": {"pit_id": "THICK", "total_depth": 120, "date": "2026-01-20"},
+    pit = {"meta": {"pit_id": "THICK", "total_depth": 120, "date": "2026-01-20",
+                    "density_resolution_method": "interval_precedence"},
            "stratigraphy": [
                {"top": 120, "bottom": 96, "gtype": "PP", "hardness": "F", "wetness": "D"},
                {"top": 96, "bottom": 60, "gtype": "RG", "hardness": "1F", "wetness": "D"},
@@ -574,7 +584,8 @@ def test_thick_layers_keep_a_full_boundary():
 def test_temperature_only_profile_renders_without_stratigraphy():
     """A pit can have useful profile data before §7 has any complete layers."""
     pit = {
-        "meta": {"pit_id": "TEMP-ONLY", "total_depth": 100, "date": "2026-08-15"},
+        "meta": {"pit_id": "TEMP-ONLY", "total_depth": 100, "date": "2026-08-15",
+                 "density_resolution_method": "interval_precedence"},
         "stratigraphy": [],
         "density": [],
         "temperature": [{"height": 100, "temp": -8.0}, {"height": 0, "temp": -0.5}],
@@ -585,7 +596,8 @@ def test_temperature_only_profile_renders_without_stratigraphy():
 def test_density_only_profile_renders_without_stratigraphy():
     """Density alone is enough to produce a useful profile preview."""
     pit = {
-        "meta": {"pit_id": "DEN-ONLY", "total_depth": 100, "date": "2026-08-15"},
+        "meta": {"pit_id": "DEN-ONLY", "total_depth": 100, "date": "2026-08-15",
+                 "density_resolution_method": "interval_precedence"},
         "stratigraphy": [],
         "density": [{"top": 100, "bottom": 0, "a": 300}],
         "temperature": [],
@@ -596,7 +608,8 @@ def test_density_only_profile_renders_without_stratigraphy():
 def test_empty_stratigraphy_is_defensive_for_direct_renderer_calls():
     """Direct callers must never hit max() on an empty stratigraphy iterable."""
     pit = {
-        "meta": {"pit_id": "EMPTY", "total_depth": 100, "date": "2026-08-15"},
+        "meta": {"pit_id": "EMPTY", "total_depth": 100, "date": "2026-08-15",
+                 "density_resolution_method": "interval_precedence"},
         "stratigraphy": [], "density": [], "temperature": [],
     }
     assert render_profile(pit)[:4] == b"\x89PNG"

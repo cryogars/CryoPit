@@ -108,7 +108,8 @@ def _pit(n: int):
                         "a": 220 + (i % 10) * 5, "b": 225 + (i % 10) * 5})
     return {
         "meta": {"pit_id": f"RESOURCE{n}", "total_depth": depth,
-                 "date": "2026-01-01", "campaign": "benchmark"},
+                 "date": "2026-01-01", "campaign": "benchmark",
+                 "density_resolution_method": "interval_precedence"},
         "stratigraphy": strat,
         "density": density,
         "temperature": [{"height": depth, "temp": -12},

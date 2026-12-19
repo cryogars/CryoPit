@@ -80,7 +80,7 @@ def payload(pid="S9", manifest=None):
     p = {"meta": {"pit_id": pid, "campaign": "WY2026", "date": "2026-02-10",
                   "location": "Grand Mesa", "site": "Ridge", "total_depth": 100,
                   "recorded_by": "A", "surveyors": "B", "no_instruments": False,
-                  "no_tasks": False},
+                  "no_tasks": False, "density_resolution_method": "interval_precedence"},
          "weather": {}, "ground": {}, "temperature": [], "density": [], "lwc": [],
          "stratigraphy": [], "ssa": [], "ssa_calibration": {}, "instruments": []}
     if manifest is not None: p["attachment_manifest"] = manifest

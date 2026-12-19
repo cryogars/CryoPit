@@ -106,7 +106,7 @@ function collect(){
       gps_uncertainty_unit:gv('gps-unc-unit'),
       lwc_instrument:gr('lwc-inst'),lwc_device:gv('lwc-dev'),lwc_device_sn:gv('lwc-sn'),
       density_cutter:density_cutter,
-      density_resolution_method:gv('density-method')||'interval_precedence',
+      density_resolution_method:gv('density-method'),
       comments:gv('comments'),
       comment_weather:gv('cmt-weather'),
       comment_hardness:gv('cmt-hardness'),comment_misc:gv('cmt-misc')},
@@ -191,7 +191,7 @@ function populate(p){
     if(cb)cb.checked=noTitle;
     sv('fig-title',noTitle?'':m.figure_title);
     if(typeof toggleFigTitle==='function')toggleFigTitle();
-    sv('density-method',m.density_resolution_method||'interval_precedence');
+    sv('density-method',m.density_resolution_method);
     const dc=m.density_cutter||'';
     document.getElementById('dc100').checked=/\b100\b/.test(dc);
     document.getElementById('dc250').checked=/\b250\b/.test(dc);

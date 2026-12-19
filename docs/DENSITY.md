@@ -37,8 +37,8 @@ replicates where applicable.
 ## Density resolution method
 
 The selected method is stored in `meta.density_resolution_method` and is written
-to density-derived CSV metadata. Existing pits that predate this setting use
-`interval_precedence`, preserving historical CryoPit behavior.
+to density-derived CSV metadata. The form starts on `interval_precedence`; a pit
+always names its method, and the server refuses one that does not.
 
 ### Interval precedence
 

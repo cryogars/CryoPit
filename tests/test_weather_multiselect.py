@@ -21,7 +21,8 @@ def payload(weather=None):
     return {
         "meta": {"pit_id": "WEATHER20260806", "campaign": "TEST", "date": "2026-08-06",
                  "location": "Test location", "site": "Test site",
-                 "recorded_by": "Tester", "surveyors": "Tester"},
+                 "recorded_by": "Tester", "surveyors": "Tester",
+                 "density_resolution_method": "interval_precedence"},
         "weather": weather or {},
         "ground": {}, "temperature": [], "density": [], "lwc": [],
         "stratigraphy": [], "ssa": [], "instruments": [],

@@ -51,7 +51,7 @@ def _pit(layers=10):
         density.append({"top": top, "bottom": bottom, "a": 230, "b": 235})
     return {
         "meta": {"pit_id": "LIVETEST", "total_depth": depth,
-                 "date": "2026-01-01", "campaign": "live"},
+                 "date": "2026-01-01", "campaign": "live", "density_resolution_method": "interval_precedence"},
         "stratigraphy": strat,
         "density": density,
         "temperature": [{"height": depth, "temp": -10}, {"height": 0, "temp": -0.5}],

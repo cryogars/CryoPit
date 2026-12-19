@@ -54,7 +54,7 @@ def payload(pid="FIELD-1", density=250, date="2026-02-10"):
             "location": "Grand Mesa", "site": "Upper Ridge",
             "total_depth": 100, "recorded_by": "Field Scientist",
             "surveyors": "Crew Member", "no_instruments": False,
-            "no_tasks": False,
+            "no_tasks": False, "density_resolution_method": "interval_precedence",
         },
         "weather": {}, "ground": {}, "temperature": [],
         "density": [{"top": 100, "bottom": 0, "a": density,

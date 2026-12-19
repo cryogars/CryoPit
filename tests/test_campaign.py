@@ -54,7 +54,8 @@ def check(cond, label):
 
 def pit(pid, date, campaign=None):
     meta = {"pit_id": pid, "location": "Grand Mesa, CO", "site": "GM1", "date": date,
-            "total_depth": 100, "recorded_by": "Ann", "surveyors": "Ben"}
+            "total_depth": 100, "recorded_by": "Ann", "surveyors": "Ben",
+            "density_resolution_method": "interval_precedence"}
     if campaign is not None:
         meta["campaign"] = campaign
     return {"meta": meta, "weather": {}, "ground": {},

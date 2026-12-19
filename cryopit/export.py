@@ -140,7 +140,7 @@ def _build_csvs(payload):
     rows += [
         ["# Evidence of Melt (SWE loss)", _c(g.get("melt_evidence"))],
         ["# Density Cutter", _c(m.get("density_cutter"))],
-        ["# Density Resolution Method", _c(m.get("density_resolution_method") or "interval_precedence")],
+        ["# Density Resolution Method", _c(m["density_resolution_method"])],
         # Derived values (computed, not measured — full detail and provenance
         # in the density_gap_filled CSV):
         ["# Derived Bulk Density (kg/m3)", "__DERIVED_BULK__"],
@@ -220,7 +220,7 @@ def _build_csvs(payload):
     # derived; computation in docs/DENSITY.md). Per-profile derivations stay
     # in the gap-filled CSV.
     _dd = analyze(drows, m.get("total_depth"), payload.get("stratigraphy"),
-                  method=m.get("density_resolution_method"))
+                  method=m["density_resolution_method"])
     _cov = _dd["coverage"]
     rows[len(_hdr(m)):len(_hdr(m))] = [
         ["# Density Resolution Method", _dd["method"]],

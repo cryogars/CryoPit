@@ -114,8 +114,8 @@ def test_density_setup_controls_share_one_compact_row():
     assert '>Depth-grid averaging</option>' in density
     assert 'Interval averaging' not in density   # removed: two methods remain
     assert "(current)" not in density and "(recommended)" not in density
-    assert "density_resolution_method:gv('density-method')||'interval_precedence'" in form_io
-    assert "sv('density-method',m.density_resolution_method||'interval_precedence')" in form_io
+    assert "density_resolution_method:gv('density-method')," in form_io
+    assert "sv('density-method',m.density_resolution_method);" in form_io
     # The two setup controls come before the density table: cutter, then method.
     assert density.index("Density cutter (cc)") < density.index("Density resolution method") < density.index('<div class="pw">')
 

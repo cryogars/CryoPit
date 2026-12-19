@@ -339,7 +339,14 @@ def test_blank_optional_values_are_still_accepted():
 def test_density_method_of_wrong_type_is_a_400_not_a_500():
     for bad in (["interval_precedence"], {"x": 1}, 5):
         assert_refused(lambda p, b=bad: p["meta"].__setitem__("density_resolution_method", b),
-                       "Density resolution method is invalid")
+                       "Density resolution method must be text.")
+
+
+def test_a_pit_without_a_density_method_is_refused():
+    for edit in (lambda p: p["meta"].pop("density_resolution_method"),
+                 lambda p: p["meta"].__setitem__("density_resolution_method", "")):
+        assert_refused(edit, "Density resolution method must be interval_precedence "
+                             "or depth_grid_averaging.")
 
 
 # -- Download and Profile preview -------------------------------------------
@@ -384,10 +391,18 @@ def test_profile_rejects_bad_types_but_still_previews_unfinished_pits():
     assert r.status_code == 400, r.status_code
     assert "Temperature row 1: temp must be a number" in r.get_json()["msg"]
 
-    unfinished = {"meta": {"total_depth": 100}, "density": [{"top": 100, "bottom": 50, "a": 300}],
+    unfinished = {"meta": {"total_depth": 100, "density_resolution_method": "interval_precedence"},
+                  "density": [{"top": 100, "bottom": 50, "a": 300}],
                   "temperature": [], "stratigraphy": []}
     r = client.post("/api/profile", json=unfinished, headers=HEADERS)
     assert r.status_code == 200 and r.mimetype == "image/png", r.status_code
+
+    # The form's method dropdown always holds one, and the preview names a
+    # missing one in the words Archive uses.
+    del unfinished["meta"]["density_resolution_method"]
+    r = client.post("/api/profile", json=unfinished, headers=HEADERS)
+    assert r.status_code == 400 and r.get_json()["msg"] == (
+        "Density resolution method must be interval_precedence or depth_grid_averaging."), r.get_json()
 
 
 def test_no_endpoint_crashes_on_malformed_input():

@@ -567,6 +567,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   own shape is accepted: selections are lists (text is refused, and the
   message names the field), and a layer density without ρA or ρB is refused.
 
+- **A density method filled in for pits that name none.** The server gave
+  such a pit interval precedence and wrote it into the record, and opening
+  one chose it in the form. The form always sends its method, so a pit
+  without one is now refused ("Density resolution method must be
+  interval_precedence or depth_grid_averaging."), by the profile preview too.
+
 - **`cryopit/assets/iacs/`**: the 25 grain-symbol PNGs from the snowpyt
   package and their attribution file. The figure draws its own symbols.
 

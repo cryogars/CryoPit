@@ -82,7 +82,8 @@ def pit(pid, site):
     return {
         "meta": {"pit_id": pid, "location": "Grand Mesa", "site": site,
                  "campaign": "WY2026", "date": "2026-02-10", "total_depth": 100,
-                 "recorded_by": "Recorder", "surveyors": "Observer"},
+                 "recorded_by": "Recorder", "surveyors": "Observer",
+                 "density_resolution_method": "interval_precedence"},
         "weather": {}, "ground": {}, "temperature": [], "density": [],
         "lwc": [], "ssa": [], "stratigraphy": [], "instruments": [],
         "ssa_calibration": {},

@@ -88,6 +88,7 @@ def payload(pid="PHOTO", manifest=None):
             "pit_id": pid, "campaign": "WY2026", "date": "2026-02-10",
             "location": "Grand Mesa", "site": "Upper Ridge",
             "total_depth": 100, "recorded_by": "A", "surveyors": "B",
+            "density_resolution_method": "interval_precedence",
             "no_instruments": False, "no_tasks": False,
         },
         "weather": {}, "ground": {},

@@ -55,6 +55,7 @@ def payload(pid: str):
             "site": "Test site",
             "recorded_by": "Tester",
             "surveyors": "Tester",
+            "density_resolution_method": "interval_precedence",
             "no_instruments": False,
             "no_tasks": False,
         },
