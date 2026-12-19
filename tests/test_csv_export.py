@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit import __version__
 from cryopit.export import export_from_payload
+from cryopit.lwc import wise_lwc
 
 KINDS = ("siteDetails", "temperature", "density", "density_gap_filled",
          "LWC", "stratigraphy", "SSA")
@@ -174,6 +175,60 @@ def test_lists_are_joined_with_semicolons():
     assert ssa["# Spectralon Levels"] == ["5; 25; 50; 99"]
     assert ssa["# Calibration Values (V)"] == ["0.11; 0.42"]
     assert '"' not in f["siteDetails"] and '"' not in f["SSA"]
+
+
+# SnowEx's own published values, the oracle for the formula: pit 04T2 of
+# SnowEx23 (NSIDC), 2023-04-18, its LWC file's Avg Density (kg/m3),
+# Permittivity A and LWC-vol A (%), which that file gives to two decimals.
+SNOWEX23_04T2 = [(173.0, 1.244, 0.03), (209.0, 1.357, 0.32), (251.0, 1.373, 0.05),
+                 (246.0, 1.400, 0.23), (238.0, 1.452, 0.56), (232.0, 1.359, 0.14),
+                 (263.0, 1.391, 0.04)]
+
+
+def test_lwc_from_a_wise_is_snowex_s():
+    for density, permittivity, published in SNOWEX23_04T2:
+        got = round(wise_lwc(permittivity, density), 2)
+        assert got == published, (density, permittivity, got, published)
+    # Below zero is dry snow, written 0 as SnowEx writes it (SnowEx23 pit
+    # DN471: 127.5 kg/m3 and permittivity 1.142 are published as 0.0).
+    assert wise_lwc(1.142, 127.5) == 0.0
+    assert wise_lwc(None, 200) is None and wise_lwc(1.3, None) is None
+
+
+def lwc_file(device):
+    p = pit(lwc=[{"top": 100, "bottom": 90, "a": 1.452, "b": 1.05},   # density 182.5
+                 {"top": 60, "bottom": 50, "a": 1.40, "b": None},      # density 244.5
+                 {"top": 30, "bottom": 20, "a": 1.40, "b": 1.41}])     # no density at 30
+    p["meta"]["lwc_device"] = device
+    return files(p)["LWC"]
+
+
+def test_lwc_file_has_snowex_s_columns_and_lwc_for_a_wise():
+    text = lwc_file("A2 Photonic WISe")
+    columns, rows = table(text)
+    assert columns == ["# Top (cm)", "Bottom (cm)", "Avg Density (kg/m3)", "Permittivity A",
+                       "Permittivity B", "LWC-vol A (%)", "LWC-vol B (%)"], columns
+    assert header(text)["# LWC-vol Formula"] == ["A2 Photonic WISe (SnowEx)"]
+
+    def one(permittivity, density):
+        return str(round(wise_lwc(permittivity, density), 1))
+
+    assert rows[0][2:] == ["182.5", "1.452", "1.05", one(1.452, 182.5), "0.0"], rows[0]
+    assert rows[0][5] != "0.0"                    # 1.452 at 182.5 kg/m3 is wet
+    # No reading, or no density at that height: nothing to work it out from.
+    assert rows[1][2:] == ["244.5", "1.4", "-9999", one(1.40, 244.5), "-9999"], rows[1]
+    assert rows[2][2:] == ["-9999", "1.4", "1.41", "-9999", "-9999"], rows[2]
+    # Any spelling of the model that names the WISe.
+    assert table(lwc_file("wise"))[1][0][5] == rows[0][5]
+
+
+def test_lwc_is_not_written_from_another_sensor_s_readings():
+    for device in ("", "Denoth meter", "Snow Fork", "otherwise unknown"):
+        text = lwc_file(device)
+        assert header(text)["# LWC-vol Formula"] == ["-9999"], device
+        columns, rows = table(text)
+        assert all(row[5:] == ["-9999", "-9999"] for row in rows), (device, rows)
+        assert rows[0][3:5] == ["1.452", "1.05"]   # the readings are still there
 
 
 if __name__ == "__main__":

@@ -13,7 +13,8 @@ Files per pit, named by _fname() as
     …_density_gap_filled_…     (derived; see docs/DENSITY.md)
 
 Six files are the record of what was measured, a row's average beside its
-readings. What is resolved from the density profile as a whole (the
+readings, and in the LWC file each permittivity's liquid water content where
+the sensor's formula is known (lwc.py). What is resolved from the density profile as a whole (the
 gap-filled column, bulk density, SWE, coverage) is in density_gap_filled
 alone, as SnowEx keeps its gap-filled density apart from the measurements.
 
@@ -31,6 +32,7 @@ from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
                       column_value_over)
 from .config import NO_DATA, campaign_for
 from .fileutil import safe_name
+from .lwc import names_wise, wise_lwc
 
 PROFILES = (("a", "A"), ("b", "B"), ("c", "Extra"))
 # One name per density column, the same in the measured and gap-filled files.
@@ -298,13 +300,18 @@ def _build_csvs(payload):
     # -- LWC ---------------------------------------------------------------
     # Avg Density is joined from the density interval with the same (rounded)
     # top height, when one exists — the crews measure both on the same grid.
-    rows = _hdr(m) + [["# Top (cm)", "Bottom (cm)", "Avg Density (kg/m3)",
-                       "Permittivity A", "Permittivity B"]]
+    # LWC-vol is worked out from each permittivity and that density, as SnowEx
+    # does, for a WISe only: the formula is that sensor's calibration (lwc.py).
+    wise = names_wise(m.get("lwc_device"))
+    rows = _hdr(m) + [["# LWC-vol Formula", "A2 Photonic WISe (SnowEx)" if wise else NO_DATA],
+                      ["# Top (cm)", "Bottom (cm)", "Avg Density (kg/m3)",
+                       "Permittivity A", "Permittivity B", "LWC-vol A (%)", "LWC-vol B (%)"]]
     for r in sorted(payload.get("lwc") or [], key=_sortkey_interval):
         top = r.get("top")
         avg = dens_by_top.get(round(top)) if top is not None else None
         rows.append([_c(top), _c(r.get("bottom")), _c(avg),
-                     _c(r.get("a")), _c(r.get("b"))])
+                     _c(r.get("a")), _c(r.get("b")),
+                     *(_one_decimal(wise_lwc(r.get(k), avg) if wise else None) for k in ("a", "b"))])
     out[_fname(m, "LWC")] = _csv(rows)
 
     # -- stratigraphy ---------------------------------------------------------

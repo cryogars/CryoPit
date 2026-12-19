@@ -12,7 +12,7 @@ means a green pipeline.
 | suite | needs | covers |
 |---|---|---|
 | `python3 tests/test_density.py` | nothing | backend gap-fill and edge-extension rules; depth-grid handling of thin samples, fractional boundaries and odd-length gaps; each profile resolved from its own readings |
-| `python3 tests/test_csv_export.py` | nothing | what each CSV holds: derived density values once, in the gap-filled file; Source wording; each layer's density readings and their mean; temperature times as header lines; lists joined with "; "; heights as typed |
+| `python3 tests/test_csv_export.py` | nothing | what each CSV holds: derived density values once, in the gap-filled file; Source wording; each layer's density readings and their mean; temperature times as header lines; lists joined with "; "; heights as typed; LWC beside each permittivity for a WISe, matching SnowEx's published values, and never from another sensor's readings |
 | `node tests/test_density_rail_parity.mjs` | Node | live-rail edge-gap parity with the backend, including gaps larger than 25% of HS |
 | `node tests/test_density_exact_parity.mjs` | Python + Node | live rail and backend give the same bulk density to 1e-6 for both methods on 300+ whole-centimetre and fractional pits (thin samples, ice lenses, overlaps, gaps) |
 | `python3 tests/test_instrument_state.py` | nothing | Y / N / unanswered persistence, CSV export, re-archive and contradiction validation, the §6 LWC instrument (allowed values, its §9 row Used, its CSV row) |
