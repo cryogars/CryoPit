@@ -26,9 +26,10 @@ def test_template_changes_only_ground_condition_to_checkboxes():
     assert block.count('type="checkbox"')==3 and block.count('type="radio"')==0
     assert html.count('data-toggle-radio')==5
 
-def test_legacy_scalar_normalizes_to_array():
-    p=payload('Frozen'); assert _validate_payload(p) is None
+def test_condition_is_a_list():
+    p=payload(['Frozen']); assert _validate_payload(p) is None
     assert p['ground']['condition']==['Frozen']
+    assert _validate_payload(payload('Frozen'))=='Ground condition must be a list.'
 
 def test_multiple_conditions_persist_and_export():
     p=payload(['Frozen','Moist']); assert _validate_payload(p) is None

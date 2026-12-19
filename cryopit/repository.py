@@ -55,20 +55,16 @@ _WEATHER_CHOICES = {
 }
 
 
-def _weather_values(value):
-    """Return canonical weather selections while accepting pre-multiselect pits."""
-    if value is None or value == "":
+def _weather_values(value, label="Weather"):
+    """One weather or ground choice's selections, each once; none when absent."""
+    if value is None:
         return []
-    if isinstance(value, str):
-        values = [part.strip() for part in value.split(";") if part.strip()]
-    elif isinstance(value, list):
-        values = value
-    else:
-        raise ValueError("weather selections must be a list")
+    if not isinstance(value, list):
+        raise ValueError(f"{label} must be a list.")
     out = []
-    for item in values:
+    for item in value:
         if not isinstance(item, str) or not item.strip():
-            raise ValueError("weather selections must contain non-empty text values")
+            raise ValueError(f"{label} must contain non-empty text values.")
         item = item.strip()
         if item not in out:
             out.append(item)
@@ -87,12 +83,13 @@ def _normalize_weather(payload):
     if not isinstance(raw, dict):
         raise ValueError("weather must be an object")
     for key, choices in _WEATHER_CHOICES.items():
-        values = _weather_values(raw.get(key))
+        label = f"Weather {key.replace('_', ' ')}"
+        values = _weather_values(raw.get(key), label)
         invalid = [value for value in values if value not in choices]
         if invalid:
-            raise ValueError(f"Weather {key.replace('_', ' ')} has an invalid value.")
+            raise ValueError(f"{label} has an invalid value.")
         if "None" in values and len(values) > 1:
-            raise ValueError(f"Weather {key.replace('_', ' ')} cannot combine None with another value.")
+            raise ValueError(f"{label} cannot combine None with another value.")
         raw[key] = values
 
 
@@ -104,7 +101,7 @@ def _normalize_ground(payload):
         payload["ground"] = raw
     if not isinstance(raw, dict):
         raise ValueError("ground must be an object")
-    values = _weather_values(raw.get("condition"))
+    values = _weather_values(raw.get("condition"), "Ground condition")
     invalid = [value for value in values if value not in _GROUND_CONDITION_CHOICES]
     if invalid:
         raise ValueError("Ground condition has an invalid value.")
@@ -424,6 +421,10 @@ def payload_shape_error(payload):
             for key in texts:
                 if not text(r.get(key)):
                     return f"{label} {i + 1}: {key} must be text."
+            # A layer's density is the mean of its readings: never alone.
+            if section == "stratigraphy" and r.get("layer_density") is not None \
+                    and r.get("layer_density_a") is None and r.get("layer_density_b") is None:
+                return f"{label} {i + 1}: layer_density needs layer_density_a or layer_density_b."
 
     g = payload.get("ground") or {}
     if not number(g.get("veg_height")):
@@ -590,17 +591,10 @@ def _interval_error(rows, hs, noun, readings, value_nouns, unit, in_range, range
             too_high.append(place)
         if (t is not None and t < 0) or (b is not None and b < 0):
             below.append(place)
-        cells = list(readings)
-        # The combined layer density is derived from ρA and ρB, so it is held
-        # to the bounds itself only when a client sends it alone.
-        if noun == "Stratigraphy layer" and r.get("layer_density_a") is None \
-                and r.get("layer_density_b") is None:
-            cells.append(("layer_density", None))
-        for key, name in cells:
+        for key, name in readings:
             v = _number_or_none(r.get(key))
             if v is not None and not in_range(v):
-                where = f" in {name}" if name else ""
-                outside.append(f"{_num_text(v)}{unit}{where} at {place} cm")
+                outside.append(f"{_num_text(v)}{unit} in {name} at {place} cm")
     for places, one, many, what in (
             (inverted, "needs", "need", "a top greater than the bottom"),
             (too_high, "starts", "start", f"more than {_num_text(ABOVE_SURFACE_CM)} cm above "

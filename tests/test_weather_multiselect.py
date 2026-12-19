@@ -36,13 +36,16 @@ def test_weather_template_uses_four_native_checkbox_groups():
     assert html.count('data-exclusive-value="None"') == 2
 
 
-def test_legacy_scalar_weather_is_canonicalized_to_arrays():
-    p = payload({"sky": "Clear", "wind": "Calm (0 mph)"})
+def test_weather_is_lists_and_a_missing_choice_is_none_selected():
+    p = payload({"sky": ["Clear"], "wind": ["Calm (0 mph)"]})
     assert _validate_payload(p) is None
     assert p["weather"] == {
         "precip_rate": [], "precip_type": [],
         "sky": ["Clear"], "wind": ["Calm (0 mph)"],
     }
+    # one selection sent as text, not a list, is refused
+    p = payload({"sky": "Clear"})
+    assert _validate_payload(p) == "Weather sky must be a list."
 
 
 def test_multiple_weather_values_are_valid_and_normalized_for_site_columns():
@@ -68,7 +71,9 @@ def test_none_cannot_be_combined_with_specific_precipitation():
 
 def test_invalid_or_non_list_weather_is_rejected():
     p = payload({"sky": {"Clear": True}})
-    assert _validate_payload(p) == "weather selections must be a list"
+    assert _validate_payload(p) == "Weather sky must be a list."
+    p = payload({"sky": ["Clear", 3]})
+    assert _validate_payload(p) == "Weather sky must contain non-empty text values."
     p = payload({"sky": ["Clear", "Impossible"]})
     assert _validate_payload(p) == "Weather sky has an invalid value."
 

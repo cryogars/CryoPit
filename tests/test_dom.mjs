@@ -851,16 +851,16 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(st.pointerEvents !== "none",
         "toggle input receives the click directly without label focus indirection");
 
-  // populate() accepts both new arrays and legacy one-value strings.
+  // populate() restores each choice's list of selections.
   window.eval("setChecks")("pr", [pr[1].value,pr[3].value]);
   window.eval("refreshTogs")();
   check(pr[1].closest(".tog").classList.contains("on") &&
         pr[3].closest(".tog").classList.contains("on"),
         "populate/refreshTogs restores multiple weather observations");
-  window.eval("setChecks")("pr", pr[2].value);
+  window.eval("setChecks")("pr", [pr[2].value]);
   window.eval("refreshTogs")();
   check(pr[2].checked && pr.filter(r=>r!==pr[2]).every(r=>!r.checked),
-        "populate accepts a legacy scalar weather value");
+        "and a single one, clearing the others");
   check(!pr[0].closest('[data-toggle-radio]'),
         "weather checkboxes are pick-several pills, not a pick-one group");
 
@@ -1727,14 +1727,15 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "collect() carries A, B and the mean");
   check(got.comments === "crust", "and the comments column is still read from the right cell");
 
-  // a pit saved before rhoA/rhoB existed must not lose its value
+  // and back: a reopened layer shows A, B and their mean
   window.populate({ meta: {}, weather: {}, ground: {}, temperature: [], density: [],
     lwc: [], ssa: [], instruments: [], ssa_calibration: {},
-    stratigraphy: [{ top: 100, bottom: 62, layer_density: 275, gtype: "RG",
-                     hardness: "1F", wetness: "D", comments: "old" }] });
+    stratigraphy: [{ top: 100, bottom: 62, layer_density_a: 270, layer_density_b: null,
+                     layer_density: 270, gtype: "RG", hardness: "1F", wetness: "D",
+                     comments: "crust" }] });
   const c2 = document.querySelector("#sb tr").querySelectorAll(".s-den input");
-  check(c2[0].value === "275" && c2[1].value === "" && c2[2].value === "275",
-        "a legacy single density loads into A, with the mean following");
+  check(c2[0].value === "270" && c2[1].value === "" && c2[2].value === "270",
+        "a reopened layer shows its readings, with the mean following");
   document.getElementById("sb").innerHTML = "";
   window.eval("setLayerDensity")(false);
   window.eval("tick()");

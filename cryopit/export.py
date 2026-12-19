@@ -92,13 +92,9 @@ def _sortkey_height(r):
     h = r.get("height"); return -(h if isinstance(h, (int, float)) else float("-inf"))
 
 
-def _weather_csv(value):
-    """Render canonical weather arrays and legacy scalar values consistently."""
-    if value is None or value == "":
-        return NO_DATA
-    if isinstance(value, list):
-        return "; ".join(str(v) for v in value if str(v).strip()) or NO_DATA
-    return str(value)
+def _weather_csv(values):
+    """One weather or ground choice's selections, joined; NO_DATA when none."""
+    return "; ".join(values or ()) or NO_DATA
 
 
 def _build_csvs(payload):

@@ -61,7 +61,7 @@ def pit(pid, layers=3):
                  "campaign": "WY2026", "date": "2026-02-10", "total_depth": hs,
                  "recorded_by": "A. Marshall", "surveyors": "B. Ross",
                  "latitude": 39.03, "longitude": -108.06},
-        "weather": {"sky": "Clear"}, "ground": {"condition": "Frozen"},
+        "weather": {"sky": ["Clear"]}, "ground": {"condition": ["Frozen"]},
         "temperature": [{"height": round(hs - i * step, 1), "temp": -8 + i}
                         for i in range(layers)],
         "density": [{"top": round(hs - i * step, 1),

@@ -559,6 +559,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   database it does not recognise without changing it. Two duplicate indexes
   went with them (`idx_sites_pending_updated`, `idx_sites_owner_pit_id`).
 
+- **Reading pits in the shapes earlier builds saved.** Opening a pit turned a
+  UTM latitude band into N/S, a weather or ground condition saved as text
+  into a selection, and a lone layer density into ρA. The server accepted
+  weather and ground conditions as text, split at semicolons, and
+  range-checked a layer density sent without ρA or ρB. Now only the form's
+  own shape is accepted: selections are lists (text is refused, and the
+  message names the field), and a layer density without ρA or ρB is refused.
+
 - **`cryopit/assets/iacs/`**: the 25 grain-symbol PNGs from the snowpyt
   package and their attribution file. The figure draws its own symbols.
 

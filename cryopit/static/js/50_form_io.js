@@ -1,11 +1,3 @@
-function legacyUtmBandHemisphere(letter){
-  // Development-database compatibility only. Pre-release CryoPit builds stored
-  // UTM latitude bands (C..X). New payloads store only explicit N/S hemisphere.
-  const b=(letter||'').trim().toUpperCase();
-  if(!/^[C-HJ-NP-X]$/.test(b))return '';
-  return b<'N'?'S':'N';
-}
-
 function collect(){
   const loc=document.getElementById('loc').value;
   const location=loc==='__c'?document.getElementById('loc-c').value:loc;
@@ -143,15 +135,8 @@ function sv(id,v){const el=document.getElementById(id);if(el)el.value=(v===null|
 function setRadio(name,val){
   document.querySelectorAll(`input[name="${name}"]`).forEach(r=>r.checked=(r.value===val));
 }
-function weatherValues(val){
-  if(Array.isArray(val))return val.map(v=>String(v));
-  if(val===null||val===undefined||val==='')return [];
-  // Older pits stored one scalar string. Accept it unchanged. Semicolon-joined
-  // text is also tolerated for normalized/reporting round trips.
-  return String(val).split(/\s*;\s*/).filter(Boolean);
-}
-function setChecks(name,val){
-  const wanted=new Set(weatherValues(val));
+function setChecks(name,values){
+  const wanted=new Set(values||[]);
   document.querySelectorAll(`input[name="${name}"]`).forEach(r=>r.checked=wanted.has(r.value));
 }
 function refreshTogs(){
@@ -193,8 +178,7 @@ function populate(p){
     sv('gps-unc-unit',m.gps_uncertainty_unit||'m');
     _cl=true;   // suppress the converters while restoring both coordinate sets
     sv('utme',m.utm_easting);sv('utmn',m.utm_northing);
-    const hemi=m.utm_hemisphere||legacyUtmBandHemisphere(m.utm_zone_letter);
-    sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(hemi||''));
+    sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(m.utm_hemisphere||''));
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
     setTimeout(()=>_cl=false,250);
     sv('comments',m.comments);
@@ -246,7 +230,7 @@ function populate(p){
         ins[i].value=(r[k]===null||r[k]===undefined)?'':r[k];});
     });
     // per-layer density column auto-appears when the loaded pit carries values
-    setLayerDensity((p.stratigraphy||[]).some(r=>r&&(r.layer_density!=null||r.layer_density_a!=null||r.layer_density_b!=null)));
+    setLayerDensity((p.stratigraphy||[]).some(r=>r&&(r.layer_density_a!=null||r.layer_density_b!=null)));
     (p.stratigraphy||[]).forEach(r=>{
       const tr=addRow('s',false);
       const ins=tr.querySelectorAll('input');const sels=tr.querySelectorAll('select');
@@ -255,11 +239,8 @@ function populate(p){
       if(r.gtype)sels[0].value=r.gtype;
       if(r.hardness)sels[1].value=r.hardness;
       if(r.wetness)sels[2].value=r.wetness;
-    if(_layerDensityOn&&ins[5]){
-        // a pit saved before ρA/ρB existed carries only layer_density; put it
-        // in A so nothing is lost and the mean still reads correctly
-        const a=(r.layer_density_a??(r.layer_density_b==null?r.layer_density:null));
-        ins[5].value=(a===null||a===undefined)?'':a;
+      if(_layerDensityOn&&ins[5]){
+        ins[5].value=(r.layer_density_a===null||r.layer_density_a===undefined)?'':r.layer_density_a;
         if(ins[6])ins[6].value=(r.layer_density_b===null||r.layer_density_b===undefined)?'':r.layer_density_b;
         if(typeof calcLayerAvg==='function')calcLayerAvg(ins[5]);
       }

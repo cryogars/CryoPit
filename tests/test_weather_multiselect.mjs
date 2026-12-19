@@ -66,15 +66,15 @@ check(ticks===6,'every weather change continues through the normal tick pipeline
 
 // Execute the real restore helpers against the same fake DOM.
 const io=fs.readFileSync(new URL('../cryopit/static/js/50_form_io.js',import.meta.url),'utf8');
-const restoreStart=io.indexOf('function weatherValues(val)');
+const restoreStart=io.indexOf('function setChecks(name,values)');
 const restoreEnd=io.indexOf('\nfunction refreshTogs()',restoreStart);
 vm.runInContext(io.slice(restoreStart,restoreEnd),context,{filename:'50_form_io-weather.js'});
 context.setChecks('sky',['Clear','Overcast']);
 check(sky.inputs.every(i=>i.checked),'array-valued weather restores every selection');
-context.setChecks('sky','Clear');
-check(sky.inputs[0].checked&&!sky.inputs[1].checked,'legacy scalar weather restores one selection');
-context.setChecks('sky','Clear; Overcast');
-check(sky.inputs.every(i=>i.checked),'semicolon-normalized weather text also restores');
+context.setChecks('sky',['Clear']);
+check(sky.inputs[0].checked&&!sky.inputs[1].checked,'a single selection restores alone');
+context.setChecks('sky',undefined);
+check(sky.inputs.every(i=>!i.checked),'a choice the pit does not carry restores as none');
 
 check(/weather:\{precip_rate:gcs\('pr'\),precip_type:gcs\('pt'\),sky:gcs\('sky'\),wind:gcs\('wind'\)\}/.test(io),'collect() uses array collection for all four weather groups');
 

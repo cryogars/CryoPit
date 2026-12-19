@@ -215,10 +215,10 @@ def test_layer_density_a_and_b_are_range_checked():
                    "Layer density 950 kg/m³ in ρA at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
     assert_refused(lambda p: p["stratigraphy"][0].__setitem__("layer_density_b", 0),
                    "Layer density 0 kg/m³ in ρB at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
-    # a client that sends only the combined value is held to the same bounds
+    # the layer's density is the mean of its readings, so it never comes alone
     assert_refused(lambda p: p["stratigraphy"][0].update(layer_density_a=None, layer_density_b=None,
-                                                         layer_density=2000),
-                   "Layer density 2000 kg/m³ at 100–0 cm is outside 1–917 kg/m³ (ice is 917).")
+                                                         layer_density=300),
+                   "Layer 1: layer_density needs layer_density_a or layer_density_b.")
 
 
 # -- rules that already held still hold -------------------------------------
