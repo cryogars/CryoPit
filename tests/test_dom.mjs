@@ -375,6 +375,19 @@ if (window.collect) {
         "collect() captures layer_density");
 }
 
+// Pasted control characters never reach the server; tabs and the comment
+// box's line breaks do.
+if (window.collect) {
+  const site = document.getElementById("site"), comments = document.getElementById("comments");
+  const was = [site.value, comments.value];
+  site.value = "Ridge\u0000 North\u001b\tB";
+  comments.value = "line one\nline two\u0007";
+  const p = window.collect();
+  check(p.meta.site === "Ridge North\tB", "collect() drops control characters but keeps a tab");
+  check(p.meta.comments === "line one\nline two", "collect() keeps a comment's line break");
+  [site.value, comments.value] = was;
+}
+
 // populate round-trip: what collect() produces must survive populate()
 if (window.collect && window.populate) {
   const before = window.collect();

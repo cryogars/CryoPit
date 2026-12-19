@@ -20,6 +20,7 @@ Run:  python3 tests/test_server_validation.py
 from __future__ import annotations
 
 import copy
+import html as html_lib
 import os
 import re
 import sqlite3
@@ -271,8 +272,8 @@ def test_up_to_10_cm_above_the_surface_archives_in_every_table():
     assert_archives(lambda p: p["density"][0].__setitem__("top", 110))
     assert_archives(lambda p: p["lwc"][0].update(top=108))
     assert_archives(lambda p: p["stratigraphy"][0].__setitem__("top", 105))
-    assert_archives(lambda p: p.__setitem__(
-        "ssa", [{"height": 110, "signal": 1.1, "reflectance": 20.5, "ssa": 25}]))
+    assert_archives(lambda p: p.update(
+        ssa=[{"height": 110, "signal": 1.1, "reflectance": 20.5, "ssa": 25}], instruments=[SSA_ROW_USED]))
     assert_refused(lambda p: p["density"][0].__setitem__("top", 110.5),
                    "Density interval 110.5–50 cm starts more than 10 cm above the 100 cm snow surface.")
     assert_refused(lambda p: p["lwc"][0].update(top=120),
@@ -285,7 +286,7 @@ def test_ssa_heights_are_checked():
     """SSA measures snow: the §5–§7 band above the surface, nothing below the
     ground. Named by height, in the form's words."""
     def ssa(*heights):
-        return lambda p: p.__setitem__("ssa", [
+        return lambda p: p.update(instruments=[SSA_ROW_USED], ssa=[
             {"height": h, "signal": 1.1, "reflectance": 20.5, "ssa": 25} for h in heights])
     assert_refused(ssa(150, 120, 50),
                    "SSA heights 150, 120 cm are more than 10 cm above the 100 cm snow surface.")
@@ -471,6 +472,155 @@ def test_dropdown_values_must_be_one_of_the_forms_choices():
         assert_refused(edit, text)
 
 
+# -- values no field of the form can hold --------------------------------------
+# The stress run sent each of these; the first three failed with a 500 or with
+# "The pit could not be saved", the rest were saved as sent.
+
+SSA_ROW_USED = {"name": "SSA / NIR Box", "sn": "", "used": "Y"}
+
+
+def test_values_no_field_can_hold_are_refused():
+    for edit, text in (
+        (lambda p: p["meta"].__setitem__("utm_easting", 2 ** 64),
+         "Utm easting (18446744073709551616) is out of range."),
+        (lambda p: p["meta"].__setitem__("utm_northing", 1.8e19), "Utm northing"),
+        (lambda p: p["ground"]["swe_samples"][0].__setitem__("depth", -2e9),
+         "Ground swe samples 1 depth (-2000000000) is out of range."),
+        (lambda p: p.__setitem__("site_id", 123), "site_id must be text."),
+        (lambda p: p["meta"].__setitem__("location", "Ridge \ud800"),
+         "Location contains text that is not valid Unicode."),
+        (lambda p: p.__setitem__("note_from_another_client", "\udfff"),
+         "Note from another client contains text that is not valid Unicode."),
+        (lambda p: p["meta"].__setitem__("\ud800", 1), "A field name contains characters"),
+        (lambda p: p["meta"].__setitem__("comments", "crust\x00"),
+         "Comments contains a control character."),
+        (lambda p: p["stratigraphy"][0].__setitem__("comments", "\x1b[31mred"),
+         "Layer 1: comments contains a control character."),
+        (lambda p: p["meta"].__setitem__("location", "Ridge\nNorth"), "Location must be one line."),
+        (lambda p: p["meta"].__setitem__("figure_title", "Two\rlines"), "Figure title must be one line."),
+    ):
+        assert_refused(edit, text)
+
+
+def test_tabs_and_comment_line_breaks_are_kept():
+    def edit(p):
+        p["meta"]["location"] = "Ridge\tNorth"
+        p["meta"]["comments"] = "line one\nline two\r\nline three"
+        p["meta"]["comment_misc"] = "a\nb"
+        p["meta"]["utm_northing"] = 9999999.5   # a real northing passes the limit
+    p = pit(edit)
+    r = client.post("/api/archive", json=p, headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    loaded = client.get(f"/api/load/{r.get_json()['site_id']}").get_json()["pit"]["meta"]
+    assert loaded["location"] == "Ridge\tNorth"
+    assert loaded["comments"] == "line one\nline two\r\nline three"
+
+
+def test_download_and_preview_refuse_them_too():
+    # A lone surrogate made the download a 500 (UnicodeEncodeError writing the ZIP).
+    r = client.post("/api/download", json=pit(lambda p: p["meta"].__setitem__("site", "\ud83d")),
+                    headers=HEADERS)
+    assert r.status_code == 400 and "not valid Unicode" in r.get_json()["msg"]
+    r = client.post("/api/profile", json=pit(lambda p: p["temperature"][0].__setitem__("temp", 1e300)),
+                    headers=HEADERS)
+    assert r.status_code == 400 and "Temperature row 1: temp" in r.get_json()["msg"]
+
+
+def test_fixed_choice_fields_hold_only_the_forms_choices():
+    for edit, text in (
+        (lambda p: p["ground"].__setitem__("roughness", "Bumpy"), "Ground roughness 'Bumpy'"),
+        (lambda p: p["ground"].__setitem__("canopy", "Dense"), "Ground canopy 'Dense'"),
+        (lambda p: p["ground"].__setitem__("snow_cover", "Full"), "Ground snow cover 'Full'"),
+        (lambda p: p["ground"].__setitem__("standing_water", "Y"), "Ground standing water 'Y'"),
+        (lambda p: p["ground"].__setitem__("melt_evidence", "Yes"), "Ground melt evidence 'Yes'"),
+        (lambda p: p["ground"].__setitem__("vegetation", ["grass", "cactus"]), "Vegetation has an invalid value."),
+        (lambda p: p["meta"].__setitem__("utm_hemisphere", "n"), "Utm hemisphere 'n'"),
+        (lambda p: p["meta"].__setitem__("coord_source", "gps"), "Coord source 'gps'"),
+        (lambda p: p["meta"].__setitem__("gps_uncertainty_unit", "km"), "Gps uncertainty unit 'km'"),
+        (lambda p: p["ssa_calibration"].__setitem__("instrument", "IceCube 2"), "SSA instrument 'IceCube 2'"),
+        (lambda p: p["ground"]["swe_samples"][0].__setitem__("sample", "D"),
+         "SWE sample 1: sample must be A, B or C."),
+        (lambda p: p["ground"]["swe_samples"].append({"sample": "A", "depth": 41, "swe": 118}),
+         "SWE sample A is given twice."),
+    ):
+        assert_refused(edit, text)
+
+
+def test_every_fixed_choice_the_form_offers_is_accepted():
+    from cryopit.repository import (_GROUND_CHOICES, _META_CHOICES, SSA_INSTRUMENTS,
+                                    SWE_SAMPLES, VEGETATION)
+    longest = max(len(c) for c in (*_GROUND_CHOICES.values(), *_META_CHOICES.values(),
+                                   SSA_INSTRUMENTS))
+    for i in range(longest):
+        def edit(p, i=i):
+            for key, allowed in _GROUND_CHOICES.items():
+                p["ground"][key] = allowed[i % len(allowed)]
+            for key, allowed in _META_CHOICES.items():
+                p["meta"][key] = allowed[i % len(allowed)]
+            p["ssa_calibration"]["instrument"] = SSA_INSTRUMENTS[i % len(SSA_INSTRUMENTS)]
+            p["ground"]["vegetation"] = list(VEGETATION)
+            p["ground"]["swe_samples"] = [{"sample": s, "depth": 40, "swe": 120} for s in SWE_SAMPLES]
+        r = client.post("/api/archive", json=pit(edit), headers=HEADERS)
+        assert r.status_code == 200, r.get_json()
+
+
+def test_survey_rows_take_no_serial_number():
+    assert_refused(lambda p: p.__setitem__("instruments", [
+        {"name": "Pit pictures", "sn": "CAM-7", "used": "Y"}]),
+        "Survey/documentation row 1 cannot have a serial number.")
+
+
+def test_ssa_measurements_need_the_ssa_row_marked_used():
+    reading = {"height": 30, "ssa": 20, "grain_type": ""}
+    text = "§8 records SSA measurements, but §9 does not mark the SSA / NIR Box used."
+    assert_refused(lambda p: p["ssa"].append(dict(reading)), text)
+    assert_refused(lambda p: (p["ssa"].append(dict(reading)),
+                              p["instruments"].append({**SSA_ROW_USED, "used": "N"})), text)
+    # A height alone records nothing, so it says nothing about the instrument.
+    r = client.post("/api/archive", json=pit(lambda p: p["ssa"].append({"height": 30})),
+                    headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    r = client.post("/api/archive", json=pit(lambda p: (p["ssa"].append(dict(reading)),
+                                                         p["instruments"].append(SSA_ROW_USED))),
+                    headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+
+
+def _template_values(section, name):
+    """The values of a pick-one or pick-several group, in the template's order."""
+    html = (ROOT / "cryopit/templates/sections" / section).read_text(encoding="utf-8")
+    tags = re.findall(rf'<input[^>]*\bname="{re.escape(name)}"[^>]*>', html)
+    return tuple(html_lib.unescape(re.search(r'value="([^"]*)"', t).group(1)) for t in tags)
+
+
+def _select_values(section, select_id):
+    html = (ROOT / "cryopit/templates/sections" / section).read_text(encoding="utf-8")
+    body = re.search(rf'<select[^>]*id="{re.escape(select_id)}"[^>]*>(.*?)</select>', html, re.S).group(1)
+    return tuple(v for v in re.findall(r'<option[^>]*value="([^"]*)"', body) if v)
+
+
+def test_fixed_choices_match_the_form():
+    from cryopit import repository as r
+    for key, name in (("roughness", "gr"), ("canopy", "tc"), ("snow_cover", "scc"),
+                      ("standing_water", "sw"), ("melt_evidence", "melt")):
+        assert r._GROUND_CHOICES[key] == _template_values("03_ground.html", name), key
+    assert r._GROUND_CONDITION_CHOICES == set(_template_values("03_ground.html", "gc"))
+    for key, name in (("precip_rate", "pr"), ("precip_type", "pt"), ("sky", "sky"), ("wind", "wind")):
+        assert r._WEATHER_CHOICES[key] == set(_template_values("02_weather.html", name)), key
+    assert r._META_CHOICES["gps_uncertainty_unit"] == _select_values("01_identity.html", "gps-unc-unit")
+    assert r.SSA_INSTRUMENTS == _select_values("08_ssa.html", "ssa-inst")
+    form_io = (ROOT / "cryopit/static/js/50_form_io.js").read_text(encoding="utf-8")
+    assert r.VEGETATION == tuple(re.findall(r"\{id:'v[a-z]',n:'([a-z]+)'\}", form_io))
+    assert "zr.match(/^(\\d{1,2})([NSns])$/)" in form_io and "zm[2].toUpperCase()" in form_io, \
+        "utm_hemisphere is no longer N or S"
+    assert "coord_source:gv('utme')?'utm':'latlon'" in form_io
+    assert r.SWE_SAMPLES == tuple(k.upper() for k in re.search(
+        r"swe_samples:\[([^\]]*)\]\.map", form_io).group(1).replace("'", "").split(","))
+    core = (ROOT / "cryopit/static/js/00_core.js").read_text(encoding="utf-8")
+    assert f"n:'{r.SSA_CHECKLIST_ROW}'" in core
+    assert f"_forceRow('{r.SSA_CHECKLIST_ROW}'" in (ROOT / "cryopit/static/js/10_instruments.js").read_text(encoding="utf-8")
+
+
 def test_every_offered_dropdown_value_and_blank_are_accepted():
     from cryopit.repository import GRAIN_TYPES, HAND_HARDNESS, WETNESS
     def edit(p):
@@ -480,6 +630,7 @@ def test_every_offered_dropdown_value_and_blank_are_accepted():
             for i, g in enumerate(GRAIN_TYPES)]
         p["stratigraphy"].append({"top": 50, "bottom": 40, "gtype": "", "hardness": "", "wetness": None})
         p["ssa"] = [{"height": 30, "ssa": 20, "grain_type": "IFic"}]
+        p["instruments"] = [SSA_ROW_USED]
     r = client.post("/api/archive", json=pit(edit), headers=HEADERS)
     assert r.status_code == 200, r.get_json()
 

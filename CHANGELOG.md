@@ -7,6 +7,22 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **The server saved, or failed on, values the form cannot send.** The
+  stress run's fuzzing found them: an integer past 2^63 failed with "The pit
+  could not be saved"; half of an emoji (a lone surrogate) failed the archive
+  with a raw codec message and the download with a 500; a numeric `site_id`
+  was a 500; NUL and escape characters went into the CSVs; and ground
+  choices, vegetation, units, the UTM hemisphere, the SSA instrument and
+  interval-board sample letters outside the form's lists were saved and
+  exported but not shown when the pit was opened again. Each is now refused
+  with a message naming the field: a number beyond ±1,000,000,000, text that
+  is not valid Unicode, a control character, a line break outside the comment
+  boxes, or a fixed choice the form does not offer (a test checks every list
+  against the templates). The server also refuses a serial number on a
+  survey/documentation row, which has no serial field, and SSA measurements
+  while §9's *SSA / NIR Box* is not marked used, which the form sets and
+  locks. The form leaves control characters out of pasted text, so it never
+  meets these refusals.
 - **The profile preview could show "Too many requests; retry shortly." in
   place of the figure.** While the figure is on screen it redraws after each
   pause in typing, and those redraws counted against the download limit, 12 a

@@ -287,6 +287,27 @@ def test_manifest_enforces_category_and_sheet_limits_before_upload():
     assert result["ok"] is False and "never a mix" in result["msg"]
 
 
+def test_manifest_fields_of_the_wrong_kind_are_refused_not_a_crash():
+    # Each of these raised inside the archive (AttributeError, TypeError, or a
+    # UnicodeEncodeError storing the name) instead of being refused.
+    reset()
+    data = b"\xff\xd8\xffKIND"
+    for field, value, text in (("category", 5, "invalid category"),
+                               ("filename", ["a.jpg"], "valid filename"),
+                               ("filename", "pit\ud800.jpg", "valid filename"),
+                               ("filename", "pit\x00.jpg", "valid filename"),
+                               ("filename", "pit\n.jpg", "valid filename")):
+        row = manifest_row(data, filename="ok.jpg")
+        row[field] = value
+        result = lifecycle.archive_payload(payload(pid="KIND", manifest=[row]), None, render_ok)
+        assert result["ok"] is False and text in result["msg"], (field, value, result)
+    # The MIME type is advisory: one that is not plain text is dropped.
+    row = manifest_row(data, filename="ok.jpg")
+    row["mime_type"] = 7
+    result = lifecycle.archive_payload(payload(pid="KINDMIME", manifest=[row]), None, render_ok)
+    assert result["ok"], result
+
+
 def test_manifest_file_cap_follows_configured_attachment_limit():
     # The manifest once kept a hardcoded 10 MB cap after the upload route
     # began honouring CRYOPIT_ATTACHMENT_MAX_MB: with the setting raised, a

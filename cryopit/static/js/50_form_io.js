@@ -1,3 +1,21 @@
+// Pasted text can carry control characters (a NUL, an escape) that never show
+// on screen and break the CSVs, or, rarely, half of an emoji; the server
+// refuses both (_value_error in repository.py). collect() sends text without
+// them. Tabs and line breaks stay.
+const _CONTROL_CHARS=/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+function plainText(v){
+  if(typeof v==='string'){
+    const s=v.replace(_CONTROL_CHARS,'');
+    return s.toWellFormed?s.toWellFormed():s;
+  }
+  if(Array.isArray(v))return v.map(plainText);
+  if(v&&typeof v==='object'){
+    const out={};
+    for(const k of Object.keys(v))out[k]=plainText(v[k]);
+    return out;
+  }
+  return v;
+}
 function collect(){
   const loc=document.getElementById('loc').value;
   const location=loc==='__c'?document.getElementById('loc-c').value:loc;
@@ -83,7 +101,7 @@ function collect(){
   });
   const density_cutter=cutters.join('; ');
   const ssaOp=gv('ssa-operator').trim();
-  return{
+  return plainText({
     site_id:_loaded_site_id,
     meta:{pit_id:document.getElementById('pitid').textContent.trim(),
       // null  -> auto title (pit · location · date)
@@ -127,7 +145,7 @@ function collect(){
       spectralon:specStr?specStr.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x)):[],
       calib_values:calvStr?calvStr.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x)):[],
       measured_at:gv('ssa-cal-time'),notes:gv('ssa-notes')}
-  };
+  });
 }
 
 // populate(): exact inverse of collect(). Used by pit loading AND draft

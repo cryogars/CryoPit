@@ -356,6 +356,7 @@ def test_rows_with_nothing_recorded_are_not_archived():
                  "grain_type": "RG", "comments": ""},
                 {"height": 20, "signal": None, "reflectance": None, "ssa": None,
                  "grain_type": "RG", "comments": "crust"}]
+    p["instruments"] = [{"name": "SSA / NIR Box", "sn": "", "used": "Y"}]
     result = lifecycle.archive_payload(p, None, render_ok)
     assert result["ok"], result
     loaded, err = repository.load_pit(result["site_id"])

@@ -381,6 +381,10 @@ def api_download():
 def api_archive():
     """Create or update a pit through the recoverable archive lifecycle."""
     payload = _json_or_400()
+    # site_id is looked up before the full validation runs: check its type first.
+    err = payload_shape_error(payload)
+    if err:
+        return jsonify({"ok": False, "msg": err}), 400
     site_id = (payload.get("site_id") or "").strip() or None
     result = archive_payload(payload, site_id, _render_figures)
     code = 200 if result.get("ok") else (409 if result.get("pending") or result.get("exists") else 400)

@@ -43,6 +43,28 @@ LWC_INSTRUMENTS = ("Digital LWC", "Lyte Probe")
 
 _GROUND_CONDITION_CHOICES = {"Frozen", "Moist", "Saturated"}
 
+# Fields the form fills from a fixed list: a pick-one group, a select, or
+# collect() itself. A value from outside the list would be saved and exported
+# but not shown when the pit is opened again, so it is refused.
+# test_server_validation checks every list against the templates and the JS.
+_GROUND_CHOICES = {
+    "roughness": ("Smooth (<5 cm)", "Rough (5-20 cm)", "Rugged (>20 cm)"),
+    "canopy": ("No trees", "Sparse (5-20%)", "Open (20-70%)", "Closed (>70%)"),
+    "snow_cover": ("Continuous", "Discontinuous", "Patchy"),
+    "standing_water": ("Yes", "No"),
+    "melt_evidence": ("Y", "N"),
+}
+VEGETATION = ("bare", "grass", "shrub", "deadfall")
+SWE_SAMPLES = ("A", "B", "C")
+_META_CHOICES = {
+    "utm_hemisphere": ("N", "S"),
+    "coord_source": ("utm", "latlon"),
+    "gps_uncertainty_unit": ("m", "cm", "ft"),
+}
+SSA_INSTRUMENTS = ("IceCube", "IRIS2", "IRIS")
+# §8's instruments are all this one row of §9's checklist.
+SSA_CHECKLIST_ROW = "SSA / NIR Box"
+
 _WEATHER_CHOICES = {
     "precip_rate": {
         "None", "Very light (0.5 cm/hr)", "Light (1 cm/hr)",
@@ -106,6 +128,10 @@ def _normalize_ground(payload):
     if invalid:
         raise ValueError("Ground condition has an invalid value.")
     raw["condition"] = values
+    values = _weather_values(raw.get("vegetation"), "Vegetation")
+    if any(value not in VEGETATION for value in values):
+        raise ValueError("Vegetation has an invalid value.")
+    raw["vegetation"] = values
 
 
 def _instrument_used(value):
@@ -144,12 +170,16 @@ def _attachment_manifest(payload):
         if qid in seen:
             raise ValueError(f"Photo manifest repeats queue_id {qid}.")
         seen.add(qid)
-        category = (item.get("category") or "").strip()
+        category = item.get("category")
+        category = category.strip() if isinstance(category, str) else None
         if category not in ATTACH_CATEGORIES:
             raise ValueError(f"Photo manifest row {i} has an invalid category.")
-        filename = (item.get("filename") or "").strip()
-        if not filename or len(filename) > 255:
+        filename = item.get("filename")
+        filename = filename.strip() if isinstance(filename, str) else ""
+        if not filename or len(filename) > 255 or not _one_plain_line(filename):
             raise ValueError(f"Photo manifest row {i} needs a valid filename.")
+        mime = item.get("mime_type")
+        mime = mime[:127] if isinstance(mime, str) and _one_plain_line(mime) else None
         size = item.get("size_bytes")
         if size is not None:
             if isinstance(size, bool) or not isinstance(size, int) or size < 0:
@@ -170,7 +200,7 @@ def _attachment_manifest(payload):
             top = bottom = None
         out.append({
             "queue_id": qid, "category": category, "filename": filename,
-            "mime_type": (item.get("mime_type") or "")[:127] or None,
+            "mime_type": mime or None,
             "size_bytes": size, "client_sha256": digest,
             "top_cm": top, "bottom_cm": bottom,
         })
@@ -356,8 +386,72 @@ def _field_label(key):
     return key.replace("_", " ").capitalize()
 
 
+# What no field of the form can hold, wherever it appears in a payload:
+# - half of a surrogate pair: not text at all; it cannot be written as UTF-8
+#   (the CSVs, raw_json), so it used to fail the archive or the download.
+# - control characters other than tab and line breaks: invisible on screen,
+#   and a NUL breaks most CSV readers. collect() leaves them out of pasted
+#   text, so only another client sends them.
+# - a line break outside the comment boxes, the form's only multi-line
+#   fields: the browser strips line breaks from every other field, so the
+#   value would come back changed when the pit is opened.
+# - a number beyond NUMBER_LIMIT. No reading comes near it, and an integer
+#   past 2**63 cannot be stored at all ("The pit could not be saved").
+_SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_LINE_BREAK_RE = re.compile(r"[\r\n]")
+_MULTILINE = {("meta", key) for key in
+              ("comments", "comment_weather", "comment_hardness", "comment_misc")}
+NUMBER_LIMIT = 1e9
+
+
+def _one_plain_line(text):
+    """Text a one-line field could hold: valid Unicode, no control character."""
+    return not (_SURROGATE_RE.search(text) or _CONTROL_RE.search(text)
+                or _LINE_BREAK_RE.search(text))
+
+
+def _path_label(path):
+    """A payload position in the words of the other messages."""
+    if len(path) == 2 and path[0] == "meta":
+        return _field_label(path[1])
+    if len(path) == 3 and path[0] in _ROW_FIELDS and isinstance(path[1], int):
+        return f"{_ROW_FIELDS[path[0]][0]} {path[1] + 1}: {path[2]}"
+    words = " ".join(str(p + 1) if isinstance(p, int) else str(p) for p in path)
+    return words.replace("_", " ").capitalize()
+
+
+def _value_error(payload):
+    """The first value no field of the form could hold (see above), else None.
+
+    Every key and value is checked, fields this version does not know
+    included, since raw_json keeps the payload whole. The photo manifest is
+    workflow state, not part of the pit, and _attachment_manifest() checks it.
+    """
+    stack = [((), {k: v for k, v in payload.items() if k != "attachment_manifest"})]
+    while stack:
+        path, value = stack.pop()
+        if isinstance(value, dict):
+            if not all(_one_plain_line(key) for key in value):
+                return "A field name contains characters no field can hold."
+            stack.extend(((*path, k), v) for k, v in reversed(value.items()))
+        elif isinstance(value, list):
+            stack.extend(((*path, i), v) for i, v in reversed(list(enumerate(value))))
+        elif isinstance(value, str):
+            if _SURROGATE_RE.search(value):
+                return f"{_path_label(path)} contains text that is not valid Unicode."
+            if _CONTROL_RE.search(value):
+                return f"{_path_label(path)} contains a control character."
+            if path not in _MULTILINE and _LINE_BREAK_RE.search(value):
+                return f"{_path_label(path)} must be one line."
+        elif _is_number(value) and abs(value) > NUMBER_LIMIT:
+            return f"{_path_label(path)} ({_num_text(value)}) is out of range."
+    return None
+
+
 def payload_shape_error(payload):
-    """Return a message when a field has the wrong JSON type, else None.
+    """Return a message when a field has the wrong JSON type, or holds a
+    value no field of the form can (_value_error), else None.
 
     Every numeric field must be a finite number or null and every text field a
     string or null, so the range rules in _validate_payload see real values.
@@ -371,6 +465,8 @@ def payload_shape_error(payload):
     # Self-contained so /api/profile can use it without the full validator.
     if not isinstance(payload, dict):
         return "Pit payload must be an object."
+    if not text(payload.get("site_id")):
+        return "site_id must be text."
     for key in ("weather", "ground"):
         if payload.get(key) is not None and not isinstance(payload[key], dict):
             return f"{key} must be an object"
@@ -440,7 +536,7 @@ def payload_shape_error(payload):
             vals = sc.get(key)
             if vals is not None and not (isinstance(vals, list) and all(_is_number(v) for v in vals)):
                 return f"SSA calibration {key.replace('_', ' ')} must be a list of numbers."
-    return None
+    return _value_error(payload)
 
 
 def _num_text(v):
@@ -611,6 +707,29 @@ def _dropdown_error(payload):
     return None
 
 
+def _choice_error(payload):
+    """A fixed-choice field (see _GROUND_CHOICES) holding another value."""
+    m = payload.get("meta") or {}
+    g = payload.get("ground") or {}
+    sc = payload.get("ssa_calibration") or {}
+    fields = [(m.get(k), _field_label(k), allowed) for k, allowed in _META_CHOICES.items()]
+    fields += [(g.get(k), "Ground " + k.replace("_", " "), allowed)
+               for k, allowed in _GROUND_CHOICES.items()]
+    fields.append((sc.get("instrument"), "SSA instrument", SSA_INSTRUMENTS))
+    for value, label, allowed in fields:
+        if value and value not in allowed:
+            return f"{label} {value!r} is not one of the form's choices."
+    seen = set()
+    for i, r in enumerate(g.get("swe_samples") or []):
+        sample = r.get("sample")
+        if sample not in SWE_SAMPLES:
+            return f"SWE sample {i + 1}: sample must be A, B or C."
+        if sample in seen:
+            return f"SWE sample {sample} is given twice."
+        seen.add(sample)
+    return None
+
+
 def _good_hhmm(value):
     """Same rule as goodTime() in the browser: four digits, HH<=23, MM<=59."""
     return bool(_HHMM_RE.match(value)) and int(value[:2]) <= 23 and int(value[2:]) <= 59
@@ -630,17 +749,20 @@ _RECORDED = {
 }
 
 
+def _records_something(section, r):
+    return any(r.get(k) is not None and str(r.get(k)).strip() != ""
+               for k in _RECORDED[section])
+
+
 def drop_unmeasured_rows(payload):
     """Remove rows with nothing recorded, in place. Run after validation, so
     a refusal's row numbers still match the rows the form sent."""
-    for section, keys in _RECORDED.items():
+    for section in _RECORDED:
         rows = payload.get(section)
         if not isinstance(rows, list):
             continue
-        payload[section] = [
-            r for r in rows
-            if not isinstance(r, dict)
-            or any(r.get(k) is not None and str(r.get(k)).strip() != "" for k in keys)]
+        payload[section] = [r for r in rows
+                            if not isinstance(r, dict) or _records_something(section, r)]
     return payload
 
 
@@ -676,7 +798,7 @@ def _validate_payload(payload):
                          (sc.get("measured_at"), "Calibration time (§8, HHMM)")):
         if value and value.strip() and not _good_hhmm(value.strip()):
             return f"{label} must be a valid 24-hour time such as 0830."
-    err = _site_limit_error(m) or _dropdown_error(payload)
+    err = _site_limit_error(m) or _dropdown_error(payload) or _choice_error(payload)
     if err:
         return err
 
@@ -707,6 +829,9 @@ def _validate_payload(payload):
             return f"Instrument row {i + 1}: a serial number requires Used=Y."
         name = (inst.get("name") or "").strip()
         is_task = name in _TASK_CHECKLIST_NAMES
+        if is_task and serial:
+            # The form gives these rows no serial field.
+            return f"Survey/documentation row {i + 1} cannot have a serial number."
         if m.get("no_instruments") and not is_task and used != "N":
             return f"Instrument row {i + 1} conflicts with 'No instruments used'."
         if m.get("no_tasks") and is_task and used != "N":
@@ -722,6 +847,15 @@ def _validate_payload(payload):
                     if (r.get("name") or "").strip() == lwc_inst), None)
         if row is None or row.get("used") != "Y":
             return f"LWC instrument (§6) is {lwc_inst}, but §9 does not mark it used."
+
+    # §8's measurements were made with the SSA / NIR Box, so §9's row for it
+    # must say it was used. Mirrors syncChecklistFromEvidence() in
+    # static/js/10_instruments.js, which sets that row to Yes and locks it.
+    if any(_records_something("ssa", r) for r in payload.get("ssa") or []):
+        row = next((r for r in payload.get("instruments") or []
+                    if (r.get("name") or "").strip() == SSA_CHECKLIST_ROW), None)
+        if row is None or row.get("used") != "Y":
+            return f"§8 records SSA measurements, but §9 does not mark the {SSA_CHECKLIST_ROW} used."
 
     sc = payload.get("ssa_calibration") or {}
     ssa_name = (sc.get("instrument") or "").strip()

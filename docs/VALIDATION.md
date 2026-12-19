@@ -27,13 +27,26 @@ it live is that you find out while you are standing at the pit rather than at
 the end.
 
 The server does not rely on the form. A request sent to `/api/archive` or
-`/api/download` by any other client meets the same rules, and the server also checks field types:
-every measurement must be a real number (not text such as `"300"`, not
-`true`/`false`, not NaN or infinity) or empty, and every text field must be
-text. A request that breaks a rule is refused with a message naming the
-field, and nothing is written. The profile preview (`/api/profile`) checks
-field types only, because it renders unfinished pits and writes nothing.
-`tests/test_server_validation.py` covers this.
+`/api/download` by any other client meets the same rules, and the server also
+refuses what no field of the form can hold:
+
+- a measurement that is not a real number (text such as `"300"`,
+  `true`/`false`, NaN or infinity), or one beyond ±1,000,000,000;
+- text that is not a string, is not valid Unicode, or holds a control
+  character (the form leaves those out of pasted text; tabs are kept);
+- a line break anywhere but the comment boxes;
+- a choice the form does not offer: weather, ground, vegetation, the GPS
+  uncertainty unit, the UTM hemisphere, the SSA instrument, or an
+  interval-board sample other than A, B or C, each once;
+- a serial number on a survey/documentation row, which has no serial field;
+- SSA measurements while §9's *SSA / NIR Box* is not marked used (the form
+  sets it, see §8).
+
+A request that breaks a rule is refused with a message naming the field, and
+nothing is written. The profile preview (`/api/profile`) applies only the first
+three, because it renders unfinished pits and writes nothing.
+`tests/test_server_validation.py` covers this, and checks every fixed list
+against the templates.
 
 **Problems are named by where they are, not by row number.** §4–§8 name a
 height or an interval as its table shows it (`40 cm`, `100–90 cm`, `50–? cm`)
@@ -187,7 +200,7 @@ Recording SSA measurements forces *SSA / NIR Box* to Yes in §9 and locks it —
 §8's instrument list (IceCube, IRIS2, IRIS) is entirely NIR boxes, so the data
 identifies the instrument unambiguously. For the same reason *No instruments
 used* is unticked and locked while SSA measurements exist; a pit cannot say
-both.
+both. The server refuses SSA measurements without that Yes.
 
 ## §9 Instruments & tasks
 
@@ -201,6 +214,9 @@ Rows are forced and locked where evidence exists — attached photographs force
 Box*. Removing the evidence unlocks the row but does **not** reset it: a Yes
 with nothing attached stays valid, because "photographed, files on a separate
 camera" is a real answer.
+
+Survey/documentation rows have no serial field; the server refuses a serial
+number on one.
 
 ---
 
@@ -292,7 +308,8 @@ measurement genuinely was not taken.
 ## What is NOT checked
 
 Deliberately: weather beyond precipitation rate, ground beyond condition, grain
-size, comments, SSA calibration. These are optional and never block.
+size, comments, SSA calibration. These are optional and never block a pit the
+form produced; the server only refuses values the form cannot send (see above).
 
 **100% complete does not mean Archive will succeed.** The completion bar counts
 required *items*; Archive additionally refuses on any ✖ above. A pit can show
