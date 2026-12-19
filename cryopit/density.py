@@ -371,7 +371,8 @@ def _resolve_alternative(entries, hs, method):
 
 
 def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
-    """Historical CryoPit method, kept byte-for-byte in behavior as the default."""
+    """CryoPit's original method and the form's default: where intervals
+    overlap, the one that starts higher wins; a gap takes its neighbours' mean."""
     hs = _num(hs)
     cleaned = clean_intervals(density_rows)
     if hs is None or hs <= 0:
@@ -411,11 +412,14 @@ def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
     profiles = {}
     coverage = {}
     for key, label in (("a", "A"), ("b", "B"), ("c", "Extra")):
+        # A profile is resolved from its own readings alone: another
+        # profile's interval decides the pit's column, never this one's.
+        own = [r for r in density_rows or []
+               if _num(r.get(key)) is not None and _num(r.get(key)) > 0]
         prof = [{"top": r["top"], "bottom": r["bottom"], "value": _num(r.get(key)),
                  "err": 0.0, "source": SRC_CLIPPED if r["clipped"] else SRC_MEASURED}
-                for r in cleaned
-                if _num(r.get(key)) is not None and _num(r.get(key)) > 0]
-        cov = (sum(p["top"] - p["bottom"] for p in prof) / hs * 100.0) if (hs and prof) else 0.0
+                for r in _below_surface(clean_intervals(own), hs)]
+        cov = (_coverage_length(prof) / hs * 100.0) if (hs and prof) else 0.0
         coverage[label] = round(cov, 1)
         if not prof:
             continue

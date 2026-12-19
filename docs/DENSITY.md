@@ -156,8 +156,10 @@ The overall values appear in the density CSV header, siteDetails, the live rail,
 and the profile workflow.
 
 Each measured profile A, B, and Extra is also resolved independently with the
-same selected method. Its own `bulk_X`, `SWE_X`, and measured coverage are
-written to the gap-filled density CSV. A wholly absent profile is omitted.
+same selected method, from its own readings alone: another profile's interval
+decides the pit's column, never this profile's. Its own `bulk_X`, `SWE_X`, and
+measured coverage are written to the gap-filled density CSV. A wholly absent
+profile is omitted.
 
 Measured coverage is the exact union of depths carrying original measurements,
 so overlapping measurements are never double-counted as extra coverage.

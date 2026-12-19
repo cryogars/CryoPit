@@ -7,6 +7,16 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **With interval precedence, one profile's intervals cut another's.** Each
+  profile (A, B, Extra) is meant to be resolved from its own readings, but
+  its intervals were clipped where another profile's interval started higher.
+  An Extra cut at 55–45 cm over A and B readings at 60–50 and 50–40 cm took
+  50–45 cm from A and B: A's reading of 260 there was replaced by a
+  neighbour mean of 252, and A's coverage dropped from 98.0% to 93.1% on a
+  102 cm pit. The per-profile columns, bulk densities, SWEs and coverages in
+  the CSVs are now each profile's own. The pit's resolved column, its bulk
+  density and SWE, the profile figure and the rail did not change: the
+  method still gives an overlap to the interval that starts higher.
 - **Six grain types drew the wrong symbol.** `PPsd`, `PPgp` and `PPrm` drew
   the + of precipitation particles; `MM` drew the rounded-polycrystal cluster
   of melt forms instead of its two circles; `MF` drew clustered rounded grains

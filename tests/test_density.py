@@ -6,6 +6,7 @@ from cryopit.export import export_from_payload
 from cryopit.density import (
     DENSITY_METHODS, METHOD_DEPTH_GRID_AVERAGING,
     METHOD_INTERVAL_PRECEDENCE, SRC_CLIPPED, DensityValidationError, analyze,
+    column_value_over,
 )
 
 MEAS = [{"top": 88, "bottom": 78, "a": 180, "b": 184},
@@ -91,6 +92,28 @@ def test_inverted_interval_blocks():
     except DensityValidationError:
         return
     raise AssertionError("inverted interval was accepted")
+
+
+def test_each_profile_is_resolved_from_its_own_readings():
+    # An Extra cut across the A+B boundary at 50 cm. The pit's column follows
+    # the method (with interval precedence the cut wins 50-45, since it starts
+    # higher), but A's column, coverage and bulk come from A's readings alone:
+    # A measured 260 over 50-40, and it keeps it.
+    rows = [{"top": 60, "bottom": 50, "a": 244, "b": 245},
+            {"top": 55, "bottom": 45, "c": 262},
+            {"top": 50, "bottom": 40, "a": 260, "b": 260}]
+    a_alone = [{"top": x["top"], "bottom": x["bottom"], "a": x["a"]} for x in rows if "a" in x]
+    for method in (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING):
+        r = analyze(rows, 60, method=method)
+        alone = analyze(a_alone, 60, method=method)
+        assert r["coverage"] == {"A": 33.3, "B": 33.3, "Extra": 16.7}, (method, r["coverage"])
+        a = r["profiles"]["A"]
+        assert column_value_over(a["column"], 50, 45) == 260, method
+        assert abs(a["bulk"] - alone["profiles"]["A"]["bulk"]) < 1e-9, method
+        assert r["profiles"]["Extra"]["coverage_pct"] == 16.7, method
+    pit = analyze(rows, 60, method=METHOD_INTERVAL_PRECEDENCE)["column"]
+    assert [(x["top"], x["bottom"], x["value"]) for x in pit] == [
+        (60, 50, 244.5), (50, 45, 262), (45, 0, 260)], pit
 
 
 def test_absent_profile_skipped():
