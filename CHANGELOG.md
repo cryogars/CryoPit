@@ -664,7 +664,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 - **Reading pits in the shapes earlier builds saved.** Opening a pit turned a
   UTM latitude band into N/S, a weather or ground condition saved as text
-  into a selection, and a lone layer density into ρA. The server accepted
+  into a selection, and a lone layer density into ρA; it also still filled
+  in new-snow depth and SWE, fields the form no longer has. The server accepted
   weather and ground conditions as text, split at semicolons, and
   range-checked a layer density sent without ρA or ρB. Now only the form's
   own shape is accepted: selections are lists (text is refused, and the

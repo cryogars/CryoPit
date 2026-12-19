@@ -224,7 +224,7 @@ function populate(p){
     document.getElementById('vg').checked=veg.includes('grass');
     document.getElementById('vs').checked=veg.includes('shrub');
     document.getElementById('vd').checked=veg.includes('deadfall');
-    sv('vh',g.veg_height);sv('nd',g.new_depth);sv('ns',g.new_swe);
+    sv('vh',g.veg_height);
     setRadio('melt',g.melt_evidence);
     (g.swe_samples||[]).forEach(r=>{
       const k=(r.sample||'').toLowerCase();
