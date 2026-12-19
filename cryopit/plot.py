@@ -7,11 +7,14 @@ column from cryopit.density: measured intervals hatched with mean±half-range
 whiskers (whiskers span the full extent of edge-extended intervals);
 gap-filled intervals dashed, grey, whisker-free.
 
-Thread-safety: uses the object-oriented Figure/Agg API only (no pyplot
-global state), so it is safe under waitress's thread pool. Grain symbols are
-vector paths from cryopit.grains, so they stay sharp in the PDF.
+Thread-safety: it uses the object-oriented Figure/Agg API only (no pyplot
+global state), but that is not enough. Matplotlib's text machinery is shared,
+so render_profile draws one figure at a time per process (_RENDER_LOCK).
+Grain symbols are vector paths from cryopit.grains, so they stay sharp in the
+PDF.
 """
 import io
+import threading
 
 import matplotlib
 matplotlib.use("Agg")
@@ -173,6 +176,14 @@ def _declutter(mids, min_sep, lo=None, hi=None):
     return out
 
 
+# Matplotlib is not thread-safe. Two figures built at once in one process can
+# fail inside its shared text machinery: on a cold cache, two threads drawing
+# the density axis label made the mathtext parser raise a ParseException in
+# one of them. So a process draws one profile at a time, which also bounds
+# the memory rendering takes to one figure; a second caller waits its turn.
+_RENDER_LOCK = threading.Lock()
+
+
 def render_profile(payload, dpi=150, fmt="png"):
     """Render the profile figure for a pit payload.
 
@@ -180,10 +191,15 @@ def render_profile(payload, dpi=150, fmt="png"):
     constructs the Matplotlib figure once and writes both archive formats from
     that same figure, avoiding a second full profile construction. It returns
     ``(png_bytes, pdf_bytes_or_none)``; PDF remains best-effort exactly as in
-    the archive workflow.
+    the archive workflow. A process draws one figure at a time (_RENDER_LOCK).
 
     Raises cryopit.density.DensityValidationError on inverted intervals.
     """
+    with _RENDER_LOCK:
+        return _render_profile(payload, dpi, fmt)
+
+
+def _render_profile(payload, dpi, fmt):
     if fmt not in {"png", "pdf", "both"}:
         raise ValueError(f"Unsupported profile format: {fmt!r}")
     m = payload.get("meta") or {}

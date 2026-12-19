@@ -145,14 +145,12 @@ def main():
     export.mkdir()
     os.environ["CRYOPIT_DATA_DIR"] = str(tmp)
     os.environ.setdefault("CRYOPIT_HEIC_CONCURRENCY", "1")
-    os.environ.setdefault("CRYOPIT_PROFILE_CONCURRENCY", "2")
     sys.path.insert(0, str(ROOT))
 
     from PIL import Image
     from cryopit.download_staging import create_staged_zip_path, cleanup_staged_zip
     from cryopit.export import export_from_payload, write_zip_to_path
     import cryopit.heic_conversion as heic
-    import cryopit.profile_rendering as profiles
     from cryopit.plot import render_profile
     from cryopit.upload_staging import cleanup_staged_upload, stage_upload_stream
 
@@ -231,8 +229,7 @@ def main():
 
     def profile_job(i):
         started = time.perf_counter()
-        with profiles.profile_render_slot():
-            png, pdf = render_profile(pit, dpi=150, fmt="both")
+        png, pdf = render_profile(pit, dpi=150, fmt="both")   # one at a time
         return {"job": f"profile-{i}", "seconds": time.perf_counter() - started,
                 "output_bytes": len(png) + len(pdf)}
 
@@ -312,8 +309,7 @@ def main():
         cycles = 0
         while time.monotonic() < soak_deadline:
             cycle_started = time.perf_counter()
-            with profiles.profile_render_slot():
-                png, pdf = render_profile(soak_pit, dpi=150, fmt="both")
+            png, pdf = render_profile(soak_pit, dpi=150, fmt="both")
             del png, pdf
 
             with upload.open("rb") as handle:

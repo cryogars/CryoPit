@@ -29,9 +29,9 @@ means a green pipeline.
 | `python3 tests/test_resource_downloads.py` | nothing | disk-backed download ZIP contents, normal/interrupted cleanup, and startup stale-file recovery |
 | `python3 tests/test_resource_uploads.py` | nothing | bounded upload-stream staging, incremental digest/header checks, rejection cleanup, and startup stale-file recovery |
 | `python3 tests/test_resource_heic.py` | Pillow | HEIC conversion semaphore, failure-safe permit release, disk-backed JPEG staging, crash cleanup, and conversion-before-storage-lock ordering |
-| `python3 tests/test_resource_profiles.py` | matplotlib | profile render semaphore, failure-safe permit release, single-build PNG+PDF equivalence, and 300-DPI guardrail |
+| `python3 tests/test_resource_profiles.py` | matplotlib | profiles render one at a time (six simultaneous renders in fresh processes all succeed), a failed render releases the lock, single-build PNG+PDF equivalence, and 300-DPI guardrail |
 | `python3 tests/test_resource_threads.py` | nothing | eight-thread shared-server default, four-thread override, Waitress thread wiring, and startup concurrency diagnostics |
-| `python3 tests/test_resource_resilience.py` | nothing | abrupt-process-kill recovery for download/upload scratch files and process-local HEIC/profile permits |
+| `python3 tests/test_resource_resilience.py` | nothing | abrupt-process-kill recovery for download/upload scratch files, the process-local HEIC permit and the profile render lock |
 | `python3 tests/test_resource_live_server.py` | flask, waitress, matplotlib | boots the real eight-thread Waitress server, verifies startup scratch cleanup, runs two profile requests concurrently, and checks health traffic remains responsive |
 | `python3 tests/test_resource_sizing.py` | nothing | server-sizing PASS/PROVISIONAL/FAIL boundaries for peak RSS, host headroom, HEIC mode, soak stability, swap, latency, and cleanup |
 | `python3 tests/test_weather_multiselect.py` | nothing | weather as lists (text refused), validation, normalized reporting columns, and CSV export |

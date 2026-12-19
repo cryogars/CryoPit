@@ -18,8 +18,7 @@ import webbrowser
 
 from . import __version__, make_app
 from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_EDIT,
-                     ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT,
-                     PROFILE_CONCURRENCY, THREADS,
+                     ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT, THREADS,
                      TRUST_PROXY_AUTH)
 
 # A server bound to every interface or to loopback is reached on this machine
@@ -130,7 +129,7 @@ def main(argv=None):
     print(f"  serving  : http://{HOST}:{PORT}")
     print(
         f"  workers  : {THREADS} HTTP threads · "
-        f"HEIC {HEIC_CONCURRENCY} · profiles {PROFILE_CONCURRENCY}"
+        f"HEIC {HEIC_CONCURRENCY} · profiles 1"
     )
     if args.open:
         print(f"\nOpening {URL} in your browser. To stop CryoPit, close this window.")

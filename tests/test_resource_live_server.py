@@ -92,7 +92,6 @@ def main():
         "CRYOPIT_SECRET_KEY": secret,
         "CRYOPIT_THREADS": "8",
         "CRYOPIT_HEIC_CONCURRENCY": "1",
-        "CRYOPIT_PROFILE_CONCURRENCY": "2",
         "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "100",
     })
     # Crash leftovers must disappear during real make_app() startup.

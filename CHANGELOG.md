@@ -7,6 +7,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Two profile figures drawn at once could fail** with an HTTP 500 on
+  Archive, Download or the profile preview. Matplotlib is not thread-safe, and
+  CryoPit drew up to two figures at a time: on a cold cache, two threads
+  drawing the density axis label made its mathtext parser raise a
+  ParseException in one of them (in 21 of 30 fresh processes with four
+  renders at once). A process now draws one figure at a time, and a second
+  request waits its turn, about half a second for a preview.
 - **With interval precedence, one profile's intervals cut another's.** Each
   profile (A, B, Extra) is meant to be resolved from its own readings, but
   its intervals were clipped where another profile's interval started higher.
@@ -592,6 +599,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Removed
 
+- **`CRYOPIT_PROFILE_CONCURRENCY`.** It allowed two profile renders at once,
+  which Matplotlib cannot do safely. Profiles now render one at a time in
+  each process, so the setting has nothing left to set; a `.env` that still
+  names it is ignored. With the default eight HTTP threads, one HEIC
+  conversion and one profile render leave six for routine requests (were
+  five).
 - **Database migrations.** Each start upgraded databases from earlier builds:
   it rebuilt one keyed by Pit ID around `site_id`, added columns the schema
   already has, turned UTM latitude bands into N/S, merged duplicate

@@ -12,7 +12,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.pop("CRYOPIT_THREADS", None)
 os.environ.pop("CRYOPIT_HEIC_CONCURRENCY", None)
-os.environ.pop("CRYOPIT_PROFILE_CONCURRENCY", None)
 sys.path.insert(0, str(ROOT))
 
 import cryopit.config as config
@@ -22,9 +21,9 @@ import cryopit.__main__ as entry
 def test_shared_server_defaults_keep_eight_http_threads():
     assert config.THREADS == 8
     assert config.HEIC_CONCURRENCY == 1
-    assert config.PROFILE_CONCURRENCY == 2
-    # At the active heavy-operation limits, 8 leaves five request slots.
-    assert config.THREADS - config.HEIC_CONCURRENCY - config.PROFILE_CONCURRENCY == 5
+    assert not hasattr(config, "PROFILE_CONCURRENCY")   # profiles render one at a time
+    # One HEIC conversion and one profile render leave 8 threads six slots.
+    assert config.THREADS - config.HEIC_CONCURRENCY - 1 == 6
 
 
 def test_four_threads_remains_valid_but_tight():
@@ -37,7 +36,7 @@ def test_four_threads_remains_valid_but_tight():
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "4"
-    assert 4 - config.HEIC_CONCURRENCY - config.PROFILE_CONCURRENCY == 1
+    assert 4 - config.HEIC_CONCURRENCY - 1 == 2
 
 
 def test_waitress_receives_configured_thread_count_and_startup_reports_caps():
@@ -74,7 +73,7 @@ def test_waitress_receives_configured_thread_count_and_startup_reports_caps():
     text = out.getvalue()
     assert "8 HTTP threads" in text
     assert "HEIC 1" in text
-    assert "profiles 2" in text
+    assert "profiles 1" in text
 
 
 def test_docs_treat_threads_as_tunable_not_heavy_memory_control():
@@ -83,7 +82,7 @@ def test_docs_treat_threads_as_tunable_not_heavy_memory_control():
     production = (ROOT / ".env.production.example").read_text()
 
     assert "### HTTP thread tuning" in config_doc
-    assert "a request waiting for an HEIC/profile permit still occupies its Waitress thread" in config_doc
+    assert "a request waiting for an HEIC permit or a profile render still occupies its Waitress thread" in config_doc
     assert "Four HTTP threads are valid" in config_doc
     assert "### HTTP concurrency on a shared server" in deploy
     assert "CRYOPIT_THREADS=8" in production

@@ -12,7 +12,6 @@ TMP = Path(tempfile.mkdtemp(prefix="cryopit-resource-resilience-"))
 EXPORT = TMP / "exports"
 os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
 os.environ.pop("CRYOPIT_HEIC_CONCURRENCY", None)
-os.environ.pop("CRYOPIT_PROFILE_CONCURRENCY", None)
 sys.path.insert(0, str(ROOT))
 
 from cryopit.download_staging import sweep_staged_downloads
@@ -96,18 +95,18 @@ with heic_conversion_slot():
     assert "READY" in out
 
 
-def test_killed_profile_holder_cannot_stick_next_process_permit():
+def test_killed_profile_render_cannot_hold_the_next_process():
     code = r'''
-from cryopit.profile_rendering import profile_render_slot
+from cryopit.plot import _RENDER_LOCK
 import time
-with profile_render_slot():
+with _RENDER_LOCK:
     print("READY", flush=True)
     time.sleep(60)
 '''
     _kill_after_ready(code)
     probe = _spawn(r'''
-from cryopit.profile_rendering import profile_render_slot
-with profile_render_slot():
+from cryopit.plot import _RENDER_LOCK
+with _RENDER_LOCK:
     print("READY", flush=True)
 ''')
     out, err = probe.communicate(timeout=5)

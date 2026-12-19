@@ -27,15 +27,14 @@ settings, so a port or data folder set once applies everywhere.
 | `CRYOPIT_ATTACHMENT_MAX_MB` | `10` | Maximum bytes accepted for one attachment before conversion. |
 | `CRYOPIT_HEIC_CONCURRENCY` | `1` | Maximum simultaneous HEIC→JPEG conversions per CryoPit process. Keep separate from `CRYOPIT_THREADS`; raise only after measuring representative iPhone files on the deployment host. |
 | `CRYOPIT_FIGURE_DPI` | `150` | Archived profile PNG resolution; allowed range 72–300. The on-screen preview stays at 150 DPI. Use the vector PDF for arbitrary publication scaling rather than an extreme raster DPI. |
-| `CRYOPIT_PROFILE_CONCURRENCY` | `2` | Maximum simultaneous server-side Matplotlib profile renders per process. Separate from HTTP threads and HEIC conversion so routine requests stay responsive while render memory is bounded. |
 | `CRYOPIT_LOG_LEVEL` | `INFO` | `CRITICAL`, `ERROR`, `WARNING`, `INFO`, or `DEBUG`. |
 | `CRYOPIT_ENABLE_HSTS` | `false` | Add a one-year HSTS header. Enable only when the public service is HTTPS-only. |
 
 ### HTTP thread tuning
 
-`CRYOPIT_THREADS` controls how many requests the built-in Waitress server can service concurrently. It is intentionally independent from the expensive-operation limits. With the defaults, CryoPit allows one HEIC conversion and two profile renders at once while Waitress retains eight request threads. Those three active heavy operations can therefore leave five threads for routine form/database traffic.
+`CRYOPIT_THREADS` controls how many requests the built-in Waitress server can service concurrently. It is intentionally independent from the expensive-operation limits. With the defaults, CryoPit runs one HEIC conversion and one profile render at once while Waitress retains eight request threads. Those two active heavy operations can therefore leave six threads for routine form/database traffic. Profiles render one at a time in each process, whatever the settings: Matplotlib is not thread-safe, and two figures drawn at once could fail.
 
-Do not lower the shared-server default merely to control image/profile RAM. The HEIC and profile semaphores are the memory controls for those paths. Four HTTP threads are valid, but with the default heavy-operation limits they can leave only one immediately available request thread during one HEIC conversion plus two profile renders. Also note that a request waiting for an HEIC/profile permit still occupies its Waitress thread, so no thread count can guarantee responsiveness under an unlimited burst of heavy requests. Rate limits, normal browser behavior, and the resource qualification load/soak test are part of the capacity decision.
+Do not lower the shared-server default merely to control image/profile RAM. The HEIC permit and the one-at-a-time profile renderer are the memory controls for those paths. Four HTTP threads are valid, but they can leave only two immediately available request threads during one HEIC conversion plus one profile render. Also note that a request waiting for an HEIC permit or a profile render still occupies its Waitress thread, so no thread count can guarantee responsiveness under an unlimited burst of heavy requests. Rate limits, normal browser behavior, and the resource qualification load/soak test are part of the capacity decision.
 
 Raising the thread count does not raise HEIC or profile concurrency. It only gives the server more room to service or queue other requests. Keep one CryoPit application process per data folder unless the multi-process storage model has been explicitly validated.
 

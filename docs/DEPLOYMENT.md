@@ -153,12 +153,12 @@ and send verified backup bundles to network or institutional archival storage.
 ### HTTP concurrency on a shared server
 
 Start with `CRYOPIT_THREADS=8`. CryoPit separately bounds HEIC conversion
-(default 1) and profile rendering (default 2), so lowering the whole HTTP pool
-is not the preferred way to control those memory-intensive operations. At the
-default limits, three heavy requests can be actively working at once; an
-eight-thread server still has five request slots available for routine work,
-whereas a four-thread server has only one. Requests waiting for a heavy-path
-semaphore still occupy a Waitress thread, so treat 8 as a tested starting
+(default 1) and profile rendering (always one at a time: Matplotlib is not
+thread-safe), so lowering the whole HTTP pool is not the preferred way to
+control those memory-intensive operations. At the default limits, two heavy
+requests can be actively working at once; an eight-thread server still has six
+request slots available for routine work, whereas a four-thread server has two.
+Requests waiting for a heavy path still occupy a Waitress thread, so treat 8 as a tested starting
 configuration rather than a guarantee. Resource qualification and load/soak testing
 on the actual host should determine whether the deployment should stay at 8 or move
 higher or lower.
@@ -248,10 +248,11 @@ institutional VM.
 
 The current resource-hardening evidence supports **3.5 GiB as a reasonable
 initial allocation** for one CryoPit application process with the documented
-starting settings (`CRYOPIT_THREADS=8`, `CRYOPIT_HEIC_CONCURRENCY=1`, and
-`CRYOPIT_PROFILE_CONCURRENCY=2`). The packaged mixed-load qualification peaked
-near 1.7 GiB RSS in the available test container, so there is no present
-evidence that justifies requesting more RAM before the target-host test.
+starting settings (`CRYOPIT_THREADS=8` and `CRYOPIT_HEIC_CONCURRENCY=1`). The
+packaged mixed-load qualification peaked near 1.7 GiB RSS in the available test
+container, measured when two profiles could render at once; they now render one
+at a time, which takes less. There is no present evidence that justifies
+requesting more RAM before the target-host test.
 
 That is an initial deployment decision, not a universal CryoPit minimum. Before
 the winter field season, run the qualification plus the 180-minute soak on the

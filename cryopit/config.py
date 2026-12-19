@@ -116,12 +116,6 @@ DEV_USER         = os.getenv("CRYOPIT_DEV_USER", "local")
 # 300 DPI is the highest supported PNG setting; use the PDF when a publication
 # workflow needs arbitrary scaling.
 FIGURE_DPI       = _int("CRYOPIT_FIGURE_DPI", 150, 72, 300)
-# Full server-side Matplotlib figures are another genuinely memory-intensive
-# path. Bound them separately from HTTP threads, just as HEIC conversion is
-# bounded separately. Two concurrent 40-layer 150-DPI renders were ~1.16 GiB
-# in the baseline test container, leaving routine requests available while
-# preventing all eight Waitress threads from rasterizing at once.
-PROFILE_CONCURRENCY = _int("CRYOPIT_PROFILE_CONCURRENCY", 2, 1, 16)
 AUTH_HEADER      = os.getenv("CRYOPIT_AUTH_HEADER", "X-Remote-User").strip()
 TRUST_PROXY_AUTH = _bool("CRYOPIT_TRUST_PROXY_AUTH", "false")
 IDENTITY_MAX_LENGTH = _int("CRYOPIT_IDENTITY_MAX_LENGTH", 255, 16, 1024)

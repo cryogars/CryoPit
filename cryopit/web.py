@@ -31,7 +31,6 @@ from .security import issue_csrf_token
 from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
-from .profile_rendering import profile_render_slot
 from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
                          drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
@@ -408,8 +407,7 @@ def _render_figures(payload):
     """
     try:
         from .plot import render_profile
-        with profile_render_slot():
-            return render_profile(payload, dpi=FIGURE_DPI, fmt="both")
+        return render_profile(payload, dpi=FIGURE_DPI, fmt="both")
     except DensityValidationError:
         raise
     except Exception:
@@ -489,8 +487,7 @@ def api_profile():
         return jsonify({"ok": False, "empty": True, "msg": PROFILE_EMPTY_MESSAGE}), 400
     try:
         from .plot import render_profile
-        with profile_render_slot():
-            png = render_profile(payload)   # screen preview: always 150, see FIGURE_DPI
+        png = render_profile(payload)   # screen preview: always 150, see FIGURE_DPI
     except DensityValidationError as e:
         return jsonify({"ok": False, "msg": str(e)}), 400
     except Exception:
