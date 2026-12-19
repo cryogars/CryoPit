@@ -11,9 +11,10 @@ means a green pipeline.
 
 | suite | needs | covers |
 |---|---|---|
-| `python3 tests/test_density.py` | nothing | backend gap-fill and edge-extension rules; depth-grid handling of thin samples, fractional boundaries and odd-length gaps |
+| `python3 tests/test_density.py` | nothing | backend gap-fill and edge-extension rules; depth-grid handling of thin samples, fractional boundaries and odd-length gaps; each profile resolved from its own readings |
+| `python3 tests/test_csv_export.py` | nothing | what each CSV holds: derived density values once, in the gap-filled file; Source wording; temperature times as header lines; lists joined with "; "; heights as typed |
 | `node tests/test_density_rail_parity.mjs` | Node | live-rail edge-gap parity with the backend, including gaps larger than 25% of HS |
-| `node tests/test_density_exact_parity.mjs` | Python + Node | live rail and backend give the same bulk density to 1e-6 for all three methods on 300+ whole-centimetre and fractional pits (thin samples, ice lenses, overlaps, gaps) |
+| `node tests/test_density_exact_parity.mjs` | Python + Node | live rail and backend give the same bulk density to 1e-6 for both methods on 300+ whole-centimetre and fractional pits (thin samples, ice lenses, overlaps, gaps) |
 | `python3 tests/test_instrument_state.py` | nothing | Y / N / unanswered persistence, CSV export, re-archive and contradiction validation, the §6 LWC instrument (allowed values, its §9 row Used, its CSV row) |
 | `python3 tests/test_archive_integration.py` | nothing | cumulative site identity, refusal of a database CryoPit does not recognise, staged first archive, recovery, re-archive renaming, attachment preservation, duplicate-ID and instrument-state behavior |
 | `python3 tests/test_photo_manifest.py` | nothing | expected-photo schema, archive registration (refused without a manifest), recovery, explicit cancellation, limits (including a raised `CRYOPIT_ATTACHMENT_MAX_MB`), queue-ID identity and idempotent server upload |

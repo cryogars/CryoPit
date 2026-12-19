@@ -30,6 +30,7 @@ EXPORTS_DIR = str(TMP / "exports")
 PKG = "_cryopit_photo_manifest_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
+pkg.__version__ = "test"   # what the package root gives its modules
 sys.modules[PKG] = pkg
 
 

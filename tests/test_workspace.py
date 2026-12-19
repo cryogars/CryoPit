@@ -20,6 +20,7 @@ os.environ["CRYOPIT_ENABLE_EDIT"] = "true"
 PKG = "_cryopit_workspace_test"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
+pkg.__version__ = "test"   # what the package root gives its modules
 sys.modules[PKG] = pkg
 
 

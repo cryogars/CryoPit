@@ -898,15 +898,22 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   els.forEach(e => { e.checked = true; e.dispatchEvent(new window.Event("change", { bubbles: true })); });
   check(els.every(e => e.closest(".tog").classList.contains("on")),
         "every selected checkbox pill lights up");
-  check(window.collect().meta.density_cutter === "100, 250, 1000 cc",
+  check(window.collect().meta.density_cutter === "100 cc; 250 cc; 1000 cc",
         `all three cutters reach collect() (got ${JSON.stringify(window.collect().meta.density_cutter)})`);
 
   els[1].checked = false;
   els[1].dispatchEvent(new window.Event("change", { bubbles: true }));
-  check(window.collect().meta.density_cutter === "100, 1000 cc",
+  check(window.collect().meta.density_cutter === "100 cc; 1000 cc",
         "a checkbox can be turned back off (radios cannot)");
   check(!els[1].closest(".tog").classList.contains("on"),
         "deselected pill goes dark again");
+
+  // Opening a pit restores the boxes from its one text.
+  const saved = window.collect();
+  els.forEach(e => { e.checked = false; });
+  window.populate(JSON.parse(JSON.stringify(saved)));
+  check(els.map(e => e.checked).join() === "true,false,true",
+        `opening a pit restores its cutters from ${JSON.stringify(saved.meta.density_cutter)}`);
 
   els.forEach(e => { e.checked = false; e.dispatchEvent(new window.Event("change", { bubbles: true })); });
 }
@@ -919,7 +926,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check([...method.options].map(o => o.textContent.trim()).join("|") ===
         "Interval precedence|Depth-grid averaging",
         "density method options contain no development/recommendation noise");
-  check(method.value === "interval_precedence", "interval precedence is the backward-compatible default");
+  check(method.value === "interval_precedence", "interval precedence is the form's default");
   method.value = "depth_grid_averaging";
   method.dispatchEvent(new window.Event("change", { bubbles: true }));
   check(window.collect().meta.density_resolution_method === "depth_grid_averaging",

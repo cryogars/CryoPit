@@ -20,6 +20,7 @@ os.environ["CRYOPIT_TRUST_PROXY_AUTH"] = "false"
 PKG = "_cryopit_security_core"
 pkg = types.ModuleType(PKG)
 pkg.__path__ = [str(ROOT / "cryopit")]
+pkg.__version__ = "test"   # what the package root gives its modules
 sys.modules[PKG] = pkg
 
 class AbortError(Exception):

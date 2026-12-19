@@ -323,6 +323,34 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The CSVs say each thing once.** The six measurement files hold what was
+  recorded, and everything derived from the density profile is in
+  `density_gap_filled` alone, as SnowEx keeps its gap-filled density apart:
+  - The density resolution method, bulk density, SWE and coverage were also
+    in the density file and siteDetails, coverage spelled three ways
+    (`93.1 / 93.1 / 4.9`, `93.1,93.1,4.9`). The gap-filled file now has the
+    pit's bulk density and SWE, and one coverage, bulk density and SWE line
+    for each profile measured. Extra no longer reads `0.0` when it was never
+    measured, and a pit without densities no longer gets a broken
+    `# Measured coverage  (%)` line.
+  - `# Derivation,see docs/DENSITY.md` pointed at a file that whoever
+    receives the CSV does not have. It is `# Derived By,CryoPit <version>`.
+  - Source says "measured" once and names the profiles in one order:
+    `measured (extended to HS) [A+B measured]` is `A+B measured, extended to
+    HS`, and an interval both clipped and extended says both
+    (`A+B measured, clipped, extended to 0`), where it said only "clipped".
+    The gap-filled profile columns have the density file's names.
+  - The temperature profile's start and end times are header lines
+    (`# Temperature Start Time`, `# Temperature End Time`), not a column that
+    was -9999 on every row but the first and last.
+  - Lists are joined with `; ` everywhere: Spectralon levels and calibration
+    values were `"5,25,50,99"` in quotes, vegetation `grass,shrub`, and the
+    form saved density cutters as `100, 250 cc`, now `100 cc; 250 cc`.
+  - Heights in the gap-filled file are written as typed, `102` not `102.0`,
+    and every header key is in title case (`# Soil Temperature`).
+
+  -9999 for anything not recorded, and all seven files even when one holds no
+  measurement, stay: both are SnowEx conventions.
 - **Grain symbols are CryoPit's own vector drawings** of the classification's
   figures (`cryopit/grains.py`), one per code. The profile figure and the
   grain picker draw the same paths, so the symbols stay sharp in the PDF at any

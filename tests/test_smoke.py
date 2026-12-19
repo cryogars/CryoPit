@@ -589,31 +589,29 @@ _gp["temperature"] = [{"height": 40, "temp": -8}, {"height": -10, "temp": -0.5}]
 for _n, _t in _build_csvs(_gp).items():
     if "temperature" in _n:
         gcsv = _t
-check("# Soil temperature,Yes" in gcsv,
+check("# Soil Temperature,Yes" in gcsv,
       "a negative height marks the temperature CSV as holding a soil reading")
 check("10" in [l.split(",")[-1] for l in gcsv.splitlines()
-               if l.startswith("# Soil temperature depths")][0],
+               if l.startswith("# Soil Temperature Depths")][0],
       "and records the depth below the interface")
 _gp["temperature"] = [{"height": 40, "temp": -8}]
 for _n, _t in _build_csvs(_gp).items():
     if "temperature" in _n:
-        check("# Soil temperature,No" in _t, "a normal profile says No")
+        check("# Soil Temperature,No" in _t, "a normal profile says No")
 
-# Coverage is stated once for the profiles present, not tagged onto every
+# Coverage is stated once per profile measured, not tagged onto every
 # derived value, and Extra is omitted when no profile used it.
 from cryopit.export import _build_csvs as _bc
 _cp = pit("COV")
 _cp["density"] = [{"top": 100, "bottom": 50, "a": 250, "b": 260, "c": None}]
 _g = [t for n, t in _bc(_cp).items() if "gap" in n][0]
-check(any(l.startswith("# Measured coverage A / B (%)") for l in _g.splitlines()),
-      "coverage is one line naming the profiles present")
-check("Extra" not in _g.split("# Derived")[0],
-      "Extra is absent from the header when no profile used it")
+check("# Measured Coverage A (%),50.0" in _g and "# Measured Coverage B (%),50.0" in _g,
+      "coverage is one line for each profile measured")
+check("Extra" not in _g, "Extra is absent when no profile used it")
 check("% measured]" not in _g, "and is not repeated as a tag on every value")
 _cp["density"] = [{"top": 100, "bottom": 50, "a": 250, "b": 260, "c": 255}]
 _g2 = [t for n, t in _bc(_cp).items() if "gap" in n][0]
-check(any(l.startswith("# Measured coverage A / B / Extra (%)") for l in _g2.splitlines()),
-      "Extra appears once it is used")
+check("# Measured Coverage Extra (%),50.0" in _g2, "Extra appears once it is used")
 
 print(f"\n{_pass} passed, {_fail} failed")
 sys.exit(1 if _fail else 0)

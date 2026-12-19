@@ -12,17 +12,30 @@ Files per pit, named by _fname() as
     …_density_…                …_SSA_…
     …_density_gap_filled_…     (derived; see docs/DENSITY.md)
 
-Missing values are written as NO_DATA (-9999), the SnowEx convention.
+Six files are the record of what was measured, a row's average beside its
+readings. What is resolved from the density profile as a whole (the
+gap-filled column, bulk density, SWE, coverage) is in density_gap_filled
+alone, as SnowEx keeps its gap-filled density apart from the measurements.
+
+Missing values are written as NO_DATA (-9999), and every file is written even
+when nothing in it was measured: both are SnowEx conventions.
 """
 import csv
 import io
 import os
 import zipfile
 
-from .density import (DEPTH_GRID_DZ_CM, METHOD_DEPTH_GRID_AVERAGING,
-                      analyze, column_value_over)
+from . import __version__
+from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
+                      SRC_CLIPPED, SRC_MEASURED, SRC_OVERLAP, analyze,
+                      column_value_over)
 from .config import NO_DATA, campaign_for
 from .fileutil import safe_name
+
+PROFILES = (("a", "A"), ("b", "B"), ("c", "Extra"))
+# One name per density column, the same in the measured and gap-filled files.
+DENSITY_COLUMN = {"A": "Density Profile A (kg/m3)", "B": "Density Profile B (kg/m3)",
+                  "Extra": "Extra Density (kg/m3)"}
 
 
 def _c(v):
@@ -30,6 +43,19 @@ def _c(v):
     if v is None or v == "":
         return NO_DATA
     return v
+
+
+def _cm(v):
+    """A computed height or length as a person writes it: 102, not 102.0."""
+    if v is None:
+        return NO_DATA
+    v = round(float(v), 2)
+    return int(v) if v.is_integer() else v
+
+
+def _one_decimal(v):
+    """A derived density, SWE or percentage, to one decimal."""
+    return NO_DATA if v is None else round(v, 1)
 
 
 def _iso_time(t):
@@ -92,9 +118,35 @@ def _sortkey_height(r):
     h = r.get("height"); return -(h if isinstance(h, (int, float)) else float("-inf"))
 
 
-def _weather_csv(values):
-    """One weather or ground choice's selections, joined; NO_DATA when none."""
-    return "; ".join(values or ()) or NO_DATA
+def _joined(values):
+    """A list in one cell, its items separated by '; ' as everywhere in these
+    files; NO_DATA when it is empty."""
+    return "; ".join(str(v) for v in values or ()) or NO_DATA
+
+
+def _source(row):
+    """How a row of the resolved column came about, in words: the profiles
+    measured on it, then what resolution did to it ("A+B measured, clipped,
+    extended to 0"). An edge extension is read from the row's measured extent,
+    as the profile figure draws it. A row filled rather than measured keeps
+    its own wording ("gap-filled (neighbor-mean)")."""
+    src = row["source"]
+    if not src.startswith((SRC_MEASURED, SRC_OVERLAP)):
+        return src
+    named = (row.get("profs") or "").split("+")
+    who = ("layer density" if named == ["layer"]
+           else "+".join(label for _key, label in PROFILES if label in named))
+    done = [f"{who} measured".lstrip()]
+    if src.startswith(SRC_CLIPPED):
+        done.append("clipped")
+    if src.startswith(SRC_OVERLAP):
+        done.append("overlap-averaged")
+    ends = [end for end, past in (
+        ("HS", row.get("meas_top", row["top"]) < row["top"] - EPS),
+        ("0", row.get("meas_bottom", row["bottom"]) > row["bottom"] + EPS)) if past]
+    if ends:
+        done.append("extended to " + " and ".join(ends))
+    return ", ".join(done)
 
 
 def _build_csvs(payload):
@@ -120,16 +172,16 @@ def _build_csvs(payload):
         ["# LWC Instrument", _c(m.get("lwc_instrument"))],
         ["# LWC Device", _c(m.get("lwc_device"))],
         ["# LWC Device SN", _c(m.get("lwc_device_sn"))],
-        ["# Precipitation Rate", _weather_csv(wx.get("precip_rate"))],
-        ["# Precipitation Type", _weather_csv(wx.get("precip_type"))],
-        ["# Sky", _weather_csv(wx.get("sky"))],
-        ["# Wind", _weather_csv(wx.get("wind"))],
-        ["# Ground Condition", _weather_csv(g.get("condition"))],
+        ["# Precipitation Rate", _joined(wx.get("precip_rate"))],
+        ["# Precipitation Type", _joined(wx.get("precip_type"))],
+        ["# Sky", _joined(wx.get("sky"))],
+        ["# Wind", _joined(wx.get("wind"))],
+        ["# Ground Condition", _joined(g.get("condition"))],
         ["# Ground Roughness", _c(g.get("roughness"))],
         ["# Tree Canopy", _c(g.get("canopy"))],
         ["# Snow Cover Condition", _c(g.get("snow_cover"))],
         ["# Standing Water", _c(g.get("standing_water"))],
-        ["# Vegetation", ",".join(g.get("vegetation") or []) or NO_DATA],
+        ["# Vegetation", _joined(g.get("vegetation"))],
         ["# Vegetation Height (cm)", _c(g.get("veg_height"))],
     ]
     # Interval board SWE block (samples A/B/C + melt evidence), as on the sheet
@@ -140,12 +192,6 @@ def _build_csvs(payload):
     rows += [
         ["# Evidence of Melt (SWE loss)", _c(g.get("melt_evidence"))],
         ["# Density Cutter", _c(m.get("density_cutter"))],
-        ["# Density Resolution Method", _c(m["density_resolution_method"])],
-        # Derived values (computed, not measured — full detail and provenance
-        # in the density_gap_filled CSV):
-        ["# Derived Bulk Density (kg/m3)", "__DERIVED_BULK__"],
-        ["# Derived SWE (mm)", "__DERIVED_SWE__"],
-        ["# Density Measured Coverage A / B / Extra (%)", "__DERIVED_COV__"],
         ["# Pit Comments", _c(m.get("comments"))],
         ["# Weather Comments", _c(m.get("comment_weather"))],
         ["# Hardness Notes", _c(m.get("comment_hardness"))],
@@ -162,16 +208,12 @@ def _build_csvs(payload):
     out[_fname(m, "siteDetails")] = _csv(rows)
 
     # -- temperature ---------------------------------------------------------
-    # Sorted surface-first. Time start attaches to the first row, end to the
-    # last, NO_DATA in between. A single-measurement profile is both first and
-    # last, so it carries "start/end" combined (or whichever one exists).
-    t_start = _iso_time(m.get("temp_time_start"))
-    t_end = _iso_time(m.get("temp_time_end"))
+    # The profile's start and end times belong to the whole profile, so they
+    # are header lines, not a column that is NO_DATA on every row but two.
     trows = sorted(
         (payload.get("temperature") or []),
         key=lambda r: (r.get("height") if r.get("height") is not None else -1e9),
         reverse=True)
-    n_t = len(trows)
     # A negative height is a reading taken BELOW the snow-ground interface —
     # that is a SOIL temperature, not a "ground" one. "Ground" is ambiguous in
     # a snow-pit file: it is also the name of the interface itself (height 0),
@@ -179,26 +221,22 @@ def _build_csvs(payload):
     # base of the pack", which is the opposite of what it marks.
     # Marked in the header so the file says so itself — otherwise the only clue
     # is a negative number, which reads as a typo to anyone who did not take it.
-    _ground = [r for r in trows
-               if isinstance(r.get("height"), (int, float)) and r["height"] < 0]
-    _gh = [["# Soil temperature", "Yes" if _ground else "No"]]
-    if _ground:
-        _gh.append(["# Soil temperature depths (cm below snow-ground interface)",
-                    "; ".join(str(abs(r["height"])) for r in _ground)])
-    rows = _hdr(m) + _gh + [["# Height (cm)", "Temperature (deg C)", "Time start/end"]]
-    for idx, r in enumerate(trows):
-        if n_t == 1:
-            tv = f"{t_start}/{t_end}" if (t_start and t_end) else (t_start or t_end)
-        elif idx == 0:
-            tv = t_start
-        elif idx == n_t - 1:
-            tv = t_end
-        else:
-            tv = ""
-        rows.append([_c(r.get("height")), _c(r.get("temp")), _c(tv)])
+    soil = [r for r in trows
+            if isinstance(r.get("height"), (int, float)) and r["height"] < 0]
+    rows = _hdr(m) + [
+        ["# Temperature Start Time", _c(_iso_time(m.get("temp_time_start")))],
+        ["# Temperature End Time", _c(_iso_time(m.get("temp_time_end")))],
+        ["# Soil Temperature", "Yes" if soil else "No"],
+    ]
+    if soil:
+        rows.append(["# Soil Temperature Depths (cm below snow-ground interface)",
+                     _joined(abs(r["height"]) for r in soil)])
+    rows.append(["# Height (cm)", "Temperature (deg C)"])
+    for r in trows:
+        rows.append([_c(r.get("height")), _c(r.get("temp"))])
     out[_fname(m, "temperature")] = _csv(rows)
 
-    # -- density ---------------------------------------------------------------
+    # -- density: the measurement record --------------------------------------
     def _avg(vals):
         # zero/negative densities are physically impossible and must never
         # pollute an average (they're also blocked by validation)
@@ -207,7 +245,7 @@ def _build_csvs(payload):
 
     drows = sorted(payload.get("density") or [], key=_sortkey_interval)
     rows = _hdr(m) + [["# Top (cm)", "Bottom (cm)",
-                       "Density Profile A (kg/m3)", "Density Profile B (kg/m3)", "Extra Density (kg/m3)",
+                       *(DENSITY_COLUMN[label] for _key, label in PROFILES),
                        "Avg Density (kg/m3)"]]
     dens_by_top = {}
     for r in drows:
@@ -216,87 +254,46 @@ def _build_csvs(payload):
             dens_by_top[round(r["top"])] = avg
         rows.append([_c(r.get("top")), _c(r.get("bottom")),
                      _c(r.get("a")), _c(r.get("b")), _c(r.get("c")), _c(avg)])
-    # Overall derived values live HERE per user decision (clearly marked as
-    # derived; computation in docs/DENSITY.md). Per-profile derivations stay
-    # in the gap-filled CSV.
-    _dd = analyze(drows, m.get("total_depth"), payload.get("stratigraphy"),
-                  method=m["density_resolution_method"])
-    _cov = _dd["coverage"]
-    rows[len(_hdr(m)):len(_hdr(m))] = [
-        ["# Density Resolution Method", _dd["method"]],
-        *([["# Density Grid Spacing (cm)", _c(DEPTH_GRID_DZ_CM)]]
-          if _dd["method"] == METHOD_DEPTH_GRID_AVERAGING else []),
-        ["# Derived Bulk Density (kg/m3)",
-         _c(round(_dd["bulk"], 1) if _dd["bulk"] is not None else None)],
-        ["# Derived SWE (mm)",
-         _c(round(_dd["swe"], 1) if _dd["swe"] is not None else None)],
-        ["# Measured Coverage A / B / Extra (%)",
-         f"{_cov.get('A', 0)} / {_cov.get('B', 0)} / {_cov.get('Extra', 0)}"],
-        ["# Derivation", "see docs/DENSITY.md"],
-        # Coverage is stated ONCE for the profiles present rather than repeated as a
-# tag on every derived value. Extra is omitted entirely when no profile used
-# it, so the header does not carry a column that never existed.
-
-    ]
     out[_fname(m, "density")] = _csv(rows)
 
-    # -- density_gap_filled (derived; see docs/DENSITY.md) -------------
-    # The verbatim file above is the measurement record; this one is the
-    # analysis-ready column: overlaps and gaps resolved by the pit's selected
-    # density-resolution method, with per-row provenance in Source. Cells of
-    # profiles not measured on a row stay EMPTY here (never -9999, never
-    # synthesized). Extra's column appears only if Extra was ever measured.
-    dd = _dd   # computed above for the density CSV header
-    # THE FULLY-FILLED MIRROR of the density CSV: same table, no holes.
-    # Every profile cell is filled — measured values where measured, that
-    # profile's own gap-filled column elsewhere; Source lists which profiles
-    # were measured on each row (everything not listed is gap-filled).
-    # Profiles with no measurements anywhere are omitted (nothing to fill
-    # from). The measured-only view lives in the density CSV (-9999 holes).
-    present = [(k, lbl) for k, lbl in (("a", "A"), ("b", "B"), ("c", "Extra"))
-               if lbl in dd["profiles"]]
-    hdr2 = _hdr(m) + [
+    # -- density_gap_filled: everything derived from the density profile ------
+    # The analysis-ready column, resolved by the pit's chosen method, and the
+    # one place the derived values are written (docs/DENSITY.md). Each profile
+    # column is that profile's own resolved column, so every cell is filled;
+    # Source says how each row of the pit's column came about. A profile with
+    # no readings is left out: there is nothing to resolve it from.
+    dd = analyze(drows, m.get("total_depth"), payload.get("stratigraphy"),
+                 method=m["density_resolution_method"])
+    present = [label for _key, label in PROFILES if label in dd["profiles"]]
+    rows = _hdr(m) + [
         ["# Density Resolution Method", dd["method"]],
-        *([["# Density Grid Spacing (cm)", _c(DEPTH_GRID_DZ_CM)]]
+        *([["# Density Grid Spacing (cm)", _cm(DEPTH_GRID_DZ_CM)]]
           if dd["method"] == METHOD_DEPTH_GRID_AVERAGING else []),
-        ["# HS used for gap filling (cm)", _c(dd.get("hs"))],
-        # The Source column on every row already says how that row was
-        # derived, so the header only needs to point at the rules rather than
-        # restate them.
-        ["# Derivation", "see docs/DENSITY.md"],
-        ["# Measured coverage " + " / ".join(lbl for _k, lbl in present) + " (%)",
-         *[_c(dd["profiles"][lbl]["coverage_pct"]) for _k, lbl in present]],
+        ["# Derived By", f"CryoPit {__version__}"],
+        ["# HS Used for Gap Filling (cm)", _cm(dd.get("hs"))],
+        ["# Derived Bulk Density (kg/m3)", _one_decimal(dd["bulk"])],
+        ["# Derived SWE (mm)", _one_decimal(dd["swe"])],
     ]
     if dd.get("layer_fallback"):
-        hdr2.append(["# Density source",
+        rows.append(["# Density Source",
                      "per-layer densities (stratigraphy); no interval densities were measured"])
-    for label, p in dd["profiles"].items():
-        note = ("" if p["coverage_pct"] >= 99.95
-                else "")
-        hdr2.append([f"# Derived Bulk Density {label} (kg/m3){note}", _c(round(p["bulk"], 1))])
-        hdr2.append([f"# Derived SWE {label} (mm){note}", _c(round(p["swe"], 1))])
-    cols = ["# Top (cm)", "Bottom (cm)"]
-    cols += [f"Profile {lbl} (kg/m3)" if lbl != "Extra" else "Extra (kg/m3)"
-             for _k, lbl in present]
-    cols += ["Density (kg/m3)", "Source"]
-    rows = hdr2 + [cols]
+    for label in present:
+        p = dd["profiles"][label]
+        rows += [[f"# Measured Coverage {label} (%)", _one_decimal(p["coverage_pct"])],
+                 [f"# Derived Bulk Density {label} (kg/m3)", _one_decimal(p["bulk"])],
+                 [f"# Derived SWE {label} (mm)", _one_decimal(p["swe"])]]
+    rows.append(["# Top (cm)", "Bottom (cm)", *(DENSITY_COLUMN[label] for label in present),
+                 "Density (kg/m3)", "Source"])
     for r in dd["column"]:
-        line = [_c(r["top"]), _c(r["bottom"])]
-        for k, lbl in present:
-            # The gap-filled file is a resolved product. Always evaluate each
-            # profile's own resolved column over this union interval so overlap
-            # averaging/grid discretization cannot disagree with the overall
-            # column's geometry.
-            v = column_value_over(dd["profiles"][lbl]["column"], r["top"], r["bottom"])
-            line.append(_c(round(v, 1)) if v is not None else _c(None))
-        src = r["source"]
-        if r.get("profs") and src.startswith("measured") and r["profs"] != "layer":
-            src = f"{src} [{r['profs']} measured]"
-        line += [_c(round(r["value"], 1)), src]
-        rows.append(line)
+        rows.append([
+            _cm(r["top"]), _cm(r["bottom"]),
+            # Each profile's own resolved column over this row of the pit's
+            # column, so its geometry always agrees with the pit's.
+            *(_one_decimal(column_value_over(dd["profiles"][label]["column"],
+                                             r["top"], r["bottom"]))
+              for label in present),
+            _one_decimal(r["value"]), _source(r)])
     out[_fname(m, "density_gap_filled")] = _csv(rows)
-
-    _derived = dd   # reused for the siteDetails derived block below
 
     # -- LWC ---------------------------------------------------------------
     # Avg Density is joined from the density interval with the same (rounded)
@@ -331,8 +328,8 @@ def _build_csvs(payload):
         ["# SSA Instrument", _c(sc.get("instrument"))],
         ["# SSA Operator", _c(sc.get("operator"))],
         ["# Calibration Time", _c(_iso_time(sc.get("measured_at")))],
-        ["# Spectralon Levels", ",".join(str(v) for v in (sc.get("spectralon") or [])) or NO_DATA],
-        ["# Calibration Values (V)", ",".join(str(v) for v in (sc.get("calib_values") or [])) or NO_DATA],
+        ["# Spectralon Levels", _joined(sc.get("spectralon"))],
+        ["# Calibration Values (V)", _joined(sc.get("calib_values"))],
         ["# Calibration Notes", _c(sc.get("notes"))],
         ["# Height (cm)", "Signal (V)", "Reflectance (%)", "SSA (m2/kg)",
          "Grain Type", "Comments"],
@@ -342,14 +339,6 @@ def _build_csvs(payload):
                      _c(r.get("reflectance")), _c(r.get("ssa")),
                      _c(r.get("grain_type")), _c(r.get("comments"))])
     out[_fname(m, "SSA")] = _csv(rows)
-
-    # inject derived values into siteDetails (built before the density block)
-    sd = _fname(m, "siteDetails")
-    cov = _derived["coverage"]
-    out[sd] = (out[sd]
-        .replace("__DERIVED_BULK__", str(_c(round(_derived["bulk"], 1) if _derived["bulk"] is not None else None)))
-        .replace("__DERIVED_SWE__", str(_c(round(_derived["swe"], 1) if _derived["swe"] is not None else None)))
-        .replace("__DERIVED_COV__", f"{cov.get('A', 0)} / {cov.get('B', 0)} / {cov.get('Extra', 0)}"))
     return out
 
 

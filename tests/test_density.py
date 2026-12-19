@@ -214,25 +214,20 @@ def _canonical_payload(method):
 def test_gap_filled_csv_records_method_and_interval_representation():
     csvs = export_from_payload(_canonical_payload(METHOD_DEPTH_GRID_AVERAGING))
     gap = next(text for name, text in csvs.items() if "density_gap_filled" in name)
-    density_csv = next(text for name, text in csvs.items()
-                       if "_density_" in name and "gap_filled" not in name)
-    site = next(text for name, text in csvs.items() if "siteDetails" in name)
 
     assert "# Density Resolution Method,depth_grid_averaging" in gap
-    assert "# Density Grid Spacing (cm),1.0" in gap
-    assert "# Density Resolution Method,depth_grid_averaging" in density_csv
-    assert "# Derived Bulk Density (kg/m3),320.0" in density_csv
-    assert "# Derived SWE (mm),320.0" in density_csv
-    assert "# Density Resolution Method,depth_grid_averaging" in site
+    assert "# Density Grid Spacing (cm),1\r\n" in gap
+    assert "# Derived Bulk Density (kg/m3),320.0" in gap
+    assert "# Derived SWE (mm),320.0" in gap
     # Grid cells are compressed back into interval rows rather than exported as
     # one row per centimeter. Provenance boundaries remain distinct.
-    assert "50.0,45.0,300.0,300.0,gap-filled (nearest-neighbor)" in gap
-    assert "45.0,40.0,400.0,400.0,gap-filled (nearest-neighbor)" in gap
+    assert "50,45,300.0,300.0,gap-filled (nearest-neighbor)" in gap
+    assert "45,40,400.0,400.0,gap-filled (nearest-neighbor)" in gap
 
     prec = export_from_payload(_canonical_payload(METHOD_INTERVAL_PRECEDENCE))
     prec_gap = next(text for name, text in prec.items() if "density_gap_filled" in name)
     assert "# Density Resolution Method,interval_precedence" in prec_gap
-    assert "50.0,40.0,350.0,350.0,gap-filled (neighbor-mean)" in prec_gap
+    assert "50,40,350.0,350.0,gap-filled (neighbor-mean)" in prec_gap
     assert "# Density Grid Spacing" not in prec_gap
 
 

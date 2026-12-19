@@ -22,6 +22,7 @@ run() {
 }
 
 run "density rules"        "$PYTHON_BIN" tests/test_density.py
+run "CSV export"           "$PYTHON_BIN" tests/test_csv_export.py
 run "sqlite guard"         "$PYTHON_BIN" tests/test_sqlite_guard.py
 run "density rail parity"  node tests/test_density_rail_parity.mjs
 run "density exact parity" node tests/test_density_exact_parity.mjs

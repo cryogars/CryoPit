@@ -75,12 +75,13 @@ function collect(){
     const sn=(used==='Y' ? (document.getElementById('sn'+i)?.value||'') : '').trim();
     instruments.push({name, sn, used});
   });
-  // Density cutter — multi-select (100/250/1000 cc), joined as a string
+  // Density cutter — multi-select, one text: "100 cc; 1000 cc", a list
+  // separated by "; " as every list in the CSVs is
   const cutters=[];
   [['dc100','100'],['dc250','250'],['dc1000','1000']].forEach(([id,v])=>{
-    if(document.getElementById(id)?.checked)cutters.push(v);
+    if(document.getElementById(id)?.checked)cutters.push(v+' cc');
   });
-  const density_cutter=cutters.length?cutters.join(', ')+' cc':'';
+  const density_cutter=cutters.join('; ');
   const ssaOp=gv('ssa-operator').trim();
   return{
     site_id:_loaded_site_id,
