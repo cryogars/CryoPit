@@ -136,7 +136,7 @@ def main():
         assert all(status == 200 and body.startswith(b"\x89PNG") for status, _, body in profiles)
         p95 = sorted(latency for _, latency, _ in health)[int(0.95 * (len(health) - 1))]
         # Generous enough for shared CI, strict enough to catch total worker
-        # starvation/deadlock while the two configured render slots are busy.
+        # starvation/deadlock while two profile requests take turns at the renderer.
         assert p95 < 5.0, f"health p95 was {p95:.2f}s under two profile renders"
         print(f"PASS live Waitress: health p95={p95:.3f}s; profile durations="
               f"{', '.join(f'{x[1]:.2f}s' for x in profiles)}")

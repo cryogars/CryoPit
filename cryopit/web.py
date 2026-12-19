@@ -399,7 +399,7 @@ def _pit_subfolder(m):
 
 
 def _render_figures(payload):
-    """Render the archived PNG + vector PDF under one bounded render slot.
+    """Render the archived PNG and vector PDF in one pass.
 
     The Matplotlib figure is constructed once and serialized to both formats.
     PNG remains required; PDF remains best-effort. The archived PNG honors
@@ -455,8 +455,8 @@ def _has_profile_data(payload):
     """True when the profile renderer has at least one plottable observation.
 
     LWC is deliberately excluded: it is archived/exported but is not part of the
-    snow-profile figure.  This guard also keeps a direct API call from spending a
-    profile-render slot on a completely blank figure.
+    snow-profile figure.  This guard also keeps a direct API call from taking a
+    turn at the renderer (one figure at a time) for a completely blank figure.
     """
     for r in payload.get("temperature") or []:
         if _num_or_none(r.get("height")) is not None and _num_or_none(r.get("temp")) is not None:
