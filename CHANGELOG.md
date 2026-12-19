@@ -396,6 +396,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
+- **The form's top bar no longer has a New pit button.** A new pit read "New
+  pit" twice in the bar, as its name and as the button beside it. A pit is
+  started from Home's **New pit**, one tap away through **CryoPit**, or from
+  the note that follows Archive; phones already worked this way.
+
 - **The CSVs say each thing once.** The six measurement files hold what was
   recorded, and everything derived from the density profile is in
   `density_gap_filled` alone, as SnowEx keeps its gap-filled density apart:

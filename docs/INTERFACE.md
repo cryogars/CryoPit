@@ -13,9 +13,10 @@ large touch targets, restrained density, visible record state, and actions that
 remain distinguishable in both light and dark themes.
 
 The command bar starts with a breadcrumb, **CryoPit › pit ID** ("New pit"
-until Site and Date give one), then New pit, Download, Archive or Archive
-Changes, theme, and server status. **CryoPit** (logo and name) is the one way
-Home. The pit crumb and the pit actions appear only in the pit form, not on
+until Site and Date give one), then Download, Archive or Archive Changes,
+theme, and server status. **CryoPit** (logo and name) is the one way Home, and
+Home's **New pit** the one way to start a pit (the note after Archive offers
+it too). The pit crumb and the pit actions appear only in the pit form, not on
 Home, as does the ☰ section-list button on narrow screens; the browser tab
 names the open pit too. On a phone the name shortens to the logo and a long
 pit ID to "…".
