@@ -65,6 +65,11 @@ python -m pip install -r requirements.lock
 CRYOPIT_HOST=0.0.0.0 CRYOPIT_DATA_DIR=/var/lib/cryopit python -m cryopit
 ```
 
+At startup CryoPit shows the address phones and other computers on the
+network can open, such as `http://192.168.1.23:8502`: the host's address on
+the network its default route uses. Behind a VPN that may be the VPN's
+address; use the host's Wi-Fi or Ethernet address instead.
+
 Leave `CRYOPIT_ENABLE_EDIT` **off** on a shared instance without
 authentication — otherwise everyone on the network shares the same development owner and can open or update the same pits.
 

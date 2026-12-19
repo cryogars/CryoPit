@@ -34,6 +34,10 @@ def _host_for_url(host):
 
 PROBE = f"http://{'127.0.0.1' if HOST in _LOOPBACK_OR_ANY else _host_for_url(HOST)}:{PORT}/healthz"
 URL = f"http://{'localhost' if HOST in _LOOPBACK_OR_ANY else _host_for_url(HOST)}:{PORT}"
+# Bound to every interface, CryoPit can be opened from phones and other
+# computers on the network, but "http://0.0.0.0:8502" opens nowhere, so the
+# startup summary shows the address they can use (_serving_lines()).
+_ANY = {"", "0.0.0.0", "::"}
 # No proxy for a request to this machine: a system HTTP proxy would answer
 # for, or refuse, an address that only means something locally.
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -102,6 +106,42 @@ def _preflight_bind():
         probe.close()
 
 
+def _network_address():
+    """This computer's IPv4 address on its network, or None without one.
+
+    Connecting a UDP socket only asks the system which interface it would
+    route through; nothing is sent. 192.0.2.1 is reserved for documentation
+    (RFC 5737), so no real host is involved.
+    """
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))
+        address = probe.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        probe.close()
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+def _in_container():
+    """Docker and Podman leave these files; the address a container sees is
+    its own, not the one phones reach it at."""
+    return os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
+
+
+def _serving_lines():
+    """Where CryoPit can be opened, for the startup summary."""
+    if HOST not in _ANY:
+        return [URL]
+    if _in_container():
+        return [f"port {PORT} of this container: open the host's address and published port"]
+    address = _network_address()
+    return [f"{URL} on this computer",
+            f"http://{address}:{PORT} on phones and computers on this network" if address
+            else "no network address found: is this computer on a network?"]
+
+
 def _one_log_handler(app):
     """Send every log line through one handler, in one format.
 
@@ -142,7 +182,10 @@ def main(argv=None):
             print("             every visitor is the same owner and can access the same pits.")
     if ENABLE_HSTS:
         print("  HTTPS    : HSTS enabled; expose CryoPit only through HTTPS")
-    print(f"  serving  : http://{HOST}:{PORT}")
+    first, *more = _serving_lines()
+    print(f"  serving  : {first}")
+    for line in more:
+        print(f"             {line}")
     print(
         f"  workers  : {THREADS} HTTP threads · "
         f"HEIC {HEIC_CONCURRENCY} · profiles 1"

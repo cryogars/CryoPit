@@ -48,6 +48,12 @@ copy `.env.example` to `.env` in the CryoPit folder and set `CRYOPIT_DATA_DIR`
 there; other settings, such as the port, go in the same file
 ([docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
 
+**On a phone or tablet.** CryoPit runs on a computer, and a phone on the same
+Wi-Fi can use it in its browser: set `CRYOPIT_HOST=0.0.0.0` in `.env` and
+start CryoPit, and its window shows the address to open on the phone. Everyone
+on that network can then reach every pit, so do this only on a network you
+trust, such as the team's own hotspot.
+
 First run: if macOS "cannot verify" a file, right-click it and choose **Open**;
 if Windows "protected your PC", choose **More info**, then **Run anyway**. If
 macOS says the installer "could not be executed", run

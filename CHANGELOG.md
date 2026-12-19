@@ -322,6 +322,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **Startup shows the address a phone can open.** With `CRYOPIT_HOST=0.0.0.0`
+  the summary said `serving : http://0.0.0.0:8502`, which opens nowhere. It
+  now gives `http://localhost:8502` for this computer and the computer's
+  network address, such as `http://192.168.1.23:8502`, for phones and other
+  computers on the same network, or says that none was found. In a container
+  it points to the host's address and published port instead, since the
+  container's own address is not the one phones reach. The README says how to
+  use CryoPit from a phone.
+
 - **§4 draws the temperature profile as it is typed**, beside the table
   (above it on a phone): 0 °C dashed, the surface and the ground marked, a
   reading outside its usual range amber and one that blocks Archive red. The

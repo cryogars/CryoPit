@@ -20,7 +20,7 @@ settings, so a port or data folder set once applies everywhere.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_HOST` | `127.0.0.1` | Bind address. `0.0.0.0` accepts network connections — read DEPLOYMENT.md §2–3 first. |
+| `CRYOPIT_HOST` | `127.0.0.1` | Bind address. `0.0.0.0` accepts network connections, and startup then shows the address phones and other computers on the network can open — read DEPLOYMENT.md §2–3 first. |
 | `CRYOPIT_PORT` | `8502` | A port conflict exits with a clear message. |
 | `CRYOPIT_THREADS` | `8` | Waitress worker threads (ignored under Flask's dev fallback or an external WSGI host). Keep 8 as the shared-server starting point; tune only after representative load testing. |
 | `CRYOPIT_MAX_BODY_MB` | `16` | Maximum request body in MB; must be larger than the attachment limit to allow multipart overhead. |
