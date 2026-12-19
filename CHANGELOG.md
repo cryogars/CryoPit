@@ -322,6 +322,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **A stress test, run by hand: `python3 tests/stress.py`.** It archives
+  hundreds of random pits of seven kinds and checks each one's seven CSVs,
+  figures and reopened form against what was sent, pages and searches Home,
+  then sends hundreds of requests no form would send and expects each to be
+  refused with a message, never a server error. It starts its own CryoPit
+  with a new data folder in the system's temporary folder and takes about
+  four minutes, so it is not part of `run_all.sh`. Its first runs found the
+  problems fixed above.
+
 - **Startup shows the address a phone can open.** With `CRYOPIT_HOST=0.0.0.0`
   the summary said `serving : http://0.0.0.0:8502`, which opens nowhere. It
   now gives `http://localhost:8502` for this computer and the computer's

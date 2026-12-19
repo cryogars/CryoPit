@@ -41,6 +41,7 @@ means a green pipeline.
 | `node tests/test_topbar_home.mjs` | Python + jsdom | the top bar is a breadcrumb (CryoPit › pit) then actions; CryoPit is the one way Home (no Home button, no research-group label); the pit crumb is hidden on Home, reads "New pit" until Site and Date give an ID, and the tab title follows it; Home has no small card labels, and Needs attention / Photo queue appear only when they have something |
 | `python3 tests/test_installers.py` | nothing | `install/` holds only the macOS, Windows and Linux folders, each holding only its installer; each installer writes its two Start/Back up templates from `cryopit/launchers/` into the CryoPit folder as new files, so a download's quarantine mark is not carried over (checked for real on macOS); scripts are executable with the right line endings (LF for macOS/Linux, CRLF for Windows); installers accept only Python 3.11 to 3.14 preferring 3.12 and rebuild a half-made `.venv` without pip; `CRYOPIT_PYTHON` (read from `.env` exactly as python-dotenv reads it, the environment winning) is used as given or stops the install when it cannot run or is unsupported, a changed one rebuilds `.venv` and an unchanged one keeps it (run for real on the macOS and Linux installers up to the package install), and the Windows installer stops on a line it cannot read instead of searching; Start and Back up hold no paths or port and are git-ignored once installed; the macOS and Linux ones are installed into a path with a space and `&` and run for real, with the port and data folder set only in that folder's `.env`: Start opens that port, finds CryoPit already running the second time, and Back up writes a verified ZIP into that data folder |
 | `python3 tests/test_settings.py` | nothing | one setting, `CRYOPIT_DATA_DIR` (default `~/CryoPit-data`), places the database, pit folders and backups, and reading it creates nothing; only the CryoPit folder's `.env` is read, from any working directory, never one in a parent folder; removed settings have no effect; `.env.example` uncommented in full is refused for its placeholder secret; `.env.production.example` is refused until filled in, then accepted |
+| `python3 tests/stress.py` | flask, waitress, matplotlib; not in `run_all.sh` | hundreds of random pits archived, each one's CSVs, figures and reopened form checked against what was sent; Home paged and searched; hundreds of requests no form would send, each refused with a message and never a server error (see *Stress test* below) |
 | `bash tests/linux_installer_docker.sh` | Docker, internet; not in `run_all.sh` | the Linux installer end to end in a clean Ubuntu container with no Python or curl, as an ordinary user: clear stop without Python, the `python3-venv` hint, a successful rerun after installing it, Start (and Start again while running), and a verified backup |
 | `node tests/test_weather_multiselect.mjs` | nothing | native checkbox coexistence, precipitation None exclusivity, array collection, and restore |
 | `python3 tests/test_server_logging.py` | flask | `python -m cryopit` writes each log line once, in one format, at the configured level |
@@ -69,6 +70,23 @@ means a green pipeline.
 
 `test_dom.mjs` shells out to Python to assemble the page, so it needs both
 runtimes — it is not a pure-JS suite.
+
+## Stress test
+
+`run_all.sh` checks each rule once. To see CryoPit hold up under many pits,
+and under requests no form would send:
+
+```bash
+python3 tests/stress.py              # 300 pits, 800 broken requests: about 4 minutes
+python3 tests/stress.py --pits 1000  # before a release: about 10 minutes
+```
+
+It starts its own CryoPit with a new data folder in the system's temporary
+folder, so no pit of yours is touched, and stops it at the end. Any finding
+is printed with examples, fails the run and keeps the data folder for a
+look. The same `--seed` makes the same pits and requests, so a finding can be
+reproduced; `--report` also writes every count, finding and timing as JSON.
+The script's docstring says what it checks.
 
 ## Server resource qualification
 
