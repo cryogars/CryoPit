@@ -32,6 +32,9 @@ vm.createContext(context);
 // 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
 // the stubbed fetch, looked up at call time so a test can swap it.
 vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
+// The Retry-After reader lives in 00_core.js beside apiFetch; load just it.
+const core=fs.readFileSync('cryopit/static/js/00_core.js','utf8');
+vm.runInContext(core.match(/^function retryAfterSeconds[\s\S]*?^}$/m)[0],context,{filename:'00_core.js'});
 let attach=fs.readFileSync('cryopit/static/js/85_attachments.js','utf8')
   .replace('__LIM_JSON__','{"pitwall":6,"sheet":3,"stratigraphy":20}')
   .replace('__LIM_TOTAL__','150').replace('__LIM_STRAT__','20').replace('__LIM_BYTES__',String(10*1024*1024));

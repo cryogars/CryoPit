@@ -7,6 +7,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **The profile preview could show "Too many requests; retry shortly." in
+  place of the figure.** While the figure is on screen it redraws after each
+  pause in typing, and those redraws counted against the download limit, 12 a
+  minute: a minute of typing with the figure in view had 18 of 31 redraws
+  refused. Previews now have their own limit,
+  `CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE` (60), and when it is reached the
+  figure stays on screen and redraws once the server's `Retry-After` has
+  passed. Downloads keep `CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE` (12). Photo
+  uploads and the preview share one Retry-After reader, now in `00_core.js`.
 - **Every server error was logged twice,** in two formats: once by Flask's
   handler on the app's logger and once by the root handler that Waitress's
   `serve()` sets up with `logging.basicConfig()`. `python -m cryopit` now

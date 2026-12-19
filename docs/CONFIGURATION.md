@@ -95,7 +95,8 @@ space for approximately the size of the largest download that may be generated.
 | `CRYOPIT_CSRF_TTL_SECONDS` | `43200` | Owner-bound CSRF token lifetime; current and previous time buckets are accepted. |
 | `CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE` | `120` | Per-process state-changing request limit per owner. |
 | `CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE` | `200` | Per-process attachment request limit per owner. Sized to allow a complete 150-photo pit outbox to flush in one archive operation. |
-| `CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE` | `12` | Per-process profile/download request limit per owner. |
+| `CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE` | `12` | Per-process download request limit per owner. |
+| `CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE` | `60` | Per-process profile preview limit per owner. The preview redraws itself after each pause in typing while it is on screen, so it needs more room than downloads. When the limit is reached, the form keeps the figure it has and redraws when the server allows. |
 
 ## Campaign
 

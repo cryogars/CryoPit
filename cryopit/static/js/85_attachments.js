@@ -293,17 +293,6 @@ async function uploadAttachment(inputId,category){
 }
 
 let _attachmentRetryTimer=null;
-function _attachmentRetrySeconds(response){
-  const raw=response&&response.headers&&response.headers.get
-    ?response.headers.get('Retry-After'):null;
-  if(raw){
-    const seconds=Number(raw);
-    if(Number.isFinite(seconds)&&seconds>=0)return Math.max(1,Math.min(300,Math.ceil(seconds)));
-    const when=Date.parse(raw);
-    if(Number.isFinite(when))return Math.max(1,Math.min(300,Math.ceil((when-Date.now())/1000)));
-  }
-  return 5;
-}
 function _scheduleAttachmentRetry(seconds){
   clearTimeout(_attachmentRetryTimer);
   const wait=Math.max(1,Number(seconds)||5);
@@ -348,7 +337,7 @@ async function flushPendingAttachments(){
           const response=await apiFetch('/api/attach/'+encodeURIComponent(_loaded_site_id),{method:'POST',body:fd});
           const r=await response.json().catch(()=>({ok:false,msg:`upload failed (${response.status})`}));
           if(response.status===429){
-            const retryAfter=_attachmentRetrySeconds(response);
+            const retryAfter=retryAfterSeconds(response);
             item.status='waiting';
             item.error=`Server is pacing uploads; retrying automatically in ${retryAfter}s`;
             deferred.push({name:file.name,msg:item.error,category,retry_after:retryAfter});

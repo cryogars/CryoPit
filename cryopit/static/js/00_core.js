@@ -42,6 +42,20 @@ function _withCsrf(options){
   }
   return opts;
 }
+// Seconds a 429's Retry-After asks for (a number or an HTTP date), kept
+// between 1 and 300; 5 when the header is missing or unreadable. Photo uploads
+// and the profile preview both pace themselves by it.
+function retryAfterSeconds(response){
+  const raw=response&&response.headers&&response.headers.get
+    ?response.headers.get('Retry-After'):null;
+  if(raw){
+    const seconds=Number(raw);
+    if(Number.isFinite(seconds)&&seconds>=0)return Math.max(1,Math.min(300,Math.ceil(seconds)));
+    const when=Date.parse(raw);
+    if(Number.isFinite(when))return Math.max(1,Math.min(300,Math.ceil((when-Date.now())/1000)));
+  }
+  return 5;
+}
 async function apiFetch(path,options={}){
   const method=String(options.method||'GET').toUpperCase();
   if(['GET','HEAD','OPTIONS'].includes(method))return fetch(API+path,options);

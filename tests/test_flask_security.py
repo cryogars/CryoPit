@@ -38,6 +38,7 @@ os.environ.update({
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "1000",
+    "CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE": "1000",
 })
 
 from cryopit import make_app  # noqa: E402
@@ -281,6 +282,21 @@ def test_attachment_upload_streaming_route_stores_and_cleans_inbound_scratch():
 
     scratch = Path(EXPORTS_DIR) / ".upload-staging"
     assert not scratch.exists() or not list(scratch.glob("*.upload.part"))
+
+
+def test_previews_and_downloads_are_limited_separately():
+    # The preview redraws while someone types with the figure in view, so it
+    # has its own allowance: using one up must not refuse the other.
+    import cryopit.config as config
+    with patch.object(config, "RATE_LIMIT_PREVIEWS_PER_MINUTE", 4), \
+            patch.object(config, "RATE_LIMIT_EXPORTS_PER_MINUTE", 2):
+        limited = make_app().test_client()
+    h = headers("alice-subject", csrf=True)
+    previews = [limited.post("/api/profile", json={"meta": {}}, headers=h) for _ in range(5)]
+    downloads = [limited.post("/api/download", json={"meta": {}}, headers=h) for _ in range(3)]
+    assert [r.status_code == 429 for r in previews] == [False] * 4 + [True], previews
+    assert [r.status_code == 429 for r in downloads] == [False, False, True], downloads
+    assert int(previews[-1].headers["Retry-After"]) >= 1
 
 
 def test_oversized_body_and_internal_errors_are_safe():

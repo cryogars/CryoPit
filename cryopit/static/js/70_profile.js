@@ -24,12 +24,17 @@ function syncFigTitlePlaceholder(){
 // runs on every edit and calls scheduleProfile().
 const PROFILE_REDRAW_MS=1200;
 let _profileOnScreen=false,_profileStale=true,_profileBusy=false,_profileTimer=null;
+// When the server answers a preview with 429, no redraw is sent before this
+// time (ms), whatever asks for one: a pause in typing, the figure coming on
+// screen, or the rail.
+let _profileNotBefore=0;
 function scheduleProfile(){
   _profileStale=true;
   if(!_profileOnScreen)return;
   clearTimeout(_profileTimer);
   // one request at a time: a draw still in flight picks this up when it ends
-  _profileTimer=setTimeout(()=>{if(!_profileBusy)drawProfile();},PROFILE_REDRAW_MS);
+  const wait=Math.max(PROFILE_REDRAW_MS,_profileNotBefore-Date.now());
+  _profileTimer=setTimeout(()=>{if(!_profileBusy)drawProfile();},wait);
 }
 // The figure itself is observed, not the section: a collapsed §10 hides it,
 // so a folded section is never drawn. The viewport is the root, so this holds
@@ -64,6 +69,7 @@ function profileDataState(p){
 // figure with ICSSG symbols and the documented gap-fill styling). This just
 // posts the current form state and shows the returned PNG.
 function drawProfile(){
+  if(Date.now()<_profileNotBefore){scheduleProfile();return;}
   _profileStale=false;
   if(typeof clearTimeout==='function')clearTimeout(_profileTimer);
   const wrap=document.getElementById('profile-wrap');
@@ -92,6 +98,7 @@ function drawProfile(){
   _profileBusy=true;
   post('/api/profile',p)
     .then(async r=>{
+      if(r.status===429){const e=new Error('wait');e.retryAfter=retryAfterSeconds(r);throw e;}
       if(!r.ok){const j=await r.json().catch(()=>({msg:'render failed'}));throw new Error(j.msg||'render failed');}
       return r.blob();
     })
@@ -115,6 +122,16 @@ function drawProfile(){
       if(pm)pm.textContent=state.hasStrat?'rendered':'rendered · no stratigraphy';
     })
     .catch(err=>{wrap.classList.remove('is-rendering');
+      if(err.retryAfter){
+        // Asked to slow down: not an error in the pit. Keep the figure on
+        // screen and draw again when the server allows (_profileDone).
+        _profileNotBefore=Date.now()+err.retryAfter*1000;
+        _profileStale=true;
+        if(!wrap.querySelector('img'))wrap.innerHTML='<p class="pf-msg">Drawing the figure in a moment…</p>';
+        const pm=document.getElementById('p10-meta');
+        if(pm)pm.textContent='redrawing shortly';
+        return;
+      }
       wrap.innerHTML='<p class="pf-msg err">'+esc(err.message)+'</p>';})
     .finally(_profileDone);
 }

@@ -38,6 +38,7 @@ os.environ.update({
     "CRYOPIT_TRUST_PROXY_AUTH": "false",
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "10000",
     "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "10000",
+    "CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE": "10000",
 })
 
 from cryopit import make_app  # noqa: E402

@@ -26,6 +26,7 @@ def make_app():
     from .config import (CSRF_TTL_SECONDS, ENABLE_HSTS, EXPORT_DIR,
                          LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_EXPORTS_PER_MINUTE,
+                         RATE_LIMIT_PREVIEWS_PER_MINUTE,
                          RATE_LIMIT_UPLOADS_PER_MINUTE,
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
                          validate_config)
@@ -118,7 +119,9 @@ def make_app():
 
                 if request.path.startswith("/api/attach/"):
                     bucket, limit = "upload", RATE_LIMIT_UPLOADS_PER_MINUTE
-                elif request.path in {"/api/download", "/api/profile"}:
+                elif request.path == "/api/profile":
+                    bucket, limit = "preview", RATE_LIMIT_PREVIEWS_PER_MINUTE
+                elif request.path == "/api/download":
                     bucket, limit = "export", RATE_LIMIT_EXPORTS_PER_MINUTE
                 else:
                     bucket, limit = "write", RATE_LIMIT_WRITES_PER_MINUTE

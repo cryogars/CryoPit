@@ -38,7 +38,7 @@ oversized identity receives `401`. Trusted mode also requires a stable
   old or is refused as expired, so a long-open field tab keeps working;
 - rejection of browser-declared cross-site API requests;
 - request-body and per-attachment size limits;
-- per-process write, upload, and export rate limits;
+- per-process write, upload, download, and preview rate limits;
 - standard anti-framing, MIME-sniffing, referrer, permissions, robot, and CSP
   headers;
 - optional HSTS for HTTPS-only deployments;
@@ -57,7 +57,10 @@ multi-instance deployments multiply the effective allowance and must also use a
 fleet-wide reverse-proxy limit. The default upload allowance is 200/minute so a
 maximum 150-photo outbox can flush after offline work. A 429 is treated by the
 browser as pacing: bytes remain durable, the item becomes **waiting to retry**,
-and `Retry-After` drives an automatic retry.
+and `Retry-After` drives an automatic retry. The profile preview has its own
+allowance (60/minute), apart from downloads (12/minute), because it redraws
+while someone types with the figure in view; a 429 there keeps the figure on
+screen and redraws after `Retry-After`.
 
 ## Storage lock and worker model
 
