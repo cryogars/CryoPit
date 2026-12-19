@@ -573,6 +573,12 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   without one is now refused ("Density resolution method must be
   interval_precedence or depth_grid_averaging."), by the profile preview too.
 
+- **Archive requests without a photo manifest.** The server read a missing
+  manifest as "no photographs", for clients older than the photo outbox. The
+  form always sends one, an empty list when nothing is queued, so a request
+  without one is now refused. Only Archive checks it: Download and field
+  transfer never carry one.
+
 - **`cryopit/assets/iacs/`**: the 25 grain-symbol PNGs from the snowpyt
   package and their attribution file. The figure draws its own symbols.
 

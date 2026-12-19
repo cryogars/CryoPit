@@ -73,6 +73,7 @@ def payload(pid: str):
             {"name": "Lyte Probe", "sn": "", "used": None},
             {"name": "Pit pictures", "sn": "", "used": "N"},
         ],
+        "attachment_manifest": [],
     }
 
 

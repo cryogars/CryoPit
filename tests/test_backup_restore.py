@@ -289,7 +289,7 @@ for pit_id in sys.argv[1:]:
            "weather": {}, "ground": {}, "lwc": [], "ssa": [], "ssa_calibration": {},
            "temperature": [{"height": 100, "temp": -8}, {"height": 0, "temp": -2}],
            "density": [{"top": 100, "bottom": 0, "a": 250, "b": 260, "c": None}],
-           "stratigraphy": [], "instruments": []}
+           "stratigraphy": [], "instruments": [], "attachment_manifest": []}
     reply = client.post("/api/archive", json=pit, headers={"X-CryoPit-CSRF": token})
     assert reply.status_code == 200, reply.get_json()
 # Look around as a crew does before entering anything: the form, Home, Saved

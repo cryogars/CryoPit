@@ -60,7 +60,8 @@ def pit(pid, date, campaign=None):
         meta["campaign"] = campaign
     return {"meta": meta, "weather": {}, "ground": {},
             "temperature": [{"height": 100, "temp": -5}, {"height": 0, "temp": -1}],
-            "stratigraphy": [{"top": 100, "bottom": 0, "gtype": "RG", "hardness": "1F", "wetness": "D"}]}
+            "stratigraphy": [{"top": 100, "bottom": 0, "gtype": "RG", "hardness": "1F", "wetness": "D"}],
+            "attachment_manifest": []}
 
 
 def archive(p):

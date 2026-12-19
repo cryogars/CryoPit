@@ -86,7 +86,7 @@ def pit(pid, site):
                  "density_resolution_method": "interval_precedence"},
         "weather": {}, "ground": {}, "temperature": [], "density": [],
         "lwc": [], "ssa": [], "stratigraphy": [], "instruments": [],
-        "ssa_calibration": {},
+        "ssa_calibration": {}, "attachment_manifest": [],
     }
 
 

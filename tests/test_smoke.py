@@ -81,6 +81,7 @@ def pit(pid, layers=3):
                         {"name": "Lyte Probe", "sn": "", "used": None},
                         {"name": "Pit pictures", "sn": "", "used": "Y"}],
         "ssa_calibration": {},
+        "attachment_manifest": [],
     }
 
 
@@ -464,7 +465,7 @@ def _folder_name(_p):
 
 _loaded = load_saved("REGEN20260210").get_json()
 check(_loaded.get("ok"), "pit still loads from SQLite when its folder is missing")
-r = archive({**_loaded["pit"]})
+r = archive({**_loaded["pit"], "attachment_manifest": []})   # as the form re-archives it
 _body = r.get_json()
 check(r.status_code == 409 and not _body.get("ok") and _body.get("pending"),
       "re-archive reports a recoverable storage-integrity failure")

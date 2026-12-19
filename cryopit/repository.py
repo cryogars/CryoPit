@@ -128,13 +128,12 @@ def _attachment_manifest(payload):
 
     The manifest contains metadata only; image bytes are uploaded separately.
     It is deliberately excluded from raw_json because it is workflow state, not
-    a scientific form field.  Missing manifests remain valid for older clients.
+    a scientific form field. Archive always sends one: the photographs queued
+    with the pit, or an empty list.
     """
     raw = payload.get("attachment_manifest")
-    if raw is None:
-        return []
     if not isinstance(raw, list):
-        raise ValueError("attachment_manifest must be a list")
+        raise ValueError("attachment_manifest must be a list (empty when no photographs are queued).")
     if len(raw) > ATTACH_TOTAL:
         raise ValueError(f"attachment_manifest exceeds the {ATTACH_TOTAL}-file pit limit")
     out, seen = [], set()
@@ -649,7 +648,6 @@ def _validate_payload(payload):
     if not isinstance(payload, dict):
         return "Pit payload must be an object."
     try:
-        _attachment_manifest(payload)
         _normalize_weather(payload)
         _normalize_ground(payload)
     except ValueError as exc:
@@ -954,6 +952,10 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     err = _validate_payload(payload)
     if err:
         return "error", err
+    try:
+        manifest = _attachment_manifest(payload)
+    except ValueError as exc:
+        return "error", str(exc)
     # Mutates the caller's payload: the export published from it after this
     # leaves the same rows out as the database and raw_json.
     drop_unmeasured_rows(payload)
@@ -963,7 +965,6 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     raw = {k: v for k, v in payload.items()
            if k not in {"overwrite", "site_id", "attachment_manifest"}}
     raw_json = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
-    manifest = _attachment_manifest(payload)
     conn = get_conn()
     try:
         conn.execute("BEGIN IMMEDIATE")

@@ -66,6 +66,7 @@ def payload(pid, campaign="WY2026", date="2026-02-10"):
             {"name": "Digital LWC", "used": "N", "sn": ""},
             {"name": "Lyte Probe", "used": None, "sn": ""},
         ],
+        "attachment_manifest": [],
     }
 
 

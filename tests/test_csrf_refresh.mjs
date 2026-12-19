@@ -57,7 +57,7 @@ const pit = id => ({
           total_depth: 100, recorded_by: "Ann", surveyors: "Ben", density_resolution_method: "interval_precedence" },
   weather: {}, ground: {}, temperature: [{ height: 100, temp: -5 }, { height: 0, temp: -1 }],
   density: [], lwc: [], stratigraphy: [{ top: 100, bottom: 0, gtype: "RG", hardness: "1F", wetness: "D" }],
-  ssa: [], instruments: [],
+  ssa: [], instruments: [], attachment_manifest: [],
 });
 
 // ---- Part 1: real server ---------------------------------------------------

@@ -175,7 +175,8 @@ files are never silently transferred to another pit.
 
 The browser outbox protects the bytes. The server needs a separate record that
 those bytes are expected. On **Archive** or **Archive Changes**, CryoPit sends a
-metadata-only manifest in the same request as the pit form. For every queued
+metadata-only manifest in the same request as the pit form: an empty list when
+nothing is queued, and a request without one is refused. For every queued
 photograph SQLite stores:
 
 - the client-generated queue UUID;

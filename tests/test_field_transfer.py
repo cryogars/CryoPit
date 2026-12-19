@@ -60,7 +60,7 @@ def payload(pid="FIELD-1", density=250, date="2026-02-10"):
         "density": [{"top": 100, "bottom": 0, "a": density,
                      "b": density + 5, "c": None}],
         "lwc": [], "stratigraphy": [], "ssa": [],
-        "ssa_calibration": {}, "instruments": [],
+        "ssa_calibration": {}, "instruments": [], "attachment_manifest": [],
     }
 
 

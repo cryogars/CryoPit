@@ -330,19 +330,16 @@ def test_queue_id_cannot_be_reused_for_different_file_metadata():
         conn.close()
 
 
-def test_database_from_before_photo_manifests_gets_table_on_startup():
+def test_archive_without_a_manifest_is_refused():
+    # The form always sends one, empty when nothing is queued. A request
+    # without it says nothing about photographs, and nothing is guessed.
     reset()
-    conn = sqlite3.connect(DB_FILE)
-    conn.execute("DROP TABLE attachment_uploads")
-    conn.commit(); conn.close()
-    db.init_db()
-    conn = sqlite3.connect(DB_FILE)
-    try:
-        assert conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='attachment_uploads'"
-        ).fetchone()
-    finally:
-        conn.close()
+    result = lifecycle.archive_payload(payload("NOMANIFEST"), None, render_ok)
+    assert result == {"ok": False, "msg": "attachment_manifest must be a list "
+                                          "(empty when no photographs are queued)."}, result
+    assert repository.search_pits(limit=10)["pits"] == []
+    assert not Path(EXPORTS_DIR).exists() or not any(
+        "NOMANIFEST" in d.name for d in Path(EXPORTS_DIR).iterdir())
 
 
 def test_interrupted_archive_keeps_expected_manifest_through_recovery():

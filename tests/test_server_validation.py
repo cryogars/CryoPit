@@ -67,6 +67,7 @@ VALID = {
     "ssa": [], "instruments": [],
     "ssa_calibration": {"instrument": "", "operator": "", "measured_at": "",
                         "spectralon": [], "calib_values": [], "notes": ""},
+    "attachment_manifest": [],
 }
 
 _counter = 0
