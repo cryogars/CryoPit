@@ -1,8 +1,9 @@
 """Cumulative archive integration tests without Flask.
 
-Covers immutable site identity, legacy migration, recoverable first archive,
-recoverable re-archive folder renaming, in-place attachment preservation, edit
-identity semantics, and the three-state instrument contract.
+Covers immutable site identity, refusal of a database CryoPit does not
+recognise, recoverable first archive, recoverable re-archive folder renaming,
+in-place attachment preservation, edit identity semantics, and the three-state
+instrument contract.
 """
 from __future__ import annotations
 
@@ -99,8 +100,6 @@ def test_fresh_schema_uses_immutable_site_id():
         assert any(c[1] == "pit_id" and c[5] == 0 for c in cols)
         assert any(c[1] == "density_resolution_method" for c in cols)
         assert any(c[1] == "utm_hemisphere" for c in cols)
-        assert not any(c[1] == "utm_zone_letter" for c in cols)
-        assert not any(c[1] == "flags" for c in cols)
         assert not conn.execute("PRAGMA foreign_key_check").fetchall()
         fk = conn.execute("PRAGMA foreign_key_list(attachments)").fetchall()
         assert any(row[3] == "site_id" and row[4] == "site_id" for row in fk)
@@ -109,106 +108,28 @@ def test_fresh_schema_uses_immutable_site_id():
 
 
 
-def _make_minimal_legacy(path, pit_id="OLD"):
-    path.unlink(missing_ok=True)
-    conn = sqlite3.connect(path)
-    conn.executescript("""
-        CREATE TABLE campaigns(campaign_id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL);
-        CREATE TABLE sites(pit_id TEXT PRIMARY KEY, owner TEXT, raw_json TEXT,
-          campaign_id INTEGER, date TEXT, created_at TEXT, updated_at TEXT);
-        CREATE TABLE observers(observer_id INTEGER PRIMARY KEY, name TEXT UNIQUE, email TEXT, institution TEXT);
-        CREATE TABLE instruments(instrument_id INTEGER PRIMARY KEY, name TEXT UNIQUE, model TEXT);
-        CREATE TABLE site_observers(pit_id TEXT, observer_id INTEGER, role TEXT);
-        CREATE TABLE site_instruments(pit_id TEXT, instrument_id INTEGER, serial_number TEXT, used TEXT);
-        CREATE TABLE layers(layer_id INTEGER PRIMARY KEY, pit_id TEXT, kind TEXT,
-          top_cm REAL,bottom_cm REAL,height_cm REAL,value_a REAL,value_b REAL,value_c REAL,
-          grain_size_min_mm REAL,grain_size_max_mm REAL,grain_size_avg_mm REAL,
-          grain_type TEXT,hand_hardness TEXT,manual_wetness TEXT,signal_v REAL,
-          reflectance_pct REAL,ssa_m2kg REAL,layer_density_kgm3 REAL,time_recorded TEXT,
-          comments TEXT,instrument_id INTEGER);
-        CREATE TABLE ssa_calibration(calib_id INTEGER PRIMARY KEY,pit_id TEXT,
-          instrument_id INTEGER,operator TEXT,spectralon_level REAL,calib_value_v REAL,
-          measured_at TEXT,notes TEXT);
-        CREATE TABLE attachments(attachment_id INTEGER PRIMARY KEY,pit_id TEXT,
-          category TEXT,filename TEXT,sha256 TEXT,top_cm REAL,bottom_cm REAL,uploaded_at TEXT);
-        CREATE TABLE swe_samples(pit_id TEXT,sample TEXT,depth_cm REAL,swe_mm REAL,density_kgm3 REAL);
-    """)
-    conn.execute("INSERT INTO campaigns VALUES(1,'WY2026')")
-    raw = json.dumps({"meta": {"pit_id": pit_id, "campaign": "WY2026", "date": "2026-02-10"}})
-    conn.execute("INSERT INTO sites VALUES(?, 'local', ?, 1, '2026-02-10', 'x', 'x')", (pit_id, raw))
-    conn.commit(); conn.close()
-
-def test_current_dev_database_migrates_flags_and_utm_band():
-    legacy = TMP / "pre-coordinate-cleanup.db"
-    legacy.unlink(missing_ok=True)
-    schema = (ROOT / "cryopit" / "schema.sql").read_text(encoding="utf-8")
-    schema = schema.replace("utm_hemisphere TEXT CHECK (utm_hemisphere IN ('N','S') OR utm_hemisphere IS NULL OR utm_hemisphere='')", "utm_zone_letter TEXT")
-    schema = schema.replace("    comments TEXT,", "    flags TEXT, comments TEXT,")
-    conn = sqlite3.connect(legacy)
-    conn.executescript(schema)
-    conn.execute("""INSERT INTO sites
-        (site_id,pit_id,owner,utm_zone_number,utm_zone_letter,flags,comments)
-        VALUES('sid','OLD','local',12,'S','None','keep')""")
-    conn.commit(); conn.close()
-
-    db.init_db(str(legacy))
-    conn = sqlite3.connect(legacy)
-    try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(sites)")}
-        assert "utm_hemisphere" in cols
-        assert "utm_zone_letter" not in cols
-        assert "flags" not in cols
-        row = conn.execute("SELECT utm_zone_number,utm_hemisphere,comments FROM sites").fetchone()
-        assert row == (12, "N", "keep")  # legacy band S was northern hemisphere
-    finally:
+def test_a_database_cryopit_does_not_recognise_is_refused_unchanged():
+    # Both have a sites table: one keyed by pit_id alone, as the earliest
+    # builds made it, and one from another program. Neither is opened.
+    for name, sql in (
+        ("pit-id-keyed.db", "CREATE TABLE sites(pit_id TEXT PRIMARY KEY, raw_json TEXT);"
+                            "INSERT INTO sites VALUES('OLD','{}');"),
+        ("other-app.db", "CREATE TABLE sites(name TEXT); CREATE TABLE visits(n INTEGER);"),
+    ):
+        path = TMP / name
+        path.unlink(missing_ok=True)
+        conn = sqlite3.connect(path)
+        conn.executescript(sql)
         conn.close()
-
-
-def test_legacy_database_migrates_transactionally():
-    legacy = TMP / "legacy.db"
-    _make_minimal_legacy(legacy)
-    conn = sqlite3.connect(legacy)
-    conn.execute("INSERT INTO layers(layer_id,pit_id,kind,height_cm,value_a) VALUES(1,'OLD','temperature',10,-5)")
-    conn.execute("INSERT INTO attachments VALUES(7,'OLD','stratigraphy','x.jpg','abc',10,5,'x')")
-    conn.commit(); conn.close()
-
-    assert db._upgrade_legacy_file(str(legacy)) is True
-    conn = sqlite3.connect(legacy)
-    try:
-        site = conn.execute("SELECT site_id,pit_id,export_folder FROM sites").fetchone()
-        assert site[0] and site[1:] == ("OLD", "WY2026_OLD_20260210")
-        assert conn.execute("SELECT site_id FROM layers").fetchone()[0] == site[0]
-        att = conn.execute("SELECT attachment_id,site_id,top_cm,bottom_cm FROM attachments").fetchone()
-        assert att == (7, site[0], 10.0, 5.0)
-        assert not conn.execute("PRAGMA foreign_key_check").fetchall()
-    finally:
-        conn.close()
-    assert Path(str(legacy) + ".pre-site-id.bak").exists()
-
-
-
-def test_failed_legacy_migration_leaves_source_byte_identical():
-    legacy = TMP / "legacy-fail.db"
-    _make_minimal_legacy(legacy, "UNCHANGED")
-    before = legacy.read_bytes()
-    original = db._copy_rows
-    db._copy_rows = lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("injected copy failure"))
-    try:
+        before = path.read_bytes()
         try:
-            db._upgrade_legacy_file(str(legacy))
-        except RuntimeError as exc:
-            assert "injected copy failure" in str(exc)
+            db.init_db(str(path))
+        except SystemExit as exc:
+            assert "does not recognise" in str(exc) and name in str(exc)
         else:
-            raise AssertionError("migration failure was not propagated")
-    finally:
-        db._copy_rows = original
-    assert legacy.read_bytes() == before
-    conn = sqlite3.connect(legacy)
-    try:
-        assert "site_id" not in {r[1] for r in conn.execute("PRAGMA table_info(sites)")}
-        assert conn.execute("SELECT pit_id FROM sites").fetchone()[0] == "UNCHANGED"
-    finally:
-        conn.close()
+            raise AssertionError(f"{name} was opened")
+        assert path.read_bytes() == before, name
+
 
 def test_first_archive_is_hidden_until_publication_finishes():
     reset()

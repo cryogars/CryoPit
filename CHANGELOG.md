@@ -550,6 +550,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Removed
 
+- **Database migrations.** Each start upgraded databases from earlier builds:
+  it rebuilt one keyed by Pit ID around `site_id`, added columns the schema
+  already has, turned UTM latitude bands into N/S, merged duplicate
+  attachments, and gave pits older than revision history a first revision.
+  Before the first release there is nothing to upgrade, so `schema.sql` is the
+  database's whole shape: a start creates what is missing, and refuses a
+  database it does not recognise without changing it. Two duplicate indexes
+  went with them (`idx_sites_pending_updated`, `idx_sites_owner_pit_id`).
+
 - **`cryopit/assets/iacs/`**: the 25 grain-symbol PNGs from the snowpyt
   package and their attribution file. The figure draws its own symbols.
 

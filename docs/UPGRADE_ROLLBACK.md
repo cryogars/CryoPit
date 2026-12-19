@@ -1,8 +1,9 @@
 # Upgrade and rollback guide
 
-CryoPit migrations run at application startup and are designed to preserve the
-existing database transactionally. Filesystem changes remain recoverable through
-pending archive and attachment journals.
+CryoPit has no database migrations: `cryopit/schema.sql` is the database's
+whole shape. A start creates whatever is missing and refuses a database it does
+not recognise. Filesystem changes remain recoverable through pending archive and
+attachment journals.
 
 ## Before upgrading
 
@@ -16,10 +17,10 @@ pending archive and attachment journals.
 
 ## Upgrade
 
-Start one instance against a copy of production data first. Confirm database
-migration, `/readyz`, owner-scoped Home page results, archive/re-archive,
-attachment download, and recovery lists. Then schedule the production restart
-and keep the previous application directory intact.
+Start one instance against a copy of production data first. Confirm
+`/readyz`, owner-scoped Home page results, archive/re-archive, attachment
+download, and recovery lists. Then schedule the production restart and keep the
+previous application directory intact.
 
 ## Rollback
 
@@ -34,15 +35,3 @@ post-upgrade schema. Otherwise:
 
 Never point two different CryoPit versions at the same live SQLite database and
 export tree simultaneously.
-
-## Revision and transfer-audit migration
-
-When upgrading a database that predates revision-aware field transfer, CryoPit
-creates `app_metadata`, `site_revisions`, `transfer_imports`, and
-`transfer_import_items`, adds `sites.current_revision_id`, generates one persistent
-installation UUID, and backfills each readable pre-existing pit as revision 1
-without changing its scientific payload or export folder.
-
-Older CryoPit builds that predate this schema do not understand imported revision
-and audit state. Use the verified pre-upgrade backup for rollback rather than
-continuing to write with an older build against the migrated live database.

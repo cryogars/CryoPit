@@ -1449,8 +1449,9 @@ def import_transfer(bundle, *, destination_owner, db_path=DB_PATH,
     root.mkdir(parents=True, exist_ok=True)
     bundle_id = verified["manifest"]["bundle_id"]
     with _maintenance_mode(root, bundle_id, operation="transfer-import"):
-        # Migration and final classification happen after the maintenance
-        # marker is visible, eliminating the plan/apply race with live edits.
+        # The schema check and final classification happen after the
+        # maintenance marker is visible, eliminating the plan/apply race with
+        # live edits.
         init_db(db_path)
         plan = inspect_transfer(
             bundle, destination_owner=destination_owner,

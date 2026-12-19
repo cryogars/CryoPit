@@ -167,7 +167,7 @@ A real import:
    destination;
 2. creates `.cryopit-maintenance`, causing `/readyz` to return `503` and new
    HTTP writes to be rejected;
-3. migrates the destination schema if required;
+3. creates the destination database's tables if it is new;
 4. reclassifies every pit after maintenance begins to eliminate a plan/apply
    race;
 5. holds the shared storage lifecycle lock while updating SQLite and publishing

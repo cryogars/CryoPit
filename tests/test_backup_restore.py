@@ -358,7 +358,7 @@ def test_back_up_keeps_a_new_zip_only_when_something_changed():
     assert len(zips()) == 3
 
 
-def test_a_start_rewrites_nothing_but_still_upgrades_old_indexes():
+def test_a_start_rewrites_nothing():
     import hashlib
     from cryopit.db import init_db
     db = TMP / "starts" / "cryopit.db"
@@ -368,25 +368,6 @@ def test_a_start_rewrites_nothing_but_still_upgrades_old_indexes():
     init_db(db)
     init_db(db)
     assert digest() == first, "starting CryoPit rewrote an up-to-date database"
-
-    # Older definitions of the two indexes are still replaced on start.
-    conn = sqlite3.connect(db)
-    conn.execute("DROP INDEX idx_attachment_uploads_attachment")
-    conn.execute("CREATE UNIQUE INDEX idx_attachment_uploads_attachment ON attachment_uploads(attachment_id)")
-    conn.execute("DROP INDEX idx_attachments_identity")
-    conn.execute("CREATE UNIQUE INDEX idx_attachments_identity ON attachments(site_id, category, sha256)")
-    conn.commit()
-    conn.close()
-    init_db(db)
-    conn = sqlite3.connect(db)
-    try:
-        sql = dict(conn.execute("SELECT name, sql FROM sqlite_master WHERE type='index'"))
-        unique = {name: u for _, name, u, *_ in conn.execute("PRAGMA index_list(attachment_uploads)")}
-    finally:
-        conn.close()
-    assert "COALESCE(top_cm,-999)" in sql["idx_attachments_identity"]
-    assert "WHERE attachment_id IS NOT NULL" in sql["idx_attachment_uploads_attachment"]
-    assert unique["idx_attachment_uploads_attachment"] == 0
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]

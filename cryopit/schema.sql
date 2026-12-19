@@ -1,10 +1,10 @@
 -- ===========================================================================
 -- CryoPit database schema
 --
--- SQLite, applied idempotently at startup (every statement is IF NOT EXISTS /
--- OR IGNORE). Additive column migrations for older dev databases live in
--- cryopit/db.py:_migrate(), not here — this file is the canonical shape of a
--- fresh database.
+-- SQLite, applied at every start: each statement is IF NOT EXISTS or inserts
+-- only what is missing, so a new database is created and a whole one is left
+-- byte-for-byte alone. This file is the database's whole shape; CryoPit has no
+-- migrations.
 --
 -- Design: normalized tables for querying + the exact raw JSON payload per pit
 -- (sites.raw_json) so the form round-trips a saved pit with zero lossy
@@ -238,8 +238,14 @@ CREATE TABLE IF NOT EXISTS attachment_uploads (
 );
 CREATE INDEX IF NOT EXISTS idx_attachment_uploads_site_status
     ON attachment_uploads(site_id, status);
+-- Not UNIQUE: several queue items may converge on one byte-identical
+-- attachment.
 CREATE INDEX IF NOT EXISTS idx_attachment_uploads_attachment
     ON attachment_uploads(attachment_id) WHERE attachment_id IS NOT NULL;
+-- Two pending uploads can never claim the same file in a pit's folder.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attachment_uploads_target
+    ON attachment_uploads(site_id, target_relpath)
+    WHERE target_relpath IS NOT NULL AND status='pending';
 
 -- The IDENTITY of an attachment is (which pit, which category, which bytes) —
 -- never attachment_id, which is a local autoincrement and means nothing once
@@ -253,12 +259,14 @@ CREATE INDEX IF NOT EXISTS idx_attachment_uploads_attachment
 --      a laptop twice — or syncing two laptops that both hold a copy of the
 --      same sheet scan — converges instead of duplicating.
 --
--- idx_attachments_identity (UNIQUE on site_id, category, sha256 and layer
--- interval) is created in
--- db.py:_migrate() rather than here, for the same reason as
--- idx_sites_campaign_date: this script runs BEFORE the migration step, and an
--- existing database may still hold the duplicates the index forbids. The
--- migration collapses them first, then creates the index.
+-- The layer interval is part of the identity: one photograph may show two
+-- layers. COALESCE makes "no interval" one value, since NULLs never collide.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_attachments_identity
+    ON attachments(site_id, category, sha256,
+                   COALESCE(top_cm,-999), COALESCE(bottom_cm,-999));
+-- A pit's attachments by state: stored, missing, or being deleted.
+CREATE INDEX IF NOT EXISTS idx_attachments_site_storage
+    ON attachments(site_id, storage_status, pending_delete);
 
 -- Interval board SWE measurements: up to three samples (A/B/C) per pit,
 -- each with depth, SWE, and density — mirrors the paper sheet block.
@@ -285,10 +293,8 @@ CREATE INDEX IF NOT EXISTS idx_sites_owner_date ON sites(owner, date DESC);
 CREATE INDEX IF NOT EXISTS idx_sites_pending
     ON sites(owner, pending_export_folder, updated_at DESC);
 
--- Campaign/season roll-ups ("every pit in WY2026 at Mores Creek"):
--- idx_sites_campaign_date ON sites(campaign_id, date) — created in
--- db.py:_migrate() rather than here, because campaign_id is ADDed to
--- pre-existing databases after this script runs.
+-- Campaign/season roll-ups ("every pit in WY2026 at Mores Creek").
+CREATE INDEX IF NOT EXISTS idx_sites_campaign_date ON sites(campaign_id, date);
 
 -- Reverse lookups from a person/device to their pits ("all pits B. Crew
 -- surveyed", "everything measured with SMP serial X"). The join-table PKs are

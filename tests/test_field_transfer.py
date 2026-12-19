@@ -187,7 +187,7 @@ def central_edit(db_path, site_id, new_payload, owner="alice"):
         conn.close()
 
 
-def test_schema_backfills_installation_and_revision_identity():
+def test_first_archive_records_installation_and_revision_identity():
     reset_source()
     first = archive_source()
     conn = sqlite3.connect(SRC_DB)
@@ -212,32 +212,20 @@ def test_schema_backfills_installation_and_revision_identity():
 
 
 
-def test_existing_pit_without_revision_history_is_backfilled_idempotently():
-    reset_source(); first = archive_source()
-    conn = sqlite3.connect(SRC_DB)
-    try:
-        conn.execute("UPDATE sites SET current_revision_id=NULL WHERE site_id=?", (first["site_id"],))
-        conn.execute("DELETE FROM site_revisions")
-        conn.execute("DELETE FROM app_metadata WHERE key='installation_id'")
-        conn.commit()
-    finally:
-        conn.close()
+def test_a_new_database_has_its_installation_id_from_the_start():
+    reset_source()
+    def installation():
+        conn = sqlite3.connect(SRC_DB)
+        try:
+            return conn.execute(
+                "SELECT value FROM app_metadata WHERE key='installation_id'").fetchone()[0]
+        finally:
+            conn.close()
+    first = installation()   # before any pit was archived
+    uuid.UUID(first)
     SRC.db.init_db()
-    SRC.db.init_db()
-    conn = sqlite3.connect(SRC_DB)
-    try:
-        row = conn.execute(
-            """SELECT s.current_revision_id,r.revision_number,r.parent_revision_id,
-                      r.record_hash,m.value
-                 FROM sites s JOIN site_revisions r ON r.revision_id=s.current_revision_id
-                 JOIN app_metadata m ON m.key='installation_id'
-                WHERE s.site_id=?""", (first["site_id"],)
-        ).fetchone()
-        assert row and row[1] == 1 and row[2] is None
-        uuid.UUID(row[0]); uuid.UUID(row[4])
-        assert conn.execute("SELECT COUNT(*) FROM site_revisions").fetchone()[0] == 1
-    finally:
-        conn.close()
+    assert installation() == first
+
 
 def test_rearchive_creates_revision_only_when_payload_changes():
     reset_source()

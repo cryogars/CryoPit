@@ -140,47 +140,6 @@ def prepare_staged(site_id, item, data, filename="reserved.jpg"):
     return folder, staged, rel
 
 
-def test_legacy_database_migrates_before_new_index_is_created():
-    # CREATE TABLE IF NOT EXISTS cannot add columns to an existing table, so
-    # indexes involving later attachment columns must be created by _migrate afterward.
-    db_path = Path(DB_FILE)
-    exports = Path(EXPORTS_DIR)
-    if db_path.exists(): db_path.unlink()
-    if exports.exists(): shutil.rmtree(exports)
-    conn = sqlite3.connect(db_path)
-    try:
-        legacy_sql = (ROOT / "cryopit" / "schema.sql").read_text()
-        for line in (
-            "    storage_status TEXT DEFAULT 'stored',\n",
-            "    storage_error TEXT,\n",
-            "    pending_delete INTEGER NOT NULL DEFAULT 0,\n",
-            "    trash_relpath TEXT\n",
-            "    publication_state TEXT,\n",
-            "    staged_relpath TEXT,\n",
-            "    target_relpath TEXT,\n",
-            "    server_sha256 TEXT,\n",
-        ):
-            legacy_sql = legacy_sql.replace(line, "")
-        # Removing the final attachment column leaves the preceding timestamp
-        # with a comma; restore the legacy closing form.
-        legacy_sql = legacy_sql.replace(
-            "    uploaded_at TEXT DEFAULT (datetime('now')),\n);",
-            "    uploaded_at TEXT DEFAULT (datetime('now'))\n);")
-        legacy_sql = legacy_sql.replace(
-            "    last_error TEXT,\n    created_at TEXT",
-            "    last_error TEXT,\n    created_at TEXT")
-        conn.executescript(legacy_sql)
-        conn.commit()
-    finally: conn.close()
-    db.init_db()
-    conn = sqlite3.connect(db_path)
-    try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(attachment_uploads)")}
-        assert "target_relpath" in cols
-        assert conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_attachment_uploads_target'").fetchone()
-    finally: conn.close()
-
-
 def test_active_reservation_is_not_reset_by_concurrent_reconciliation():
     reset(); data = b"\xff\xd8\xffACTIVE"; site_id, item = archive_one(data)
     conn = sqlite3.connect(DB_FILE)
