@@ -130,6 +130,15 @@ actual rendered height is measured into `--lifecycle-banner-h`, and the form
 shell is offset by that amount. This prevents overlap when text wraps at narrow
 widths or under browser zoom.
 
+## Update notice
+
+When CryoPit's code changes on disk while it runs, it keeps serving the page
+built with the code it runs, and one line at the bottom centre says "CryoPit
+was updated. Restart it to use the new version." It sits above the page and
+beneath the phone's section drawer, the pickers, panels and toasts; while it
+shows, Home and the form gain room at their end so their last row scrolls
+clear of it.
+
 ## Testing
 
 Source-level and lightweight runtime tests cover offline assets, workspace

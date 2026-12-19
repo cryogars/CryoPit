@@ -63,6 +63,37 @@ def _read(path):
 # ---------------------------------------------------------------------------
 _page_cache = {"stamp": None, "html": None}
 
+# A running CryoPit keeps the Python it started with, while the page is rebuilt
+# from the files on disk. After an update the new page can need code this
+# process does not have: a placeholder the old code did not fill stopped the
+# page's script, and Home showed the form's buttons. So once CryoPit's own .py
+# files change, the page stays the one built with the code that is running and
+# says to restart. make_app() builds the page at startup, so there is one.
+_UPDATE_NOTICE = ('<div class="update-notice" role="status">'
+                  "CryoPit was updated. Restart it to use the new version.</div>")
+_restart_logged = False
+
+
+def _code_stamp(folder=_HERE):
+    """(name, mtime_ns, size) for every .py file in the folder: CryoPit's code."""
+    stamp = []
+    for entry in sorted(os.scandir(folder), key=lambda e: e.name):
+        # not .#web.py (an editor's lock) nor ._web.py (macOS): never imported
+        if entry.name.endswith(".py") and not entry.name.startswith("."):
+            try:
+                st = entry.stat()
+            except OSError:
+                continue    # removed while listed: the tuple changes all the same
+            stamp.append((entry.name, st.st_mtime_ns, st.st_size))
+    return tuple(stamp)
+
+
+_CODE_AT_START = _code_stamp()
+
+
+def _code_changed():
+    return _code_stamp() != _CODE_AT_START
+
 
 def _source_files():
     yield os.path.join(_TEMPLATES, "base.html")
@@ -147,7 +178,17 @@ _SSO_SCOPE_NOTE = ('    <p class="workspace-scope"><span aria-hidden="true">◆<
                    "Only pits owned by that authenticated identity appear here.</p>")
 
 
-def _render_form(user=None):
+def _page(code_changed=False):
+    """The page for every owner, with __CSRF_TOKEN__ and __UPDATE_NOTICE__ left
+    in. Rebuilt when a page file changes, until CryoPit's code changes."""
+    global _restart_logged
+    if code_changed and _page_cache["html"] is not None:
+        if not _restart_logged:
+            _restart_logged = True
+            logging.getLogger("cryopit").warning(
+                "CryoPit's code changed after it started. Restart CryoPit to use the new "
+                "version; until then the page stays the one this process started with.")
+        return _page_cache["html"]
     stamp = _sources_stamp()
     if stamp is not None and _page_cache["stamp"] == stamp:
         html = _page_cache["html"]
@@ -179,9 +220,15 @@ def _render_form(user=None):
                 .replace("__SSO_SCOPE_NOTE__", _SSO_SCOPE_NOTE if TRUST_PROXY_AUTH else ""))
         if stamp is not None:
             # Cache the owner-independent page with the CSRF placeholder intact.
-            # The per-owner token is applied only to the returned copy below.
+            # The per-owner token is applied only to the returned copy.
             _page_cache["stamp"], _page_cache["html"] = stamp, html
+    return html
 
+
+def _render_form(user=None):
+    code_changed = _code_changed()
+    html = _page(code_changed).replace("__UPDATE_NOTICE__",
+                                       _UPDATE_NOTICE if code_changed else "")
     # _render_form() is the single complete-page renderer used by both the
     # route and the DOM harness. Keep request-specific CSRF substitution here
     # so tests cannot accidentally exercise a less-complete page than users.

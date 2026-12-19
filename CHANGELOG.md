@@ -7,6 +7,16 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **After an update, a running CryoPit served a broken page.** The page is
+  rebuilt from the files on disk at each load, but the code stays the code
+  CryoPit started with, so new page files could need code it did not have:
+  a placeholder the old code did not fill stopped the page's script, and
+  Home showed the form's buttons. Now, once CryoPit's code changes on disk,
+  it keeps serving the page it built with the code it runs, with one line at
+  the bottom, "CryoPit was updated. Restart it to use the new version.", and
+  says so once in its log. A change to the page alone still shows at the
+  next load.
+
 - **Text fields had no length limit.** In the stress run a 30,000-character
   location took 11 s to draw into the figure, and 300,000 characters about
   100 s, while every other archive and photo upload waited for the storage

@@ -170,7 +170,7 @@ body{
   .ink3,.hint,.workspace-label{color:var(--ink2)}
 }
 @media print{
-  .topbar,.index,.rail,.workspace,.record-mode,.post-archive{display:none!important}
+  .topbar,.index,.rail,.workspace,.record-mode,.post-archive,.update-notice{display:none!important}
   html,body{overflow:visible;background:#fff;color:#000}
   .shell{display:block!important;height:auto;margin:0}
   .main{overflow:visible}

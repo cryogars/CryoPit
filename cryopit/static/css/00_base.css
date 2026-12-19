@@ -723,6 +723,16 @@ table.it.group-none tbody{opacity:.42}
 .toast.info{border-left:3px solid var(--acc)}
 .toast.bye{opacity:0;transition:opacity .3s}
 @keyframes toast-in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+/* CryoPit's code changed under the running CryoPit (web.py, _page): one calm
+   line at the bottom centre until a restart. Above the page, beneath the
+   phone's section drawer, the pickers and panels, and the toasts. */
+.update-notice{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100;
+  width:max-content;max-width:calc(100vw - 40px);padding:10px 16px;border-radius:var(--r);
+  background:var(--panel);color:var(--ink);border:1px solid var(--rule);
+  border-left:3px solid var(--amber);box-shadow:var(--shadow-lg);
+  font-family:var(--sans);font-size:13px;line-height:1.5}
+/* While it shows, the end of Home and of the form scroll clear of it. */
+body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;height:72px}
 
 
 /* ============================================================

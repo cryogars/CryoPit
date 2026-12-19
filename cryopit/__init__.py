@@ -32,7 +32,7 @@ def make_app():
                          validate_config)
     from .db import get_conn, init_db, sqlite_problem
     from .security import SlidingWindowLimiter, validate_csrf_token
-    from .web import bp
+    from .web import _page, bp
 
     validate_config()
     # before anything opens the database: on a deadlocking SQLite, refuse
@@ -51,6 +51,12 @@ def make_app():
     )
     app.logger.setLevel(getattr(logging, LOG_LEVEL))
     app.register_blueprint(bp)
+    # The page this process serves, built now with the code it runs: after an
+    # update on disk, it is the page served until a restart (web._page()).
+    try:
+        _page()
+    except Exception:
+        app.logger.exception("building the page at startup failed")
     limiter = SlidingWindowLimiter()
     request_id_re = re.compile(r"^[A-Za-z0-9._-]{8,96}$")
     public_health = {"/healthz", "/readyz"}
