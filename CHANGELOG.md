@@ -606,8 +606,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 - Unused code: `export_all()` and `save_csvs_to_folder()` in `export.py`,
   `_weighted_mean()` in `density.py`, `_sha256_bytes()` and `_key_json()` in
   `transfer.py`, and unused imports across the app and tests.
-- Dead code: a no-op assignment in `10_instruments.js` and unused variables in
-  `40_ui.js` and `85_attachments.js`.
+- Dead code: a no-op assignment in `10_instruments.js`, unused variables in
+  `40_ui.js` and `85_attachments.js`, and a branch of the photo outbox's
+  database setup that could never run (`84_attachment_outbox.js`).
 - Test-only resource warnings: tests now close the files, images and child
   process pipes they open.
 - Duplicated helpers. `_safe_name()` (in `db.py` and `export.py`), the

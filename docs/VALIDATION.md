@@ -168,8 +168,8 @@ from the lists, so this matters for anything else that sends data to the
 server: a script, an older client, or a field-transfer bundle. The server
 refuses a grain type, hand hardness, or wetness (and the §8 SSA grain type)
 that the form does not offer. A blank value means "not recorded" and is
-allowed for older records. The server's lists are kept identical to the
-form's, and to the profile figure's, by `tests/test_server_validation.py`.
+allowed. The server's lists are kept identical to the form's, and to the
+profile figure's, by `tests/test_server_validation.py`.
 
 ## §8 SSA
 

@@ -58,13 +58,10 @@ function _nativeOutboxAdapter(){
     dbp=new Promise((resolve,reject)=>{
       if(!globalThis.indexedDB){reject(new Error('IndexedDB is unavailable'));return;}
       const req=indexedDB.open(ATTACH_OUTBOX_DB,ATTACH_OUTBOX_VERSION);
+      // Version 1 is the only one, so this runs once: on a new database.
       req.onupgradeneeded=()=>{
-        const db=req.result;
-        let store;
-        if(!db.objectStoreNames.contains(ATTACH_OUTBOX_STORE)){
-          store=db.createObjectStore(ATTACH_OUTBOX_STORE,{keyPath:'queue_id'});
-        }else store=req.transaction.objectStore(ATTACH_OUTBOX_STORE);
-        if(!store.indexNames.contains('context_key'))store.createIndex('context_key','context_key',{unique:false});
+        req.result.createObjectStore(ATTACH_OUTBOX_STORE,{keyPath:'queue_id'})
+          .createIndex('context_key','context_key',{unique:false});
       };
       req.onsuccess=()=>resolve(req.result);
       req.onerror=()=>reject(req.error||new Error('Could not open IndexedDB'));
