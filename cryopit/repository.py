@@ -15,6 +15,7 @@ import unicodedata
 import uuid
 from datetime import date as _date
 
+from .text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
 from .auth import current_user
@@ -397,12 +398,15 @@ def _field_label(key):
 #   value would come back changed when the pit is opened.
 # - a number beyond NUMBER_LIMIT. No reading comes near it, and an integer
 #   past 2**63 cannot be stored at all ("The pit could not be saved").
+# - text longer than its field (text_limits.py): the form's fields stop
+#   typing there, and the Pit ID has its own ✖ in §1.
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _LINE_BREAK_RE = re.compile(r"[\r\n]")
 _MULTILINE = {("meta", key) for key in
               ("comments", "comment_weather", "comment_hardness", "comment_misc")}
 NUMBER_LIMIT = 1e9
+_NAMES = {("meta", "pit_id"), ("meta", "campaign")}
 
 
 def _one_plain_line(text):
@@ -414,7 +418,7 @@ def _one_plain_line(text):
 def _path_label(path):
     """A payload position in the words of the other messages."""
     if len(path) == 2 and path[0] == "meta":
-        return _field_label(path[1])
+        return dict(_REQUIRED_META).get(path[1]) or _field_label(path[1])
     if len(path) == 3 and path[0] in _ROW_FIELDS and isinstance(path[1], int):
         return f"{_ROW_FIELDS[path[0]][0]} {path[1] + 1}: {path[2]}"
     words = " ".join(str(p + 1) if isinstance(p, int) else str(p) for p in path)
@@ -444,6 +448,9 @@ def _value_error(payload):
                 return f"{_path_label(path)} contains a control character."
             if path not in _MULTILINE and _LINE_BREAK_RE.search(value):
                 return f"{_path_label(path)} must be one line."
+            limit = NAME_MAX if path in _NAMES else NOTE_MAX if path in _MULTILINE else TEXT_MAX
+            if len(value) > limit:
+                return f"{_path_label(path)} is longer than {limit:,} characters."
         elif _is_number(value) and abs(value) > NUMBER_LIMIT:
             return f"{_path_label(path)} ({_num_text(value)}) is out of range."
     return None

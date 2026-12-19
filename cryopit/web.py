@@ -23,6 +23,7 @@ from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import safe_name
 from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
+from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
 from .attachment_storage import (adopt_staged_file, attachment_lock, begin_delete, layer_folder,
@@ -166,6 +167,7 @@ def _render_form(user=None):
                 # "max 5" after the caps moved to 3/6/20 — the exact drift this
                 # substitution removes.
                 .replace("__LIM_JSON__", json.dumps(_FORM_LIMITS, sort_keys=True))
+                .replace("__TEXT_LIMITS__", json.dumps(TEXT_LIMITS, sort_keys=True))
                 .replace("__LIM_SHEET__", str(ATTACH_PIT_LIMITS["sheet"]))
                 .replace("__LIM_PITWALL__", str(ATTACH_PIT_LIMITS["pitwall"]))
                 .replace("__LIM_STRAT__", str(STRAT_PER_LAYER))

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 import html as html_lib
+import json
 import os
 import re
 import sqlite3
@@ -524,6 +525,53 @@ def test_download_and_preview_refuse_them_too():
     r = client.post("/api/profile", json=pit(lambda p: p["temperature"][0].__setitem__("temp", 1e300)),
                     headers=HEADERS)
     assert r.status_code == 400 and "Temperature row 1: temp" in r.get_json()["msg"]
+
+
+def test_text_longer_than_its_field_is_refused():
+    # A 30,000-character location took 11 s to draw while every other archive
+    # waited; a Pit ID of a few hundred characters left its pit pending
+    # ("File name too long").
+    for edit, text in (
+        (lambda p: p["meta"].__setitem__("pit_id", "P" * 65), "Pit ID is longer than 64 characters."),
+        (lambda p: p["meta"].__setitem__("campaign", "C" * 65), "Campaign is longer than 64 characters."),
+        (lambda p: p["meta"].__setitem__("location", "L" * 201), "Location is longer than 200 characters."),
+        (lambda p: p["meta"].__setitem__("figure_title", "T" * 30000),
+         "Figure title is longer than 200 characters."),
+        (lambda p: p["stratigraphy"][0].__setitem__("comments", "c" * 201),
+         "Layer 1: comments is longer than 200 characters."),
+        (lambda p: p.__setitem__("instruments", [{"name": "N" * 201, "sn": "", "used": "N"}]),
+         "Instrument row 1: name is longer than 200 characters."),
+        (lambda p: p["meta"].__setitem__("comments", "x" * 5001), "Comments is longer than 5,000 characters."),
+    ):
+        assert_refused(edit, text)
+
+
+def test_text_at_its_limit_archives_and_names_its_files():
+    def edit(p):
+        p["meta"]["pit_id"] = "P" * 60 + f"{_counter:04d}"
+        p["meta"]["campaign"] = "C" * 64
+        p["meta"]["location"] = "L" * 200
+        p["meta"]["figure_title"] = "T" * 200
+        p["meta"]["comments"] = "x" * 5000
+    r = client.post("/api/archive", json=pit(edit), headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+    files = [f for f in Path(r.get_json()["folder"]).rglob("*") if f.is_file()]
+    assert files and max(len(f.name.encode()) for f in files) < 255
+
+
+def test_the_preview_refuses_long_text_before_drawing_it():
+    import time
+    start = time.monotonic()
+    r = client.post("/api/profile", json=pit(lambda p: p["meta"].__setitem__("location", "L" * 30000)),
+                    headers=HEADERS)
+    assert r.status_code == 400 and "Location is longer than 200 characters." in r.get_json()["msg"]
+    assert time.monotonic() - start < 2
+
+
+def test_the_page_gets_the_servers_text_limits():
+    from cryopit.text_limits import TEXT_LIMITS
+    page = client.get("/").get_data(as_text=True)
+    assert f"const TEXT_LIMITS = {json.dumps(TEXT_LIMITS, sort_keys=True)};" in page
 
 
 def test_fixed_choice_fields_hold_only_the_forms_choices():

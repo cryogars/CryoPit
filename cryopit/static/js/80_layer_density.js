@@ -63,6 +63,8 @@ const SITE_RANGES=[
 ];
 function siteChecks(){
   const hard=[],soft=[];
+  const pid=(document.getElementById('pitid')?.textContent||'').trim();
+  if(pid.length>TEXT_LIMITS.name)hard.push(`Pit ID is longer than ${TEXT_LIMITS.name} characters`);
   const hs=num(gv('depth'));
   if(hs!==null&&hs<0)hard.push(`Total depth (${hs} cm) cannot be negative`);
   else if(hs!==null&&hs>HS_MAX_CM)

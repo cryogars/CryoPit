@@ -11,6 +11,8 @@ import re
 import secrets
 from datetime import date
 
+from .text_limits import NAME_MAX
+
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 try:
@@ -185,6 +187,11 @@ def validate_config():
             "These settings still hold the template placeholder CHANGE_ME: "
             + ", ".join(unset) + ". Set a real value or remove the line "
             "(see docs/CONFIGURATION.md)."
+        )
+    if len(CAMPAIGN_CONFIGURED) > NAME_MAX:
+        raise SystemExit(
+            f"CRYOPIT_CAMPAIGN is longer than {NAME_MAX} characters. It is part of "
+            "every file and folder name (see docs/CONFIGURATION.md)."
         )
     if SQLITE_JOURNAL_SETTING not in SQLITE_JOURNAL_MODES:
         raise SystemExit(

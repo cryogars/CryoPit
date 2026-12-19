@@ -35,6 +35,9 @@ refuses what no field of the form can hold:
 - text that is not a string, is not valid Unicode, or holds a control
   character (the form leaves those out of pasted text; tabs are kept);
 - a line break anywhere but the comment boxes;
+- text longer than its field: 64 characters for the Pit ID and the campaign,
+  5,000 for a comment box, 200 for any other field (the form's fields stop
+  typing there; the limits come from `text_limits.py`);
 - a choice the form does not offer: weather, ground, vegetation, the GPS
   uncertainty unit, the UTM hemisphere, the SSA instrument, or an
   interval-board sample other than A, B or C, each once;
@@ -44,7 +47,7 @@ refuses what no field of the form can hold:
 
 A request that breaks a rule is refused with a message naming the field, and
 nothing is written. The profile preview (`/api/profile`) applies only the first
-three, because it renders unfinished pits and writes nothing.
+four, because it renders unfinished pits and writes nothing.
 `tests/test_server_validation.py` covers this, and checks every fixed list
 against the templates.
 
@@ -74,6 +77,7 @@ field-type messages, which the form can never trigger, still number rows.
 | Missing location | required | Archive needs a location |
 | Missing site | required | |
 | Missing Pit ID | required | site + date, or typed by hand |
+| Pit ID longer than 64 characters | ✖ | with the campaign it begins every file and folder name of the pit; an automatic ID keeps the date and as much of the site as fits |
 | Missing Recorded by / Field observers | required | whitespace alone does not count |
 | Missing date | required | the date picker always gives a valid date; the server also refuses one that is not a real `YYYY-MM-DD` date |
 | Time not a valid 24-hour `HHMM` | ✖ | Pit open here; Profile start/end (§4) and Calibration time (§8) follow the same rule, each in its own section. A time still being typed is checked once you leave the field, so `08` is not flagged on the way to `0830` |

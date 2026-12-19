@@ -74,6 +74,9 @@ async function apiFetch(path,options={}){
    Draft autosave/restore is INDEPENDENT of this — it uses localStorage, not the
    DB, so it stays active even when edit is off. */
 const ENABLE_EDIT = __ENABLE_EDIT__;
+// {name, text, note}: the longest Pit ID and campaign, other one-line field,
+// and comment box. From text_limits.py; the server refuses anything longer.
+const TEXT_LIMITS = __TEXT_LIMITS__;
 /* True when CRYOPIT_CAMPAIGN is set: every pit then gets that fixed campaign.
    Otherwise the campaign follows the pit's date (syncCampaign in 40_ui.js). */
 const CAMPAIGN_CONFIGURED = __CAMPAIGN_CONFIGURED__;

@@ -280,8 +280,9 @@ function updateId(){
     tick();
     return;
   }
-  const ds=d.replace(/-/g,''),sc=site.replace(/\W+/g,'').toUpperCase();  // full site name — no truncation (SNOW STAKE -> SNOWSTAKE...)
-  const id=sc+ds;
+  const ds=d.replace(/-/g,''),sc=site.replace(/\W+/g,'').toUpperCase();  // SNOW STAKE -> SNOWSTAKE...
+  // the whole site name, unless the ID would pass the Pit ID limit
+  const id=sc.slice(0,TEXT_LIMITS.name-ds.length)+ds;
   document.getElementById('pitid').textContent=id;
   setTopbarPit(id);
   tick();
@@ -291,6 +292,17 @@ function gr(name){const r=document.querySelector(`input[name="${name}"]:checked`
 function gcs(name){
   return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(r=>r.value);
 }
+
+// Text limits (TEXT_LIMITS): the browser stops typing and pasting at a field's
+// maxlength. It is set when a field first takes focus, so rows added later get
+// it too, and only a focused field can be typed in. The Pit ID is not an
+// input; §1 shows a ✖ when it is too long (siteChecks()).
+document.addEventListener('focusin',e=>{
+  const el=e.target;
+  if(!el||!['INPUT','TEXTAREA'].includes(el.tagName)||el.maxLength>=0)return;
+  el.maxLength=el.tagName==='TEXTAREA'?TEXT_LIMITS.note
+    :el.id==='campaign'?TEXT_LIMITS.name:TEXT_LIMITS.text;
+});
 
 
 // Pick-one groups: tap to select, tap the selected pill again to unselect ----

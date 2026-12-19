@@ -138,6 +138,19 @@ def test_template_placeholders_refuse_to_start():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+def test_a_campaign_too_long_for_file_names_refuses_to_start():
+    """CRYOPIT_CAMPAIGN begins every file and folder name of every pit."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT)
+    code = "from cryopit.config import validate_config; validate_config()"
+    for value, ok in (("S" * 65, False), ("S" * 64, True)):
+        env["CRYOPIT_CAMPAIGN"] = value
+        proc = subprocess.run([sys.executable, "-c", code], env=env, text=True, capture_output=True)
+        out = proc.stdout + proc.stderr
+        assert (proc.returncode == 0) is ok, out
+        assert ok or "CRYOPIT_CAMPAIGN is longer than 64 characters" in out, out
+
+
 def test_invalid_sqlite_journal_refuses_to_start():
     """A typo such as DELET used to fall back to WAL without a word, which is
     the one mode the docs warn against on network storage."""
