@@ -351,6 +351,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
   -9999 for anything not recorded, and all seven files even when one holds no
   measurement, stay: both are SnowEx conventions.
+- **The stratigraphy CSV has each layer's density readings**, ρA and ρB, as
+  `Density A` and `Density B`, beside their mean (`Avg Density`, was
+  `Density`). It had only the mean, which hides the readings and how far
+  apart they were, as the density file never did.
 - **Grain symbols are CryoPit's own vector drawings** of the classification's
   figures (`cryopit/grains.py`), one per code. The profile figure and the
   grain picker draw the same paths, so the symbols stay sharp in the PDF at any

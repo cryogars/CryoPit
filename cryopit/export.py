@@ -308,17 +308,20 @@ def _build_csvs(payload):
     out[_fname(m, "LWC")] = _csv(rows)
 
     # -- stratigraphy ---------------------------------------------------------
-    # Density (kg/m3) is the optional per-layer density (§7 toggle). The
-    # column is ALWAYS present (with -9999 when not measured) so downstream
-    # parsers never see a schema that appears and disappears between pits.
+    # A layer's density readings (§7's optional ρA and ρB) and their mean, the
+    # value the profile figure uses, as the density file writes each profile
+    # and the average. The columns are ALWAYS present (-9999 when not
+    # measured) so parsers never see a schema that changes between pits.
     rows = _hdr(m) + [["# Top (cm)", "Bottom (cm)",
                        "Grain Size min (mm)", "Grain Size max (mm)", "Grain Size avg (mm)",
                        "Grain Type", "Hand Hardness", "Manual Wetness",
-                       "Density (kg/m3)", "Comments"]]
+                       "Density A (kg/m3)", "Density B (kg/m3)", "Avg Density (kg/m3)",
+                       "Comments"]]
     for r in sorted(payload.get("stratigraphy") or [], key=_sortkey_interval):
         rows.append([_c(r.get("top")), _c(r.get("bottom")),
                      _c(r.get("gmin")), _c(r.get("gmax")), _c(r.get("gavg")),
                      _c(r.get("gtype")), _c(r.get("hardness")), _c(r.get("wetness")),
+                     _c(r.get("layer_density_a")), _c(r.get("layer_density_b")),
                      _c(r.get("layer_density")), _c(r.get("comments"))])
     out[_fname(m, "stratigraphy")] = _csv(rows)
 
