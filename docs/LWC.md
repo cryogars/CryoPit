@@ -4,7 +4,7 @@ The LWC file gives `LWC-vol A (%)` and `LWC-vol B (%)` beside each
 permittivity. Each comes from the reading, the density of the §5 interval
 with the same top, and the formula of the sensor chosen in §6, which the
 file's `# LWC-vol Formula` line names. With no sensor or no density it is
--9999. The form shows permittivity only.
+-9999. §6 shows each value beside its reading as it is typed.
 
 ε is the permittivity, ρ the dry snow density in g/cm³, and W the liquid
 water in % by volume.

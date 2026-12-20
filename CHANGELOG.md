@@ -345,7 +345,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   manual suggests. With no sensor named, and where a row has no density at
   its height, the values are -9999. Below zero is written as 0.0, as SnowEx
   writes it, and a header line names the formula. docs/LWC.md gives each
-  formula and its source.
+  formula and its source. §6 shows each value beside its reading as it is
+  typed, the same digits the file will hold.
 
 - **A stress test, run by hand: `python3 tests/stress.py`.** It archives
   hundreds of random pits of seven kinds and checks each one's seven CSVs,

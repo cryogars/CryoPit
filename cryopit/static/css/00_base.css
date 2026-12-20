@@ -461,6 +461,14 @@ body.workspace-open .tb-home-link{cursor:default}
 input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   color:var(--ink2);font-style:italic}
 
+/* §6: each reading's LWC after it in the same cell, quiet, since it is
+   worked out rather than typed (22_lwc.js) */
+.pt td.perm{position:relative}
+.pt td.perm.has-lwc input{padding-right:64px}
+.pt td.perm .lwc-out{position:absolute;right:13px;top:50%;transform:translateY(-50%);
+  font-size:13px;color:var(--ink3);pointer-events:none;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+
 /* the three ρ cells read as one measurement, not three unrelated columns */
 .pt td.s-den:first-of-type{border-left:2px solid color-mix(in srgb,var(--acc) 34%,transparent)}
 .pt td.s-den-avg{border-right:2px solid color-mix(in srgb,var(--acc) 34%,transparent)}

@@ -34,6 +34,11 @@ function initTableEnterNavigation(){
   _tableEnterNavReady=true;
 }
 
+// §6's two permittivity cells, each with room for the LWC worked out from
+// its reading (22_lwc.js), for every way a §6 row is made
+const LWC_PERM_CELLS=`<td class="perm"><input type="number" step="0.001"><span class="lwc-out"></span></td>
+      <td class="perm"><input type="number" step="0.001"><span class="lwc-out"></span></td>`;
+
 function addRow(t,focus){
   const map={t:'tb',d:'db',l:'lb',s:'sb',sa:'ssab'};
   const tr=document.createElement('tr');
@@ -52,8 +57,7 @@ function addRow(t,focus){
   } else if(t==='l'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number"></td>
-      <td><input type="number" step="0.001"></td>
-      <td><input type="number" step="0.001"></td>
+      ${LWC_PERM_CELLS}
       <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
   } else if(t==='s'){
     // Each column is as narrow as its values allow — a 168.5 cm top, a
@@ -263,8 +267,7 @@ function copyDensityIntervals(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="number" value="${top}"></td>
       <td><input type="number" value="${bot}"></td>
-      <td><input type="number" step="0.001"></td>
-      <td><input type="number" step="0.001"></td>
+      ${LWC_PERM_CELLS}
       <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
     document.getElementById('lb').appendChild(tr);
   });

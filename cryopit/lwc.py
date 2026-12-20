@@ -5,6 +5,10 @@ source, and how the water is taken out of the cutter's density.
 A reading becomes LWC only with its own sensor's formula, for they disagree:
 SnowEx23's 1.452 at 238 kg/m3 is 0.56 % water for the WISe, dry snow for
 the SnowPro-40.
+
+static/js/22_lwc.js repeats these, operation for operation, to show the
+values in §6 as they are typed; tests/test_lwc_live.mjs holds the two to
+the same digits. Keep them in step.
 """
 import math
 
@@ -38,7 +42,7 @@ def snowpro_lwc(permittivity, density):
     for _ in range(5):
         rho = _dry(density, w) / 1000
         c = 1 + 1.92 * rho + 0.44 * rho * rho - permittivity
-        w = (-0.206 + math.sqrt(max(0.0, 0.206 ** 2 - 4 * 0.0046 * c))) / (2 * 0.0046)
+        w = (-0.206 + math.sqrt(max(0.0, 0.206 * 0.206 - 4 * 0.0046 * c))) / (2 * 0.0046)
     return max(0.0, w)
 
 
@@ -52,9 +56,9 @@ def snowpro17_lwc(permittivity, density):
     for _ in range(5):
         rho = _dry(density, w)
         # Eq. 3 is in the dry snow's ε − 1, the axis of the manual's chart
-        x = (586.514 - math.sqrt(max(0.0, 586.514 ** 2 - 4 * 59.938 * rho))) / (2 * 59.938)
+        x = (586.514 - math.sqrt(max(0.0, 586.514 * 586.514 - 4 * 59.938 * rho))) / (2 * 59.938)
         d = permittivity - (1 + x)
-        w = 0.271 * d ** 3 - 2.688 * d ** 2 + 10.337 * d
+        w = 0.271 * (d * d * d) - 2.688 * (d * d) + 10.337 * d
     return max(0.0, w)
 
 

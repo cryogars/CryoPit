@@ -387,6 +387,7 @@ function tick(){
   syncCampaign();
   if(typeof syncFigTitlePlaceholder==='function')syncFigTitlePlaceholder();
   refreshCounts();
+  if(typeof refreshLwc==='function')refreshLwc();
   const loc=document.getElementById('loc').value;
   const lok=loc&&loc!=='__c'||document.getElementById('loc-c').value.trim();
   const pid=document.getElementById('pitid').textContent.trim();
