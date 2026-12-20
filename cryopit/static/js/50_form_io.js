@@ -201,7 +201,7 @@ function populate(p){
     sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(m.utm_hemisphere||''));
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
     setTimeout(()=>_cl=false,250);
-    zoneHint();
+    zoneHint();refreshPlace();
     sv('comments',m.comments);
     sv('cmt-weather',m.comment_weather);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);

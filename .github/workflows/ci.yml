@@ -79,6 +79,8 @@ jobs:
       - run: npm ci --prefix tests
       - name: Coordinate transform
         run: node tests/test_coords.mjs
+      - name: Place readout
+        run: node tests/test_place.mjs
       - name: DOM behaviour
         run: node tests/test_dom.mjs
 

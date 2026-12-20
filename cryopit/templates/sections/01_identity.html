@@ -8,10 +8,11 @@
         <div class="rl">Location <span class="req">*</span></div>
         <select id="loc" onchange="onLoc()">
           <option value="">Select…</option>
-          <option>Grand Mesa, CO</option>
-          <option>Senator Beck Basin, CO</option>
-          <option>Mores Creek, ID</option>
-          <option>Banner Summit, ID</option>
+          <!-- data-lat/data-lon: the site's reference point, for §1's place check -->
+          <option data-lat="39.03" data-lon="-108.06">Grand Mesa, CO</option>
+          <option data-lat="37.907" data-lon="-107.726">Senator Beck Basin, CO</option>
+          <option data-lat="43.93" data-lon="-115.67">Mores Creek, ID</option>
+          <option data-lat="44.30" data-lon="-115.23">Banner Summit, ID</option>
           <option value="__c">Other…</option>
         </select>
         <input id="loc-c" placeholder="Type location" style="display:none;border-top:1px solid var(--rule)" oninput="updateId();tick()">
@@ -47,14 +48,18 @@
       <div class="ri"><div class="rl">Elevation (m)</div><input type="number" id="elev"></div>
     </div>
     <div class="row">
-      <div class="ri"><div class="rl">UTM Easting</div><input id="utme" oninput="onUTM();tick()"><div class="coord-note" id="utme-note"></div></div>
-      <div class="ri"><div class="rl">UTM Northing</div><input id="utmn" oninput="onUTM();tick()"><div class="coord-note" id="utmn-note"></div></div>
-      <div class="ri"><div class="rl">UTM Zone</div><input id="utmz" oninput="onUTM()" maxlength="3"><div class="hint" id="utmz-hint">zone + N/S hemisphere</div></div>
+      <div class="ri"><div class="rl">UTM Easting</div><input id="utme" inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utme-note"></div></div>
+      <div class="ri"><div class="rl">UTM Northing</div><input id="utmn" inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utmn-note"></div></div>
+      <div class="ri"><div class="rl">UTM Zone</div><input id="utmz" oninput="onUTM();refreshPlace();tick()" maxlength="3"><div class="hint" id="utmz-hint">zone + N/S hemisphere</div></div>
     </div>
     <div class="coord-or">or latitude and longitude · all coordinates are WGS84</div>
     <div class="row">
-      <div class="ri"><div class="rl">Latitude (°N)</div><input id="lat" oninput="onLatLon();tick()"><div class="coord-note" id="lat-note"></div></div>
-      <div class="ri"><div class="rl">Longitude (°E)</div><input id="lon" oninput="onLatLon();tick()"><div class="coord-note" id="lon-note"></div></div>
+      <div class="ri"><div class="rl">Latitude (°N)</div><input id="lat" inputmode="decimal" oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lat-note"></div></div>
+      <div class="ri"><div class="rl">Longitude (°E)</div><input id="lon" inputmode="decimal" oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lon-note"></div></div>
+    </div>
+    <div class="place" id="place" hidden aria-live="polite">
+      <div class="place-line"><svg class="place-pin" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s4-3.6 4-6.6A4 4 0 0 0 2 4.4C2 7.4 6 11 6 11z"/><circle cx="6" cy="4.5" r="1.4"/></svg><span id="place-where"></span><span id="place-at"></span></div>
+      <div class="place-fix" id="place-fix" hidden><span class="place-say"></span><button type="button"></button></div>
     </div>
     <div class="row">
       <div class="ri"><div class="rl">Pit notes</div><textarea id="comments" placeholder="Site conditions, access, anomalies…"></textarea></div>

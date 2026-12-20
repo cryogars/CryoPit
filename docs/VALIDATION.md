@@ -88,7 +88,10 @@ field-type messages, which the form can never trigger, still number rows.
 | Total depth negative | ✖ | |
 | Total depth above 500 cm | ⚠ | *"unusually deep. Check the units (cm, not mm)"*; still archives |
 | Slope outside 0–90° | ✖ | |
-| Latitude outside −90 to 90°, longitude outside −180 to 180° | ✖ | |
+| Latitude outside −90 to 90°, longitude outside −180 to 180° | ✖ | when latitude and longitude were swapped, the place readout offers **Swap them** |
+| Coordinates more than 50 km from the Location | ⚠ | *"Coordinates are 10,587 km from Grand Mesa, CO. Check their order and signs, or the Location"*. For the four sites in the list; the readout under the coordinates offers the change that brings them back (**Use −108.0600**, **Use 12N**), when one does |
+| Coordinates at sea | ⚠ | *"Coordinates are at sea. Check their order and signs"*, for a Location not in the list |
+| Easting of 7 digits, northing of 6 | ⚠ | *"Easting and northing look swapped: an easting has 6 digits"*, with **Swap them** |
 | Elevation outside −430 to 8850 m | ✖ | Dead Sea shore to the summit of Everest |
 
 The limits are inclusive: 1200 cm, 90°, and 8850 m are accepted.

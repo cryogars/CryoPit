@@ -4,6 +4,7 @@
 // attachments UI. Run:  node tests/test_dom.mjs  (needs `npm ci --prefix tests`)
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execSync } from "child_process";
+import { readFileSync } from "fs";
 
 // Build the page through _render_form() — the SAME function the / route uses —
 // rather than re-implementing its substitutions here. The hand-rolled version
@@ -471,6 +472,38 @@ if (window.collect) {
   check(hint.textContent === "zone + N/S hemisphere", "11N needs no note");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
   window.eval("_cl=false; zoneHint()");
+}
+
+// §1's place readout: where the coordinates are, what looks wrong in §1's
+// box, and the one change that puts it right, a button away.
+{
+  const data = JSON.parse(readFileSync(new URL("../cryopit/static/places.json", import.meta.url), "utf8"));
+  window.__places = data;
+  window.eval("_places=__places.places.map(p=>_placeFrom(p,__places.scale));_placeMemo={}");
+  const ids = ["loc", "utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
+  const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const box = document.getElementById("place"), where = () => document.getElementById("place-where").textContent;
+  const fix = document.getElementById("place-fix");
+  ["utme", "utmn", "utmz", "lat", "lon"].forEach(id => { document.getElementById(id).value = ""; });
+  window.eval("_cl=false; refreshPlace()");
+  check(box.hidden, "no coordinates, no readout");
+  document.getElementById("loc").value = "Grand Mesa, CO"; window.onLoc();
+  put("utme", "754496"); put("utmn", "4324220"); put("utmz", "12S");
+  check(!box.hidden && where() === "At sea" && box.classList.contains("off")
+        && document.getElementById("place-at").textContent === "51.1767° S, 107.3588° W",
+        `a GPS's 12S on Grand Mesa reads "${where()} · ${document.getElementById("place-at").textContent}", in amber`);
+  check(window.siteChecks().soft.includes("Coordinates are 10,031 km from Grand Mesa, CO. Check their order and signs, or the Location"),
+        "§1's box says what looks wrong");
+  check(!fix.hidden && fix.textContent === "In zone 12N, it is under 1 km from Grand Mesa, CO.Use 12N",
+        `and the readout offers the fix (got "${fix.textContent}")`);
+  fix.querySelector("button").click();
+  check(document.getElementById("utmz").value === "12N" && Math.abs(Number(document.getElementById("lat").value) - 39.03) < 1e-3,
+        "Use 12N sets the zone, and the coordinates convert again");
+  check(where() === "Colorado, United States" && !box.classList.contains("off") && fix.hidden
+        && !window.siteChecks().soft.some(x => x.startsWith("Coordinates")), "then it reads Colorado, and the warning is gone");
+  check(document.activeElement === document.getElementById("utmz"), "with the cursor in the field it changed");
+  ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
+  window.eval("_cl=false"); window.onLoc();
 }
 
 // populate round-trip: what collect() produces must survive populate()

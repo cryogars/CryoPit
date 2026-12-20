@@ -67,7 +67,8 @@ means a green pipeline.
 | `node tests/test_pit_list_ui.mjs` | Python + jsdom | Home's pit list against a stub server: rows lead with the site, grouped by water year; only problems flagged; a row says what matched; marked matches; paging as the end nears; stale answers dropped; ↑/↓, Enter, Esc, / and ⌘K; the list kept while a pit is open; reopening turned off |
 | `python3 tests/test_plot.py` | matplotlib | profile figure geometry; every form grain code has a bundled glyph and every glyph is used; tall glyphs never overlap |
 | `python3 tests/test_smoke.py` | flask, matplotlib | end-to-end: archive -> load -> download, the seven CSVs + PNG, attachment limits, the pit-sheet PDF/image rule |
-| `node tests/test_coords.mjs` | nothing | UTM/WGS84 converter vs PROJ ground truth |
+| `node tests/test_coords.mjs` | nothing | UTM/WGS84 converter vs PROJ ground truth; the UTM zone field, with a GPS's latitude band |
+| `node tests/test_place.mjs` | nothing | §1's place readout against the real outlines: places named, borders, the sites' reference points, and the checks and fixes for a sign, order or zone slip |
 | `node tests/test_dom.mjs` | `npm ci --prefix tests`, **and Python** | loads the real assembled page in a DOM and checks runtime behaviour |
 
 `test_dom.mjs` shells out to Python to assemble the page, so it needs both

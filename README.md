@@ -205,3 +205,5 @@ The test inventory and environment-specific notes are documented in **[tests/REA
 ## Citation
 
 Software citation metadata is provided in [`CITATION.cff`](CITATION.cff).
+
+The outlines of states, provinces and countries that §1 names a pit's place from are [Natural Earth](https://www.naturalearthdata.com)'s, in the public domain.

@@ -83,6 +83,7 @@ run "update notice" "$PYTHON_BIN" tests/test_update_notice.py
 run "server validation" "$PYTHON_BIN" tests/test_server_validation.py
 run "campaign" "$PYTHON_BIN" tests/test_campaign.py
 run "coordinate transform" "$NODE_BIN"    tests/test_coords.mjs
+run "place readout"        "$NODE_BIN"    tests/test_place.mjs
 run "DOM behaviour"        "$NODE_BIN"    tests/test_dom.mjs
 
 echo ""

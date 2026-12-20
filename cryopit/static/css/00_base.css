@@ -348,6 +348,24 @@ body.workspace-open .tb-home-link{cursor:default}
 .coord-note{font-family:var(--sans);font-size:12px;color:var(--grn);padding:0 13px 7px}
 .coord-or{font-family:var(--sans);font-size:12.5px;color:var(--ink3);text-align:center;
   padding:6px 0 14px;letter-spacing:0;width:50%}
+/* §1's place readout: where the coordinates are, in words, lined up with the
+   field labels; amber when §1's box says something looks wrong, with the
+   one change that would put it right beneath */
+.place{margin:-2px 14px 16px;font-family:var(--sans);font-size:13px;line-height:1.5}
+.place[hidden],.place [hidden]{display:none!important}
+.place-line{display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;color:var(--ink3)}
+.place-pin{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.2}
+#place-where{color:var(--ink);font-weight:600}
+#place-where:empty{display:none}
+#place-where:not(:empty)+#place-at::before{content:"·";margin-right:8px}
+#place-at{font-variant-numeric:tabular-nums}
+.place.off #place-where,.place.off .place-pin{color:var(--amber)}
+.place-fix{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:6px;color:var(--ink2)}
+.place-fix button{font:inherit;font-weight:600;color:var(--acc);background:none;cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);border-radius:999px;
+  padding:2px 11px;line-height:1.5}
+.place-fix button:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.place-fix button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
 
 /* ============================================================

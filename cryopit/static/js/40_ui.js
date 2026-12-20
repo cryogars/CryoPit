@@ -266,7 +266,7 @@ function onPitEdit(){
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
   tick();
 }
-function onLoc(){const v=document.getElementById('loc').value;document.getElementById('loc-c').style.display=v==='__c'?'block':'none';updateId();tick();}
+function onLoc(){const v=document.getElementById('loc').value;document.getElementById('loc-c').style.display=v==='__c'?'block':'none';updateId();refreshPlace();tick();}
 // §1's date is typed YYYYMMDD, as the file names have it, whatever the
 // computer's region (the browser's own date picker showed 02/10/2026 on a US
 // laptop). The form keeps it as YYYY-MM-DD, as the files and the database

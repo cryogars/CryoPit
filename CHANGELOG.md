@@ -383,6 +383,16 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **§1 says where the coordinates are.** Under them, in words: *Colorado,
+  United States · 39.0300° N, 108.0600° W*. A minus sign left off,
+  latitude and longitude swapped, easting and northing swapped, or a GPS's
+  `12S` (its latitude band, read as south) puts the pit thousands of km
+  away: the place turns amber, §1's box warns, and the change that would
+  put it right is offered as a button (**Use 12N**). A pit more than 50 km
+  from its Location, or at sea, is warned of; it still archives. The
+  outlines are Natural Earth's (public domain), about 200 KB, served by
+  CryoPit itself, so it works with no internet. Asked for by an early
+  tester.
 - **§1's date is typed YYYYMMDD.** It was the browser's own date picker,
   which shows dates as the computer's region has them (02/10/2026 on a US
   laptop). Now it is a plain field that takes `20260210`, as the file names

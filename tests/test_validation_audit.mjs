@@ -22,12 +22,15 @@
 // server refused, and six blockers invisible until Archive. See CHANGELOG.md.
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execFileSync, execSync } from "child_process";
+import { readFileSync } from "fs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 let html = execSync(`python3 -c "import sys; sys.path.insert(0,'.'); from cryopit.web import _render_form; sys.stdout.write(_render_form())"`,
   { cwd: ROOT, maxBuffer: 1 << 24, env: { ...process.env, CRYOPIT_ENABLE_EDIT: "0" } }).toString()
   .replace(/__[A-Z0-9_]+__/g, "null");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// §1's place readout fetches its outlines; the page gets the real file.
+const PLACES = JSON.parse(readFileSync(ROOT + "cryopit/static/places.json", "utf8"));
 
 let pass = 0, fail = 0;
 function check(cond, label) {
@@ -39,7 +42,8 @@ async function open() {
   const errors = [];
   const vc = new VirtualConsole(); vc.on("jsdomError", e => errors.push(e.message));
   const dom = new JSDOM(html, { runScripts: "dangerously", url: "http://localhost:8502/", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }) }); } });
+    beforeParse(w) { w.fetch = url => Promise.resolve({ ok: true, json: () => Promise.resolve(
+      String(url).endsWith("/static/places.json") ? PLACES : { pits: [], attachments: [] }) }); } });
   await sleep(300);
   const w = dom.window, d = w.document;
   const fire = el => { el.dispatchEvent(new w.Event("input", { bubbles: true })); el.dispatchEvent(new w.Event("change", { bubbles: true })); };
@@ -113,6 +117,15 @@ const CASES = [
   ["s1-lat-95", "s1", "block", "Latitude 95", h => h.set("lat", 95), "Latitude (95°)"],
   ["s1-lon-200", "s1", "block", "Longitude 200", h => h.set("lon", 200), "Longitude (200°)"],
   ["s1-elev-9000", "s1", "block", "Elevation 9000", h => h.set("elev", 9000), "Elevation (9000 m)"],
+  // §1 coordinates, read as a place (31_place.js)
+  ["s1-coords-fine", "s1", "none", "Coordinates on Grand Mesa", h => { h.set("lat", "39.03"); h.set("lon", "-108.06"); }],
+  ["s1-coords-far", "s1", "warn", "Longitude 108.06 at Grand Mesa (minus left off)", h => { h.set("lat", "39.03"); h.set("lon", "108.06"); },
+    "Coordinates are 10,587 km from Grand Mesa, CO. Check their order and signs, or the Location"],
+  ["s1-coords-sea", "s1", "warn", "UTM 12S at a location not in the list", h => {
+    h.set("loc", "__c"); h.w.onLoc(); h.set("loc-c", "Ridge"); h.set("utme", "754496"); h.set("utmn", "4324220"); h.set("utmz", "12S"); },
+    "Coordinates are at sea. Check their order and signs"],
+  ["s1-en-swapped", "s1", "warn", "Easting and northing swapped", h => { h.set("utme", "4324220"); h.set("utmn", "754496"); h.set("utmz", "12N"); },
+    "Easting and northing look swapped: an easting has 6 digits"],
   // §2 weather: the form clears the contradictory side
   ["s2-none-then-snow", "s2", "none", "Precip type None, then Snow", h => {
     h.click('input[name=pt][value="None"]'); h.click('input[name=pt][value="Snow"]'); }],

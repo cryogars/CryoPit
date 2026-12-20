@@ -90,6 +90,20 @@ figure will get when it is left blank.
 computer's region, and read back under the field: *Tue 10 Feb 2026*. A
 pasted `2026-02-10` is taken too. The form and the files keep `YYYY-MM-DD`.
 
+Under §1's coordinates, the place they are in, in words: *Colorado, United
+States · 39.0300° N, 108.0600° W*, or the border when the pit is within a
+few km of one. A minus sign left off, latitude and longitude swapped, or a
+GPS's latitude band read as the hemisphere (Grand Mesa is `12S` on a GPS,
+and S here means south) puts the pit somewhere it cannot be: the place turns
+amber, §1's box says what looks wrong (see [VALIDATION.md](VALIDATION.md)),
+and the change that would put it right is a button away (*In zone 12N, it is
+under 1 km from Grand Mesa, CO.* **Use 12N**). The zone field also takes a
+GPS's band (`11T`) as the hemisphere it lies in, and says so under the field.
+The outlines, US states, Canadian provinces and every country, are
+[Natural Earth](https://www.naturalearthdata.com)'s (public domain),
+simplified to a few km and fetched once from the server, so this works with
+no internet in the field. `python tools/build_places.py` rebuilds them.
+
 A reopened pit is named in the top bar: its Pit ID, "editing archived pit",
 and **Archive Changes**. A banner below the bar appears only when an archive
 needs recovery.

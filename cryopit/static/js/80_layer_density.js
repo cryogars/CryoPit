@@ -80,6 +80,10 @@ function siteChecks(){
     const v=num(gv(id));
     if(v!==null&&(v<lo||v>hi))hard.push(`${lbl} (${v}${unit}) must be between ${lo} and ${hi}${unit}`);
   });
+  // coordinates far from the Location, at sea, or easting and northing
+  // swapped (31_place.js; the readout under them offers the fix)
+  const place=typeof placeCheck==='function'?placeCheck():null;
+  if(place&&place.warn)soft.push(place.warn);
   return{hard,soft};
 }
 
