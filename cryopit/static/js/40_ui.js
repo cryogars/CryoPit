@@ -414,7 +414,7 @@ function tick(){
   // moved the bar not at all. The checklist is where the surveyor states what
   // they did, so it decides what counts.
   const declared=n=>(typeof _checklistYes==='function')&&_checklistYes(n);
-  const wantLWC = declared('Digital LWC')||declared('Lyte Probe')||lwcOK;
+  const wantLWC = declared('Digital LWC')||lwcOK;
   const wantSSA = declared('SSA / NIR Box')||ssaOK;
 
   // §9 is complete when BOTH groups have been answered — a Yes somewhere, or

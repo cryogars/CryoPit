@@ -159,8 +159,8 @@ measures snow. The height column's tooltip says so.
 | Top more than 10 cm above total depth, negative depth | ✖ | |
 | Top up to 10 cm above total depth | ⚠ | as in §5 |
 | Permittivity not above 1 or above 12 | ✖ | *"Permittivity 13 in profile A at 100–90 cm is outside snow's range: above 1 (air), up to 12 (slush)"* |
-| Readings present, and no instrument chosen, no device named under Model, and none marked Used in §9 | ⚠ | |
-| Instrument chosen (Digital LWC or Lyte Probe) | | §9's row for it is set to Yes and locked, with §6's serial; clearing or changing the choice gives the row back its earlier answer. The server refuses a choice whose §9 row is not Used, or any other value |
+| Readings present, and no sensor chosen, and Digital LWC not marked Used in §9 | ⚠ | *"LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in §9."* |
+| Sensor chosen (SLF SnowPro-40, -30 or -17, or A2 Photonic WISe) | | §9's Digital LWC row is set to Yes and locked, with §6's serial; clearing the choice gives the row back its earlier answer. The server refuses a choice while Digital LWC is not Used, or any other value |
 | Permittivity whose interval lacks a top or a bottom | ⚠ | see *rows with no reading* |
 
 ## §7 Stratigraphy

@@ -1,7 +1,7 @@
-// The LWC instrument is chosen once, in §6, and §9 follows it: the chosen row
-// is Yes and locked, its serial is the one typed in §6, and clearing or
-// changing the choice gives the row back the answer it had. A crew using
-// another device leaves the choice empty and names it under Model.
+// The LWC sensor is chosen once, in §6, and §9 follows it: whichever sensor,
+// the Digital LWC row is Yes and locked, its serial is the one typed in §6,
+// and clearing the choice gives the row back the answer it had. The Lyte
+// Probe, a hardness probe, is a §9 row like any other.
 //
 // Drives the real page (the assembled form in jsdom): taps on the §6 pills,
 // typing in §6, the §9 rows, collect(), populate() and the §6 warning.
@@ -58,76 +58,90 @@ const row = name => {
 const collected = () => w.eval("collect()");
 const instIn = (p, name) => p.instruments.find(r => r.name === name);
 
-check(doc.querySelectorAll('#s6 input[name="lwc-inst"]').length === 2
-      && pill("Digital LWC") && pill("Lyte Probe"), "§6 offers Digital LWC and Lyte Probe");
-check(pill("Digital LWC").closest("[data-toggle-radio]"), "as one choice that taps off again");
+const sensors = JSON.parse(execSync(
+  `python3 -c "import sys, json; sys.path.insert(0,'.'); ` +
+  `from cryopit.repository import LWC_INSTRUMENTS; print(json.dumps(LWC_INSTRUMENTS))"`,
+  { cwd: new URL("..", import.meta.url).pathname }).toString());
+const offered = [...doc.querySelectorAll('#s6 input[name="lwc-inst"]')].map(i => i.value);
+check(JSON.stringify(offered) === JSON.stringify(sensors) && sensors.length === 4,
+      `§6 offers the server's four sensors (${offered.join(", ")})`);
+check(!pill("Lyte Probe") && !pill("Digital LWC"), "and not the Lyte Probe or Digital LWC");
+check(!doc.getElementById("lwc-dev"), "§6 has no Model box: the choice names the sensor");
+check(pill("SLF SnowPro-40").closest("[data-toggle-radio]"), "as one choice that taps off again");
 check(row("Digital LWC").state === "" && !row("Digital LWC").locked, "§9 rows start unanswered and open");
 
-// choose Digital LWC, type the serial once
-type("lwc-sn", "W-114");
-tap(pill("Digital LWC"));
+// choose the SnowPro-40, type the serial once
+type("lwc-sn", "0119");
+tap(pill("SLF SnowPro-40"));
 let d = row("Digital LWC");
-check(d.state === "Y" && d.locked, "choosing Digital LWC marks its §9 row Yes and locks it");
-check(/Chosen in §6/.test(d.note), `and says why on screen (${d.note})`);
-check(d.sn.value === "W-114" && d.sn.disabled, "its §9 serial is §6's, not typed again");
-type("lwc-sn", "W-115");
-check(row("Digital LWC").sn.value === "W-115", "editing §6's serial updates §9");
+check(d.state === "Y" && d.locked, "choosing a sensor marks §9's Digital LWC row Yes and locks it");
+check(/SLF SnowPro-40 chosen in §6/.test(d.note), `and says which on screen (${d.note})`);
+check(d.sn.value === "0119" && d.sn.disabled, "its §9 serial is §6's, not typed again");
+type("lwc-sn", "0120");
+check(row("Digital LWC").sn.value === "0120", "editing §6's serial updates §9");
 let p = collected();
-check(p.meta.lwc_instrument === "Digital LWC", "collect() carries the choice");
-check(instIn(p, "Digital LWC").used === "Y" && instIn(p, "Digital LWC").sn === "W-115",
-      "and §9's row with §6's serial");
+check(p.meta.lwc_instrument === "SLF SnowPro-40" && !("lwc_device" in p.meta),
+      "collect() carries the choice, and no model");
+check(instIn(p, "Digital LWC").used === "Y" && instIn(p, "Digital LWC").sn === "0120",
+      "and §9's Digital LWC row with §6's serial");
 check(doc.getElementById("none-inst").disabled, "'No instruments used' is closed while one is chosen");
+check(row("Lyte Probe").state === "" && !row("Lyte Probe").locked, "the Lyte Probe row is left alone");
 
-// switch to the Lyte Probe: Digital LWC gets its earlier (unanswered) state back
-tap(pill("Lyte Probe"));
-d = row("Digital LWC"); const l = row("Lyte Probe");
-check(d.state === "" && !d.locked && !d.note, "switching gives Digital LWC back its earlier answer, unlocked");
-check(l.state === "Y" && l.locked && l.sn.value === "W-115", "and the Lyte Probe row follows instead");
+// another sensor: the same row, still Yes and locked, now naming it
+tap(pill("A2 Photonic WISe"));
+d = row("Digital LWC");
+check(d.state === "Y" && d.locked && /A2 Photonic WISe chosen in §6/.test(d.note),
+      "switching sensors keeps the row Yes and names the new one");
+check(collected().meta.lwc_instrument === "A2 Photonic WISe", "collect() carries the new choice");
 
-// tap the chosen pill again: no instrument, nothing left marked Yes
-tap(pill("Lyte Probe"));
+// clearing gives the row back its earlier (unanswered) state
+tap(pill("A2 Photonic WISe"));
 check(collected().meta.lwc_instrument === "", "tapping the chosen pill again clears the choice");
-check(row("Lyte Probe").state === "" && !row("Lyte Probe").locked, "and its §9 row is unanswered again");
+d = row("Digital LWC");
+check(d.state === "" && !d.locked && !d.note, "and the Digital LWC row is unanswered and open again");
 check(!doc.getElementById("none-inst").disabled, "'No instruments used' opens again");
 
-// an earlier N is restored, not turned into unanswered
+// an earlier N comes back; an earlier Y stays, open
 w.eval(`setyn(${idx("Digital LWC")},'N')`);
-tap(pill("Digital LWC"));
+tap(pill("SLF SnowPro-17"));
 check(row("Digital LWC").state === "Y", "choosing overrides an earlier N while chosen");
-tap(pill("Digital LWC"));
+tap(pill("SLF SnowPro-17"));
 check(row("Digital LWC").state === "N", "and clearing the choice puts the N back");
-
-// an earlier Yes stays Yes (it was the crew's own answer)
-w.eval(`setyn(${idx("Lyte Probe")},'Y')`);
-tap(pill("Lyte Probe")); tap(pill("Lyte Probe"));
-check(row("Lyte Probe").state === "Y" && !row("Lyte Probe").locked && !row("Lyte Probe").sn.disabled,
+w.eval(`setyn(${idx("Digital LWC")},'Y')`);
+tap(pill("SLF SnowPro-30")); tap(pill("SLF SnowPro-30"));
+check(row("Digital LWC").state === "Y" && !row("Digital LWC").locked && !row("Digital LWC").sn.disabled,
       "a row already Yes before the choice stays Yes, unlocked, after it");
 
-// the warning: readings with no instrument at all
-w.eval(`setyn(${idx("Lyte Probe")},null);setyn(${idx("Digital LWC")},null)`);
-type("lwc-dev", ""); type("lwc-sn", "");
+// the Lyte Probe is answered in §9 like any instrument
+w.eval(`setyn(${idx("Lyte Probe")},'Y')`);
+check(row("Lyte Probe").state === "Y" && !row("Lyte Probe").locked, "the Lyte Probe is answered in §9");
+w.eval(`setyn(${idx("Lyte Probe")},null)`);
+
+// the warning: readings with no sensor at all
+w.eval(`setyn(${idx("Digital LWC")},null)`);
+type("lwc-sn", "");
 const tr = w.addRow("l", false);
 tr.querySelectorAll("input")[0].value = "100"; tr.querySelectorAll("input")[1].value = "80";
 tr.querySelectorAll("input")[2].value = "1.3";
 const warn = () => { w.eval("densityWarnings()"); return doc.getElementById("l-warn").textContent; };
-check(/no LWC instrument is given/.test(warn()), "LWC readings with no instrument warn in §6");
-type("lwc-dev", "Denoth meter");
-check(!/no LWC instrument is given/.test(warn()), "naming another device under Model clears it");
-type("lwc-dev", "");
-tap(pill("Digital LWC"));
-check(!/no LWC instrument is given/.test(warn()), "choosing an instrument clears it");
+check(/no sensor is given/.test(warn()), "LWC readings with no sensor warn in §6");
+w.eval(`setyn(${idx("Digital LWC")},'Y')`);
+check(!/no sensor is given/.test(warn()), "marking Digital LWC in §9 (another sensor) clears it");
+w.eval(`setyn(${idx("Digital LWC")},null)`);
+tap(pill("SLF SnowPro-40"));
+check(!/no sensor is given/.test(warn()), "choosing a sensor clears it");
 
 // a saved pit restores the choice and the lock; another pit does not inherit it
-type("lwc-sn", "W-200");
+type("lwc-sn", "0119");
 const saved = collected();
 w.eval(`populate(${JSON.stringify({ ...saved, meta: { ...saved.meta, lwc_instrument: "", lwc_device_sn: "" },
                                      instruments: [] })})`);
-check(!pill("Digital LWC").checked && row("Digital LWC").state === "" && !row("Digital LWC").locked,
+check(!pill("SLF SnowPro-40").checked && row("Digital LWC").state === "" && !row("Digital LWC").locked,
       "loading a pit without a choice leaves nothing locked from the last one");
 w.eval(`populate(${JSON.stringify(saved)})`);
 await wait(50);
 d = row("Digital LWC");
-check(pill("Digital LWC").checked && d.state === "Y" && d.locked && d.sn.value === "W-200",
+check(pill("SLF SnowPro-40").checked && d.state === "Y" && d.locked && d.sn.value === "0119",
       "loading a pit with a choice restores it, locked, with its serial");
 
 check(errors.length === 0, `no page errors (${errors.join(" | ") || "none"})`);

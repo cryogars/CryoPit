@@ -39,8 +39,11 @@ _TASK_CHECKLIST_NAMES = {
     "Stratigraphy pictures", "Pit pictures",
 }
 
-# §6's one-choice LWC instrument; each is also a row of §9's checklist.
-LWC_INSTRUMENTS = ("Digital LWC", "Lyte Probe")
+# §6's one-choice LWC sensor. Whichever it is, §9's "Digital LWC" row (the
+# sheet's name for it) says one was used, as each of §8's SSA devices is its
+# "SSA / NIR Box". lwc.py has each sensor's formula for the LWC file.
+LWC_INSTRUMENTS = ("SLF SnowPro-40", "SLF SnowPro-30", "SLF SnowPro-17", "A2 Photonic WISe")
+LWC_CHECKLIST_ROW = "Digital LWC"
 
 _GROUND_CONDITION_CHOICES = {"Frozen", "Moist", "Saturated"}
 
@@ -323,7 +326,7 @@ _META_NUMBERS = ("total_depth", "utm_easting", "utm_northing", "utm_zone_number"
                  "latitude", "longitude", "elevation", "slope_angle", "gps_uncertainty")
 _META_TEXT = ("pit_id", "location", "site", "campaign", "date", "recorded_by", "surveyors",
               "pit_open_time", "temp_time_start", "temp_time_end", "gps_device",
-              "gps_uncertainty_unit", "lwc_instrument", "lwc_device", "lwc_device_sn", "density_cutter",
+              "gps_uncertainty_unit", "lwc_instrument", "lwc_device_sn", "density_cutter",
               "density_resolution_method", "comments", "comment_weather",
               "comment_hardness", "comment_misc", "figure_title", "utm_hemisphere",
               "coord_source")
@@ -844,16 +847,18 @@ def _validate_payload(payload):
         if m.get("no_tasks") and is_task and used != "N":
             return f"Survey/documentation row {i + 1} conflicts with 'No tasks done'."
 
-    # §6 names the LWC instrument; §9's row for it must say it was used.
+    # §6 names the LWC sensor; §9's Digital LWC row must say one was used.
     # Mirrors _syncLwcRows() in static/js/10_instruments.js.
     lwc_inst = m.get("lwc_instrument") or ""
     if lwc_inst:
         if lwc_inst not in LWC_INSTRUMENTS:
-            return "LWC instrument must be Digital LWC or Lyte Probe."
+            return ("LWC instrument must be " + ", ".join(LWC_INSTRUMENTS[:-1])
+                    + " or " + LWC_INSTRUMENTS[-1] + ".")
         row = next((r for r in payload.get("instruments") or []
-                    if (r.get("name") or "").strip() == lwc_inst), None)
+                    if (r.get("name") or "").strip() == LWC_CHECKLIST_ROW), None)
         if row is None or row.get("used") != "Y":
-            return f"LWC instrument (§6) is {lwc_inst}, but §9 does not mark it used."
+            return (f"LWC instrument (§6) is {lwc_inst}, but §9 does not mark "
+                    f"{LWC_CHECKLIST_ROW} used.")
 
     # §8's measurements were made with the SSA / NIR Box, so §9's row for it
     # must say it was used. Mirrors syncChecklistFromEvidence() in
@@ -1009,12 +1014,10 @@ def _write_children(conn, payload, site_id):
             (site_id, sm["sample"], sm.get("depth"), sm.get("swe"), sm.get("density")))
 
     # -- LWC layers ----------------------------------------------------
-    # Linked to the device the crew actually recorded in the form's
-    # "LWC device" field (free text, get-or-created), mirroring the
-    # sheet's "LWC Device & SN" header. Blank -> NULL, never a
-    # fabricated attribution. The device+serial also lands in
+    # Linked to the sensor §6 names (get-or-created). None chosen -> NULL,
+    # never a fabricated attribution. The sensor and its serial also land in
     # site_instruments so the per-pit SN is preserved.
-    lwc_name = (m.get("lwc_device") or "").strip()
+    lwc_name = (m.get("lwc_instrument") or "").strip()
     lwc_inst = get_or_create_instrument(lwc_name) if lwc_name else None
     if lwc_inst is not None:
         conn.execute("""INSERT OR REPLACE INTO site_instruments

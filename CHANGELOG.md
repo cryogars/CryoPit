@@ -339,9 +339,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   the way SnowEx solves it: a test reproduces SnowEx23's published values to
   two decimals. Each sensor has its own calibration, and Denoth's 1994
   formula calls dry a SnowEx reading that the WISe's puts at 0.56 %, so the
-  values are worked out only when §6's Model names the WISe; otherwise, and
-  where a row has no density at its height, they are -9999. Below zero is
-  written as 0.0, as SnowEx writes it, and a header line names the formula.
+  values are worked out only when §6 names the WISe; otherwise, and where a
+  row has no density at its height, they are -9999. Below zero is written as
+  0.0, as SnowEx writes it, and a header line names the formula.
 
 - **A stress test, run by hand: `python3 tests/stress.py`.** It archives
   hundreds of random pits of seven kinds and checks each one's seven CSVs,
@@ -592,14 +592,17 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   on screen; off screen, edits only mark it out of date, so the server draws
   nothing nobody is looking at. The "render profile" button is gone; clicking
   the live rail still jumps there and draws at once.
-- **The LWC instrument is entered once, in LWC.** LWC asks which instrument
-  took the readings: **Digital LWC** or **Lyte Probe** (pick one), then Model
-  and Serial no. Instruments & tasks follows it: that row is Yes and locked,
-  with LWC's serial, so neither is typed twice. Clearing or changing the
-  choice gives the row back its earlier answer. A group using another device
-  leaves the choice empty and names it under Model. The pit gains one saved
-  field, `lwc_instrument`, exported as `# LWC Instrument`; the server refuses
-  a choice that Instruments does not mark Used.
+- **The LWC sensor is entered once, in LWC.** LWC asks which sensor took
+  the readings: **SLF SnowPro-40**, **-30** or **-17**, or **A2 Photonic
+  WISe** (pick one), then its Serial no. Instruments & tasks follows it: its
+  **Digital LWC** row, the paper sheet's name for the sensor, is Yes and
+  locked, with LWC's serial, so neither is typed twice. Clearing the choice
+  gives the row back its earlier answer. A group using another sensor leaves
+  the choice empty and marks Digital LWC in Instruments. The pit gains one
+  saved field, `lwc_instrument`, exported as `# LWC Instrument`; the Model
+  field and its `# LWC Device` line are gone, since the choice names the
+  sensor, and `# LWC Device SN` is now `# LWC Instrument SN`. The server
+  refuses a choice that Instruments does not mark Digital LWC Used.
 - **Notes sit in the section they are about.** Weather notes are in Weather,
   Hardness notes below the Stratigraphy table, and Instruments keeps one
   **Other notes** box; all four used to sit together at the bottom of

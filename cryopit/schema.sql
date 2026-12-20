@@ -309,8 +309,9 @@ CREATE INDEX IF NOT EXISTS idx_ssa_calibration_pit ON ssa_calibration(site_id);
 -- ---------------------------------------------------------------------------
 -- Seed data
 -- The seed is a SUPERSET of the app's §9 checklist: the 14 checklist entries
--- PLUS the three SSA devices offered by the §8 dropdown (IceCube/IRIS/IRIS2),
--- which are selected per-pit rather than checked off. A calibration or LWC
+-- PLUS the three SSA devices offered by the §8 dropdown (IceCube/IRIS/IRIS2)
+-- and the four LWC sensors offered by §6, which are selected per-pit rather
+-- than checked off. A calibration or LWC
 -- save must never fail because its instrument row is missing; get_or_create
 -- at save time is the backstop for anything new.
 -- Only missing names are inserted. INSERT OR IGNORE used to skip existing rows
@@ -320,7 +321,7 @@ CREATE INDEX IF NOT EXISTS idx_ssa_calibration_pit ON ssa_calibration(site_id);
 -- ---------------------------------------------------------------------------
 INSERT INTO instruments (name, model)
 SELECT column1, column2 FROM (VALUES
-    ('Digital LWC', 'Digital LWC meter (Snow Fork / Denoth)'),
+    ('Digital LWC', 'LWC sensor (§6 names which)'),
     ('Lyte Probe', 'Lyte Probe'),
     ('SMP', 'SnowMicroPen'),
     ('SSA / NIR Box', 'SSA / NIR Box (IceCube / IRIS)'),
@@ -336,5 +337,9 @@ SELECT column1, column2 FROM (VALUES
     ('Pit pictures', 'Pit wall photographs'),
     ('IceCube', 'IceCube SSA (1310 nm sphere)'),
     ('IRIS', 'IRIS SSA instrument'),
-    ('IRIS2', 'IRIS2 SSA instrument'))
+    ('IRIS2', 'IRIS2 SSA instrument'),
+    ('SLF SnowPro-40', 'SLF SnowPro-40 permittivity sensor'),
+    ('SLF SnowPro-30', 'SLF SnowPro-30 permittivity sensor'),
+    ('SLF SnowPro-17', 'SLF SnowPro-17 permittivity sensor'),
+    ('A2 Photonic WISe', 'A2 Photonic Sensors WISe permittivity sensor'))
 WHERE column1 NOT IN (SELECT name FROM instruments);

@@ -195,11 +195,11 @@ def test_lwc_from_a_wise_is_snowex_s():
     assert wise_lwc(None, 200) is None and wise_lwc(1.3, None) is None
 
 
-def lwc_file(device):
+def lwc_file(sensor):
     p = pit(lwc=[{"top": 100, "bottom": 90, "a": 1.452, "b": 1.05},   # density 182.5
                  {"top": 60, "bottom": 50, "a": 1.40, "b": None},      # density 244.5
                  {"top": 30, "bottom": 20, "a": 1.40, "b": 1.41}])     # no density at 30
-    p["meta"]["lwc_device"] = device
+    p["meta"]["lwc_instrument"] = sensor
     return files(p)["LWC"]
 
 
@@ -218,17 +218,14 @@ def test_lwc_file_has_snowex_s_columns_and_lwc_for_a_wise():
     # No reading, or no density at that height: nothing to work it out from.
     assert rows[1][2:] == ["244.5", "1.4", "-9999", one(1.40, 244.5), "-9999"], rows[1]
     assert rows[2][2:] == ["-9999", "1.4", "1.41", "-9999", "-9999"], rows[2]
-    # Any spelling of the model that names the WISe.
-    assert table(lwc_file("wise"))[1][0][5] == rows[0][5]
 
 
-def test_lwc_is_not_written_from_another_sensor_s_readings():
-    for device in ("", "Denoth meter", "Snow Fork", "otherwise unknown"):
-        text = lwc_file(device)
-        assert header(text)["# LWC-vol Formula"] == ["-9999"], device
-        columns, rows = table(text)
-        assert all(row[5:] == ["-9999", "-9999"] for row in rows), (device, rows)
-        assert rows[0][3:5] == ["1.452", "1.05"]   # the readings are still there
+def test_lwc_is_not_worked_out_without_a_sensor():
+    text = lwc_file("")
+    assert header(text)["# LWC-vol Formula"] == ["-9999"]
+    columns, rows = table(text)
+    assert all(row[5:] == ["-9999", "-9999"] for row in rows), rows
+    assert rows[0][3:5] == ["1.452", "1.05"]   # the readings are still there
 
 
 if __name__ == "__main__":

@@ -180,30 +180,39 @@ def test_invalid_and_contradictory_payloads():
     assert repository.save_pit(consistent)[0] == "ok"
 
 
-def test_lwc_instrument_is_named_once_in_section_6():
-    """§6 names the LWC instrument; §9's row for it must be Used=Y (the form
-    keeps it so), and the choice reaches the CSV."""
-    chosen = payload("LWCCHOSEN20260804")
-    chosen["meta"].update(lwc_instrument="Digital LWC", lwc_device="WISe", lwc_device_sn="W-114")
-    chosen["instruments"][1].update(used="Y", sn="W-114")
-    assert repository.save_pit(chosen)[0] == "ok"
-    text = next(v for k, v in export._build_csvs(chosen).items() if "siteDetails" in k)
-    assert "# LWC Instrument,Digital LWC" in text and "# LWC Device,WISe" in text
-    assert "# Instrument: Digital LWC,Y (SN W-114)" in text
+def test_lwc_sensor_is_named_once_in_section_6():
+    """§6 names the LWC sensor; §9's Digital LWC row must be Used=Y (the form
+    keeps it so), and the choice and its serial reach the CSV."""
+    assert repository.LWC_INSTRUMENTS == (
+        "SLF SnowPro-40", "SLF SnowPro-30", "SLF SnowPro-17", "A2 Photonic WISe")
+    for n, sensor in enumerate(repository.LWC_INSTRUMENTS):
+        chosen = payload(f"LWCCHOSEN{n}20260804")
+        chosen["meta"].update(lwc_instrument=sensor, lwc_device_sn="0119")
+        chosen["instruments"][1].update(used="Y", sn="0119")       # Digital LWC
+        status, info = repository.save_pit(chosen)
+        assert status == "ok", (sensor, info)
+        text = next(v for k, v in export._build_csvs(chosen).items() if "siteDetails" in k)
+        assert f"# LWC Instrument,{sensor}" in text and "# LWC Instrument SN,0119" in text
+        assert "# Instrument: Digital LWC,Y (SN 0119)" in text
+        assert "# LWC Device" not in text                           # no Model line
+        rows, _ = normalized(info["site_id"])
+        assert rows[sensor] == ("Y", "0119") and rows["Digital LWC"] == ("Y", "0119"), rows
 
     unmarked = payload("LWCUNMARKED20260804")
-    unmarked["meta"]["lwc_instrument"] = "Digital LWC"          # its row says N
+    unmarked["meta"]["lwc_instrument"] = "SLF SnowPro-40"       # Digital LWC says N
     status, msg = repository.save_pit(unmarked)
-    assert status == "error" and "does not mark it used" in msg, msg
+    assert status == "error" and "does not mark Digital LWC used" in msg, msg
 
-    unknown = payload("LWCUNKNOWN20260804")
-    unknown["meta"]["lwc_instrument"] = "Snow Fork"            # a device, not a choice
-    status, msg = repository.save_pit(unknown)
-    assert status == "error" and "Digital LWC or Lyte Probe" in msg, msg
+    for gone in ("Digital LWC", "Lyte Probe", "Snow Fork"):     # not sensors §6 offers
+        unknown = payload("LWCUNKNOWN20260804")
+        unknown["meta"]["lwc_instrument"] = gone
+        status, msg = repository.save_pit(unknown)
+        assert status == "error" and "SLF SnowPro-17 or A2 Photonic WISe" in msg, msg
 
-    other = payload("LWCOTHER20260804")                         # another group's device
-    other["meta"].update(lwc_instrument="", lwc_device="Denoth meter")
-    assert repository.save_pit(other)[0] == "ok"
+    lyte = payload("LWCLYTE20260804")                           # a hardness probe: §9 only
+    lyte["instruments"][2].update(used="Y", sn="LP-7")
+    assert lyte["instruments"][2]["name"] == "Lyte Probe"
+    assert repository.save_pit(lyte)[0] == "ok"
 
 
 if __name__ == "__main__":

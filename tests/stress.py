@@ -57,9 +57,9 @@ sys.path.insert(0, str(ROOT))
 try:
     # The app's own lists and limits, so the pits stay what the form sends as
     # the form changes. Importing reads the configuration and writes nothing.
-    from cryopit.repository import (GRAIN_TYPES, HAND_HARDNESS, LWC_INSTRUMENTS, NUMBER_LIMIT,
-                                    SSA_CHECKLIST_ROW, SSA_INSTRUMENTS, SWE_SAMPLES, VEGETATION,
-                                    WETNESS, _GROUND_CHOICES, _GROUND_CONDITION_CHOICES,
+    from cryopit.repository import (GRAIN_TYPES, HAND_HARDNESS, LWC_CHECKLIST_ROW, LWC_INSTRUMENTS,
+                                    NUMBER_LIMIT, SSA_CHECKLIST_ROW, SSA_INSTRUMENTS, SWE_SAMPLES,
+                                    VEGETATION, WETNESS, _GROUND_CHOICES, _GROUND_CONDITION_CHOICES,
                                     _META_CHOICES, _TASK_CHECKLIST_NAMES, _WEATHER_CHOICES)
     from cryopit.text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 except ImportError as exc:
@@ -194,7 +194,7 @@ def gen_pit(rng, idx):
         "gps_device": rng.choice(["", "Garmin GPSMAP 66", "iPhone"]),
         "gps_uncertainty": maybe(rng, .6, rng.randint(1, 15)),
         "gps_uncertainty_unit": rng.choice(_META_CHOICES["gps_uncertainty_unit"]),
-        "lwc_instrument": "", "lwc_device": "", "lwc_device_sn": "",
+        "lwc_instrument": "", "lwc_device_sn": "",
         "density_cutter": rng.choice(["", "100 cc", "250 cc", "100 cc; 250 cc", "1000 cc", "100 cc; 250 cc; 1000 cc"]),
         "density_resolution_method": "depth_grid_averaging" if kind == "grid" else
         rng.choice(["interval_precedence", "depth_grid_averaging"]),
@@ -290,11 +290,11 @@ def gen_pit(rng, idx):
         m["temp_time_start"] = f"{t0:02d}{rng.randint(0, 29):02d}"
         m["temp_time_end"] = f"{t0 + 1:02d}{rng.randint(0, 59):02d}"
     if "lwc" in sections and hs >= 20:
-        inst = rng.choice(LWC_INSTRUMENTS)
-        m["lwc_instrument"], m["lwc_device"] = inst, rng.choice(["", "A2 Photonic WISe", "Denoth"])
-        m["lwc_device_sn"] = rng.choice(["", f"WS-{rng.randint(100, 999)}"])
-        # the form sets §9's row for it to Yes, with §6's serial
-        next(r for r in p["instruments"] if r["name"] == inst).update(used="Y", sn=m["lwc_device_sn"])
+        m["lwc_instrument"] = rng.choice(LWC_INSTRUMENTS)
+        m["lwc_device_sn"] = rng.choice(["", f"{rng.randint(1, 999):04d}"])
+        # the form sets §9's Digital LWC row to Yes, with §6's serial
+        next(r for r in p["instruments"] if r["name"] == LWC_CHECKLIST_ROW).update(
+            used="Y", sn=m["lwc_device_sn"])
         t = int(hs) - int(hs) % 10
         while t - 10 >= 0:
             p["lwc"].append({"top": t, "bottom": t - 10, "a": round(rng.uniform(1.2, 2.2), 2),
@@ -653,7 +653,7 @@ def numeric_slots(p):
 
 def text_slots(p):
     slots = [("meta", k) for k in ("site", "location", "recorded_by", "surveyors", "comments", "figure_title",
-                                   "gps_device", "lwc_device", "density_cutter", "comment_misc")]
+                                   "gps_device", "lwc_device_sn", "density_cutter", "comment_misc")]
     for sec in ("stratigraphy", "ssa"):
         slots += [(sec, k, "comments") for k in range(len(p.get(sec) or []))]
     return slots

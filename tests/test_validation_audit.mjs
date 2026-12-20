@@ -167,7 +167,7 @@ const CASES = [
   ["s6-negative", "s6", "block", "Bottom -5", h => h.row("l", [10, -5, 1.5]), "LWC interval 10–-5 cm goes below the ground (0 cm)"],
   ["s6-perm-13", "s6", "block", "Permittivity 13", h => h.row("l", [100, 90, 13]), "Permittivity 13 in profile A at 100–90 cm is outside snow's range: above 1 (air), up to 12 (slush)"],
   ["s6-perm-1", "s6", "block", "Permittivity 1", h => h.row("l", [100, 90, 1]), "Permittivity 1 in profile A at 100–90 cm is outside snow's range"],
-  ["s6-no-instrument", "s6", "warn", "Readings, no LWC instrument Used", h => h.row("l", [100, 90, 1.5]), "no LWC instrument"],
+  ["s6-no-sensor", "s6", "warn", "Readings, no LWC sensor", h => h.row("l", [100, 90, 1.5]), "no sensor is given"],
   ["s6-no-perm", "s6", "quiet", "Interval with no permittivity (left out at Archive)", h => h.row("l", [100, 90])],
   ["s6-perm-no-interval", "s6", "warn", "Permittivity with no interval", h => h.row("l", [null, null, 1.5]), "LWC interval ?–? cm needs a top and a bottom"],
   // §7 stratigraphy (row inputs: top, bottom, 3 grain sizes, ρA, ρB)

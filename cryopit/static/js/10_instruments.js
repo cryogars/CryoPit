@@ -134,8 +134,8 @@ function instChecklistDone(){return groupAnswered('inst')&&groupAnswered('task')
 //
 // Where the data identifies the instrument, the row is forced and locked — you
 // cannot claim you took no stratigraphy photographs while four sit in the
-// folder. LWC readings come from either a Digital LWC or a Lyte Probe, so §6
-// asks which; §9 follows that answer rather than guessing from the readings.
+// folder. §6 names the sensor that took the LWC readings, and §9's Digital LWC
+// row follows that answer rather than guessing from the readings.
 //
 // Nothing ever flips under the user: in each state the contradictory action was
 // never available, which is why no "the app changed this" notice is needed.
@@ -217,46 +217,43 @@ function syncChecklistFromEvidence(){
 }
 
 // LWC instrument: chosen once, in §6 ------------------------------------------
-// The row §6 names is Yes and locked here, and its serial is the one typed in
-// §6, so neither is entered twice. Choosing records what the row held before;
-// clearing the choice (or picking the other instrument) puts that back, so the
-// form never keeps a Yes nobody gave. The flags are set before setyn(), which
-// can re-enter syncChecklistFromEvidence() through tick().
-const LWC_INSTRUMENTS=['Digital LWC','Lyte Probe'];
+// Whichever sensor §6 names, §9's Digital LWC row (the sheet's name for it) is
+// Yes and locked here, and its serial is the one typed in §6, so neither is
+// entered twice. Choosing records what the row held before; clearing the
+// choice puts that back, so the form never keeps a Yes nobody gave. The flags
+// are set before setyn(), which can re-enter syncChecklistFromEvidence()
+// through tick().
+const LWC_ROW='Digital LWC';
 const LWC_SERIAL_NOTE='Typed in §6';
 function _syncLwcRows(){
   const chosen=gr('lwc-inst');
-  LWC_INSTRUMENTS.forEach(name=>{
-    const i=_rowIndex(name); if(i===null)return;
-    const y=document.getElementById('yy'+i),n=document.getElementById('yn'+i);
-    const sn=document.getElementById('sn'+i);
-    if(!y||!n)return;
-    if(name===chosen){
-      if(!y.dataset.lwcForced){
-        y.dataset.lwcForced='1';
-        if(!y.classList.contains('on'))y.dataset.lwcBefore=n.classList.contains('on')?'N':'';
-      }
-      _forceRow(name,'Chosen in §6 for the LWC readings');
-      if(sn){sn.value=gv('lwc-sn').trim();sn.disabled=true;sn.title=LWC_SERIAL_NOTE;}
-    }else if(y.dataset.lwcForced){
-      const before=y.dataset.lwcBefore;
-      delete y.dataset.lwcForced;delete y.dataset.lwcBefore;
-      _forceRow(name,'');
-      if(sn)sn.removeAttribute('title');
-      if(before!==undefined)setyn(i,before||null);   // the answer it had before
-      else if(sn)sn.disabled=false;                     // it was already Yes: keep it
+  const i=_rowIndex(LWC_ROW); if(i===null)return;
+  const y=document.getElementById('yy'+i),n=document.getElementById('yn'+i);
+  const sn=document.getElementById('sn'+i);
+  if(!y||!n)return;
+  if(chosen){
+    if(!y.dataset.lwcForced){
+      y.dataset.lwcForced='1';
+      if(!y.classList.contains('on'))y.dataset.lwcBefore=n.classList.contains('on')?'N':'';
     }
-  });
+    _forceRow(LWC_ROW,`${chosen} chosen in §6`);
+    if(sn){sn.value=gv('lwc-sn').trim();sn.disabled=true;sn.title=LWC_SERIAL_NOTE;}
+  }else if(y.dataset.lwcForced){
+    const before=y.dataset.lwcBefore;
+    delete y.dataset.lwcForced;delete y.dataset.lwcBefore;
+    _forceRow(LWC_ROW,'');
+    if(sn)sn.removeAttribute('title');
+    if(before!==undefined)setyn(i,before||null);   // the answer it had before
+    else if(sn)sn.disabled=false;                     // it was already Yes: keep it
+  }
 }
 // populate() calls this before restoring a pit, so no lock or remembered answer
 // carries over from the pit that was open.
 function _resetLwcRows(){
-  LWC_INSTRUMENTS.forEach(name=>{
-    const i=_rowIndex(name); if(i===null)return;
-    const y=document.getElementById('yy'+i),sn=document.getElementById('sn'+i);
-    if(!y||!y.dataset.lwcForced)return;
-    delete y.dataset.lwcForced;delete y.dataset.lwcBefore;
-    _forceRow(name,'');
-    if(sn)sn.removeAttribute('title');
-  });
+  const i=_rowIndex(LWC_ROW); if(i===null)return;
+  const y=document.getElementById('yy'+i),sn=document.getElementById('sn'+i);
+  if(!y||!y.dataset.lwcForced)return;
+  delete y.dataset.lwcForced;delete y.dataset.lwcBefore;
+  _forceRow(LWC_ROW,'');
+  if(sn)sn.removeAttribute('title');
 }

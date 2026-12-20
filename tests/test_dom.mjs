@@ -426,13 +426,13 @@ if (window.collect) {
 if (window.collect && window.populate) {
   const before = window.collect();
   before.meta.figure_title = "My Custom Title";
-  before.meta.lwc_device = "WISe";
+  before.meta.lwc_device_sn = "0119";
   before.ground.swe_samples = [{ sample: "A", depth: 12, swe: 30, density: 250 }];
   window.populate(before);
   await new Promise(r => setTimeout(r, 300));
   const after = window.collect();
   check(after.meta.figure_title === "My Custom Title", "populate restores figure title");
-  check(after.meta.lwc_device === "WISe", "populate restores LWC device");
+  check(after.meta.lwc_device_sn === "0119", "populate restores the LWC sensor's serial");
   check((after.ground.swe_samples || []).some(x => x.depth === 12 && x.swe === 30),
         "populate restores interval-board SWE");
   check(after.stratigraphy.length === before.stratigraphy.length
@@ -1684,7 +1684,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   type(li[2], "3.2");
   if (window.densityWarnings) window.densityWarnings();
   check(lw && lw.style.display !== "none", "LWC readings with no declared instrument warn");
-  check(/no LWC instrument/.test(lw.textContent), "and say what is inconsistent");
+  check(/no sensor is given/.test(lw.textContent), "and say what is inconsistent");
   window.eval("setyn")(ids.indexOf("Digital LWC"), "Y");
   if (window.densityWarnings) window.densityWarnings();
   check(!/no LWC instrument/.test(lw.textContent),
