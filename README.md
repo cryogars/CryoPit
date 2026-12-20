@@ -164,11 +164,11 @@ CryoPit keeps the scientific rules and storage behavior documented separately so
 
 The canonical SQLite schema is [`cryopit/schema.sql`](cryopit/schema.sql). A rendered schema diagram is available at [docs/schema.png](docs/schema.png).
 
-## Field-laptop transfer
+## Combining field laptops
 
-Independent field laptops should **not** be combined by copying or merging SQLite rows. CryoPit provides a verified transfer-bundle workflow that preserves stable pit identity, revision ancestry, attachments, archive content, and provenance while rebuilding normalized rows in the destination database.
-
-See **[docs/MERGING.md](docs/MERGING.md)** for export, inspection, dry-run, import, idempotency, and conflict handling.
+To bring several laptops' pits into one CryoPit, export a transfer file on
+each and import it centrally: [docs/MERGING.md](docs/MERGING.md). Never copy
+or combine the database files themselves.
 
 ## Documentation
 
@@ -179,7 +179,7 @@ See **[docs/MERGING.md](docs/MERGING.md)** for export, inspection, dry-run, impo
 | Security model | [docs/SECURITY.md](docs/SECURITY.md) |
 | Backup and restore | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
 | Upgrade and rollback | [docs/UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
-| Field transfer | [docs/MERGING.md](docs/MERGING.md) |
+| Combining field laptops | [docs/MERGING.md](docs/MERGING.md) |
 | Density and SWE | [docs/DENSITY.md](docs/DENSITY.md) |
 | Liquid water content | [docs/LWC.md](docs/LWC.md) |
 | Profile figures | [docs/PLOTS.md](docs/PLOTS.md) |

@@ -111,17 +111,14 @@ space for approximately the size of the largest download that may be generated.
 
 ## Field-transfer commands
 
-`python -m cryopit.transfer` reads the same `CRYOPIT_DATA_DIR` and local
-`CRYOPIT_DEV_USER` settings as the application. A `--data-dir` option, placed
-before the subcommand, points one operation at another data folder (for
-example a field laptop's, copied to a mounted drive):
+`python -m cryopit.transfer` uses the same data folder and
+`CRYOPIT_DEV_USER` as CryoPit. To point one command at another data folder,
+such as a laptop's on a mounted drive, put `--data-dir` before the
+subcommand; `--owner local` names the laptop's owner:
 
 ```bash
-python -m cryopit.transfer --data-dir /field/CryoPit-data \
-  export --owner local --output /transfer/field-day.zip
+python -m cryopit.transfer --data-dir /Volumes/USB/CryoPit-data \
+  export --owner local --output ~/Desktop/laptop-A.zip
 ```
 
-On a central installation, `import --owner` is mandatory. It is the trusted,
-stable institutional identity that will own the imported pits. The importer does
-not trust an owner requested by the bundle itself. Run a verified backup and a
-`--dry-run` before a real import. See [MERGING.md](MERGING.md).
+How to export and import: [MERGING.md](MERGING.md).

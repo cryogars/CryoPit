@@ -313,33 +313,8 @@ Before institutional release, complete `docs/RELEASE_CHECKLIST.md`, run `tests/r
 
 ## Importing records from field laptops
 
-CryoPit uses one-way transfer bundles rather than attached SQLite databases or
-row copying. On each field laptop, resolve **Needs attention** on Home, allow available
-photo uploads to finish, and create a bundle outside the configured export root:
-
-```bash
-python -m cryopit.transfer export --output /transfer/field-day.zip
-```
-
-Move the ZIP through an institutionally controlled channel. On the central
-host, create and verify a backup, then classify the bundle for the stable SSO
-identity that should own its pits:
-
-```bash
-python -m cryopit.transfer import /transfer/field-day.zip \
-  --owner 00u81abc123 --dry-run --report /transfer/field-day-plan.json
-```
-
-Review every `conflict`, then apply the safe entries:
-
-```bash
-python -m cryopit.transfer import /transfer/field-day.zip \
-  --owner 00u81abc123 --report /transfer/field-day-result.json
-```
-
-A real import temporarily places CryoPit in maintenance mode, makes `/readyz`
-return `503`, rejects new API writes, and holds the shared storage lock. In a
-load-balanced deployment, drain the node before import and ensure all workers
-sharing the database/export pair honor the same maintenance marker. Retain the
-original ZIP and result report for audit. Full operating details and conflict
-rules are in [MERGING.md](MERGING.md).
+Follow [MERGING.md](MERGING.md), as the account that runs CryoPit. `--owner`
+is the SSO identity of the person whose pits they are. While an import runs,
+CryoPit refuses writes and `/readyz` returns `503`; in a load-balanced
+deployment, drain the node first. Keep each transfer file and its `--report`
+for audit.
