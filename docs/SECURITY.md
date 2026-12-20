@@ -1,125 +1,98 @@
-# Security model
+# Security
 
-## First-generation boundary
+CryoPit runs either on one laptop, where everyone using it is the same user,
+or behind an institution's single sign-on, where each person sees only their
+own pits.
 
-CryoPit is designed to run behind an institution's single sign-on service. The
-institution authenticates the user; a trusted reverse proxy supplies one stable
-institutional subject identifier; CryoPit uses that identifier as the record
-owner. The first-generation UI and API expose only that owner's pits.
+## Behind single sign-on
 
-CryoPit does not implement passwords, OIDC redirects, or SAML itself. It must not
-be directly reachable around the authenticating proxy when
-`CRYOPIT_TRUST_PROXY_AUTH=true`.
+CryoPit never handles passwords. A reverse proxy signs each person in and
+passes on a stable identifier in a header (`CRYOPIT_AUTH_HEADER`, by default
+`X-Remote-User`). That identifier owns every pit the person archives, and
+CryoPit shows and changes only that owner's pits. Set
+`CRYOPIT_TRUST_PROXY_AUTH=true` only when the proxy:
 
-## Required proxy behavior
+1. signs in every request except the health checks;
+2. removes any copy of the header the browser sent;
+3. adds the verified identifier;
+4. is the only way to reach CryoPit;
+5. serves HTTPS and applies the institution's session rules;
+6. limits request rates across all servers.
 
-The proxy must:
+Use an identifier that never changes, such as a subject or employee ID, never
+a display name or an email. A missing, blank, malformed or oversized identity
+gets `401`. This mode also needs a stable `CRYOPIT_SECRET_KEY` of at least 32
+characters. Setting it up: [DEPLOYMENT.md](DEPLOYMENT.md).
 
-1. authenticate every non-health request;
-2. remove any client-supplied copy of `CRYOPIT_AUTH_HEADER`;
-3. inject the verified stable subject identifier;
-4. keep the CryoPit listener private;
-5. terminate HTTPS and enforce institutional session policy;
-6. apply fleet-wide request and abuse limits.
+There are no supervisors, administrators, teams or shared campaigns yet
+([FUTURE_WORK.md](FUTURE_WORK.md)). Staff who report across owners should
+query a read-only copy of the database, such as a restored backup, never the
+live one.
 
-Use an immutable subject or employee identifier. Store display names and email
-separately in a future identity profile; do not use a mutable display name as
-ownership identity.
+## On one laptop
 
-CryoPit fails closed in trusted-proxy mode: a missing, blank, malformed, or
-oversized identity receives `401`. Trusted mode also requires a stable
-`CRYOPIT_SECRET_KEY` of at least 32 characters.
+With `CRYOPIT_TRUST_PROXY_AUTH=false`, every request is `CRYOPIT_DEV_USER`
+(`local`), and an identity header is ignored. Anyone who can reach a laptop
+opened to the network (`CRYOPIT_HOST=0.0.0.0`) can reach every pit on it, and
+CryoPit warns of this when it starts. `CRYOPIT_ENABLE_EDIT=false` hides the
+pit list and stops anyone reopening, changing or deleting an archived pit.
 
-## Request protections
+## What CryoPit checks
 
-- owner-bound, expiring HMAC CSRF tokens on state-changing API requests. An
-  open page renews its token from `GET /api/csrf-token` (same-origin only,
-  never cached, bound to the requesting identity) when it is over 10 minutes
-  old or is refused as expired, so a long-open field tab keeps working;
-- rejection of browser-declared cross-site API requests;
-- answering only to `localhost`, IP addresses and the names in
-  `CRYOPIT_ALLOWED_HOSTS`, so a web page that gives a name of its own this
-  computer's address (DNS rebinding) cannot use CryoPit as same-origin;
-- request-body and per-attachment size limits;
-- per-process write, upload, download, and preview rate limits;
-- standard anti-framing, MIME-sniffing, referrer, permissions, robot, and CSP
-  headers;
-- optional HSTS for HTTPS-only deployments;
-- generic unexpected-error responses with request IDs;
-- maintenance-mode write blocking;
-- filename, path, archive-member, file-signature, and ownership validation.
+- **CSRF.** A request that changes anything needs a token tied to its owner,
+  valid for 12 hours by default (`CRYOPIT_CSRF_TTL_SECONDS`). An open page
+  fetches a fresh one from `GET /api/csrf-token` (same origin only, never
+  cached) when its token is over 10 minutes old or refused as expired, so a
+  page left open in the field keeps working.
+- **Cross-site requests** the browser marks as such are refused.
+- **Host names.** CryoPit answers only to `localhost`, IP addresses and the
+  names in `CRYOPIT_ALLOWED_HOSTS`, so a web page that points a name of its
+  own at this computer (DNS rebinding) cannot use it.
+- **Sizes.** Request bodies and each file have limits.
+- **Rates**, per owner and kind of request, in each process: by default 120
+  writes, 200 uploads, 12 downloads and 60 profile previews a minute. 200
+  uploads let a full 150-photo queue send after a day offline. A refused
+  upload stays in the browser and retries by itself after `Retry-After`; a
+  refused preview keeps the figure on screen and redraws later. The limits
+  are keyed by owner, not address, so people behind one proxy do not share
+  them; several processes or servers multiply them, so limit rates at the
+  proxy too.
+- **Headers** against framing, MIME sniffing and referrer leaks, with
+  permissions, robots and Content Security Policy headers, and optional HSTS
+  (`CRYOPIT_ENABLE_HSTS`) for HTTPS-only servers. The policy still allows
+  `'unsafe-inline'`, because the page uses inline handlers and styles.
+- **Errors.** An unexpected one returns a generic message and a request ID.
+- **Files.** Names, paths, ZIP members, contents (by signature) and ownership
+  are checked, and writes are refused during maintenance.
 
-The current no-build UI still uses inline handlers and styles, so its CSP must
-allow `'unsafe-inline'` for scripts and styles. Removing that exception is a
-future UI refactor, not a reason to weaken the other directives.
+## Storage
 
-The in-process rate limiter is keyed by authenticated owner and operation class,
-not by source IP. Users behind one institutional proxy therefore do not share an
-application bucket. It protects one CryoPit process; multi-process or
-multi-instance deployments multiply the effective allowance and must also use a
-fleet-wide reverse-proxy limit. The default upload allowance is 200/minute so a
-maximum 150-photo outbox can flush after offline work. A 429 is treated by the
-browser as pacing: bytes remain durable, the item becomes **waiting to retry**,
-and `Retry-After` drives an automatic retry. The profile preview has its own
-allowance (60/minute), apart from downloads (12/minute), because it redraws
-while someone types with the figure in view; a 429 there keeps the figure on
-screen and redraws after `Retry-After`.
+Archiving a pit and publishing a photo take one lock,
+`exports/.locks/storage.lock`, so an upload cannot land in a pit folder that
+a re-archive is renaming: the upload re-reads the folder under the lock and,
+if it changed, the browser sends it again. Backups take the same lock. On
+Linux and macOS, `flock` extends it to the backup and transfer commands; on
+Windows and some network disks it covers one process only, and CryoPit warns
+of this. Either way, run one CryoPit per data folder.
 
-## Storage lock and worker model
+Files are flushed before they are published, and folders after a rename or
+delete, where the platform allows; CryoPit warns once where it does not. All
+such work is journaled, so an interruption is recoverable, but without
+flushing a power cut is riskier.
 
-Pit-folder publication and attachment publication share one lifecycle lock at
-`exports/.locks/storage.lock` in the data folder. This closes the race where an upload
-could read an old `export_folder` while a re-archive renamed the pit directory.
-Uploads re-read the authoritative folder while holding the lock and abort for a
-browser-outbox retry if it changed. Backup waits on the same lock before copying
-SQLite and the export tree.
+## Transfer files
 
-The thread lock is always present. On POSIX, `fcntl.flock` also excludes other
-CryoPit processes. Windows and some network filesystems do not provide that
-guarantee; CryoPit emits a warning and remains supported only as a single
-application process. Waitress's configured threads are one process and are
-safe. Do not use a multi-process WSGI worker model against the same storage when
-that warning appears.
+An import treats a transfer ZIP as untrusted. Before changing anything, it
+refuses unsafe paths, links, encrypted or duplicate members, undeclared
+files, oversized contents, checksum mismatches, invalid IDs, broken revision
+chains and photo lists that do not match. A checksum proves a file is intact,
+not who made it: move transfer files by a route you trust, and keep them. The
+person importing chooses the owner (`--owner`); the owner named in the file
+is kept only as history. An import pauses writes and checks its plan again
+before changing anything.
 
-File contents are flushed before publication and containing directories are
-`fsync`ed after rename/unlink when the platform supports it. Unsupported syncing
-is warned once. Atomic publication plus pending journals remains recoverable,
-but the warning means sudden-power-loss durability is weaker.
+## Testing
 
-## Local mode
-
-With `CRYOPIT_TRUST_PROXY_AUTH=false`, every request maps to
-`CRYOPIT_DEV_USER` and any spoofed identity header is ignored. This is intended
-for one field laptop or one deliberately shared local installation. Binding a
-local-mode instance to a non-loopback address means every visitor shares the
-same owner and can access the same pits; startup prints a prominent warning.
-
-## Authorization limits
-
-CryoPit does not currently provide supervisors, administrators, teams, or campaign sharing.
-Future role-based access is described in `docs/FUTURE_WORK.md`. Direct database
-reporting remains an operational path for authorized institutional staff, but
-should use a read-only copy rather than the live database.
-
-## Security verification
-
-Before release, execute `tests/run_all.sh` in the target deployment environment.
-The Flask integration suite creates independent Alice and Bob identities and
-attempts cross-owner discovery, load, update, attachment, download, and recovery
-operations using known identifiers. A deployment is not ready until those tests
-pass with its supported Python and browser versions.
-
-## Field-transfer trust boundary
-
-Transfer ZIPs are treated as untrusted input. CryoPit rejects unsafe
-ZIP paths, links, encrypted/duplicate members, undeclared files, excessive
-expanded size, checksum mismatches, invalid UUID/provenance fields, inconsistent
-revision chains, and attachment-manifest discrepancies before modifying the
-destination.
-
-SHA-256 proves integrity, not who created the bundle. Move bundles through a
-controlled institutional channel and retain their checksum. The destination
-operator supplies the trusted institutional `--owner`; source-owner metadata is
-provenance and cannot grant SSO access. A real import enters maintenance mode
-and rechecks its plan after live writes are blocked. Cryptographic bundle
-signing is future work.
+`bash tests/run_all.sh` includes two users, Alice and Bob, each trying to
+find, open, change, attach to, download and recover the other's pits by
+their IDs. Run it on the server's own Python before going live.

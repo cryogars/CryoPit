@@ -1,79 +1,53 @@
 # Future work
 
-CryoPit’s first-generation multi-user design is intended to run behind an
-institution’s existing single sign-on system. An authenticating reverse proxy
-supplies a stable institutional user identifier; CryoPit uses that identifier
-as the owner of each pit and applies it to every list, load, edit, attachment,
-download, and recovery query. The current application therefore provides a
-simple, defensible rule: authenticated users work with their own records.
+## A phone app for the field laptop
 
-A standalone field laptop remains a supported deployment. With proxy
-authentication disabled, every browser using that CryoPit instance shares the
-configured local identity. That is deliberate for one-laptop field work and is
-not a substitute for SSO on a shared institutional service.
+Today a phone uses CryoPit in its browser: the laptop opens CryoPit to the
+team's Wi-Fi (`CRYOPIT_HOST=0.0.0.0`) and shows an address to type in. An
+app could find the field laptop on the network and open CryoPit on it, with
+nothing to type.
 
-## Role-based and collaborative access
+To settle:
 
-Roles are not required for the first SSO-backed release. Supervisors who need
-whole-dataset reporting can query a read-only database backup outside CryoPit.
-A future release may expose cross-owner access through CryoPit’s UI and API.
-That work would add authorization on top of SSO authentication.
+- **Finding the laptop.** It could announce itself on the local network
+  (Bonjour), or show a QR code for the app to scan.
+- **Trusting the phone.** Pairing once, with that QR code for example, would
+  let CryoPit refuse other devices on the network, which today can reach
+  every pit.
 
-The preferred direction is just-in-time identity provisioning: CryoPit does not
-need a directory of every institutional user in advance. A local user record is
-created when a person first signs in, keyed by the stable identifier supplied by
-SSO. Application-specific assignments can then be attached to that identity.
-An administrator who must assign access before first login would need the
-person’s stable institutional identifier.
+## Roles and shared access
 
-Role information could come from:
+Each signed-in person sees only their own pits. Supervisors who need every
+pit can query a read-only copy of the database. Shared access would add:
 
-- institutional SSO group claims for broad roles;
-- CryoPit-managed assignments for application-specific access;
-- a hybrid model, with SSO groups defining broad roles and CryoPit defining
-  campaign scope.
+- **Roles:** people who keep their own pits; supervisors who read a
+  campaign's pits; administrators who manage recovery, access, and handing
+  pits over.
+- **Permissions checked on the server**, such as `pit:read-own`,
+  `pit:read-assigned` and `recovery:manage`, rather than role names checked
+  throughout the code.
+- **Campaign memberships.** Pits already point to a campaign record, but
+  anyone can create a campaign by typing its code, so membership must be
+  recorded on the server, never inferred from the text.
+- **People** recorded when they first sign in, keyed by their SSO
+  identifier; roles from SSO groups, CryoPit's own assignments, or both.
+- Handing pits over when someone leaves, a log of reads and changes across
+  owners, and a plan for an institution that changes its identifiers.
 
-A minimal permission model would distinguish:
+## Field transfer
 
-- users who create, read, and update their own pits;
-- supervisors who read assigned campaign records, read-only by default;
-- administrators who manage recovery, access assignments, and ownership
-  transfers.
+Signed transfer files, an import page for administrators, tools for
+resolving conflicts, and a way to carry deletions. Not two-way sync without
+a new design for conflicts and permissions.
 
-Implementation should use explicit permissions rather than scattered role-name
-checks, for example `pit:read-own`, `pit:update-own`, `pit:read-assigned`,
-`pit:update-assigned`, `pit:read-all`, `recovery:manage`, and `roles:manage`.
+## The page
 
-CryoPit already stores campaigns as stable database records and pits reference an immutable `campaign_id`. Campaign-scoped authorization would add memberships linking institutional identities to those records. Because authors can currently get-or-create campaigns by entering a code, future authorization must validate membership server-side rather than treating arbitrary campaign text as an access grant.
+Move inline handlers and styles into files, so the Content Security Policy
+can drop `'unsafe-inline'`. Keep testing browsers in the field: offline
+storage, HEIC, storage quotas, recovery after a restart, managed browsers.
 
-The complete collaboration design should also include:
+## Before an institutional launch
 
-- ownership transfer when staff leave or accounts change;
-- read-only and edit-capable campaign memberships;
-- audit logging for cross-owner reads and changes;
-- a documented mapping from institutional group claims to CryoPit permissions;
-- administrative recovery that never bypasses attachment ownership checks;
-- migration handling if an institution changes the identifier emitted by SSO.
-
-## Other planned work
-
-### Institutional deployment validation
-
-CryoPit provides the application-side SSO boundary, CSRF controls, security headers, health checks, release configuration, consistent backup/restore tooling, and route-level owner-isolation tests. The institution must still validate its specific SSO gateway, header mapping, TLS policy, logging, monitoring, restore drill, concurrent workload, large archives, large photo queues, and browser quota behavior before production approval. A supported read-only reporting path for supervisors should operate on verified backup copies rather than the live database.
-
-### Transfer workflow enhancements
-
-CryoPit currently provides checksum-verified, one-way field-to-central transfer bundles,
-append-only revision ancestry, dry-run classification, server-controlled owner
-mapping, idempotent import, fast-forward-only updates, attachment transfer,
-conflict quarantine, and an import audit trail. See [MERGING.md](MERGING.md).
-
-Possible later enhancements include cryptographic bundle signatures, an
-administrative upload/review interface, explicit conflict-resolution tooling,
-batch owner-mapping policies, transfer-retention policy, and a separately
-designed deletion protocol. CryoPit should not evolve this into implicit
-two-way synchronization without a new conflict and authorization design.
-
-### Browser policy and CSP tightening
-
-Move inline event handlers and styles into static assets so the Content Security Policy can remove `'unsafe-inline'`. Continue cross-browser field testing for IndexedDB persistence, HEIC handling, storage quotas, refresh/restart recovery, and managed-browser policies.
+The institution checks its own sign-in gateway, header mapping, TLS,
+logging, monitoring and restore drill, and tries real loads: many users,
+large archives, long photo queues, and browsers' storage limits.

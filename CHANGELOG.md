@@ -540,6 +540,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
     shared server without sign-in is told to set
     `CRYOPIT_ENABLE_EDIT=false`; "leave it off" read as if off were the
     default, which it is not.
+  - SECURITY.md and FUTURE_WORK.md are in plain words. Future work begins
+    with a phone app that finds the field laptop and opens CryoPit on it.
 
 - **The form's top bar no longer has a New pit button.** A new pit read "New
   pit" twice in the bar, as its name and as the button beside it. A pit is
