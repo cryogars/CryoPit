@@ -65,6 +65,11 @@ function siteChecks(){
   const hard=[],soft=[];
   const pid=(document.getElementById('pitid')?.textContent||'').trim();
   if(pid.length>TEXT_LIMITS.name)hard.push(`Pit ID is longer than ${TEXT_LIMITS.name} characters`);
+  // A date, like a time: eight digits that are no date at once, fewer once
+  // the field is left.
+  const dv=gv('date').trim();
+  if(dv&&!dateISO()&&(dv.replace(/\D/g,'').length>=8||document.activeElement!==document.getElementById('date')))
+    hard.push(`Date (${dv}) must be a real date, typed YYYYMMDD such as 20260210`);
   const hs=num(gv('depth'));
   if(hs!==null&&hs<0)hard.push(`Total depth (${hs} cm) cannot be negative`);
   else if(hs!==null&&hs>HS_MAX_CM)

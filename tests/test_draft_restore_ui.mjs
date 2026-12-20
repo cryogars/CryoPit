@@ -158,7 +158,7 @@ for (const c of cases) {
     const before = JSON.stringify(w.collect());
     if (el.type === "checkbox" || el.type === "radio") el.checked = !el.checked;
     else if (el.tagName === "SELECT") { if (el.options.length < 2) continue; el.selectedIndex = (el.selectedIndex + 1) % el.options.length; }
-    else el.value = el.type === "number" ? "7" : el.id === "utmz" ? "11N" : el.type === "date" ? "2026-01-05" : "x7";
+    else el.value = el.type === "number" ? "7" : el.id === "utmz" ? "11N" : el.id === "date" ? "20260105" : "x7";
     if (JSON.stringify(w.collect()) === before) continue;   // not part of the saved form
     tested++;
     el.dispatchEvent(new w.Event("input", { bubbles: true }));

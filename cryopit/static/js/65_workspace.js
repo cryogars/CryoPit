@@ -34,7 +34,7 @@ function refreshWorkspaceCurrent(){
   // Named as the list names it: site, then location and date.
   const visible=document.getElementById('pitid')?.textContent?.trim();
   if(pit)pit.textContent=gv('site').trim()||visible||_loaded_pit_id||'New pit';
-  const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim(),date=gv('date').trim();
+  const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim(),date=dateISO();
   if(detail){
     if(loc||date)_workspaceDetail(detail,[loc],date);
     else detail.textContent=_loaded_site_id?'Archived record loaded':'Not yet archived';

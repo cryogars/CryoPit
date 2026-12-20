@@ -267,10 +267,38 @@ function onPitEdit(){
   tick();
 }
 function onLoc(){const v=document.getElementById('loc').value;document.getElementById('loc-c').style.display=v==='__c'?'block':'none';updateId();tick();}
+// §1's date is typed YYYYMMDD, as the file names have it, whatever the
+// computer's region (the browser's own date picker showed 02/10/2026 on a US
+// laptop). The form keeps it as YYYY-MM-DD, as the files and the database
+// do. A date pasted as 2026-02-10, or with / or ., is taken too.
+function dateISO(v){
+  const m=String(v??gv('date')).trim().match(/^(\d{4})-?(\d{2})-?(\d{2})$/);
+  if(!m)return'';
+  const t=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  return +m[1]>=1900&&t.getUTCMonth()===+m[2]-1&&t.getUTCDate()===+m[3]?`${m[1]}-${m[2]}-${m[3]}`:'';
+}
+const _WEEKDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+      _MONTH=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+// Under the field: what it takes, the date it reads ("Tue 10 Feb 2026"), or
+// that eight digits are not a date.
+function dateHint(){
+  const h=document.getElementById('date-hint');if(!h)return;
+  const iso=dateISO(),full=gv('date').replace(/\D/g,'').length>=8;
+  const t=iso&&new Date(iso+'T00:00:00Z');
+  h.textContent=t?`${_WEEKDAY[t.getUTCDay()]} ${t.getUTCDate()} ${_MONTH[t.getUTCMonth()]} ${t.getUTCFullYear()}`
+    :full?'not a date: YYYYMMDD':'YYYYMMDD';
+  h.classList.toggle('read',!!iso);
+  h.classList.toggle('bad',!iso&&full);
+}
+function onDate(){
+  const el=document.getElementById('date'),digits=el.value.replace(/[-/.\s]/g,'');
+  if(digits!==el.value&&/^\d{8}$/.test(digits))el.value=digits;
+  dateHint();updateId();
+}
 function updateId(){
   if(_pe)return;
   const site=document.getElementById('site').value.trim();
-  const d=document.getElementById('date').value;
+  const d=dateISO();
   // Pit ID is site + date. BOTH are required — without a site we'd generate a
   // malformed id like "PIT20260210" that could collide across pits. So if either
   // is missing, leave the id empty rather than auto-generating.
@@ -362,7 +390,7 @@ function waterYearCampaign(iso){
   return 'WY'+(m>=10?y+1:y);
 }
 function defaultCampaign(){
-  return CAMPAIGN_CONFIGURED?'__CAMPAIGN__':waterYearCampaign(gv('date'));
+  return CAMPAIGN_CONFIGURED?'__CAMPAIGN__':waterYearCampaign(dateISO());
 }
 let _campaignAuto=null;   // the value this form last filled in by itself
 // Was this saved campaign filled in by the form rather than typed? True when

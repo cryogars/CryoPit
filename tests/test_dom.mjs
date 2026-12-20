@@ -421,15 +421,52 @@ if (window.collect) {
   if (added) added.remove();
 }
 
+// §1's date is typed YYYYMMDD, whatever the computer's region, and read back
+// under the field. The form keeps YYYY-MM-DD, as the files do.
+{
+  const date = document.getElementById("date"), hint = document.getElementById("date-hint");
+  const site = document.getElementById("site"), pid = document.getElementById("pitid");
+  const before = [site.value, date.value, window.eval("_pe")];
+  window.eval("_pe=false");
+  site.value = "Skyway";
+  const type = v => { date.value = v; date.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  type("");
+  check(date.type === "text" && date.inputMode === "numeric" && hint.textContent === "YYYYMMDD",
+        "the date is a plain field with a number keypad, saying it takes YYYYMMDD");
+  type("20260210");
+  check(hint.textContent === "Tue 10 Feb 2026" && hint.classList.contains("read"),
+        `20260210 reads back as Tue 10 Feb 2026 (got "${hint.textContent}")`);
+  check(window.collect().meta.date === "2026-02-10" && pid.textContent === "SKYWAY20260210",
+        "the form keeps it as 2026-02-10, and the Pit ID takes it");
+  type("2026-02-10");
+  check(date.value === "20260210", "a pasted 2026-02-10 becomes 20260210");
+  type("2026/02/10");
+  check(date.value === "20260210", "and so does 2026/02/10");
+  type("202602");
+  check(hint.textContent === "YYYYMMDD" && !hint.classList.contains("bad"), "half typed, it says what it takes");
+  type("20260230");
+  check(hint.textContent === "not a date: YYYYMMDD" && hint.classList.contains("bad")
+        && window.collect().meta.date === "", "20260230 is not a date, and is not kept");
+  check(window.validate().e.includes("Date (20260230) must be a real date, typed YYYYMMDD such as 20260210"),
+        "Archive names it, as §1's box does");
+  [site.value, date.value] = before;
+  window.eval(`_pe=${before[2]}`);
+  window.eval("dateHint()");
+}
+
 // populate round-trip: what collect() produces must survive populate()
 if (window.collect && window.populate) {
   const before = window.collect();
+  before.meta.date = "2025-12-31";
   before.meta.figure_title = "My Custom Title";
   before.meta.lwc_device_sn = "0119";
   before.ground.swe_samples = [{ sample: "A", depth: 12, swe: 30, density: 250 }];
   window.populate(before);
   await new Promise(r => setTimeout(r, 300));
   const after = window.collect();
+  check(document.getElementById("date").value === "20251231"
+        && document.getElementById("date-hint").textContent === "Wed 31 Dec 2025"
+        && after.meta.date === "2025-12-31", "populate shows the date as 20251231 and reads it back");
   check(after.meta.figure_title === "My Custom Title", "populate restores figure title");
   check(after.meta.lwc_device_sn === "0119", "populate restores the LWC sensor's serial");
   check((after.ground.swe_samples || []).some(x => x.depth === 12 && x.swe === 30),

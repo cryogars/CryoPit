@@ -375,6 +375,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **§1's date is typed YYYYMMDD.** It was the browser's own date picker,
+  which shows dates as the computer's region has them (02/10/2026 on a US
+  laptop). Now it is a plain field that takes `20260210`, as the file names
+  have it, with the number keypad on a phone, and reads the date back under
+  it: *Tue 10 Feb 2026*. Eight digits that are no date (`20260230`) read
+  *not a date* and block Archive. A pasted `2026-02-10` is taken too. The
+  database and the CSVs keep `YYYY-MM-DD`. Asked for by an early tester.
+
 - **CI installs and runs CryoPit on Windows and macOS.** It ran only on
   Linux, so the macOS installer had never run in CI and the Windows one
   had only been read. Each now installs as a user would, then runs the

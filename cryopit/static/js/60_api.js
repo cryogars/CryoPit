@@ -7,7 +7,10 @@ function validate(){
   if(blank(p.meta.pit_id))e.push('Pit ID');
   if(blank(p.meta.recorded_by))e.push('Recorded by');
   if(blank(p.meta.surveyors))e.push('Field observers');
-  if(blank(p.meta.date))e.push('Date');
+  // A date typed but no date is named by siteChecks(), with the rest of §1,
+  // unless it is still being typed; then it is named here.
+  if(blank(p.meta.date)&&!siteChecks().hard.some(x=>x.startsWith('Date (')))
+    e.push(gv('date').trim()?'Date (§1, YYYYMMDD)':'Date');
   // HHMM times block save when malformed instead of just tinting red
   // The blocker list IS global — it appears as one toast covering the whole
   // form — so unlike the in-section warnings these keep their section number.

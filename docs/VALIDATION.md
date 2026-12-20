@@ -80,7 +80,8 @@ field-type messages, which the form can never trigger, still number rows.
 | Pit ID longer than 24 characters | ✖ | with the campaign it begins every file and folder name of the pit, so Excel opens its CSVs and Windows takes its paths; an automatic ID keeps the date and as much of the site as fits |
 | Pit ID whose folder another pit has | ✖ | server: a folder name keeps only letters, digits, `-` and `_`, and ignores capitals, so on the same date and campaign `Pit 1` and `Pit_1`, or `Ridge` and `RIDGE`, would share one; refused before anything is saved |
 | Missing Recorded by / Field observers | required | whitespace alone does not count |
-| Missing date | required | the date picker always gives a valid date; the server also refuses one that is not a real `YYYY-MM-DD` date |
+| Missing date | required | |
+| Date not a real `YYYYMMDD` date | ✖ | typed `YYYYMMDD` and read back under the field (*"Tue 10 Feb 2026"*). Eight digits that are no date (`20260230`) are flagged at once, fewer once you leave the field, as with times. The server refuses a date that is not a real `YYYY-MM-DD` |
 | Time not a valid 24-hour `HHMM` | ✖ | Pit open here; Profile start/end (§4) and Calibration time (§8) follow the same rule, each in its own section. A time still being typed is checked once you leave the field, so `08` is not flagged on the way to `0830` |
 | Time between `0000` and `0659` | ⚠ | *"reads 05:30. Working before dawn, or should that be 17:30?"*, the usual 12-hour slip |
 | Total depth above 1200 cm | ✖ | deeper than any recorded seasonal snowpack (about 11.8 m) |

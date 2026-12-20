@@ -100,6 +100,9 @@ const CASES = [
   ["s1-no-surv", "s1", "required", "Field observers empty", h => h.set("surv", "")],
   ["s1-no-date", "s1", "required", "Date empty", h => { h.set("date", ""); h.w.updateId(); }],
   // §1 times and site measurements
+  ["s1-bad-date", "s1", "block", "Date 20260230", h => h.typeAndStay("date", "20260230"), "Date (20260230) must be a real date"],
+  ["s1-short-date", "s1", "block", "Date 202602, field left", h => h.typeAndLeave("date", "202602"), "Date (202602)"],
+  ["s1-typing-date", "s1", "required", "Date 202602, still typing (no ✖ yet, but no date)", h => h.typeAndStay("date", "202602")],
   ["s1-bad-time", "s1", "block", "Pit open 2575", h => h.typeAndLeave("po", "2575"), "Pit open (2575) must be a valid 24-hour time"],
   ["s1-short-time", "s1", "block", "Pit open 83, field left", h => h.typeAndLeave("po", "83"), "Pit open (83)"],
   ["s1-dawn-time", "s1", "warn", "Pit open 0530", h => h.set("po", "0530"), "should that be 17:30"],

@@ -119,7 +119,7 @@ function collect(){
       latitude:num(gv('lat')),longitude:num(gv('lon')),
       coord_source:gv('utme')?'utm':'latlon',
       elevation:num(gv('elev')),slope_angle:num(gv('slope')),
-      recorded_by:gv('recby'),surveyors:gv('surv'),date:gv('date'),
+      recorded_by:gv('recby'),surveyors:gv('surv'),date:dateISO(),
       pit_open_time:gv('po'),temp_time_start:gv('ts'),temp_time_end:gv('te'),
       gps_device:gv('gps'),
       gps_uncertainty:num(gv('gps-unc')),
@@ -185,7 +185,7 @@ function populate(p){
       locSel.value='';
       document.getElementById('loc-c').style.display='none';
     }
-    sv('site',m.site);sv('date',m.date);// an auto-filled campaign is refreshed for the pit's date and keeps
+    sv('site',m.site);sv('date',(m.date||'').replace(/-/g,''));dateHint();// an auto-filled campaign is refreshed for the pit's date and keeps
     // following it; any other value is the crew's own and is left alone
     sv('campaign',isAutoCampaign(m)?defaultCampaign():m.campaign);
     _campaignAuto=defaultCampaign();

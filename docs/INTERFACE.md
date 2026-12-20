@@ -86,6 +86,10 @@ marked, a reading outside its usual range amber and one that blocks Archive
 red. Clicking a point moves to its row. §10's title box shows the title the
 figure will get when it is left blank.
 
+§1's date is typed `YYYYMMDD`, as the file names have it, whatever the
+computer's region, and read back under the field: *Tue 10 Feb 2026*. A
+pasted `2026-02-10` is taken too. The form and the files keep `YYYY-MM-DD`.
+
 A reopened pit is named in the top bar: its Pit ID, "editing archived pit",
 and **Archive Changes**. A banner below the bar appears only when an archive
 needs recovery.

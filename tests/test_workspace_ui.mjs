@@ -65,6 +65,7 @@ const context={
   },
   globalThis:null,
   gv:id=>els[id]?.value||'',
+  dateISO:()=>(els.date?.value||'').trim(),   // the field holds 2026-01-20, which the page reads as is
   formDirty:()=>false,
   setst(){},
   toggleNav:v=>{navForce=v;},
