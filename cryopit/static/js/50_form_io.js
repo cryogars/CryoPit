@@ -123,7 +123,7 @@ function collect(){
       gps_device:gv('gps'),
       gps_uncertainty:num(gv('gps-unc')),
       gps_uncertainty_unit:gv('gps-unc-unit'),
-      lwc_instrument:gr('lwc-inst'),lwc_device_sn:gv('lwc-sn'),
+      lwc_instrument:gv('lwc-inst'),lwc_device_sn:gv('lwc-sn'),
       density_cutter:density_cutter,
       density_resolution_method:gv('density-method'),
       comments:gv('comments'),
@@ -204,7 +204,7 @@ function populate(p){
     sv('cmt-weather',m.comment_weather);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);
     sv('ts',m.temp_time_start);sv('te',m.temp_time_end);
-    sv('lwc-sn',m.lwc_device_sn);setRadio('lwc-inst',m.lwc_instrument);
+    sv('lwc-sn',m.lwc_device_sn);sv('lwc-inst',m.lwc_instrument);
     const noTitle=m.figure_title==='';
     const cb=document.getElementById('fig-notitle');
     if(cb)cb.checked=noTitle;

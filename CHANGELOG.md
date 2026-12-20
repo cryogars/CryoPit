@@ -597,16 +597,17 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   nothing nobody is looking at. The "render profile" button is gone; clicking
   the live rail still jumps there and draws at once.
 - **The LWC sensor is entered once, in LWC.** LWC asks which sensor took
-  the readings: **SLF SnowPro-40**, **-30** or **-17**, or **A2 Photonic
-  WISe** (pick one), then its Serial no. Instruments & tasks follows it: its
-  **Digital LWC** row, the paper sheet's name for the sensor, is Yes and
-  locked, with LWC's serial, so neither is typed twice. Clearing the choice
-  gives the row back its earlier answer. A group using another sensor leaves
-  the choice empty and marks Digital LWC in Instruments. The pit gains one
-  saved field, `lwc_instrument`, exported as `# LWC Instrument`; the Model
-  field and its `# LWC Device` line are gone, since the choice names the
-  sensor, and `# LWC Device SN` is now `# LWC Instrument SN`. The server
-  refuses a choice that Instruments does not mark Digital LWC Used.
+  the readings, from a dropdown like SSA's: **SLF SnowPro-40**, **-30** or
+  **-17**, or **A2 Photonic WISe**; then its Serial no. Instruments & tasks
+  follows it: its **Digital LWC** row, the paper sheet's name for the
+  sensor, is Yes and locked, with LWC's serial, so neither is typed twice.
+  Clearing the choice gives the row back its earlier answer. A group using
+  another sensor leaves the choice empty and marks Digital LWC in
+  Instruments. The pit gains one saved field, `lwc_instrument`, exported as
+  `# LWC Instrument`; the Model field and its `# LWC Device` line are gone,
+  since the choice names the sensor, and `# LWC Device SN` is now
+  `# LWC Instrument SN`. The server refuses a choice that Instruments does
+  not mark Digital LWC Used.
 - **Notes sit in the section they are about.** Weather notes are in Weather,
   Hardness notes below the Stratigraphy table, and Instruments keeps one
   **Other notes** box; all four used to sit together at the bottom of

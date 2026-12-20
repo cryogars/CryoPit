@@ -196,7 +196,7 @@ function syncChecklistFromEvidence(){
   // guard as "No tasks done" and photographs below. Runs BEFORE the SSA row
   // is forced, because unticking re-enables every row in the group.
   const noInst=document.getElementById('none-inst');
-  const lwcInst=gr('lwc-inst');
+  const lwcInst=gv('lwc-inst');
   if(noInst){
     noInst.disabled=!!(ssaRows||lwcInst);
     noInst.parentElement.title=ssaRows?'SSA measurements are recorded in §8. Remove them first.'
@@ -226,7 +226,7 @@ function syncChecklistFromEvidence(){
 const LWC_ROW='Digital LWC';
 const LWC_SERIAL_NOTE='Typed in §6';
 function _syncLwcRows(){
-  const chosen=gr('lwc-inst');
+  const chosen=gv('lwc-inst');
   const i=_rowIndex(LWC_ROW); if(i===null)return;
   const y=document.getElementById('yy'+i),n=document.getElementById('yn'+i);
   const sn=document.getElementById('sn'+i);

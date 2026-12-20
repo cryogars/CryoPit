@@ -52,7 +52,7 @@ const radios = name => [...doc.querySelectorAll(`input[type="radio"][name="${nam
 const isOn = el => el.closest(".tog").classList.contains("on");
 
 check(doc.querySelectorAll(".radio-clear").length === 0, "no separate Clear selection buttons");
-check(doc.querySelectorAll("[data-toggle-radio]").length === 6, "six pick-one groups are enhanced (five in Ground, the LWC instrument)");
+check(doc.querySelectorAll("[data-toggle-radio]").length === 5, "five pick-one groups are enhanced, all in Ground");
 
 // Every pick-one group: tap selects, tapping the same pill unselects.
 const groups = { gr: "roughness", scc: "snow_cover", tc: "canopy", sw: "standing_water", melt: "melt" };

@@ -3,18 +3,19 @@
   <div class="sec-hd"><span class="sec-num">06</span><span class="sec-heading"><span class="sec-title">LWC / permittivity</span></span><span class="sec-meta" id="lc-cnt">0 intervals</span></div>
   <div class="sec-body">
     <div id="l-warn" class="warn-box" style="display:none"></div>
-    <!-- The sensor is chosen here once. §9's Digital LWC row follows it (Yes,
-         locked, with this serial), and the LWC file works its readings out
-         as LWC with that sensor's formula (lwc.py). The list is
-         repository.LWC_INSTRUMENTS. -->
+    <!-- The sensor is chosen here once, from a dropdown like §8's. §9's
+         Digital LWC row follows it (Yes, locked, with this serial), and the
+         LWC file works its readings out as LWC with that sensor's formula
+         (docs/LWC.md). The list is repository.LWC_INSTRUMENTS. -->
     <div class="row">
       <div class="ri"><div class="rl">Instrument</div>
-        <div class="toggles" data-toggle-radio>
-          <label class="tog"><input type="radio" name="lwc-inst" value="SLF SnowPro-40" onchange="syncChecklistFromEvidence()"><span>SLF SnowPro-40</span></label>
-          <label class="tog"><input type="radio" name="lwc-inst" value="SLF SnowPro-30" onchange="syncChecklistFromEvidence()"><span>SLF SnowPro-30</span></label>
-          <label class="tog"><input type="radio" name="lwc-inst" value="SLF SnowPro-17" onchange="syncChecklistFromEvidence()"><span>SLF SnowPro-17</span></label>
-          <label class="tog"><input type="radio" name="lwc-inst" value="A2 Photonic WISe" onchange="syncChecklistFromEvidence()"><span>A2 Photonic WISe</span></label>
-        </div>
+        <select id="lwc-inst" onchange="syncChecklistFromEvidence()">
+          <option value="">Select instrument…</option>
+          <option value="SLF SnowPro-40">SLF SnowPro-40</option>
+          <option value="SLF SnowPro-30">SLF SnowPro-30</option>
+          <option value="SLF SnowPro-17">SLF SnowPro-17</option>
+          <option value="A2 Photonic WISe">A2 Photonic WISe</option>
+        </select>
       </div>
       <div class="ri"><div class="rl">Serial no.</div><input id="lwc-sn" oninput="syncChecklistFromEvidence()"></div>
     </div>

@@ -370,7 +370,7 @@ function densityWarnings(){
     // intervals copied from §5 with no permittivity are not readings
     const rows=rowsWhere('lb','measured','unplaced');
     const declared=(typeof _checklistYes==='function')&&_checklistYes('Digital LWC');
-    const named=typeof gr==='function'&&gr('lwc-inst');
+    const named=typeof gv==='function'&&gv('lwc-inst');
     const noInstrument=rows.length&&!declared&&!named
       ? ['LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in §9.'] : [];
     _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb')]);
