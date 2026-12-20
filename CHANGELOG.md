@@ -7,6 +7,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **On a phone, a table's buttons stay put when the table scrolls
+  sideways.** Below 900 px most measurement tables are wider than the
+  screen and scroll; + Add, Copy, Fill every and Sort scrolled off with
+  them, leaving a blank strip. Now only the table scrolls.
+
 - **After an update, a running CryoPit served a broken page.** The page is
   rebuilt from the files on disk at each load, but the code stays the code
   CryoPit started with, so new page files could need code it did not have:

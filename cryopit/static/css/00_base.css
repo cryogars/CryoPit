@@ -415,9 +415,12 @@ body.workspace-open .tb-home-link{cursor:default}
    ============================================================ */
 /* A table wider than its card scrolls sideways rather than lose its last
    columns (hidden overflow cut the stratigraphy delete buttons in half). It
-   never scrolls up and down: what passes the card's bottom edge is clipped. */
+   never scrolls up and down: what passes the card's bottom edge is clipped.
+   Only the table scrolls (.pw-scroll); the buttons under it stay full width
+   in view, where they used to scroll off with it and leave a blank strip. */
 .pw{border:1px solid var(--rule);border-radius:var(--r);overflow-x:auto;overflow-y:hidden;
   margin-bottom:10px;background:var(--w);box-shadow:var(--shadow)}
+.pw-scroll{overflow-x:auto;overflow-y:hidden}
 .pt{width:100%;border-collapse:collapse}
 .pt thead tr{background:color-mix(in srgb,var(--bg) 62%,var(--w))}
 .pt th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;

@@ -994,6 +994,20 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "the add-row button uses an INSET focus ring so it is not clipped");
 }
 
+// On a phone a table is wider than its card and scrolls sideways. Only the
+// table may scroll: its buttons used to scroll off with it, leaving a blank
+// strip where they had been.
+{
+  const boxes = [...document.querySelectorAll(".pw")].filter(pw => pw.querySelector(".table-actions"));
+  check(boxes.length === 5 && boxes.every(pw =>
+          pw.querySelector(".pt").parentElement.classList.contains("pw-scroll")
+          && pw.querySelector(".table-actions").parentElement === pw),
+        "each table scrolls on its own, and its buttons sit outside the scroll (§4–§8)");
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent)
+                .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
+  check(/\.pw-scroll\{overflow-x:auto/.test(css), "the table's own box is what scrolls sideways");
+}
+
 // Selecting a photo must never upload it, even on an archived pit. Everywhere
 // else nothing reaches the server until Archive; photos used to be the one
 // exception, and there is no delete route to undo a mistaken upload.
