@@ -546,6 +546,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
     well as a server.
   - The README says what CryoPit does in one paragraph and lists the docs
     once, in one table (they were listed three times).
+  - PHOTOGRAPHS.md is a third of its length. It listed three HEIC brands
+    where CryoPit accepts the whole HEIF family.
 
 - **The form's top bar no longer has a New pit button.** A new pit read "New
   pit" twice in the bar, as its name and as the button beside it. A pit is
