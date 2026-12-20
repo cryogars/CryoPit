@@ -157,7 +157,7 @@ check(document.getElementById("ld-toggle").textContent.includes("−"),
 // Enter moves vertically through existing profile-table rows. It must not
 // create rows, move horizontally, or submit the form at the final row.
 {
-  const cases = [["t","tb"],["d","db"],["l","lb"],["s","sb"]];
+  const cases = [["t","tb"],["d","db"],["l","lb"],["s","sb"],["sa","ssab"]];
   for (const [kind,id] of cases) {
     const body = document.getElementById(id);
     const saved = body.innerHTML;

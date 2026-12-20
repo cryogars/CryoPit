@@ -7,6 +7,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Enter in §8's SSA table** moves down a row, as it does in the
+  temperature, density, LWC and stratigraphy tables. It did nothing there.
+
 - **A GPS's UTM zone was dropped without a word.** A GPS shows the zone with
   its latitude band (`11T` in Idaho), and the form took only N or S, so the
   pit was archived with no zone and nothing converted to latitude and

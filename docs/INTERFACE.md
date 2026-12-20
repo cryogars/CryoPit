@@ -137,7 +137,7 @@ scrolling for primary form use.
 - Native labels remain authoritative; the enhancer labels controls only when a
   usable accessible name is absent.
 - Table inputs receive a column-and-row name.
-- In Temperature, Density, LWC/Permittivity, and Stratigraphy tables, Enter moves to the same editable input in the next existing row. It never creates a row or submits the form; Tab and Shift+Tab retain native horizontal navigation.
+- In the Temperature, Density, LWC/Permittivity, Stratigraphy and SSA tables, Enter moves to the same editable input in the next existing row. It never creates a row or submits the form; Tab and Shift+Tab retain native horizontal navigation.
 - Every pill group follows one rule: tap to select, tap the selected pill again to unselect. A pill's mark says which kind of group it is, as on a paper form: a circle for pick-one (a native radio; selected, it gets a dot) and a square for pick-several (a native checkbox; selected, it gets a tick). Pick-one groups are enhanced to unselect, since a native radio cannot be unselected; pick-several groups do it natively. With the keyboard, arrow keys move a pick-one choice and Space on the selected pill unselects it.
 - Keyboard focus is visible and is not represented by colour alone.
 - Attachment states combine text, shape, and colour.

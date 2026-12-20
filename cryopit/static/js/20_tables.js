@@ -1,4 +1,4 @@
-const TABLE_ENTER_BODIES=new Set(['tb','db','lb','sb']);
+const TABLE_ENTER_BODIES=new Set(['tb','db','lb','sb','ssab']);
 let _tableEnterNavReady=false;
 
 function _isTableEnterInput(el){
