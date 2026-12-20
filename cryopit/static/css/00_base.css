@@ -471,6 +471,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 .pt td.perm .lwc-out{position:absolute;right:13px;top:50%;transform:translateY(-50%);
   font-size:13px;color:var(--ink3);pointer-events:none;white-space:nowrap;
   font-variant-numeric:tabular-nums}
+.pt td.perm .lwc-out.over{color:var(--amber)}
 
 /* the three ρ cells read as one measurement, not three unrelated columns */
 .pt td.s-den:first-of-type{border-left:2px solid color-mix(in srgb,var(--acc) 34%,transparent)}

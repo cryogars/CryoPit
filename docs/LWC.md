@@ -27,6 +27,11 @@ The density is the cutter's, water included, so CryoPit takes out the water
 found (10 kg/m³ per %) and solves again, five times, as SnowEx does. Below
 zero is dry snow, written 0.0. The code is `cryopit/lwc.py`.
 
+Above 20 % is beyond the sensor: the SnowPro manual gives each SnowPro a
+moisture range of 0–20 % by volume (p. 4). §6 shows "> 20 %" and the file
+-9999, as its `# LWC-vol Range` line says; the reading itself is kept. No
+source gives the WISe's range yet, so it is held to the same 20 %.
+
 **Notes**
 
 - SLF's ISSW 2023 paper prints 0.187 and 0.0045 in Denoth's relation, which
@@ -37,6 +42,6 @@ zero is dry snow, written 0.0. The code is `cryopit/lwc.py`.
 
 **Sources**
 
-- [SLF SnowPro User Manual 3.01](https://snow-sen.com/wp-content/uploads/2026/12/2026-SnowPro-User-Manual.pdf), FPGA Company with SLF, 2026, pp. 5 and 7
+- [SLF SnowPro User Manual 3.01](https://snow-sen.com/wp-content/uploads/2026/12/2026-SnowPro-User-Manual.pdf), FPGA Company with SLF, 2026, pp. 4, 5 and 7
 - [SnowEx23 snow pit user guide](https://nsidc.org/sites/default/files/documents/user-guide/snex23_mar23_sp-v001-userguide.pdf), NSIDC
 - [Wolfsperger et al., ISSW 2023, P3.52](https://arc.lib.montana.edu/snow-science/objects/ISSW2023_P3.52.pdf)

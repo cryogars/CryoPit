@@ -7,6 +7,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **LWC beyond what the sensor measures.** The form takes permittivities
+  up to 12, but from about 10 the SnowPro-17's formula gave more than
+  100 % water and did not settle (425 % at 12 and 550 kg/m³), in §6 and in
+  the LWC file. Each SnowPro measures 0–20 % by volume (its manual, p. 4),
+  so beyond 20 % §6 shows "> 20 %" in amber and the file -9999, under a
+  new `# LWC-vol Range` line. The reading is kept. The WISe is held to
+  the same 20 % until a source gives its range.
+
 - **Two Pit IDs with one folder name locked a pit.** A folder name keeps
   only letters, digits, - and _, and macOS and Windows disks ignore
   capitals, so "Pit 1" and "Pit_1", or "Ridge" and "RIDGE", on the same

@@ -83,10 +83,12 @@ const row = (t, values) => {
 // §5: an average on an exact half (225.25 → 225.2), a top on an exact half
 // (92.5 → 92), and two tops that round alike (40.4, 39.6: the lower one's)
 for (const r of [[100, 90, 180, 185], [92.5, 85, 220, 230.5], [80, 70, 300],
-                 [40.4, 39.6, 250], [39.6, 30, 260], [60, 50, 280]]) row("d", r);
-// §6: a missing B, a reading with no density, readings outside 1–12
+                 [40.4, 39.6, 250], [39.6, 30, 260], [60, 50, 280], [70, 60, 400]]) row("d", r);
+// §6: a missing B, a reading with no density, readings outside 1–12, and
+// one beyond every sensor's 0–20 % (9.5 at 400 kg/m3)
 const lwcRows = [[100, 90, 1.452, 1.6], [92, 85, 2.1, 2.6], [80, 70, 1.3, ""],
-                 [40, 30, 1.9, 3.4], [20, 10, 1.5, 2.2], [60, 50, 0.95, 12.5]];
+                 [40, 30, 1.9, 3.4], [20, 10, 1.5, 2.2], [60, 50, 0.95, 12.5],
+                 [70, 60, 9.5, 2.0]];
 const trs = lwcRows.map(r => row("l", r));
 const shown = () => trs.map(tr => [...tr.querySelectorAll(".lwc-out")].map(o => o.textContent));
 
@@ -116,10 +118,15 @@ print(json.dumps({r[0]: r[5:7] for r in lines[start + 1:] if r}))`,
     const reading = r[2 + k], s = got[i][k], inFile = file[String(r[0])][k];
     if (reading === "" || reading <= 1 || reading > 12) {
       if (s !== "") problems.push(`${r[0]} cm ${"AB"[k]}: shows "${s}" for ${reading || "no reading"}`);
-    } else if ((s === "—" ? "-9999" : s.replace(" %", "")) !== inFile) {
+    } else if ((s === "—" || s === "> 20 %" ? "-9999" : s.replace(" %", "")) !== inFile) {
       problems.push(`${r[0]} cm ${"AB"[k]}: shows "${s}", the file has ${inFile}`);
     }
   }));
+  const over = trs[6].querySelector("td.perm .lwc-out");
+  check(over.textContent === "> 20 %" && over.classList.contains("over") &&
+        /sensor's range/.test(over.parentElement.title) && file["70"][0] === "-9999",
+        `${sensor}: a value beyond the sensor's 0–20 % shows "> 20 %", flagged, and the file has -9999 (${
+          over.textContent}, ${file["70"][0]})`);
   check(!problems.length, `${sensor}: every value §6 shows is the LWC file's (${got.flat().filter(Boolean).join(", ")})${
         problems.length ? " — " + problems.join("; ") : ""}`);
 }

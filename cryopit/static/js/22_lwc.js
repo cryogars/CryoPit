@@ -37,9 +37,12 @@ function snowpro17Lwc(permittivity,density){
   return Math.max(0,w);
 }
 
+// Each sensor's formula and range, % by volume, as lwc.py's LWC_FORMULAS:
+// beyond the range §6 shows "> 20 %" and the LWC file has -9999.
+const SENSOR_RANGE=20;
 const LWC_FORMULAS={
-  'SLF SnowPro-40':snowproLwc,'SLF SnowPro-30':snowproLwc,
-  'SLF SnowPro-17':snowpro17Lwc,'A2 Photonic WISe':wiseLwc,
+  'SLF SnowPro-40':[snowproLwc,SENSOR_RANGE],'SLF SnowPro-30':[snowproLwc,SENSOR_RANGE],
+  'SLF SnowPro-17':[snowpro17Lwc,SENSOR_RANGE],'A2 Photonic WISe':[wiseLwc,SENSOR_RANGE],
 };
 
 // Python's round(x) and round(x, 1), which the CSV uses: an exact half goes
@@ -58,7 +61,7 @@ function pyRound(x,digits){
 // interval with the same rounded top, its profiles averaged to one decimal;
 // when two share a top, the lower interval's, as the file sorts them.
 function refreshLwc(){
-  const lwc=LWC_FORMULAS[gv('lwc-inst')];
+  const[lwc,most]=LWC_FORMULAS[gv('lwc-inst')]||[];
   const dens=new Map();
   if(lwc){
     [...document.querySelectorAll('#db tr')].map(tr=>{
@@ -75,9 +78,12 @@ function refreshLwc(){
     tr.querySelectorAll('td.perm').forEach((td,k)=>{
       const p=num(ins[2+k]&&ins[2+k].value),out=td.querySelector('.lwc-out');
       const shown=!!lwc&&p!==null&&p>1&&p<=12;
-      out.textContent=!shown?'':d===undefined?'—':pyRound(lwc(p,d),1).toFixed(1)+' %';
+      const w=shown&&d!==undefined?pyRound(lwc(p,d),1):null,over=w!==null&&w>most;
+      out.textContent=!shown?'':d===undefined?'—':over?'> '+most+' %':w.toFixed(1)+' %';
+      out.classList.toggle('over',over);
       td.classList.toggle('has-lwc',shown);
       td.title=!shown?'':d===undefined?'No LWC: it needs a §5 density interval with the same top'
+        :over?`Beyond the sensor's range, 0–${most} % by volume: the LWC file has -9999 (docs/LWC.md)`
         :'Liquid water content, % by volume (docs/LWC.md)';
     });
   });

@@ -280,6 +280,21 @@ def test_lwc_is_not_worked_out_without_a_sensor():
     assert rows[0][3:5] == ["1.452", "1.05"]   # the readings are still there
 
 
+def test_lwc_beyond_the_sensor_s_range_is_9999():
+    # The SnowPro manual's "Snow moisture range 0..20 vol. %": past it the
+    # -17's formula runs off (425 % at 12, 550 kg/m3), and no sensor measures it.
+    for sensor in LWC_INSTRUMENTS:
+        p = pit(lwc=[{"top": 100, "bottom": 90, "a": 12, "b": 1.6}])
+        p["meta"]["lwc_instrument"] = sensor
+        text = files(p)["LWC"]
+        assert header(text)["# LWC-vol Range"] == ["0-20 %, -9999 above it"], sensor
+        row = table(text)[1][0]
+        assert row[3:5] == ["12", "1.6"], row            # the readings are kept
+        assert row[5] == "-9999" and 0 <= float(row[6]) <= 20, (sensor, row)
+    assert snowpro17_lwc(12, 182.5) > 100                # what the range keeps out
+    assert header(lwc_file(""))["# LWC-vol Range"] == ["-9999"]
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:

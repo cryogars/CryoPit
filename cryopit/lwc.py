@@ -62,11 +62,29 @@ def snowpro17_lwc(permittivity, density):
     return max(0.0, w)
 
 
-# How a reading from each of §6's sensors becomes LWC: the formula, and how
-# the LWC file's header names it.
+# The most water a reading can show, in % by volume. The SnowPro manual 3.01
+# gives each SnowPro a "Snow moisture range 0..20 vol. %" (p. 4); no source
+# gives the WISe's yet, so it is held to the same. A value beyond is no
+# measurement (the -17's formula runs past 100 % there), so §6 shows "> 20 %"
+# and the LWC file -9999.
+SENSOR_RANGE = 20.0
+
+# How a reading from each of §6's sensors becomes LWC: how the LWC file's
+# header names the formula, the formula, and the sensor's range.
 LWC_FORMULAS = {
-    "SLF SnowPro-40": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc),
-    "SLF SnowPro-30": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc),
-    "SLF SnowPro-17": ("SLF SnowPro manual 3.01, Eq. 3 and 4 (SnowPro-17)", snowpro17_lwc),
-    "A2 Photonic WISe": ("A2 Photonic WISe (SnowEx)", wise_lwc),
+    "SLF SnowPro-40": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc, SENSOR_RANGE),
+    "SLF SnowPro-30": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc, SENSOR_RANGE),
+    "SLF SnowPro-17": ("SLF SnowPro manual 3.01, Eq. 3 and 4 (SnowPro-17)", snowpro17_lwc,
+                       SENSOR_RANGE),
+    "A2 Photonic WISe": ("A2 Photonic WISe (SnowEx)", wise_lwc, SENSOR_RANGE),
 }
+
+
+def lwc_value(sensor, permittivity, density):
+    """The LWC file's value for one reading: % by volume to one decimal, or
+    None when there is no sensor, reading or density, or when the value is
+    beyond the sensor's range."""
+    _, formula, most = LWC_FORMULAS.get(sensor or "", (None, None, None))
+    w = formula(permittivity, density) if formula else None
+    w = None if w is None else round(w, 1)
+    return None if w is None or w > most else w

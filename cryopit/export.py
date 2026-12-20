@@ -32,7 +32,7 @@ from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
                       column_value_over)
 from .config import NO_DATA, campaign_for
 from .fileutil import safe_name
-from .lwc import LWC_FORMULAS
+from .lwc import LWC_FORMULAS, lwc_value
 
 PROFILES = (("a", "A"), ("b", "B"), ("c", "Extra"))
 # One name per density column, the same in the measured and gap-filled files.
@@ -301,8 +301,11 @@ def _build_csvs(payload):
     # top height, when one exists — the crews measure both on the same grid.
     # LWC-vol is worked out from each permittivity and that density with the
     # formula of the sensor §6 names (lwc.py); none chosen, none worked out.
-    formula, lwc = LWC_FORMULAS.get(m.get("lwc_instrument") or "", (NO_DATA, None))
+    # Beyond the sensor's range it is -9999, as the Range line says.
+    sensor = m.get("lwc_instrument") or ""
+    formula, _, most = LWC_FORMULAS.get(sensor, (NO_DATA, None, None))
     rows = _hdr(m) + [["# LWC-vol Formula", formula],
+                      ["# LWC-vol Range", f"0-{most:g} %, -9999 above it" if most else NO_DATA],
                       ["# Top (cm)", "Bottom (cm)", "Avg Density (kg/m3)",
                        "Permittivity A", "Permittivity B", "LWC-vol A (%)", "LWC-vol B (%)"]]
     for r in sorted(payload.get("lwc") or [], key=_sortkey_interval):
@@ -310,7 +313,7 @@ def _build_csvs(payload):
         avg = dens_by_top.get(round(top)) if top is not None else None
         rows.append([_c(top), _c(r.get("bottom")), _c(avg),
                      _c(r.get("a")), _c(r.get("b")),
-                     *(_one_decimal(lwc(r.get(k), avg) if lwc else None) for k in ("a", "b"))])
+                     *(_one_decimal(lwc_value(sensor, r.get(k), avg)) for k in ("a", "b"))])
     out[_fname(m, "LWC")] = _csv(rows)
 
     # -- stratigraphy ---------------------------------------------------------
