@@ -259,6 +259,9 @@ body.post-banner-open:not(.workspace-open) .shell{
 #s7 .pt td input,#s7 .pt td select{padding-inline:10px}
 /* A grain code is up to four letters: MFcr, FCxr. */
 .pt td select.gsel{min-width:78px}
+/* §5's Avg heading is shorter than its value, and on a phone a table shrinks
+   to its headings: 185 showed as 18. Room for three digits (to 917). */
+.pt td.avg input{min-width:58px}
 /* Numbers in the tables are typed, not spun. The spinner took ~15px of every
    number cell: enough to hide the third digit of a 168 cm top. */
 .pt input[type=number]{appearance:textfield;-moz-appearance:textfield}

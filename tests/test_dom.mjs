@@ -1008,6 +1008,14 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(/\.pw-scroll\{overflow-x:auto/.test(css), "the table's own box is what scrolls sideways");
 }
 
+// On a phone a table shrinks to its headings (a cell's input adds no width),
+// and "Avg" is narrower than the density under it: 185 showed as 18.
+{
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent)
+                .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
+  check(/\.pt td\.avg input\{min-width:\d+px\}/.test(css), "§5's Avg cell keeps room for a three-digit density");
+}
+
 // Selecting a photo must never upload it, even on an archived pit. Everywhere
 // else nothing reaches the server until Archive; photos used to be the one
 // exception, and there is no delete route to undo a mistaken upload.

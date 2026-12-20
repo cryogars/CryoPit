@@ -7,6 +7,9 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **On a phone, §5's Avg shows the whole number.** The column was as narrow
+  as its heading, so 185 showed as 18.
+
 - **On a phone, a table's buttons stay put when the table scrolls
   sideways.** Below 900 px most measurement tables are wider than the
   screen and scroll; + Add, Copy, Fill every and Sort scrolled off with
