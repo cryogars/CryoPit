@@ -349,8 +349,8 @@ body.post-banner-open:not(.workspace-open) .shell{
 }
 
 /* §7: the notes column takes the room the row leaves. Wider, and the row no
-   longer fits a 1280px laptop's card. */
-#s7 .pt td.s-note input{min-width:140px}
+   longer fits an iPad's card held sideways (1024px): 140px clipped its ×. */
+#s7 .pt td.s-note input{min-width:128px}
 
 /* the pill's mark (circle: pick one, square: pick several) stays, but quiet */
 .tog > input[type="radio"] + span::before,.tog > input[type="checkbox"] + span::before{opacity:.45}
