@@ -544,6 +544,8 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
     with a phone app that finds the field laptop and opens CryoPit on it.
   - UPGRADE_ROLLBACK.md covers upgrading a laptop, which it did not, as
     well as a server.
+  - The README says what CryoPit does in one paragraph and lists the docs
+    once, in one table (they were listed three times).
 
 - **The form's top bar no longer has a New pit button.** A new pit read "New
   pit" twice in the bar, as its name and as the button beside it. A pit is

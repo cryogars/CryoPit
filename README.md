@@ -1,19 +1,12 @@
 # ❄ CryoPit
 
-CryoPit is a browser-based snow-pit data logger developed by the [CryoGARS research group](https://www.cryogars.com/) at Boise State University. A Python/Flask backend stores observations in SQLite and produces archive products, while the browser interface supports structured field entry, live derived values, profile visualization, coordinate conversion, photographs, and offline-first field workflows.
-
-CryoPit can run on a single Mac, Linux, or Windows laptop in the field, or as a shared institutional service.
-
-## What CryoPit does
-
-- Guides entry of pit identity, weather, ground conditions, temperature, density, LWC, stratigraphy, SSA, instruments, and field tasks using the [digitized pit sheet](docs/reference/digitized_pit_sheet.pdf) as the workflow reference.
-- Converts between WGS84 latitude/longitude and UTM coordinates in the browser.
-- Calculates bulk density and SWE live from measured density intervals and documented gap-filling rules.
-- Generates snow-profile figures from temperature, density, and stratigraphy observations.
-- Stores archived pits in a normalized SQLite database with stable internal pit identifiers.
-- Creates SnowEx-style CSV products and a dedicated archive folder for each pit.
-- Keeps photographs and other attachments associated with the pit, including stratigraphy depth intervals where applicable.
-- Supports verified one-way transfer of field-laptop records into a central CryoPit installation without copying SQLite rows directly.
+CryoPit is a snow-pit data logger that runs in the browser, from the
+[CryoGARS research group](https://www.cryogars.com/) at Boise State
+University. It follows the [digitized pit sheet](docs/reference/digitized_pit_sheet.pdf),
+checks each entry as you type, works out density and SWE as you go, draws
+the snow profile, and archives each pit as SnowEx-style CSVs with its figure
+and photographs. It runs on a Mac, Windows or Linux laptop in the field, with
+no internet, or as a server for a team.
 
 ## Install and run
 
@@ -60,109 +53,43 @@ macOS says the installer "could not be executed", run
 `chmod +x "install/macOS/Install CryoPit.command"` in Terminal from the
 CryoPit folder.
 
-## Requirements
+On macOS and Linux, CryoPit will not start on SQLite 3.51.0 or 3.51.1, which
+can freeze it, and says how to update (`brew upgrade sqlite` for Homebrew's
+Python). Python 3.15 is not supported yet.
 
-- Python 3.11 to 3.14 (3.12 recommended: it is what the Docker image uses).
-  Python 3.15 is not supported yet: the pinned packages have no ready-made
-  builds for it, and on Windows the install fails.
-- On macOS and Linux, a Python whose SQLite is not 3.51.0 or 3.51.1. Those two
-  can freeze the server, so CryoPit refuses to start on them and says how to
-  update (`brew upgrade sqlite` for Homebrew's Python). Python's SQLite comes
-  with the Python: python.org's carries its own, Homebrew's uses Homebrew's
-  `sqlite`, and Linux uses the system's. Windows is not affected.
-- A modern browser
+## From a terminal
 
-CryoPit provides two dependency files for different purposes:
-
-- [`requirements.lock`](requirements.lock): fully pinned environment for normal `venv` and production installs.
-- [`requirements.txt`](requirements.txt): maintainer-facing direct dependency policy used when intentionally updating dependency ranges.
-
-## Manual install
-
-The installer above does this for you. To set up by hand instead:
-
-macOS or Linux:
+The installer does this for you. By hand, on macOS or Linux:
 
 ```bash
-python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 python -m pip install -r requirements.lock
-```
-
-Windows PowerShell (install Python 3.12 from python.org first if `py -0`
-does not list it; any of 3.11 to 3.14 also works, so change `-3.12` to match):
-
-```powershell
-py -0
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python --version
-python -m pip install --upgrade pip
-python -m pip install -r requirements.lock
-```
-
-Name the version (`-3.12`): a plain `py` picks the newest Python installed,
-which may be one CryoPit does not support yet. Keep the CryoPit folder and its
-data outside OneDrive (on many Windows machines Desktop and Documents are
-synced): syncing can lock or damage the database while CryoPit is using it.
-
-If PowerShell blocks activation for the current terminal:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-## Run CryoPit locally
-
-For a simple local run:
-
-```bash
 python -m cryopit              # add --open to open it in the browser too
 python -m cryopit.ops backup   # what Back up CryoPit runs
 ```
 
-Then open <http://localhost:8502>. However it is started, CryoPit keeps its
-data in `CryoPit-data` in your home folder unless `CRYOPIT_DATA_DIR` says
-otherwise, in the environment or in the CryoPit folder's `.env` (the
-environment wins). For example, to try CryoPit on throwaway data:
+In Windows PowerShell, name the version, since a plain `py` picks the newest
+Python installed, which CryoPit may not support yet:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.lock
+python -m cryopit
+```
+
+If PowerShell blocks `Activate.ps1`, run
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. Keep the
+CryoPit folder and its data out of OneDrive (on many Windows computers,
+Desktop and Documents are synced): syncing can lock or damage the database.
+
+CryoPit opens at <http://localhost:8502>. To try it on throwaway data, set
+`CRYOPIT_DATA_DIR` for that run:
 
 ```bash
 CRYOPIT_DATA_DIR="$PWD/test-data" python -m cryopit
 ```
-
-or in Windows PowerShell:
-
-```powershell
-$env:CRYOPIT_DATA_DIR = "$PWD\test-data"; python -m cryopit
-```
-
-For the complete configuration reference, including ports, campaign naming, attachment limits, rendering limits, authentication, and server settings, see **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.
-
-## Shared and institutional deployment
-
-CryoPit can be exposed on a LAN or deployed behind an institutional authentication proxy. Shared deployments require deliberate storage, authentication, backup, and concurrency configuration rather than simply exposing a local development instance.
-
-See:
-
-- **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for Docker, LAN, institutional, and hosted deployment.
-- **[docs/SECURITY.md](docs/SECURITY.md)** for the authentication and authorization boundary.
-- **[docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)** for consistent backups and restore drills.
-
-## Data, calculations, and archive products
-
-CryoPit keeps the scientific rules and storage behavior documented separately so the README does not duplicate implementation details:
-
-- **Density and SWE:** [docs/DENSITY.md](docs/DENSITY.md)
-- **Liquid water content:** [docs/LWC.md](docs/LWC.md)
-- **Profile figure conventions:** [docs/PLOTS.md](docs/PLOTS.md)
-- **Photographs and attachments:** [docs/PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md)
-- **Archive folders and downloads:** [docs/STRUCTURE.md](docs/STRUCTURE.md)
-- **Validation rules:** [docs/VALIDATION.md](docs/VALIDATION.md)
-
-The canonical SQLite schema is [`cryopit/schema.sql`](cryopit/schema.sql). A rendered schema diagram is available at [docs/schema.png](docs/schema.png).
 
 ## Combining field laptops
 
@@ -172,38 +99,39 @@ or combine the database files themselves.
 
 ## Documentation
 
-| Topic | Reference |
-| --- | --- |
-| Configuration | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
-| Deployment | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Security model | [docs/SECURITY.md](docs/SECURITY.md) |
-| Backup and restore | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
-| Upgrade and rollback | [docs/UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
-| Combining field laptops | [docs/MERGING.md](docs/MERGING.md) |
-| Density and SWE | [docs/DENSITY.md](docs/DENSITY.md) |
-| Liquid water content | [docs/LWC.md](docs/LWC.md) |
-| Profile figures | [docs/PLOTS.md](docs/PLOTS.md) |
-| Photographs | [docs/PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md) |
-| Archive structure | [docs/STRUCTURE.md](docs/STRUCTURE.md) |
-| Validation | [docs/VALIDATION.md](docs/VALIDATION.md) |
-| Interface and accessibility | [docs/INTERFACE.md](docs/INTERFACE.md) |
-| Release checks | [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
-| Future work | [docs/FUTURE_WORK.md](docs/FUTURE_WORK.md) |
-| Test suite | [tests/README.md](tests/README.md) |
+| Topic | Doc |
+|---|---|
+| Settings | [CONFIGURATION.md](docs/CONFIGURATION.md) |
+| Serving a team | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Security | [SECURITY.md](docs/SECURITY.md) |
+| Backup and restore | [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
+| Upgrading | [UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
+| Combining field laptops | [MERGING.md](docs/MERGING.md) |
+| Errors and warnings | [VALIDATION.md](docs/VALIDATION.md) |
+| Density and SWE | [DENSITY.md](docs/DENSITY.md) |
+| Liquid water content | [LWC.md](docs/LWC.md) |
+| The profile figure | [PLOTS.md](docs/PLOTS.md) |
+| Photographs | [PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md) |
+| Pit folders and downloads | [STRUCTURE.md](docs/STRUCTURE.md) |
+| Interface | [INTERFACE.md](docs/INTERFACE.md) |
+| Future work | [FUTURE_WORK.md](docs/FUTURE_WORK.md) |
 | Changes | [CHANGELOG.md](CHANGELOG.md) |
 
-## Development and testing
-
-Run the repository test suite with:
+## Development
 
 ```bash
 bash tests/run_all.sh
 ```
 
-The test inventory and environment-specific notes are documented in **[tests/README.md](tests/README.md)**. CI also checks the locked Python environment on Python 3.11 to 3.14, and installs and runs CryoPit on Windows and macOS.
+The tests are listed in [tests/README.md](tests/README.md); CI also installs
+and runs CryoPit on Windows and macOS, on Python 3.11 to 3.14. Releases follow
+[RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). The database's shape is
+[`cryopit/schema.sql`](cryopit/schema.sql), drawn in
+[docs/schema.png](docs/schema.png). `requirements.lock` pins every package;
+`requirements.txt` holds the ranges to update it from.
 
 ## Citation
 
-Software citation metadata is provided in [`CITATION.cff`](CITATION.cff).
-
-The outlines of states, provinces and countries that §1 names a pit's place from are [Natural Earth](https://www.naturalearthdata.com)'s, in the public domain.
+Citation metadata is in [`CITATION.cff`](CITATION.cff). The outlines of
+states, provinces and countries that §1 names a pit's place from are
+[Natural Earth](https://www.naturalearthdata.com)'s, in the public domain.
