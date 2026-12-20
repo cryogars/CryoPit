@@ -74,12 +74,13 @@ const context = {
   gcs: () => [],
   tick: () => {},
   refreshAttachUI: () => {},
+  dateISO: () => "",   // 40_ui.js: §1's date as YYYY-MM-DD; none here
   setTimeout,
   clearTimeout,
 };
 context.window = context;
 vm.createContext(context);
-for (const f of ["00_core", "50_form_io", "10_instruments"]) {
+for (const f of ["00_core", "30_coords", "50_form_io", "10_instruments"]) {
   vm.runInContext(
     substitutePlaceholders(fs.readFileSync(`cryopit/static/js/${f}.js`, "utf8")), context);
 }
