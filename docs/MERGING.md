@@ -144,8 +144,10 @@ include:
 
 Typical conflicts include an independently edited central record, a different
 `site_id` using the same human Pit ID for the chosen owner, an occupied export
-folder, a queue/revision UUID collision, an attachment-capacity violation, or a
-pit already owned by another destination identity.
+folder, a queue/revision UUID collision, an attachment-capacity violation, a
+pit already owned by another destination identity, or a pit that is in
+Recently Deleted at the destination (restore it, or delete it there for good,
+then import again).
 
 ## Import
 

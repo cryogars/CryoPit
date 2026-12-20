@@ -115,6 +115,20 @@ CREATE TABLE IF NOT EXISTS transfer_import_items (
     PRIMARY KEY (import_id, site_id)
 );
 
+-- Recently Deleted (trash.py): a deleted pit's rows from every table above
+-- and below, kept whole for 30 days; its folder waits in
+-- exports/.deleted/<site_id>. Restore puts both back.
+CREATE TABLE IF NOT EXISTS deleted_pits (
+    site_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    pit_id TEXT NOT NULL,
+    site TEXT, location TEXT, date TEXT,
+    export_folder TEXT NOT NULL,
+    rows_json TEXT NOT NULL,
+    deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_pits_owner ON deleted_pits(owner, deleted_at DESC);
+
 -- People, deduplicated by name across pits.
 CREATE TABLE IF NOT EXISTS observers (
     observer_id INTEGER PRIMARY KEY AUTOINCREMENT,

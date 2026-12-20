@@ -204,6 +204,9 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
     if(banner)banner.hidden=true;
     if(btn)btn.textContent='Archive';
   }
+  // Delete Pit: for an archived pit, not one whose archive needs recovery
+  const del=document.getElementById('pit-delete');
+  if(del)del.hidden=!_loaded_site_id||pending||!ENABLE_EDIT;
   if(refreshAttachments&&typeof refreshAttachUI==='function')refreshAttachUI();
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
 }

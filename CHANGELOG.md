@@ -386,6 +386,19 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **Delete a pit, and Recently Deleted.** An archived pit's form ends with
+  **Delete Pit**, which asks first. The pit leaves the list and the archive
+  at once and waits whole, revisions and photos included, in **Recently
+  Deleted** on Home for 30 days, where **Restore** puts it back as it was
+  and **Delete** removes it for good; after 30 days it is removed. Its rows
+  wait in a new `deleted_pits` table and its folder in `exports/.deleted/`,
+  so nothing else meets it; a crash between the two is finished at the next
+  start. Restore refuses, saying why, if the Pit ID or folder was taken
+  since. Deleting is editing: off with `CRYOPIT_ENABLE_EDIT`, as a shared
+  server without sign-in should be, and owner-scoped with it. A field
+  transfer does not import a pit that is in Recently Deleted. Asked for by
+  an early tester.
+
 - **§1 says where the coordinates are.** Under them, in words: *Colorado,
   United States · 39.0300° N, 108.0600° W*. A minus sign left off,
   latitude and longitude swapped, easting and northing swapped, or a GPS's

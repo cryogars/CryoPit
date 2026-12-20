@@ -23,6 +23,7 @@ from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import safe_name
 from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
+from . import trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
@@ -209,6 +210,7 @@ def _page(code_changed=False):
                 # substitution removes.
                 .replace("__LIM_JSON__", json.dumps(_FORM_LIMITS, sort_keys=True))
                 .replace("__TEXT_LIMITS__", json.dumps(TEXT_LIMITS, sort_keys=True))
+                .replace("__TRASH_DAYS__", str(trash.KEEP_DAYS))
                 .replace("__LIM_SHEET__", str(ATTACH_PIT_LIMITS["sheet"]))
                 .replace("__LIM_PITWALL__", str(ATTACH_PIT_LIMITS["pitwall"]))
                 .replace("__LIM_STRAT__", str(STRAT_PER_LAYER))
@@ -331,8 +333,41 @@ def api_workspace():
     query parameter or browser-supplied owner field.
     """
     if not ENABLE_EDIT:
-        return jsonify({"recovery": [], "missing_attachments": 0})
-    return jsonify(workspace_summary())
+        return jsonify({"recovery": [], "missing_attachments": 0, "deleted": 0})
+    return jsonify({**workspace_summary(), "deleted": trash.count_trash()})
+
+
+# Recently Deleted (trash.py). Deleting is editing: a deployment that does not
+# allow edits does not allow it either.
+def _trash_call(fn, site_id):
+    if not ENABLE_EDIT:
+        return jsonify({"ok": False, "msg": "Deleting is turned off on this server."}), 403
+    try:
+        return jsonify({"ok": True, **(fn(site_id) or {})})
+    except trash.TrashError as exc:
+        return jsonify({"ok": False, "msg": str(exc)}), exc.status
+
+
+@bp.post("/api/pit/<site_id>/delete")
+def api_delete_pit(site_id):
+    return _trash_call(trash.move_to_trash, site_id)
+
+
+@bp.get("/api/deleted")
+def api_deleted():
+    if not ENABLE_EDIT:
+        return jsonify({"pits": []})
+    return jsonify({"pits": trash.list_trash(), "keep_days": trash.KEEP_DAYS})
+
+
+@bp.post("/api/deleted/<site_id>/restore")
+def api_restore_pit(site_id):
+    return _trash_call(trash.restore, site_id)
+
+
+@bp.post("/api/deleted/<site_id>/delete")
+def api_delete_now(site_id):
+    return _trash_call(trash.delete_now, site_id)
 
 
 @bp.get("/api/load/<site_id>")
@@ -342,7 +377,7 @@ def api_load(site_id):
     state = get_site_state(site_id, include_raw=True)
     pit, err = load_pit(site_id, state)
     if err:
-        return jsonify({"ok": False, "msg": err})
+        return jsonify({"ok": False, "msg": (not state and trash.deleted_message(site_id)) or err})
     # The revision it opens: Archive Changes names it (archive_payload()).
     return jsonify({"ok": True, "pit": pit, "site_id": site_id,
                     "pit_id": state["pit_id"], "revision_id": state["revision_id"]})
@@ -752,7 +787,8 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
             "WHERE s.site_id=? AND s.owner=?", (site_id, current_user())).fetchone()
         if row is None:
             conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "msg": "Archive the pit before attaching files."}), 404
+            return jsonify({"ok": False, "msg": trash.deleted_message(site_id)
+                            or "Archive the pit before attaching files."}), 404
         if row[2] is not None or not row[1]:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "msg": "Finish archive recovery before attaching files."}), 409

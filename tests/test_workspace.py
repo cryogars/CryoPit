@@ -162,7 +162,7 @@ def test_workspace_page_is_the_initial_operational_view():
 def test_workspace_endpoint_does_not_expose_browser_local_photo_bytes():
     reset()
     response = web.api_workspace()
-    assert set(response) == {"recovery", "missing_attachments"}
+    assert set(response) == {"recovery", "missing_attachments", "deleted"}
     assert "file" not in repr(response).lower()
     assert "blob" not in repr(response).lower()
 
@@ -173,7 +173,7 @@ def test_workspace_listing_is_empty_when_saved_record_access_is_disabled():
     try:
         web.ENABLE_EDIT = False
         response = web.api_workspace()
-        assert response == {"recovery": [], "missing_attachments": 0}
+        assert response == {"recovery": [], "missing_attachments": 0, "deleted": 0}
         request.args = {}
         assert web.api_pits()["pits"] == []
     finally:

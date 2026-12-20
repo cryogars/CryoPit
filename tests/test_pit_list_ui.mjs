@@ -40,6 +40,8 @@ const PITS = [
     pending_photos: 0, missing_attachments: 0 },
 ];
 const PAGE = 4;   // the stub's page, so five pits take two
+const trashed = [{ site_id: "d1", pit_id: "SKYWAY20261002", site: "Skyway", location: "Grand Mesa, CO",
+  date: "2026-10-02", deleted_at: "2026-12-20 08:00:00", days_left: 29 }];
 const calls = [];
 let slowQuery = null;
 function stubFetch(window) {
@@ -50,7 +52,16 @@ function stubFetch(window) {
     if (u.pathname === "/api/workspace") {
       return json({ recovery: [{ site_id: "r1", pit_id: "SWAMPANGEL20260302", site: "Swamp Angel",
         location: "Senator Beck Basin, CO", date: "2026-03-02", updated_at: "2026-12-18 08:00:00" }],
-        missing_attachments: 1 });
+        missing_attachments: 1, deleted: 1 });
+    }
+    if (u.pathname === "/api/deleted") {
+      return json({ pits: trashed.slice(), keep_days: 30 });
+    }
+    const restore = u.pathname.match(/^\/api\/deleted\/([^/]+)\/restore$/);
+    if (restore) {
+      const i = trashed.findIndex(p => p.site_id === restore[1]);
+      const [p] = trashed.splice(i, 1);
+      return json({ ok: true, pit_id: p.pit_id });
     }
     if (u.pathname === "/api/pits") {
       const q = (u.searchParams.get("q") || "").toLowerCase();
@@ -248,6 +259,37 @@ window.setchip("● editing archived pit", "ok");
 check(document.getElementById("tb-st").classList.contains("tb-form-only"),
   "the form's status chip keeps its form-only class, so Home never shows it");
 
+// ---------- Recently Deleted ----------
+{
+  const entry = document.getElementById("lib-trash");
+  check(!entry.hidden && text(document.getElementById("lib-trash-count")) === "1",
+    "Home shows Recently Deleted, with its count, when it holds a pit");
+  const del = document.getElementById("pit-delete");
+  window.setRecordMode("s1", "PUTNEY20260304");
+  check(!del.hidden, "an archived pit has Delete Pit at the end of its form");
+  window.setRecordMode("s1", "PUTNEY20260304", true);
+  check(del.hidden, "not while its archive needs recovery");
+  window.setRecordMode(null, null);
+  check(del.hidden, "and a new form has none");
+  window.openWorkspace({ focus: false });
+  document.querySelector("#lib-trash .lib-row").click();
+  await settle();
+  check(workspace.classList.contains("in-trash") && !document.getElementById("trash-view").hidden,
+    "the row opens Recently Deleted");
+  const row = document.querySelector("#trash-list .trash-row");
+  check(row && text(row.querySelector("strong")) === "Skyway" && text(row.querySelector(".trash-left")) === "29 days",
+    "which lists the pit and the days it has left");
+  calls.length = 0;
+  row.querySelector(".trash-restore").click();
+  await settle(80);
+  check(calls.includes("/api/deleted/d1/restore"), "Restore asks the server to restore it");
+  check(text(document.getElementById("trash-status")) === "Nothing in Recently Deleted.", "and the page empties");
+  check([...document.querySelectorAll("#toasts .toast")].some(t => text(t) === "SKYWAY20261002 is back in Pits."),
+    "saying where it went");
+  document.querySelector(".trash-back").click();
+  check(!workspace.classList.contains("in-trash"), "‹ Pits goes back to the list");
+}
+
 check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + errors.slice(0, 2).join(" | ") : ""));
 
 // ---------- reopening turned off ----------
@@ -260,6 +302,9 @@ check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + error
     "with reopening turned off there is no search and no list request");
   check(d.getElementById("lib-status").textContent === "Archived pits can’t be reopened on this server.",
     "and Home says why the list is empty");
+  check(d.getElementById("lib-trash").hidden, "nor any Recently Deleted");
+  off.window.setRecordMode("s1", "PUTNEY20260304");
+  check(d.getElementById("pit-delete").hidden, "and an archived pit has no Delete Pit");
   check(off.errors.length === 0, "no runtime errors with reopening off");
 }
 

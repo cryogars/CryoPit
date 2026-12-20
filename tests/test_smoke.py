@@ -627,8 +627,8 @@ check("# Measured Coverage Extra (%),50.0" in _g2, "Extra appears once it is use
 # C:\Users\<a 20-character name>\CryoPit-data: Excel opens every CSV, and
 # every path fits, counting the worst a photo can be named (the 150th, kept
 # as .heic) and the copies CryoPit makes for a moment: a re-archive's
-# .cryopit-prev-, a field transfer's staging, prev- and temporary copies, and
-# a restore's staging folder.
+# .cryopit-prev-, a field transfer's staging, prev- and temporary copies, a
+# restore's staging folder, and the pit in Recently Deleted (.deleted/<id>).
 from pathlib import Path                                         # noqa: E402
 from cryopit.text_limits import NAME_MAX                       # noqa: E402
 from cryopit.attachment_storage import target_relpath           # noqa: E402
@@ -661,6 +661,7 @@ _paths += [x.replace("/csv/", f"/.cryopit-{k}-csv/").replace("/figures/", f"/.cr
            for x in _files for k in ("prev", "transfer-prev")]
 _paths += [x.replace(_here, _staged) for x in _files + [_worst_photo]]
 _paths += ["." + "cryopit-restore-xxxxxxxx/" + x for x in _files + [_worst_photo]]
+_paths += [x.replace(_here, f"exports/.deleted/{_id}/") for x in _files + [_worst_photo]]
 _paths.append(str(_transfer_temp(Path(_worst_photo))))
 _worst = max(_paths, key=len)
 check(len(WINDOWS_DATA) + len(_worst) < 260,

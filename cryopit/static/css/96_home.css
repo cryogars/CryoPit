@@ -131,3 +131,36 @@ body.workspace-open .tb-form-only{display:none}
   .lib-card{box-shadow:0 0 0 2px var(--rule2)}
   .lib-search input{border-width:2px}
 }
+
+/* Recently Deleted (66_trash.js): a row at the foot of the list, and its own
+   page in Home, Apple's way. */
+.lib-trash{margin-top:28px}
+.lib-trash-row{grid-template-areas:"title date chev";align-items:center;background:transparent}
+.lib-trash-row .lib-title{display:flex;align-items:center;gap:10px;font-weight:500}
+.lib-trash-icon{flex:none;color:var(--ink3)}
+.workspace.in-trash .workspace-inner>:not(.trash-view):not(.workspace-credit){display:none!important}
+.trash-view[hidden]{display:none}
+.trash-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 10px -2px;padding:4px 2px;border:0;background:none;
+  font:500 15px var(--sans);color:var(--acc);cursor:pointer}
+.trash-back:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+#trash-title:focus{outline:none}
+.trash-note{margin:-6px 0 18px;max-width:560px;font:13.5px/1.5 var(--sans);color:var(--ink2)}
+.trash-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;
+  column-gap:14px;min-height:60px;padding:10px 12px 10px 16px}
+.trash-row+.trash-row::before{content:'';position:absolute;top:0;left:16px;right:0;height:1px;background:var(--rule)}
+.trash-copy{min-width:0}
+.trash-copy strong{display:block;font:600 15px/1.3 var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trash-copy span{display:block;margin-top:2px;font:13px/1.35 var(--sans);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trash-left{font:13px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink3);white-space:nowrap}
+.trash-restore,.trash-delete{border:0;background:none;padding:6px 8px;border-radius:8px;font:600 14px var(--sans);cursor:pointer}
+.trash-restore{color:var(--acc)}
+.trash-delete{color:var(--red)}
+.trash-restore:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.trash-delete:hover{background:color-mix(in srgb,var(--red) 9%,transparent)}
+.trash-restore:focus-visible,.trash-delete:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.trash-restore:disabled,.trash-delete:disabled{opacity:.4;cursor:default}
+#trash-list[hidden]{display:none}
+@media (max-width:560px){
+  .trash-row{grid-template-columns:minmax(0,1fr) auto auto;row-gap:4px;padding-bottom:6px}
+  .trash-copy{grid-column:1/-1}
+}

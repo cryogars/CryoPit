@@ -87,6 +87,15 @@ def make_app():
     except Exception:
         app.logger.exception("startup attachment reconciliation failed")
 
+    # Recently Deleted: each folder where the database says its pit is (a
+    # crash can stop a delete or restore between the two), and pits deleted
+    # more than 30 days ago removed.
+    try:
+        from .trash import settle_all
+        settle_all()
+    except Exception:
+        app.logger.exception("startup Recently Deleted settle failed")
+
     # Download ZIPs are scratch files, not archive products. Normally the WSGI
     # response closes and removes them; this startup sweep covers process kills,
     # host restarts, and power failures where request cleanup never ran.

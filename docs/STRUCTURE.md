@@ -33,6 +33,12 @@ also maintains private `.staging/` and `.locks/` directories beneath that root;
 they are implementation details used to publish complete folders and serialize
 archive operations.
 
+A deleted pit's folder waits in `.deleted/<site_id>/` for 30 days, while the
+pit is in Recently Deleted (its database rows wait in the `deleted_pits`
+table), and returns to its own name on Restore. CryoPit commits the database
+first and moves the folder second; a crash between the two is finished when
+CryoPit next starts. Backups include `.deleted/`.
+
 ## Recorded location versus desired name
 
 The friendly name is derived from `{campaign}_{pitID}_{date}`. The database,

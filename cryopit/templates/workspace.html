@@ -42,6 +42,25 @@
     <p id="lib-status" class="lib-status" role="status" aria-live="polite"></p>
     <div id="lib-more" aria-hidden="true"></div>
 
+    <!-- Shown only when it holds something (66_trash.js) -->
+    <section class="lib-section lib-trash" id="lib-trash" hidden aria-label="Recently Deleted">
+      <div class="lib-card">
+        <button type="button" class="lib-row lib-trash-row" onclick="openTrash()">
+          <span class="lib-title"><svg class="lib-trash-icon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.5 4.5h11M6.5 4.5V3a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v1.5M4 4.5l.7 8.6a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9l.7-8.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Recently Deleted</span>
+          <span class="lib-date" id="lib-trash-count"></span>
+          <svg class="lib-chev" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="trash-view" id="trash-view" hidden aria-labelledby="trash-title">
+      <button type="button" class="trash-back" onclick="closeTrash()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
+      <header class="lib-head"><h1 id="trash-title" tabindex="-1">Recently Deleted</h1></header>
+      <p class="trash-note">Pits are deleted for good __TRASH_DAYS__ days after you delete them. Until then, Restore puts one back as it was, with its photos and files.</p>
+      <div class="lib-card" id="trash-list"></div>
+      <p class="lib-status" id="trash-status" role="status" aria-live="polite"></p>
+    </section>
+
 __SSO_SCOPE_NOTE__
     <p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>
   </div>

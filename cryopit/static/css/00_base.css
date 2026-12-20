@@ -1009,3 +1009,11 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
 .post-archive button{font:inherit;padding:5px 9px;border:1px solid var(--rule2);border-radius:4px;background:var(--panel2);color:var(--ink);cursor:pointer}
 .post-archive button:hover{border-color:var(--acc);color:var(--acc)}
 
+
+/* Delete Pit, the end of an archived pit's form: quiet, red, out of the way */
+.pit-delete{display:flex;justify-content:center;margin:8px auto 56px}
+.pit-delete[hidden]{display:none}
+.pit-delete-btn{border:1px solid color-mix(in srgb,var(--red) 30%,transparent);background:var(--w);color:var(--red);
+  font:600 14.5px var(--sans);padding:10px 22px;border-radius:10px;cursor:pointer}
+.pit-delete-btn:hover{background:color-mix(in srgb,var(--red) 7%,var(--w))}
+.pit-delete-btn:focus-visible{outline:2px solid var(--red);outline-offset:2px}

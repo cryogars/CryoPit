@@ -81,6 +81,7 @@ run "server logging" "$PYTHON_BIN" tests/test_server_logging.py
 run "startup address" "$PYTHON_BIN" tests/test_startup_address.py
 run "update notice" "$PYTHON_BIN" tests/test_update_notice.py
 run "server validation" "$PYTHON_BIN" tests/test_server_validation.py
+run "Recently Deleted"     "$PYTHON_BIN" tests/test_trash.py
 run "campaign" "$PYTHON_BIN" tests/test_campaign.py
 run "coordinate transform" "$NODE_BIN"    tests/test_coords.mjs
 run "place readout"        "$NODE_BIN"    tests/test_place.mjs

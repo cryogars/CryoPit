@@ -506,6 +506,61 @@ if (window.collect) {
   window.eval("_cl=false"); window.onLoc();
 }
 
+// Recently Deleted: Delete Pit, Home's row only when it holds something, and
+// its page.
+{
+  const del = document.getElementById("pit-delete");
+  const was = [window.eval("_loaded_site_id"), window.eval("_loaded_pit_id")];
+  // This page is a server's without edits (test_pit_list_ui has edits on).
+  window.setRecordMode(null, null);
+  check(del.hidden, "a new form has no Delete Pit");
+  window.setRecordMode("11111111-2222-3333-4444-555555555555", "SKYWAY20261002");
+  check(del.hidden, "nor has an archived pit on a server without edits");
+  check(window.eval("TRASH_DAYS") === 30, "the page has the server's 30 days");
+  let asked = "", posted = false;
+  const realConfirm = window.confirm, realPost = window.post;
+  window.confirm = m => { asked = m; return false; };
+  window.post = () => { posted = true; return Promise.resolve({ json: () => ({ ok: true }) }); };
+  await window.deleteThisPit();
+  check(asked.startsWith("Delete SKYWAY20261002?") && asked.includes("restored there for 30 days"),
+        `Delete Pit asks first: "${asked.split("\n")[0]}"`);
+  check(!posted, "and Cancel deletes nothing");
+  window.confirm = realConfirm; window.post = realPost;
+  window.setRecordMode(was[0], was[1]);
+
+  const entry = document.getElementById("lib-trash");
+  window.renderTrashEntry(0);
+  check(entry.hidden, "Home has no Recently Deleted row when it is empty");
+  window.renderTrashEntry(2);
+  check(!entry.hidden && document.getElementById("lib-trash-count").textContent === "2", "and shows it, with its count, when not");
+  check(document.querySelector(".trash-note").textContent.includes("deleted for good 30 days after"), "its page says how long");
+
+  window.renderTrash([
+    { site_id: "a", pit_id: "SKYWAY20261002", site: "Skyway", location: "Grand Mesa, CO", date: "2026-10-02", days_left: 30 },
+    { site_id: "b", pit_id: "BOGUS20260115", site: "", location: "Mores Creek, ID", date: "2026-01-15", days_left: 1 },
+  ]);
+  const rows = [...document.querySelectorAll("#trash-list .trash-row")];
+  check(rows.length === 2 && rows[0].querySelector("strong").textContent === "Skyway"
+        && rows[1].querySelector("strong").textContent === "BOGUS20260115", "each pit is named as the list names it");
+  check(rows[0].querySelector(".trash-left").textContent === "30 days" && rows[1].querySelector(".trash-left").textContent === "1 day",
+        "with the days it has left");
+  check(rows[0].querySelector(".trash-restore").getAttribute("aria-label") === "Restore SKYWAY20261002"
+        && rows[0].querySelector(".trash-delete").getAttribute("aria-label") === "Delete SKYWAY20261002 now",
+        "its buttons say which pit");
+  window.renderTrash([]);
+  check(document.getElementById("trash-list").hidden && document.getElementById("trash-status").textContent === "Nothing in Recently Deleted.",
+        "an empty page says so");
+  const realFetch = window.fetch;
+  window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [] }) });
+  window.openTrash();
+  const ws = document.getElementById("workspace");
+  check(ws.classList.contains("in-trash") && !document.getElementById("trash-view").hidden, "the row opens the page");
+  window.closeTrash();
+  check(!ws.classList.contains("in-trash") && document.getElementById("trash-view").hidden, "and ‹ Pits goes back");
+  await new Promise(r => setTimeout(r, 0));
+  window.fetch = realFetch;
+}
+
 // populate round-trip: what collect() produces must survive populate()
 if (window.collect && window.populate) {
   const before = window.collect();

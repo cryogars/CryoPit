@@ -145,7 +145,8 @@ function loadWorkspaceSummary(){
   if(recovery)recovery.setAttribute('aria-busy','true');
   return apiFetch('/api/workspace')
     .then(r=>{if(!r.ok)throw new Error('workspace request failed ('+r.status+')');return r.json();})
-    .then(r=>{_workspaceSummary=r;_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));})
+    .then(r=>{_workspaceSummary=r;_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));
+      if(typeof renderTrashEntry==='function')renderTrashEntry(Number(r.deleted||0));})
     .catch(err=>setst('Home: '+err.message,'err'))
     .finally(()=>{
       _workspaceLoading=false;
@@ -197,6 +198,7 @@ function initWorkspace(){
   refreshWorkspacePhotoQueue();
   initPitList();
   if(_newFormRequested())startBlankForm();
+  if(typeof showFlash==='function')showFlash();
 }
 
 // Pit list -----------------------------------------------------------------

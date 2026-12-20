@@ -36,6 +36,14 @@ sidebar lists only that pit's sections; finding another pit happens on Home.
 archive, missing attachment files) and **Photo queue** (photos queued in this
 browser, or browser storage unable to keep them) appear above the list only
 when they have something, and step aside while a search is showing results.
+**Recently Deleted** follows the list, also only when it holds a pit: its own
+page, where each deleted pit shows the days it has left, with **Restore** and
+**Delete** (for good, after asking). An archived pit's form ends with **Delete
+Pit**, which asks first and moves the pit there: out of the list and the
+archive at once, restorable whole, revisions and photos included, for 30
+days, then removed. A pit whose archive needs recovery cannot be deleted
+until it is recovered. Deleting is editing: with `CRYOPIT_ENABLE_EDIT` off
+there is no Delete Pit and no Recently Deleted.
 Home's footer, at the bottom of the window, credits CryoPit's designers
 (the CryoGARS group at Boise State University, linked to cryogars.com). Behind institutional sign-in (`CRYOPIT_TRUST_PROXY_AUTH=true`)
 it also notes that only the signed-in identity's pits appear; on a laptop,

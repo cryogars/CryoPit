@@ -296,7 +296,8 @@ def archive_payload(payload, site_id, render_figures):
         if site_id:
             prior = get_site_state(site_id, include_raw=True)
             if not prior:
-                return {"ok": False, "msg": "Loaded pit was not found."}
+                from .trash import deleted_message   # trash.py imports this module
+                return {"ok": False, "msg": deleted_message(site_id) or "Loaded pit was not found."}
             if prior["pending_export_folder"]:
                 # Complete the previous intent before accepting newer edits.
                 # A still-unresolved conflict is a normal recoverable response,

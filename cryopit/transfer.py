@@ -758,6 +758,12 @@ def _classify_record(conn, record, owner, export_dir: Path):
     pit_id = (payload.get("meta") or {}).get("pit_id") or record.get("pit_id")
     desired = _desired_folder(payload)
 
+    # A pit in Recently Deleted keeps its identity and revisions there; taking
+    # it in as new would leave two copies that cannot both be restored.
+    if conn.execute("SELECT 1 FROM deleted_pits WHERE site_id=?", (site_id,)).fetchone():
+        return "conflict", (f"{pit_id} is in Recently Deleted here. Restore it, or delete it "
+                            "there for good, then import again.")
+
     for revision in record["revisions"]:
         row = conn.execute(
             "SELECT site_id,record_hash FROM site_revisions WHERE revision_id=?",

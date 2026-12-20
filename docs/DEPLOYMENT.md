@@ -75,7 +75,7 @@ the names listed in `CRYOPIT_ALLOWED_HOSTS`, so a name the team uses for the
 host, such as `pits.lab.local`, goes there.
 
 Leave `CRYOPIT_ENABLE_EDIT` **off** on a shared instance without
-authentication — otherwise everyone on the network shares the same development owner and can open or update the same pits.
+authentication — otherwise everyone on the network shares the same development owner and can open, update or delete the same pits.
 
 A minimal systemd unit (`/etc/systemd/system/cryopit.service`):
 
