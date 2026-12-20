@@ -106,9 +106,10 @@ def test_production_example_is_refused_until_filled_in_then_accepted():
     tmp, app = _app(text)
     try:
         rc, out = _settings(app, "c.validate_config()")
-        assert "CRYOPIT_SECRET_KEY" in out, out
+        assert "CRYOPIT_SECRET_KEY" in out and "CRYOPIT_ALLOWED_HOSTS" in out, out
         assert rc != 0
-        filled = text.replace("CHANGE_ME_TO_AT_LEAST_32_RANDOM_CHARACTERS", "x" * 40)
+        filled = (text.replace("CHANGE_ME_TO_AT_LEAST_32_RANDOM_CHARACTERS", "x" * 40)
+                      .replace("CHANGE_ME_TO_THE_PUBLIC_NAME", "cryopit.example.edu"))
         (app / ".env").write_text(filled)
         rc, out = _settings(app, "c.validate_config(); print(c.DATA_DIR, c.ATTACHMENT_MAX_MB)")
         assert (rc, out) == (0, "/srv/cryopit/data 25"), out

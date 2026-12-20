@@ -13,6 +13,7 @@ __version__ = "3.7.0rc6"
 
 def make_app():
     """Initialize the database and return the production-configured Flask app."""
+    import ipaddress
     import logging
     import os
     import re
@@ -23,7 +24,7 @@ def make_app():
     from werkzeug.exceptions import HTTPException
 
     from .auth import current_user
-    from .config import (CSRF_TTL_SECONDS, ENABLE_HSTS, EXPORT_DIR,
+    from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
                          LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_EXPORTS_PER_MINUTE,
                          RATE_LIMIT_PREVIEWS_PER_MINUTE,
@@ -58,6 +59,21 @@ def make_app():
     except Exception:
         app.logger.exception("building the page at startup failed")
     limiter = SlidingWindowLimiter()
+    # Besides IP addresses: localhost, the configured names, and the bind
+    # address when it is a name.
+    known_hosts = {"localhost", *ALLOWED_HOSTS, HOST.strip().lower().rstrip(".")} - {""}
+
+    def _known_host(host):
+        """True for a Host header CryoPit answers to: an IP address, or a
+        name in known_hosts. A web page can point a name of its own at this
+        computer (DNS rebinding) but cannot make it one of these."""
+        name = (host[1:host.find("]")] if host.startswith("[")      # [IPv6]:port
+                else host.rsplit(":", 1)[0]).lower().rstrip(".")
+        try:
+            ipaddress.ip_address(name)
+            return True
+        except ValueError:
+            return name in known_hosts
     request_id_re = re.compile(r"^[A-Za-z0-9._-]{8,96}$")
     public_health = {"/healthz", "/readyz"}
     safe_methods = {"GET", "HEAD", "OPTIONS"}
@@ -100,6 +116,12 @@ def make_app():
                         else uuid.uuid4().hex)
         if request.path in public_health:
             return None
+        if not _known_host(request.host):
+            from flask import abort
+            abort(400, description=(
+                f"CryoPit does not answer to the name {request.host.rsplit(':', 1)[0]}. "
+                f"Open it as http://localhost:{PORT} or by its IP address, or add the "
+                "name to CRYOPIT_ALLOWED_HOSTS in .env."))
 
         user = current_user()  # fail closed in trusted-proxy mode
         g.cryopit_user = user

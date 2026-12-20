@@ -37,6 +37,9 @@ oversized identity receives `401`. Trusted mode also requires a stable
   never cached, bound to the requesting identity) when it is over 10 minutes
   old or is refused as expired, so a long-open field tab keeps working;
 - rejection of browser-declared cross-site API requests;
+- answering only to `localhost`, IP addresses and the names in
+  `CRYOPIT_ALLOWED_HOSTS`, so a web page that gives a name of its own this
+  computer's address (DNS rebinding) cannot use CryoPit as same-origin;
 - request-body and per-attachment size limits;
 - per-process write, upload, download, and preview rate limits;
 - standard anti-framing, MIME-sniffing, referrer, permissions, robot, and CSP

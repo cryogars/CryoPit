@@ -70,6 +70,10 @@ network can open, such as `http://192.168.1.23:8502`: the host's address on
 the network its default route uses. Behind a VPN that may be the VPN's
 address; use the host's Wi-Fi or Ethernet address instead.
 
+Open it by that address: CryoPit answers only to `localhost`, IP addresses and
+the names listed in `CRYOPIT_ALLOWED_HOSTS`, so a name the team uses for the
+host, such as `pits.lab.local`, goes there.
+
 Leave `CRYOPIT_ENABLE_EDIT` **off** on a shared instance without
 authentication — otherwise everyone on the network shares the same development owner and can open or update the same pits.
 
@@ -136,6 +140,10 @@ cryopit.example.edu {
 }
 ```
 
+CryoPit answers only to `localhost`, IP addresses and the names in
+`CRYOPIT_ALLOWED_HOSTS`, so set it to the public name (`cryopit.example.edu`):
+Caddy passes that name on, and nginx does with `proxy_set_header Host $host`.
+
 Start from `.env.production.example` and replace every `CHANGE_ME` value: CryoPit refuses to start while any `CRYOPIT_*` setting still begins with `CHANGE_ME`, and names each one (the secret-key placeholder is long enough to pass the length rule, so this is what stops it). Set `CRYOPIT_TRUST_PROXY_AUTH=true`, provide a stable random `CRYOPIT_SECRET_KEY` of at least 32 characters, and keep the CryoPit listener private. With those controls, each verified identity sees and edits only its own pits. Missing identity fails closed. Use an immutable institutional subject rather than a display name or mutable email.
 
 A fuller Nginx example is provided in `docs/nginx-auth-request.conf`, and the acceptance boundary is documented in `docs/SECURITY.md`. The first-generation product intentionally stops at owner-scoped access; supervisor roles, campaign memberships, and cross-owner UI access remain future work.
@@ -188,6 +196,7 @@ sys.path.insert(0, "/home/YOURNAME/cryopit")
 
 os.environ["CRYOPIT_DATA_DIR"] = "/home/YOURNAME/cryopit-data"
 os.environ["CRYOPIT_SQLITE_JOURNAL"] = "DELETE"   # network-backed disk: not WAL
+os.environ["CRYOPIT_ALLOWED_HOSTS"] = "YOURNAME.pythonanywhere.com"
 
 from cryopit import make_app
 application = make_app()

@@ -39,6 +39,7 @@ os.environ.update({
     "CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE": "1000",
+    "CRYOPIT_ALLOWED_HOSTS": "pits.example.edu, Field-Server.",
 })
 
 from cryopit import make_app  # noqa: E402
@@ -134,6 +135,28 @@ def test_cross_site_api_and_missing_csrf_are_rejected():
     wrong = client.post("/api/archive", json=pit("WRONG-TOKEN", "Wrong Token"),
                         headers=wrong_owner_token)
     assert wrong.status_code == 403
+
+
+def test_only_known_host_names_are_answered():
+    # A page can give a name of its own this computer's address (DNS
+    # rebinding) and then reach CryoPit as itself, same-origin: the name is
+    # what tells it apart.
+    for base in ("http://rebind.attacker.example:8502", "http://localhost.attacker.example"):
+        for path in ("/", "/api/pits", "/api/csrf-token", f"/api/load/{ALICE_ID}"):
+            response = client.get(path, base_url=base, headers=headers(
+                "alice-subject", **{"Sec-Fetch-Site": "same-origin"}))
+            assert response.status_code == 400, (base, path, response.status_code)
+            assert b"does not answer to the name" in response.data, response.data
+        write = client.post("/api/archive", base_url=base, json=pit("REBOUND", "Rebound"),
+                            headers=headers("alice-subject", **{"X-CryoPit-CSRF": TOKENS["alice-subject"]}))
+        assert write.status_code == 400, write.status_code
+    for base in ("http://localhost:8502", "http://LOCALHOST.:8502", "http://127.0.0.1:8502",
+                 "http://[::1]:8502", "http://192.168.1.20:8502", "http://pits.example.edu",
+                 "http://field-server:8502"):
+        response = client.get("/api/pits", base_url=base, headers=headers("alice-subject"))
+        assert response.status_code == 200, (base, response.status_code)
+    # Health checks answer under any name: they say nothing about pits.
+    assert client.get("/healthz", base_url="http://lb-probe.internal").status_code == 200
 
 
 def test_each_user_searches_only_their_own_pits():

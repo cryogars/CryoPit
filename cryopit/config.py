@@ -87,6 +87,12 @@ PORT           = _int("CRYOPIT_PORT", 8502, 1, 65535)
 # Bind address. Default 127.0.0.1 = local only (safe). Set 0.0.0.0 to accept
 # connections from other machines within network.
 HOST           = os.getenv("CRYOPIT_HOST", "127.0.0.1")
+# Names CryoPit answers to besides localhost and IP addresses, comma-separated,
+# such as a shared server's name. A request made under any other name is
+# refused, as a web page could otherwise give a name of its own this
+# computer's address and use CryoPit through the browser (DNS rebinding).
+ALLOWED_HOSTS  = frozenset(h.strip().lower().rstrip(".")
+                           for h in os.getenv("CRYOPIT_ALLOWED_HOSTS", "").split(",") if h.strip())
 # Number of concurrent requests Waitress will serve. Eight is deliberately the
 # default: expensive HEIC/profile work is bounded independently,
 # while those requests still occupy HTTP threads while active (and while waiting

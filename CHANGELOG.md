@@ -7,6 +7,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Any web page could use CryoPit through the browser.** CryoPit
+  answered under any host name, so a page that gave a name of its own
+  this computer's address (DNS rebinding) could list every pit, get a
+  token and archive, as same-origin. CryoPit now answers only to
+  localhost, IP addresses and the names in the new
+  `CRYOPIT_ALLOWED_HOSTS`; anything else gets 400. A shared server opened
+  by name needs that name there.
+
 - **LWC beyond what the sensor measures.** The form takes permittivities
   up to 12, but from about 10 the SnowPro-17's formula gave more than
   100 % water and did not settle (425 % at 12 and 550 kg/m³), in §6 and in
