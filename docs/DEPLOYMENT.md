@@ -10,7 +10,7 @@ on a local network, in Docker, or behind institutional sign-in. Use Python
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.lock
-CRYOPIT_HOST=0.0.0.0 CRYOPIT_DATA_DIR=/var/lib/cryopit python -m cryopit
+CRYOPIT_HOST=0.0.0.0 CRYOPIT_ENABLE_EDIT=false CRYOPIT_DATA_DIR=/var/lib/cryopit python -m cryopit
 ```
 
 CryoPit prints the address the others open, such as
@@ -19,9 +19,9 @@ the computer's Wi-Fi or Ethernet address instead. CryoPit answers only to
 `localhost`, IP addresses and the names in `CRYOPIT_ALLOWED_HOSTS`, so a name
 the team uses, such as `pits.lab.local`, goes there.
 
-Without sign-in, everyone on the network is the same user and sees every
-pit. Leave `CRYOPIT_ENABLE_EDIT` off, so that no one can change or delete an
-archived pit.
+Without sign-in, everyone on the network is the same user. Set
+`CRYOPIT_ENABLE_EDIT=false` (it is on by default): then no one can list,
+reopen, change or delete an archived pit.
 
 To run it as a service, a minimal systemd unit
 (`/etc/systemd/system/cryopit.service`):
@@ -36,6 +36,7 @@ User=cryopit
 WorkingDirectory=/opt/cryopit
 Environment=CRYOPIT_HOST=0.0.0.0
 Environment=CRYOPIT_DATA_DIR=/var/lib/cryopit
+Environment=CRYOPIT_ENABLE_EDIT=false
 ExecStart=/opt/cryopit/.venv/bin/python -m cryopit
 Restart=on-failure
 

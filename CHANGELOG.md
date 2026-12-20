@@ -536,7 +536,10 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
     about each usual conflict; how it works comes last, in a paragraph.
   - DEPLOYMENT.md no longer covers hosting on PythonAnywhere, and is about
     half as long. It now says plainly to run one CryoPit per data folder: a
-    second one starting clears the first one's uploads in progress.
+    second one starting clears the first one's uploads in progress. A
+    shared server without sign-in is told to set
+    `CRYOPIT_ENABLE_EDIT=false`; "leave it off" read as if off were the
+    default, which it is not.
 
 - **The form's top bar no longer has a New pit button.** A new pit read "New
   pit" twice in the bar, as its name and as the button beside it. A pit is
