@@ -659,8 +659,11 @@ def test_fixed_choices_match_the_form():
     assert r.SSA_INSTRUMENTS == _select_values("08_ssa.html", "ssa-inst")
     form_io = (ROOT / "cryopit/static/js/50_form_io.js").read_text(encoding="utf-8")
     assert r.VEGETATION == tuple(re.findall(r"\{id:'v[a-z]',n:'([a-z]+)'\}", form_io))
-    assert "zr.match(/^(\\d{1,2})([NSns])$/)" in form_io and "zm[2].toUpperCase()" in form_io, \
-        "utm_hemisphere is no longer N or S"
+    # parseZone() (30_coords.js) gives N or S for any zone letter; test_coords.mjs
+    # checks it across the bands
+    coords = (ROOT / "cryopit/static/js/30_coords.js").read_text(encoding="utf-8")
+    assert "utm_hemisphere:zone?zone.hemi:''" in form_io \
+        and "hemi:L==='S'||L<'N'?'S':'N'" in coords, "utm_hemisphere is no longer N or S"
     assert "coord_source:gv('utme')?'utm':'latlon'" in form_io
     assert r.SWE_SAMPLES == tuple(k.upper() for k in re.search(
         r"swe_samples:\[([^\]]*)\]\.map", form_io).group(1).replace("'", "").split(","))
