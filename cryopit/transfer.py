@@ -938,9 +938,15 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
     return report
 
 
+def _transfer_temp(target: Path) -> Path:
+    """A short name beside target: the target's own name in it would make a
+    long photo's path too long for Windows."""
+    return target.with_name(f".{uuid.uuid4().hex[:12]}.transfer.tmp")
+
+
 def _copy_file_durable(source: Path, target: Path):
     ensure_directory(target.parent)
-    temp = target.with_name(f".{target.name}.transfer-{uuid.uuid4().hex}.tmp")
+    temp = _transfer_temp(target)
     try:
         shutil.copyfile(source, temp)
         fsync_file(temp)

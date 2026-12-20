@@ -621,15 +621,19 @@ _g2 = [t for n, t in _bc(_cp).items() if "gap" in n][0]
 check("# Measured Coverage Extra (%),50.0" in _g2, "Extra appears once it is used")
 
 # --- the longest path, as Windows counts it ---------------------------------
-# Windows allows 260 characters in a path unless long paths are turned on.
-# Campaign and Pit ID at their limit, the deepest snow allowed and a photo in
-# its top layer, under C:\Users\<a 20-character name>\CryoPit-data: every
-# file fits, counting the worst a photo can be named (the 150th, kept as
-# .heic) and the .cryopit-prev- copies a re-archive makes for a moment.
+# Windows allows 260 characters in a path unless long paths are turned on, and
+# Excel opens no file whose path is over 218. Campaign and Pit ID at their
+# limit, the deepest snow allowed and a photo in its top layer, under
+# C:\Users\<a 20-character name>\CryoPit-data: Excel opens every CSV, and
+# every path fits, counting the worst a photo can be named (the 150th, kept
+# as .heic) and the copies CryoPit makes for a moment: a re-archive's
+# .cryopit-prev-, a field transfer's staging, prev- and temporary copies, and
+# a restore's staging folder.
 from pathlib import Path                                         # noqa: E402
 from cryopit.text_limits import NAME_MAX                       # noqa: E402
 from cryopit.attachment_storage import target_relpath           # noqa: E402
 from cryopit.repository import HS_MAX_CM                        # noqa: E402
+from cryopit.transfer import _transfer_temp                     # noqa: E402
 WINDOWS_DATA = "C:\\Users\\" + "u" * 20 + "\\CryoPit-data\\"
 _long = pit("L" * NAME_MAX)
 _long["meta"]["campaign"] = "C" * NAME_MAX
@@ -643,16 +647,24 @@ _folder = Path(_r.get_json()["folder"]).resolve()
 _shot = attach_layer("L" * NAME_MAX, uniq(JPEG, 777), "top.jpg", HS_MAX_CM, HS_MAX_CM - 10)
 check(_shot.get("ok"), f"and takes a photo in its top layer ({_shot.get('msg', 'ok')})")
 _data = Path(_TMP).resolve()
-_paths = [str(f.relative_to(_data)) for f in _folder.rglob("*") if f.is_file()]
-_paths += [x.replace(f"{_folder.name}/csv/", f"{_folder.name}/.cryopit-prev-csv/")
-            .replace(f"{_folder.name}/figures/", f"{_folder.name}/.cryopit-prev-figures/")
-           for x in _paths]
-_paths.append(str((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM - 10,
-                   f"{_folder.name}_stratigraphy_{ATTACH_TOTAL}.heic")).relative_to(_data)))
+_files = [str(f.relative_to(_data)) for f in _folder.rglob("*") if f.is_file()]
+check(any("/uploads/stratigraphy/" in x for x in _files), "the photo is among the files measured")
+_csv = max((x for x in _files if x.endswith(".csv")), key=len)
+check(len(WINDOWS_DATA) + len(_csv) <= 218,
+      f"Excel opens every CSV: the longest path is {len(WINDOWS_DATA) + len(_csv)} characters")
+_worst_photo = str((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM - 10,
+                    f"{_folder.name}_stratigraphy_{ATTACH_TOTAL}.heic")).relative_to(_data))
+_id = "i" * 36                       # a uuid
+_here, _staged = f"exports/{_folder.name}/", f"exports/.transfer-staging/{_id}/{_id}/"
+_paths = _files + [_worst_photo]
+_paths += [x.replace("/csv/", f"/.cryopit-{k}-csv/").replace("/figures/", f"/.cryopit-{k}-figures/")
+           for x in _files for k in ("prev", "transfer-prev")]
+_paths += [x.replace(_here, _staged) for x in _files + [_worst_photo]]
+_paths += ["." + "cryopit-restore-xxxxxxxx/" + x for x in _files + [_worst_photo]]
+_paths.append(str(_transfer_temp(Path(_worst_photo))))
 _worst = max(_paths, key=len)
-check(any("/uploads/stratigraphy/" in x for x in _paths[:-1]), "the photo is among the files measured")
 check(len(WINDOWS_DATA) + len(_worst) < 260,
-      f"the longest path is {len(WINDOWS_DATA) + len(_worst)} characters on Windows: {_worst}")
+      f"every path fits Windows: the longest is {len(WINDOWS_DATA) + len(_worst)} characters, {_worst}")
 
 print(f"\n{_pass} passed, {_fail} failed")
 sys.exit(1 if _fail else 0)

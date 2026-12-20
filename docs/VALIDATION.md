@@ -35,7 +35,7 @@ refuses what no field of the form can hold:
 - text that is not a string, is not valid Unicode, or holds a control
   character (the form leaves those out of pasted text; tabs are kept);
 - a line break anywhere but the comment boxes;
-- text longer than its field: 32 characters for the Pit ID and the campaign,
+- text longer than its field: 24 characters for the Pit ID and the campaign,
   5,000 for a comment box, 200 for any other field (the form's fields stop
   typing there; the limits come from `text_limits.py`);
 - a choice the form does not offer: weather, ground, vegetation, the GPS
@@ -77,7 +77,7 @@ field-type messages, which the form can never trigger, still number rows.
 | Missing location | required | Archive needs a location |
 | Missing site | required | |
 | Missing Pit ID | required | site + date, or typed by hand |
-| Pit ID longer than 32 characters | ✖ | with the campaign it begins every file and folder name of the pit, and keeps its paths inside Windows' 260 characters; an automatic ID keeps the date and as much of the site as fits |
+| Pit ID longer than 24 characters | ✖ | with the campaign it begins every file and folder name of the pit, so Excel opens its CSVs and Windows takes its paths; an automatic ID keeps the date and as much of the site as fits |
 | Pit ID whose folder another pit has | ✖ | server: a folder name keeps only letters, digits, `-` and `_`, and ignores capitals, so on the same date and campaign `Pit 1` and `Pit_1`, or `Ridge` and `RIDGE`, would share one; refused before anything is saved |
 | Missing Recorded by / Field observers | required | whitespace alone does not count |
 | Missing date | required | the date picker always gives a valid date; the server also refuses one that is not a real `YYYY-MM-DD` date |
