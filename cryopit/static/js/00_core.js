@@ -148,6 +148,9 @@ function esc(s){
 
 let _loaded_site_id=null; /* immutable identity of the loaded/archived pit */
 let _loaded_pit_id=null;  /* human identifier at the last successful load/archive */
+/* the revision of the pit this form opened or last archived: Archive Changes
+   names it, so a version archived elsewhere since is not replaced unseen */
+let _loaded_revision_id=null;
 let _restoring=false;   /* true while populate() runs; suppresses draft churn   */
 
 

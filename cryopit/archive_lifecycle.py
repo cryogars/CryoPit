@@ -12,13 +12,15 @@ import hashlib
 import json
 import logging
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import EXPORT_DIR, campaign_for
 from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import safe_name
-from .repository import (_validate_payload, attachment_upload_summary, finalize_export,
-                         folder_holder, get_site_state, save_pit)
+from .repository import (NOT_RECORD, _validate_payload, attachment_upload_summary,
+                         changed_since, finalize_export, folder_holder, get_site_state,
+                         save_pit)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 fsync_file, storage_lock, sync_tree)
 _MARKER = ".cryopit-archive.json"
@@ -40,7 +42,7 @@ def derive_export_folder(payload):
 
 
 def payload_digest(payload):
-    clean = {k: v for k, v in payload.items() if k not in {"site_id", "overwrite", "attachment_manifest"}}
+    clean = {k: v for k, v in payload.items() if k not in NOT_RECORD}
     blob = json.dumps(clean, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
@@ -156,6 +158,17 @@ def _replace_generated(final, stage, name):
         raise
     if backup.exists():
         durable_rmtree(backup)
+
+
+def _when(created_at):
+    """"at 10:42" today, "on 2026-12-19 at 10:42" before: a revision's UTC
+    time, as this computer's clock shows it."""
+    try:
+        t = datetime.fromisoformat(created_at).replace(tzinfo=timezone.utc).astimezone()
+    except (TypeError, ValueError):
+        return "since"
+    day = "" if t.date() == datetime.now().astimezone().date() else f"on {t:%Y-%m-%d} "
+    return f"{day}at {t:%H:%M}"
 
 
 def folder_clash(site_id, pit_id, desired):
@@ -306,6 +319,15 @@ def archive_payload(payload, site_id, render_figures):
         err = _validate_payload(payload)
         if err:
             return {"ok": False, "msg": err}
+        # Archived elsewhere since this form opened the pit (another tab, a
+        # phone on the same Wi-Fi): say so rather than replace it unseen.
+        if site_id and "base_revision_id" in payload:
+            changed = changed_since(site_id, payload.get("base_revision_id"), payload)
+            if changed:
+                return {"ok": False, "changed": True, "site_id": site_id,
+                        "pit_id": prior["pit_id"], "revision_id": changed["revision_id"],
+                        "msg": f"{prior['pit_id']} was archived from another window or device "
+                               f"{_when(changed['created_at'])}, after this form opened it."}
         desired = derive_export_folder(payload)
         clash = folder_clash(site_id, ((payload.get("meta") or {}).get("pit_id") or "").strip(),
                              desired)
@@ -323,11 +345,12 @@ def archive_payload(payload, site_id, render_figures):
             result = publish_pending(site_id, payload, render_figures)
         except (ArchiveConflict, ArchiveIntegrityError) as exc:
             return {"ok": False, "pending": True, "site_id": site_id,
-                    "pit_id": info["pit_id"], "msg": str(exc)}
+                    "pit_id": info["pit_id"], "revision_id": info["revision_id"],
+                    "msg": str(exc)}
         except Exception:
             logging.getLogger(__name__).exception("archive publication failed")
             return {"ok": False, "pending": True, "site_id": site_id,
-                    "pit_id": info["pit_id"],
+                    "pit_id": info["pit_id"], "revision_id": info["revision_id"],
                     "msg": "Archive publication failed. Retry or review the server log."}
         return {"ok": True, **info, **result,
                 "photo_uploads": attachment_upload_summary(site_id)}

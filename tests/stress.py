@@ -534,9 +534,10 @@ def check_reopen(p, site_id):
              got=str(got.get("instruments"))[:200])
 
 
-def edit_and_archive_again(i, kind, p, site_id, rng):
+def edit_and_archive_again(i, kind, p, site_id, revision_id, rng):
     q = json.loads(json.dumps(p))
     q["site_id"] = site_id
+    q["base_revision_id"] = revision_id        # as the form names the revision it opened
     q["meta"]["comments"] = rng.choice(NOTES) + f" (edit {i})"
     strat = q["stratigraphy"]
     if len(strat) >= 2 and rng.random() < .5:        # merge the last two layers
@@ -586,7 +587,7 @@ def one_pit(i):
         check_pit(i, kind, p, r, "archived")
         check_reopen(p, r["site_id"])
         if rng.random() < .12:
-            edit_and_archive_again(i, kind, p, r["site_id"], rng)
+            edit_and_archive_again(i, kind, p, r["site_id"], r.get("revision_id"), rng)
         if rng.random() < .08:
             t = time.perf_counter()
             st, body = req("POST", "/api/profile", p, raw=True)

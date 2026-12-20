@@ -23,7 +23,7 @@ from .config import ATTACHMENT_MAX_MB, campaign_for
 from .db import get_conn
 from .density import DENSITY_METHODS, METHOD_REQUIRED
 from . import grains
-from .revisions import record_revision
+from .revisions import record_hash, record_revision
 
 GROUND_PROBE_MIN_CM = -10.0
 # Any height may sit up to 10 cm ABOVE the recorded total depth: a temperature
@@ -459,6 +459,11 @@ def _value_error(payload):
     return None
 
 
+# Keys of a payload that say how to archive it, not what was observed: they
+# stay out of raw_json, the revision's hash and the archive marker's digest.
+NOT_RECORD = frozenset({"overwrite", "site_id", "base_revision_id", "attachment_manifest"})
+
+
 def payload_shape_error(payload):
     """Return a message when a field has the wrong JSON type, or holds a
     value no field of the form can (_value_error), else None.
@@ -477,6 +482,8 @@ def payload_shape_error(payload):
         return "Pit payload must be an object."
     if not text(payload.get("site_id")):
         return "site_id must be text."
+    if not text(payload.get("base_revision_id")):
+        return "base_revision_id must be text."
     for key in ("weather", "ground"):
         if payload.get(key) is not None and not isinstance(payload[key], dict):
             return f"{key} must be an object"
@@ -1106,8 +1113,7 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
     owner = current_user()
     m = payload.get("meta") or {}
     pid = (m.get("pit_id") or "").strip()
-    raw = {k: v for k, v in payload.items()
-           if k not in {"overwrite", "site_id", "attachment_manifest"}}
+    raw = {k: v for k, v in payload.items() if k not in NOT_RECORD}
     raw_json = json.dumps(raw, separators=(",", ":"), ensure_ascii=False)
     conn = get_conn()
     try:
@@ -1212,7 +1218,7 @@ def finalize_export(site_id, export_folder):
 def get_site_state(site_id, include_raw=False):
     conn = get_conn()
     try:
-        cols = "site_id, pit_id, owner, export_folder, pending_export_folder"
+        cols = "site_id, pit_id, owner, export_folder, pending_export_folder, current_revision_id"
         if include_raw:
             cols += ", raw_json"
         row = conn.execute(
@@ -1220,12 +1226,35 @@ def get_site_state(site_id, include_raw=False):
             (site_id, current_user())).fetchone()
         if not row:
             return None
-        keys = ["site_id", "pit_id", "owner", "export_folder", "pending_export_folder"]
+        keys = ["site_id", "pit_id", "owner", "export_folder", "pending_export_folder",
+                "revision_id"]
         if include_raw:
             keys.append("raw_json")
         return dict(zip(keys, row))
     finally:
         conn.close()
+
+
+def changed_since(site_id, base_revision_id, payload):
+    """The pit's current revision, as {"revision_id", "created_at"}, when it
+    is not ``base_revision_id``, the one the form opened, and records
+    something other than ``payload``; else None. A retry of the form's own
+    save, whose answer never came, or the same edit made twice, is no change."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT r.revision_id, r.record_hash, r.created_at FROM sites s
+               JOIN site_revisions r ON r.revision_id=s.current_revision_id
+               WHERE s.site_id=? AND s.owner=?""", (site_id, current_user())).fetchone()
+    finally:
+        conn.close()
+    if not row or row[0] == base_revision_id:
+        return None
+    mine = json.loads(json.dumps(payload))
+    drop_unmeasured_rows(mine)                    # as save_pit() records it
+    if record_hash({k: v for k, v in mine.items() if k not in NOT_RECORD}) == row[1]:
+        return None
+    return {"revision_id": row[0], "created_at": row[2]}
 
 
 def folder_holder(folder, site_id=None):
@@ -1326,8 +1355,11 @@ def cancel_attachment_upload(site_id, queue_id):
         conn.close()
 
 
-def load_pit(site_id):
-    state = get_site_state(site_id, include_raw=True)
+def load_pit(site_id, state=None):
+    """The pit's stored form payload, as (payload, None), or (None, message).
+    ``state`` is get_site_state(site_id, include_raw=True) when the caller
+    needs the revision too: one read gives both, so they agree."""
+    state = state or get_site_state(site_id, include_raw=True)
     if not state:
         return None, "Pit not found."
     if state["pending_export_folder"] is not None:

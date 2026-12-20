@@ -52,7 +52,9 @@ source_owner            owner on the producing installation
 
 The first archive creates revision 1 with no parent. A changed re-archive
 creates a new revision whose parent is the former tip. Re-archiving unchanged
-content does not create another revision.
+content does not create another revision. Within one installation the form
+names the revision it opened, so a tip archived from elsewhere since is not
+replaced without asking (docs/INTERFACE.md).
 
 The importer applies Policy B: a newer field revision is accepted only when it
 fast-forwards the destination's current revision.

@@ -159,6 +159,22 @@ def test_only_known_host_names_are_answered():
     assert client.get("/healthz", base_url="http://lb-probe.internal").status_code == 200
 
 
+def test_changes_name_the_revision_they_were_opened_at():
+    loaded = client.get(f"/api/load/{ALICE_ID}", headers=headers("alice-subject")).get_json()
+    assert loaded["ok"] and loaded["revision_id"], loaded
+    changed = dict(loaded["pit"], site_id=ALICE_ID, attachment_manifest=[])
+    missing = client.post("/api/archive", json=changed, headers=headers("alice-subject", csrf=True))
+    assert missing.status_code == 400 and "base_revision_id" in missing.get_json()["msg"]
+    changed["meta"] = dict(changed["meta"], comments="checked twice")
+    stale = dict(changed, base_revision_id="00000000-0000-0000-0000-000000000000")
+    refused = client.post("/api/archive", json=stale, headers=headers("alice-subject", csrf=True))
+    assert refused.status_code == 409 and refused.get_json()["changed"] is True
+    assert refused.get_json()["revision_id"] == loaded["revision_id"]
+    ok = client.post("/api/archive", json=dict(changed, base_revision_id=loaded["revision_id"]),
+                     headers=headers("alice-subject", csrf=True))
+    assert ok.status_code == 200 and ok.get_json()["revision_id"] != loaded["revision_id"]
+
+
 def test_each_user_searches_only_their_own_pits():
     alice = client.get("/api/pits", headers=headers("alice-subject")).get_json()
     bob = client.get("/api/pits", headers=headers("bob-subject")).get_json()
@@ -174,6 +190,7 @@ def test_known_site_id_cannot_cross_owner_boundary():
 
     changed = pit("BOB-HIJACK", "Hijacked")
     changed["site_id"] = BOB_ID
+    changed["base_revision_id"] = None
     update = client.post("/api/archive", json=changed,
                          headers=headers("alice-subject", csrf=True)).get_json()
     assert update["ok"] is False

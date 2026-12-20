@@ -393,6 +393,43 @@ def test_density_resolution_method_is_required_validated_and_persists():
 
 
 
+def test_a_version_archived_elsewhere_is_not_replaced_unseen():
+    reset()
+    first = lifecycle.archive_payload(payload("SHARED"), None, render_ok)
+    sid, opened = first["site_id"], first["revision_id"]
+    laptop = payload("SHARED"); laptop["meta"]["comments"] = "wind crust at 62 cm"
+    phone = payload("SHARED"); phone["meta"]["surveyors"] = "B, C"
+    for form in (laptop, phone):
+        form["base_revision_id"] = opened
+    saved = lifecycle.archive_payload(laptop, sid, render_ok)
+    assert saved["ok"] and saved["revision_id"] != opened
+    refused = lifecycle.archive_payload(phone, sid, render_ok)
+    assert refused["ok"] is False and refused["changed"] is True, refused
+    assert refused["revision_id"] == saved["revision_id"]
+    assert "SHARED was archived from another window or device at " in refused["msg"], refused["msg"]
+    loaded, _ = repository.load_pit(sid)
+    assert loaded["meta"]["comments"] == "wind crust at 62 cm", "the laptop's version stands"
+    assert "base_revision_id" not in loaded, "how it was archived is not part of the record"
+    # Told, the phone may replace it, naming the version it replaces.
+    phone["base_revision_id"] = refused["revision_id"]
+    replaced = lifecycle.archive_payload(phone, sid, render_ok)
+    assert replaced["ok"], replaced
+    assert repository.load_pit(sid)[0]["meta"]["surveyors"] == "B, C"
+
+
+def test_a_retry_or_the_same_edit_twice_is_no_change():
+    reset()
+    first = lifecycle.archive_payload(payload("RETRY"), None, render_ok)
+    sid, opened = first["site_id"], first["revision_id"]
+    edit = payload("RETRY"); edit["meta"]["comments"] = "checked"
+    edit["base_revision_id"] = opened
+    assert lifecycle.archive_payload(edit, sid, render_ok)["ok"]
+    # The answer never reached the form, so it sends the same again from the
+    # revision it opened; a second tab made the very same edit.
+    again = lifecycle.archive_payload(json.loads(json.dumps(edit)), sid, render_ok)
+    assert again["ok"], again
+
+
 def test_rows_with_nothing_recorded_are_not_archived():
     """A position with no reading records nothing: "Fill every" makes them and
     a skipped height leaves one. They are left out of raw_json (which the form

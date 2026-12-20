@@ -339,12 +339,13 @@ def api_workspace():
 def api_load(site_id):
     if not ENABLE_EDIT:
         return jsonify({"ok": False, "msg": "Loading is disabled on this deployment."})
-    pit, err = load_pit(site_id)
+    state = get_site_state(site_id, include_raw=True)
+    pit, err = load_pit(site_id, state)
     if err:
         return jsonify({"ok": False, "msg": err})
-    state = get_site_state(site_id)
+    # The revision it opens: Archive Changes names it (archive_payload()).
     return jsonify({"ok": True, "pit": pit, "site_id": site_id,
-                    "pit_id": state["pit_id"]})
+                    "pit_id": state["pit_id"], "revision_id": state["revision_id"]})
 
 
 @bp.post("/api/recover/<site_id>")
@@ -435,8 +436,14 @@ def api_archive():
     if err:
         return jsonify({"ok": False, "msg": err}), 400
     site_id = (payload.get("site_id") or "").strip() or None
+    # Changes name the revision the form opened, so one archived elsewhere
+    # since is not replaced unseen (archive_payload()).
+    if site_id and "base_revision_id" not in payload:
+        return jsonify({"ok": False, "msg": "Archiving changes needs base_revision_id, "
+                                            "the revision this form opened."}), 400
     result = archive_payload(payload, site_id, _render_figures)
-    code = 200 if result.get("ok") else (409 if result.get("pending") or result.get("exists") else 400)
+    code = 200 if result.get("ok") else (
+        409 if result.get("pending") or result.get("exists") or result.get("changed") else 400)
     return jsonify(result), code
 
 def _num_or_none(v):

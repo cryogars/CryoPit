@@ -90,6 +90,12 @@ A reopened pit is named in the top bar: its Pit ID, "editing archived pit",
 and **Archive Changes**. A banner below the bar appears only when an archive
 needs recovery.
 
+Archive Changes names the revision the form opened (`base_revision_id`). If
+the pit was archived from another window or device since, with other content,
+nothing is archived until the user says to replace that version; Cancel keeps
+the edits in the form. A retry of the form's own save, or the same edit made
+twice, goes through.
+
 The presentation enhancement layer may add accessible names, CSS classes, and
 measured layout variables. It must not collect, validate, calculate, archive, upload,
 delete, or mutate field values.

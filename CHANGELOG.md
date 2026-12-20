@@ -7,6 +7,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Two devices editing one pit overwrote each other unseen.** With a pit
+  open on a laptop and a phone, the second Archive Changes replaced the
+  first without a word. The form now names the revision it opened; if
+  the pit was archived elsewhere since, with other content, it says so
+  ("NARNIA-03 was archived from another window or device at 10:42, after
+  this form opened it") and asks before replacing that version. Cancel
+  keeps the edits in the form. A retry of its own save goes through.
+
 - **Any web page could use CryoPit through the browser.** CryoPit
   answered under any host name, so a page that gave a name of its own
   this computer's address (DNS rebinding) could list every pit, get a

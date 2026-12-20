@@ -34,7 +34,7 @@ from .auth import normalize_identity
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
 from .fileutil import safe_name, sha256_file, zip_member_digest
-from .repository import _site_values, _validate_payload, _write_children
+from .repository import NOT_RECORD, _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 durable_unlink, ensure_directory, fsync_file,
@@ -137,8 +137,7 @@ def _desired_folder(payload):
 
 
 def _payload_digest(payload):
-    return record_hash({k: v for k, v in payload.items()
-                        if k not in {"site_id", "overwrite", "attachment_manifest"}})
+    return record_hash({k: v for k, v in payload.items() if k not in NOT_RECORD})
 
 
 def _read_marker(folder: Path):

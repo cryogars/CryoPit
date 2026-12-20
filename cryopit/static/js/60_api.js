@@ -167,7 +167,7 @@ function restoreDraft(){
     if(isAutoCampaign(p.meta))blank.meta.campaign=p.meta.campaign;
     if(!_draftDiffersFromBlank(p,blank))return;
     populate(p);
-    if(p.site_id)setRecordMode(p.site_id,p.meta.pit_id,false);
+    if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
     setst('● draft restored — not saved','unsaved');
   }catch(e){}
@@ -176,6 +176,7 @@ let _archiveBusy=false;
 function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   _loaded_site_id=siteId||null;
   _loaded_pit_id=pitId||null;
+  if(!_loaded_site_id)_loaded_revision_id=null;
   const banner=document.getElementById('record-mode');
   const title=document.getElementById('record-mode-title');
   const detail=document.getElementById('record-mode-detail');
@@ -274,16 +275,26 @@ function _archive(p){
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
   // One toast for the whole archive: "archiving…" turns into the outcome.
   setst(_loaded_site_id?'archiving changes…':'archiving…','',{id:'archive'});
-  post('/api/archive',p)
+  return post('/api/archive',p)
     .then(async response=>{
       const r=await response.json().catch(()=>({ok:false,msg:'archive failed ('+response.status+')'}));
       if(r.exists){
         setst('● not archived — that Pit ID already exists. Open it from Home to edit it.','err',{id:'archive'});
         return;
       }
+      // Archived elsewhere since this form opened it: replace that version
+      // only when asked to.
+      if(r.changed){
+        if(!confirm(r.msg+'\n\nReplace that version with this form?\n\nCancel archives nothing; your edits stay here.')){
+          setst('● not archived — '+r.msg+' Your edits are still here.','err',{id:'archive'});
+          return;
+        }
+        return _archive({...p,base_revision_id:r.revision_id});
+      }
       if(!r.ok){
         if(r.pending&&r.site_id){
           setRecordMode(r.site_id,r.pit_id||p.meta.pit_id,true);
+          if(r.revision_id)_loaded_revision_id=r.revision_id;
           if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
           scheduleDraft();
           if(typeof pitsChanged==='function')pitsChanged();
@@ -293,6 +304,7 @@ function _archive(p){
         return;
       }
       setRecordMode(r.site_id,r.pit_id,false);
+      _loaded_revision_id=r.revision_id||null;
       _dropUnmeasuredRows(unmeasured);
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
@@ -396,6 +408,7 @@ async function loadPit(siteId,pitId){
       if(!r.ok){setst('load error: '+r.msg,'err');return;}
       populate(r.pit);
       setRecordMode(r.site_id,r.pit_id,false,false);
+      _loaded_revision_id=r.revision_id||null;
       if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);
       dismissPostArchive();
       if(typeof refreshAttachUI==='function')refreshAttachUI();

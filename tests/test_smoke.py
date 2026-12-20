@@ -111,16 +111,23 @@ def _csrf_post(*args, **kwargs):
 c.post = _csrf_post
 
 
+REVISIONS = {}   # site_id -> the revision it was last archived as
+
+
 def archive(data, bind_existing=True):
-    """Archive through the same explicit new/edit identity rule as the UI."""
+    """Archive through the same explicit new/edit identity rule as the UI,
+    naming the revision a change is based on, as the form does."""
     data = dict(data)
     pid = (data.get("meta") or {}).get("pit_id")
     if bind_existing and pid in SITE_IDS and not data.get("site_id"):
         data["site_id"] = SITE_IDS[pid]
+    if data.get("site_id") and "base_revision_id" not in data:
+        data["base_revision_id"] = REVISIONS.get(data["site_id"])
     r = c.post("/api/archive", json=data)
     body = r.get_json(silent=True) or {}
     if body.get("ok") and body.get("site_id"):
         SITE_IDS[body.get("pit_id") or pid] = body["site_id"]
+        REVISIONS[body["site_id"]] = body.get("revision_id")
     return r
 
 

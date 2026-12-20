@@ -24,7 +24,7 @@ const els={
 let confirmText=''; let reloaded=false; let populated=null; let fetched=''; let discarded=0; let switched=null;
 const context={
   console, setTimeout, clearTimeout, AbortController,
-  API:'', ENABLE_EDIT:true, _loaded_site_id:null, _loaded_pit_id:null, _restoring:false,
+  API:'', ENABLE_EDIT:true, _loaded_site_id:null, _loaded_pit_id:null, _loaded_revision_id:null, _restoring:false,
   document:{
     getElementById:id=>els[id]||null,
     createElement:tag=>el({tagName:tag.toUpperCase()}),
@@ -125,6 +125,39 @@ await context.loadPit('site-other-memory','PIT-OTHER');
 await new Promise(resolve=>setTimeout(resolve,0));
 check(fetched==='','memory-only queued photos block a pit switch instead of transferring');
 delete context.attachmentOutboxIsAvailable;
+
+// Archive Changes names the revision this form opened. One archived from
+// another window or device since is replaced only when the user says so.
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+context._pendingTotal=()=>0;
+context.setRecordMode(null,null,false);
+context.fetch=async()=>({json:async()=>({ok:true,site_id:'site-r',pit_id:'PIT-R',revision_id:'rev-1',
+                                        pit:{meta:{pit_id:'PIT-R'}}})});
+await context.loadPit('site-r','PIT-R'); await tick();
+check(vm.runInContext('_loaded_revision_id',context)==='rev-1','Load Pit keeps the revision it opened');
+
+const sent=[]; let answers=[]; const shown=[];
+context.fetch=async(url,options)=>{sent.push(JSON.parse(options.body));const a=answers.shift();return{json:async()=>a};};
+context.setst=m=>shown.push(m); context.toast=m=>shown.push(m);
+const changed={ok:false,changed:true,site_id:'site-r',pit_id:'PIT-R',revision_id:'rev-2',
+               msg:'PIT-R was archived from another window or device at 10:42, after this form opened it.'};
+answers=[changed];
+context.confirm=msg=>{confirmText=msg;return false;};
+await context._archive({site_id:'site-r',base_revision_id:'rev-1',meta:{pit_id:'PIT-R'}});
+check(sent.length===1&&confirmText.includes('at 10:42')&&confirmText.includes('Replace that version'),
+      'a pit archived elsewhere since asks before replacing that version');
+check(shown.some(m=>/not archived/.test(m)&&/edits are still here/.test(m)),
+      'Cancel archives nothing and says the edits are still here');
+check(vm.runInContext('_loaded_revision_id',context)==='rev-1','and the form still names the revision it opened');
+
+sent.length=0;
+answers=[changed,{ok:true,updated:true,site_id:'site-r',pit_id:'PIT-R',revision_id:'rev-3'}];
+context.confirm=msg=>{confirmText=msg;return true;};
+await context._archive({site_id:'site-r',base_revision_id:'rev-1',meta:{pit_id:'PIT-R'}});
+check(sent.length===2&&sent[1].base_revision_id==='rev-2',
+      'OK archives again, naming the version it replaces');
+check(vm.runInContext('_loaded_revision_id',context)==='rev-3','after archiving, the form names its own revision');
+check(!vm.runInContext('_archiveBusy',context),'Archive is free again afterwards');
 
 if(fail){console.error(`${fail} record-workflow UI tests failed`);process.exit(1);}
 console.log(`${pass} record-workflow UI tests passed`);

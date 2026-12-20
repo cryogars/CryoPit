@@ -103,6 +103,7 @@ function collect(){
   const ssaOp=gv('ssa-operator').trim();
   return plainText({
     site_id:_loaded_site_id,
+    base_revision_id:_loaded_revision_id,
     meta:{pit_id:document.getElementById('pitid').textContent.trim(),
       // null  -> auto title (pit · location · date)
       // ''    -> no title at all; the renderer must tell these apart, so the
