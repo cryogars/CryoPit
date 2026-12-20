@@ -40,6 +40,16 @@ const PITS = [
     pending_photos: 0, missing_attachments: 0 },
 ];
 const PAGE = 4;   // the stub's page, so five pits take two
+// Two archived pits for switching between them: A has a pit-wall photograph,
+// B has none. attachDelay slows A's answers, as on a slow link.
+const OPENED = Object.fromEntries(["pa", "pb", "pc"].map((id, i) => [id, {
+  ok: true, site_id: id, pit_id: ["PHOTOA", "PLAINB", "PLAINC"][i], revision_id: "r-" + id,
+  pit: { meta: { pit_id: ["PHOTOA", "PLAINB", "PLAINC"][i], location: "Grand Mesa, CO", site: "ABC"[i],
+                 date: "2026-02-1" + i, total_depth: 100 },
+         weather: {}, ground: {}, temperature: [], density: [], lwc: [], ssa: [], stratigraphy: [],
+         instruments: [], ssa_calibration: {} } }]));
+const PHOTOS = { pa: [{ attachment_id: 1, category: "pitwall", filename: "PHOTOA_pitwall_01.jpg", storage_status: "stored" }], pb: [], pc: [] };
+const attachDelay = { pa: 0, pb: 0, pc: 0 };
 const trashed = [{ site_id: "d1", pit_id: "SKYWAY20261002", site: "Skyway", location: "Grand Mesa, CO",
   date: "2026-10-02", deleted_at: "2026-12-20 08:00:00", days_left: 29 }];
 const calls = [];
@@ -53,6 +63,14 @@ function stubFetch(window) {
       return json({ recovery: [{ site_id: "r1", pit_id: "SWAMPANGEL20260302", site: "Swamp Angel",
         location: "Senator Beck Basin, CO", date: "2026-03-02", updated_at: "2026-12-18 08:00:00" }],
         missing_attachments: 1, deleted: 1 });
+    }
+    const load = u.pathname.match(/^\/api\/load\/(p[abc])$/);
+    if (load) return json(OPENED[load[1]]);
+    const att = u.pathname.match(/^\/api\/attachments\/(p[abc])$/);
+    if (att) {
+      await new Promise(r => setTimeout(r, attachDelay[att[1]]));
+      const list = PHOTOS[att[1]];
+      return json({ attachments: list, counts: list.length ? { pitwall: list.length } : {}, uploads: [] });
     }
     if (u.pathname === "/api/deleted") {
       return json({ pits: trashed.slice(), keep_days: 30 });
@@ -76,7 +94,7 @@ function stubFetch(window) {
   };
 }
 
-function open(env) {
+function open(env, before = () => {}) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push("jsdomError: " + (e.detail && e.detail.stack || e.message)));
@@ -91,6 +109,7 @@ function open(env) {
         constructor(cb, options) { io.callback = cb; io.options = options; }
         observe() {} unobserve() {} disconnect() {}
       };
+      before(window);
     },
   });
   return { dom, window: dom.window, document: dom.window.document, errors, io };
@@ -217,6 +236,7 @@ await settle();
 check(q.value === "" && rows().length === 4 && !workspace.classList.contains("lib-searching"),
   "Esc clears the search and brings back the list");
 const opened = [];
+const realLoadPit = window.loadPit;
 window.loadPit = (siteId, pitId) => { opened.push(siteId); };
 rows()[1].click();
 check(opened[0] === "s2", "clicking a row opens that pit by its site_id");
@@ -290,7 +310,63 @@ check(document.getElementById("tb-st").classList.contains("tb-form-only"),
   check(!workspace.classList.contains("in-trash"), "‹ Pits goes back to the list");
 }
 
+// ---------- one pit's photographs stay out of the next pit's form ----------
+{
+  const row = name => [...document.querySelectorAll("#s9 tr")].find(r => r.textContent.includes(name));
+  const lock = name => text(row(name)?.querySelector(".lock-note"));
+  const yes = name => !!row(name)?.querySelector(".yn button.on")?.textContent.includes("Y");
+  await realLoadPit("pa", "PHOTOA");
+  await settle(80);
+  check(lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this." && yes("Pit pictures"),
+    "an opened pit's §9 locks Pit pictures on its photograph as soon as the list arrives");
+  attachDelay.pa = 150;                   // A's next answer comes late
+  window.refreshAttachUI();
+  calls.length = 0;
+  await realLoadPit("pb", "PLAINB");
+  check(calls.filter(c => c === "/api/attachments/pb").length <= 2,
+    `filling in a pit asks for its photographs once or twice, not once per §9 row (${calls.filter(c => c.startsWith("/api/attachments/")).length})`);
+  check(!lock("Pit pictures") && !yes("Pit pictures"), "the next pit's §9 does not take the last pit's lock or its Y");
+  await settle(300);                      // A's late answer has arrived
+  check(!text(document.getElementById("attach-list")).includes("PHOTOA_pitwall_01.jpg") &&
+        JSON.stringify(window.eval("_attachInfo.counts")) === "{}",
+    "and a late answer for the last pit does not put its photograph in this one's list");
+  check(!lock("Pit pictures") && !yes("Pit pictures"), "nor lock this pit's Pit pictures on it");
+  attachDelay.pa = 0;
+}
+
 check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + errors.slice(0, 2).join(" | ") : ""));
+
+// ---------- a photograph queued for one pit stays with it ----------
+// Queued photographs wait in the browser (here an in-memory stand-in for its
+// storage) until Archive, so one can be waiting for the pit left open.
+{
+  const kept = new Map();
+  const storage = {
+    async open() { return true; },
+    async getByContext(key) { return [...kept.values()].filter(r => r.context_key === key).map(r => ({ ...r })); },
+    async put(r) { kept.set(r.queue_id, { ...r }); }, async del(id) { kept.delete(id); },
+    async clearContext(key) { for (const [id, r] of kept) if (r.context_key === key) kept.delete(id); },
+    async rebind(from, to) { for (const [id, r] of kept) if (r.context_key === from) kept.set(id, { ...r, context_key: to }); },
+  };
+  const page = open({ CRYOPIT_ENABLE_EDIT: "1" }, w => { w.cryopitOutboxAdapter__test = storage; });
+  await settle(80);
+  const W = page.window, D = page.document;
+  const row = name => [...D.querySelectorAll("#s9 tr")].find(r => r.textContent.includes(name));
+  const lock = name => text(row(name)?.querySelector(".lock-note"));
+  const yes = name => !!row(name)?.querySelector(".yn button.on")?.textContent.includes("Y");
+  await W.loadPit("pb", "PLAINB"); await settle(80);
+  const photo = new W.File([new Uint8Array([255, 216, 255, 224, 1, 2, 3, 4])], "queued.jpg", { type: "image/jpeg" });
+  const queued = await W.queueAttachmentFiles("pitwall", [photo]);
+  W.refreshAttachUI(); await settle(80);
+  check(kept.size === 1 && lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this.",
+    "a photograph queued for a pit locks its Pit pictures" + (queued.failed.length ? " -> " + queued.failed[0].msg : ""));
+  await W.loadPit("pc", "PLAINC"); await settle(120);
+  check(!lock("Pit pictures") && !yes("Pit pictures"), "the next pit's §9 does not take it from the last pit's queue");
+  await W.loadPit("pb", "PLAINB"); await settle(120);
+  check(lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this.",
+    "and the photograph is still queued for its own pit");
+  check(page.errors.length === 0, "no runtime errors with photographs queued" + (page.errors.length ? " -> " + page.errors[0] : ""));
+}
 
 // ---------- reopening turned off ----------
 {

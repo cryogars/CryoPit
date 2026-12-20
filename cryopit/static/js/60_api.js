@@ -418,10 +418,18 @@ async function loadPit(siteId,pitId){
   return apiFetch('/api/load/'+encodeURIComponent(siteId))
     .then(r=>r.json()).then(async r=>{
       if(!r.ok){setst('load error: '+r.msg,'err');return;}
-      populate(r.pit);
-      setRecordMode(r.site_id,r.pit_id,false,false);
-      _loaded_revision_id=r.revision_id||null;
-      if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);
+      // The last pit's photographs stay out of this one's §9: their counts go
+      // now, their queue is swapped below, and refreshAttachUI() locks §9's
+      // photo rows on this pit's own.
+      const another=r.site_id!==_loaded_site_id;
+      if(another&&typeof forgetAttachInfo==='function')forgetAttachInfo();
+      _openingPit=another;
+      try{
+        populate(r.pit);
+        setRecordMode(r.site_id,r.pit_id,false,false);
+        _loaded_revision_id=r.revision_id||null;
+        if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);
+      }finally{_openingPit=false;}
       dismissPostArchive();
       if(typeof refreshAttachUI==='function')refreshAttachUI();
       scheduleDraft();

@@ -152,6 +152,7 @@ let _loaded_pit_id=null;  /* human identifier at the last successful load/archiv
    names it, so a version archived elsewhere since is not replaced unseen */
 let _loaded_revision_id=null;
 let _restoring=false;   /* true while populate() runs; suppresses draft churn   */
+let _openingPit=false;  /* true while loadPit() swaps pits: §9 leaves its photo rows alone */
 
 
 // Official ICSSG main-class colors (Fierz et al. 2009); subtypes inherit

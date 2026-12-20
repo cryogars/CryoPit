@@ -114,9 +114,29 @@ function refreshAttachUI(){
   if(typeof refreshLayerCams==='function')refreshLayerCams();
   if(archived)loadAttachList(); else renderAttachList({attachments:[],counts:{},limits:_attachInfo.limits});
 }
+// The photographs of the pit that is open. Callers in one go share one request
+// (populate() sets every §9 row, and each row asks), and an answer for a pit no
+// longer open, arriving late on a slow link, is dropped: it would show that
+// pit's photographs here and lock §9's photo rows on them.
+let _attachListQueued=false;
 function loadAttachList(){
-  apiFetch('/api/attachments/'+encodeURIComponent(_loaded_site_id))
-    .then(r=>r.json()).then(r=>{_attachInfo={counts:r.counts||{},limits:r.limits||_attachInfo.limits,
+  if(_attachListQueued)return;
+  _attachListQueued=true;
+  Promise.resolve().then(()=>{   // after the code that asked has run
+    _attachListQueued=false;
+    const sid=_loaded_site_id;
+    if(sid)_fetchAttachList(sid);
+  });
+}
+// Photo counts belong to one pit: loadPit() drops them before filling in another.
+function forgetAttachInfo(){
+  _attachInfo={counts:{},limits:_attachInfo.limits,total:_attachInfo.total,
+    stratPerLayer:_attachInfo.stratPerLayer,maxBytes:_attachInfo.maxBytes};
+}
+function _fetchAttachList(sid){
+  apiFetch('/api/attachments/'+encodeURIComponent(sid))
+    .then(r=>r.json()).then(r=>{if(sid!==_loaded_site_id)return;
+      _attachInfo={counts:r.counts||{},limits:r.limits||_attachInfo.limits,
       attachments:r.attachments||[],uploads:r.uploads||[],uploadSummary:r.upload_summary||{},
       perLayer:r.per_layer||{},stratPerLayer:r.strat_per_layer||20,
       total:r.total_limit||_attachInfo.total,maxBytes:_attachInfo.maxBytes,
@@ -129,7 +149,8 @@ function loadAttachList(){
         const k=String(Math.round(a.top_cm)).padStart(3,'0')+'-'
                +String(Math.round(a.bottom_cm)).padStart(3,'0')+'cm';
         (m[k]=m[k]||[]).push(a);return m;},{}),
-      sheetPdf:(r.attachments||[]).some(a=>a.category==='sheet'&&/\.pdf$/i.test(a.filename))};renderAttachList(r);})
+      sheetPdf:(r.attachments||[]).some(a=>a.category==='sheet'&&/\.pdf$/i.test(a.filename))};
+      repaintAttachmentQueue();})   // the list, and §9's photo locks from this pit's photographs
     .catch(()=>{});
 }
 // Stored + queued, across every category. Drives the §11 section indicator.

@@ -7,6 +7,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **One pit's photographs in another pit's form.** Opening an archived pit
+  straight after another one locked its §9 Pit pictures or Stratigraphy
+  pictures to Y on the last pit's photographs (stored or still queued in
+  the browser), which Archive Changes then saved; on a slow link §11 could
+  also show the last pit's photographs. A pit's form now holds only its own,
+  locks §9 as soon as its photograph list arrives (that waited for the next
+  change), and fills in with one request for the list instead of one per
+  §9 row. Found by the release stress test.
+
 - **Enter in §8's SSA table** moves down a row, as it does in the
   temperature, density, LWC and stratigraphy tables. It did nothing there.
 

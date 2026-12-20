@@ -183,8 +183,12 @@ function syncChecklistFromEvidence(){
   const pend=(typeof _pendingAttach==='object')?_pendingAttach:{sheet:[],pitwall:[],stratigraphy:[]};
   const nPit=(counts.pitwall||0)+(pend.pitwall||[]).length;
   const nStr=(counts.stratigraphy||0)+(pend.stratigraphy||[]).length;
-  _forceRow('Pit pictures',  nPit?`${nPit} pit-wall photo${nPit>1?'s':''} attached. Remove them to change this.`:'');
-  _forceRow('Stratigraphy pictures', nStr?`${nStr} layer photo${nStr>1?'s':''} attached. Remove them to change this.`:'');
+  // While loadPit() swaps pits, the photo queue is still the last pit's: a
+  // lock now would set the next pit's row to Y on someone else's photographs.
+  if(!_openingPit){
+    _forceRow('Pit pictures',  nPit?`${nPit} pit-wall photo${nPit>1?'s':''} attached. Remove them to change this.`:'');
+    _forceRow('Stratigraphy pictures', nStr?`${nStr} layer photo${nStr>1?'s':''} attached. Remove them to change this.`:'');
+  }
 
   // SSA is 1:1: §8's instrument list is IceCube / IRIS2 / IRIS, all of which
   // ARE the "SSA / NIR Box". If there are SSA measurements, that box was used.
