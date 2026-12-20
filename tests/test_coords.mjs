@@ -7,7 +7,7 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../cryopit/static/js/30_coords.js"), "utf8");
-const mod = new Function(src + "; return { latLonToUtm, utmToLatLon };")();
+const mod = new Function(src + "; return { latLonToUtm, utmToLatLon, parseZone };")();
 
 let n = 0;
 function ok(cond, label) { if (!cond) throw new Error("FAIL " + label); console.log("PASS " + label); n++; }
@@ -26,6 +26,18 @@ ok(Math.abs(b.e - 564367.10) < 0.15 && Math.abs(b.n - 4829422.28) < 0.15,
 ok(b.hemisphere === "N", "Boise emits northern hemisphere N");
 ok(mod.latLonToUtm(39.03, -108.06).hemisphere === "N", "Grand Mesa emits 12N");
 ok(mod.latLonToUtm(-43.53, 172.63).hemisphere === "S", "Christchurch emits southern hemisphere S");
+
+// The zone field: N or S is the hemisphere; a GPS's latitude band is taken as
+// the hemisphere it lies in, so "11T" is not dropped.
+const z = v => JSON.stringify(mod.parseZone(v));
+ok(z("12N") === '{"zn":12,"hemi":"N","band":""}' && z("12s") === '{"zn":12,"hemi":"S","band":""}',
+   "12N and 12S are the hemisphere, as typed, in either case");
+ok(z("11T") === '{"zn":11,"hemi":"N","band":"T"}' && z("13 ") === "null",
+   "11T, Idaho's latitude band, is north; a zone with no letter is not read");
+ok(mod.parseZone("19C").hemi === "S" && mod.parseZone("19M").hemi === "S" && mod.parseZone("33P").hemi === "N"
+   && mod.parseZone("33X").hemi === "N", "bands C to M are south, P to X north");
+ok(["11I", "11O", "11Y", "61N", "0N", "N", "1112N"].every(v => mod.parseZone(v) === null),
+   "I, O and Y are no band; zones run 1 to 60");
 
 // round-trip: lat/lon -> UTM -> lat/lon within 1e-6 deg (~0.1 m) — both
 // directions carry the full Snyder series.

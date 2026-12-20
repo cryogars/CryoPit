@@ -454,6 +454,25 @@ if (window.collect) {
   window.eval("dateHint()");
 }
 
+// A GPS shows the UTM zone with its latitude band ("11T" in Idaho). It used to
+// be dropped without a word; it is taken as its hemisphere, and the hint says so.
+{
+  const ids = ["utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
+  const hint = document.getElementById("utmz-hint");
+  const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  ids.forEach(id => { document.getElementById(id).value = ""; });
+  window.eval("_cl=false");
+  put("utme", "570125"); put("utmn", "4846312"); put("utmz", "11T");
+  const m = window.collect().meta;
+  check(m.utm_zone_number === 11 && m.utm_hemisphere === "N", "11T is kept as zone 11, north");
+  check(hint.textContent === "band T: north of the equator", `and the hint says why (got "${hint.textContent}")`);
+  check(Math.abs(Number(document.getElementById("lat").value) - 43.7665) < 1e-3, "and it converts to latitude and longitude");
+  window.eval("_cl=false"); put("utmz", "11N");
+  check(hint.textContent === "zone + N/S hemisphere", "11N needs no note");
+  ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
+  window.eval("_cl=false; zoneHint()");
+}
+
 // populate round-trip: what collect() produces must survive populate()
 if (window.collect && window.populate) {
   const before = window.collect();

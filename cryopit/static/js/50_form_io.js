@@ -22,7 +22,7 @@ function collect(){
   const veg=[];
   [{id:'vb',n:'bare'},{id:'vg',n:'grass'},{id:'vs',n:'shrub'},{id:'vd',n:'deadfall'}]
     .forEach(({id,n})=>{if(document.getElementById(id)?.checked)veg.push(n)});
-  const zr=gv('utmz'),zm=zr.match(/^(\d{1,2})([NSns])$/);
+  const zone=parseZone(gv('utmz'));
   /* Tables: num() everywhere, and rows whose cells are ALL empty are skipped —
 
      an abandoned "+ add" row no longer fabricates a 0 cm / 0.0 degC reading. */
@@ -115,7 +115,7 @@ function collect(){
       location,site:gv('site'),campaign:gv('campaign'),
       total_depth:num(gv('depth')),
       utm_easting:num(gv('utme')),utm_northing:num(gv('utmn')),
-      utm_zone_number:zm?parseInt(zm[1]):null,utm_hemisphere:zm?zm[2].toUpperCase():'',
+      utm_zone_number:zone?zone.zn:null,utm_hemisphere:zone?zone.hemi:'',
       latitude:num(gv('lat')),longitude:num(gv('lon')),
       coord_source:gv('utme')?'utm':'latlon',
       elevation:num(gv('elev')),slope_angle:num(gv('slope')),
@@ -201,6 +201,7 @@ function populate(p){
     sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(m.utm_hemisphere||''));
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
     setTimeout(()=>_cl=false,250);
+    zoneHint();
     sv('comments',m.comments);
     sv('cmt-weather',m.comment_weather);
     sv('cmt-hardness',m.comment_hardness);sv('cmt-misc',m.comment_misc);

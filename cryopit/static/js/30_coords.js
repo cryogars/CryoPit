@@ -38,17 +38,32 @@ function utmToLatLon(e,n,zn,hemisphere){
   return{lat:Math.round(lat*180/Math.PI*1e6)/1e6,lon:Math.round(lon*180/Math.PI*1e6)/1e6};
 }
 
+// The zone: its number, and N or S for the hemisphere, as the CSV writes it.
+// A GPS shows a latitude band instead ("11T" in Idaho), which used to be
+// dropped without a word. Bands C to M lie south of the equator and P to X
+// north, so a band is taken as its hemisphere and the field's hint says so.
+// S is both a band (32–40° N) and "south"; it is taken as south, the field's
+// own meaning, and §1's readout shows the pit far away when the band was meant.
+function parseZone(v){
+  const m=String(v||'').trim().toUpperCase().match(/^(\d{1,2})([C-HJ-NP-X])$/);
+  if(!m||+m[1]<1||+m[1]>60)return null;
+  const L=m[2];
+  return{zn:+m[1],hemi:L==='S'||L<'N'?'S':'N',band:L==='N'||L==='S'?'':L};
+}
+function zoneHint(){
+  const z=parseZone(gv('utmz')),h=document.getElementById('utmz-hint');
+  if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'zone + N/S hemisphere';
+}
 let _cl=false;
 function onUTM(){
+  zoneHint();
   if(_cl)return;
   const e=num(document.getElementById('utme').value);
   const n=num(document.getElementById('utmn').value);
-  const zr=document.getElementById('utmz').value.trim();
-  if(e===null||n===null||!zr)return;
-  const zm=zr.match(/^(\d{1,2})([NSns])$/);
-  if(!zm)return;
+  const z=parseZone(document.getElementById('utmz').value);
+  if(e===null||n===null||!z)return;
   try{
-    const r=utmToLatLon(e,n,parseInt(zm[1]),zm[2]);
+    const r=utmToLatLon(e,n,z.zn,z.hemi);
     _cl=true;
     document.getElementById('lat').value=r.lat;
     document.getElementById('lon').value=r.lon;

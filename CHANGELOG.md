@@ -7,6 +7,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **A GPS's UTM zone was dropped without a word.** A GPS shows the zone with
+  its latitude band (`11T` in Idaho), and the form took only N or S, so the
+  pit was archived with no zone and nothing converted to latitude and
+  longitude. A band is now taken as the hemisphere it lies in (C to M
+  south, P to X north), and the field's hint says so: *band T: north of
+  the equator*. `S` is both a band and "south", and stays south, the
+  field's own meaning; §1's place readout shows when the band was meant.
+
 - **Two devices editing one pit overwrote each other unseen.** With a pit
   open on a laptop and a phone, the second Archive Changes replaced the
   first without a word. The form now names the revision it opened; if
