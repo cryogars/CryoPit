@@ -97,6 +97,46 @@ jobs:
       - name: End-to-end smoke
         run: python tests/test_smoke.py
 
+  installed:
+    # CI ran only on Linux: the macOS installer was never run here and the
+    # Windows one only read (test_installers.py). Install as a user would,
+    # then use that CryoPit: the end-to-end suites, and a real server under
+    # load (stress.py) on the system's own file system. No PYTHONUTF8: a file
+    # opened without an encoding must show up as it would on a laptop.
+    name: Install and run on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      CRYOPIT_NO_PAUSE: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call "install\Windows\Install CryoPit.bat"
+      - name: Install (macOS)
+        if: runner.os == 'macOS'
+        run: bash "install/macOS/Install CryoPit.command"
+      - name: End-to-end suites with the installed CryoPit
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          for t in test_smoke test_archive_integration test_backup_restore; do
+            echo "── $t"; "$PY" tests/$t.py || exit 1
+          done
+      - name: A real server under load
+        shell: bash
+        run: |
+          PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
+          "$PY" tests/stress.py --pits 40 --fuzz 100
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest

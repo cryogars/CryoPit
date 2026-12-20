@@ -8,6 +8,7 @@ rem installs the pinned packages (needs internet this once) and puts "Start
 rem CryoPit" and "Back up CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
 rem keeps that in %USERPROFILE%\CryoPit-data (set CRYOPIT_DATA_DIR in .env to
 rem keep it elsewhere) and creates the folder the first time it starts.
+rem CRYOPIT_NO_PAUSE=1 runs it unattended (CI): no pauses, no folder window.
 setlocal EnableExtensions EnableDelayedExpansion
 for %%I in ("%~dp0..\..") do set "APP=%%~fI"
 rem !APP! rather than %APP% in messages: a path with & or ( still prints.
@@ -78,8 +79,8 @@ echo CryoPit is installed. In the CryoPit folder:
 echo   Start CryoPit      starts CryoPit and opens it in your browser
 echo   Back up CryoPit    saves all of CryoPit's data to one verified ZIP
 echo Your data is kept in !DATA!
-start "" explorer "%APP%"
-pause
+if not defined CRYOPIT_NO_PAUSE start "" explorer "%APP%"
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 0
 
 :pythonunreadable
@@ -87,14 +88,14 @@ echo.
 echo INSTALL STOPPED: CRYOPIT_PYTHON is set in !APP!\.env, but not as a line
 echo CRYOPIT_PYTHON=C:\full\path\python.exe (no spaces around =).
 echo Correct or remove that line and run this installer again.
-pause
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 1
 
 :pythoncannotrun
 echo.
 echo INSTALL STOPPED: CRYOPIT_PYTHON (!CP_FROM!) is !CP_PY!, which cannot be run.
 echo Correct or remove that setting and run this installer again.
-pause
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 1
 
 :pythonunsupported
@@ -102,7 +103,7 @@ echo.
 echo INSTALL STOPPED: CRYOPIT_PYTHON (!CP_FROM!) is not Python 3.11 to 3.14. It is:
 "!CP_PY!" --version
 echo Correct or remove that setting and run this installer again.
-pause
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 1
 
 :nopython
@@ -110,12 +111,12 @@ echo.
 echo INSTALL STOPPED: CryoPit needs Python 3.11 to 3.14.
 echo Install Python 3.12 from https://www.python.org/downloads/windows/
 echo (the 64-bit installer), then run this installer again.
-pause
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 1
 
 :failed
 echo.
 echo INSTALL STOPPED: see the messages above. Check the internet connection
 echo and that the CryoPit folder is not inside OneDrive.
-pause
+if not defined CRYOPIT_NO_PAUSE pause
 exit /b 1

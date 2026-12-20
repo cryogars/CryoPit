@@ -373,6 +373,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Added
 
+- **CI installs and runs CryoPit on Windows and macOS.** It ran only on
+  Linux, so the macOS installer had never run in CI and the Windows one
+  had only been read. Each now installs as a user would, then runs the
+  smoke, archive and backup suites and a short stress test with the
+  CryoPit it installed. The Windows installer, like the others, runs
+  unattended with `CRYOPIT_NO_PAUSE=1`.
+
 - **The LWC file gives the liquid water content beside each permittivity**,
   in SnowEx's own columns, `LWC-vol A (%)` and `LWC-vol B (%)`. It is worked
   out from the permittivity and the row's Avg Density with the formula of

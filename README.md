@@ -200,7 +200,7 @@ Run the repository test suite with:
 bash tests/run_all.sh
 ```
 
-The test inventory and environment-specific notes are documented in **[tests/README.md](tests/README.md)**. CI also checks the locked Python environment on Python 3.11 to 3.14.
+The test inventory and environment-specific notes are documented in **[tests/README.md](tests/README.md)**. CI also checks the locked Python environment on Python 3.11 to 3.14, and installs and runs CryoPit on Windows and macOS.
 
 ## Citation
 

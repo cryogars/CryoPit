@@ -136,7 +136,7 @@ checks that it opened.
 
 ## Dependency-limited runs
 
-CryoPit supports Python 3.11 to 3.14. CI installs `requirements.lock` on each of them and runs the full dependency-backed suite on 3.11 (the oldest) and 3.12 (the recommended one). A separate floating-dependency job installs `requirements.txt` to detect future compatibility drift.
+CryoPit supports Python 3.11 to 3.14. CI installs `requirements.lock` on each of them and runs the full dependency-backed suite on 3.11 (the oldest) and 3.12 (the recommended one). A separate floating-dependency job installs `requirements.txt` to detect future compatibility drift. On Windows and macOS, CI runs the real installer (`CRYOPIT_NO_PAUSE=1`), then the smoke, archive and backup suites and a short `stress.py` with the CryoPit it installed.
 
 The scientific, cumulative integration, operations, security-core, and lightweight JavaScript suites do not require Flask or jsdom. The end-to-end and route-isolation suites require the Python dependencies in `requirements.lock`; the DOM suite requires `npm ci --prefix tests`. A syntax-only pass is not reported as a runtime pass when those dependencies are unavailable. A release candidate is not production-ready until the full dependency-backed suite passes in the target build environment. The interface also receives a real-browser layout/runtime check at representative desktop, tablet, and mobile widths; screenshot review supplements but does not replace the DOM assertions.
 
