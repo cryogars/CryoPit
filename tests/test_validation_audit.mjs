@@ -131,6 +131,15 @@ const CASES = [
     h.click('input[name=pt][value="None"]'); h.click('input[name=pt][value="Snow"]'); }],
   ["s2-rate-then-none", "s2", "none", "Precip rate Light, then None", h => {
     h.click('input[name=pr][value="Light (1 cm/hr)"]'); h.click('input[name=pr][value="None"]'); }],
+  // §3 interval board: a density is snow's whether typed or worked out
+  ["s3-density-5000", "s3", "block", "Sample B: depth 20, density 5000", h => { h.set("ib-d-b", 20); h.set("ib-r-b", 5000); },
+    "Interval board sample B: density (5000 kg/m³) is outside 1–917 kg/m³ (ice is 917)"],
+  ["s3-worked-out", "s3", "block", "Sample A: depth 1 cm, SWE 400 mm (works out to 40000 kg/m³)", h => { h.set("ib-d-a", 1); h.set("ib-s-a", 400); },
+    "Interval board sample A: density (40000 kg/m³) is outside 1–917 kg/m³"],
+  ["s3-depth-0", "s3", "block", "Sample C: depth 0, density 300", h => { h.set("ib-d-c", 0); h.set("ib-r-c", 300); },
+    "Interval board sample C: depth (0 cm) must be above 0"],
+  ["s3-fine", "s3", "none", "Sample A: depth 20, density 300", h => { h.set("ib-d-a", 20); h.set("ib-r-a", 300); }],
+  ["s3-ice", "s3", "none", "Sample A: depth 10, density 917 (ice, the edge)", h => { h.set("ib-d-a", 10); h.set("ib-r-a", 917); }],
   // §4 temperature
   ["s4-height-above-hs", "s4", "block", "Height 150 in a 100 cm pit", h => { h.row("t", [150, -5]); h.row("t", [0, -1]); }, "Temperature height 150 cm is more than 10 cm above the 100 cm snow surface"],
   ["s4-height-below-10", "s4", "block", "Height -11", h => { h.row("t", [100, -5]); h.row("t", [-11, -1]); }, "Temperature height -11 cm is more than 10 cm below the ground"],
@@ -254,7 +263,7 @@ results.forEach((r, i) => {
     check(r.gate.length > 0, `${tag}: Archive is blocked`);
     check(!!refused, `${tag}: server refuses${refused ? ` ("${refused}")` : ""}`);
     // measurement refusals are worded once, so the server says what Archive said
-    if (/^s(4-(height|heights|above-band|temp)|[567]-)/.test(r.id))
+    if (/^s(4-(height|heights|above-band|temp)|[3567]-)/.test(r.id))
       check(r.gate.some(g => g + "." === refused),
             `${tag}: the server's refusal is the form's, word for word (form: ${JSON.stringify(r.gate)})`);
   } else if (r.kind === "warn") {

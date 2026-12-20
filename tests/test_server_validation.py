@@ -455,6 +455,23 @@ def test_site_measurement_limits_accept_their_boundaries():
     assert r.status_code == 200, r.get_json()
 
 
+def test_interval_board_samples_are_snow():
+    """§3: depth and SWE above 0, density 1–917 kg/m³ as in §5."""
+    def samples(*rows):
+        return lambda p: p["ground"].__setitem__("swe_samples", [dict(zip(("sample", "depth", "swe", "density"), r)) for r in rows])
+    for edit, text in (
+        (samples(("A", 20, 60, 300), ("B", 20, None, 5000)),
+         "Interval board sample B: density (5000 kg/m³) is outside 1–917 kg/m³ (ice is 917)."),
+        (samples(("A", 20, None, 0)), "Interval board sample A: density (0 kg/m³) is outside 1–917 kg/m³ (ice is 917)."),
+        (samples(("C", 0, None, 300)), "Interval board sample C: depth (0 cm) must be above 0."),
+        (samples(("A", -4, None, None)), "Interval board sample A: depth (-4 cm) must be above 0."),
+        (samples(("A", 10, -3, None)), "Interval board sample A: SWE (-3 mm) must be above 0."),
+    ):
+        assert_refused(edit, text)
+    r = client.post("/api/archive", json=pit(samples(("A", 10, None, 917), ("B", 0.5, 0.1, None))), headers=HEADERS)
+    assert r.status_code == 200, r.get_json()
+
+
 def test_download_also_blocks_an_impossible_depth():
     r = client.post("/api/download", json=pit(lambda p: p["meta"].__setitem__("total_depth", 5000)),
                     headers=HEADERS)

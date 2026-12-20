@@ -7,6 +7,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **§3's interval board is checked.** A sample's depth and SWE must be above
+  0 and its density 1–917 kg/m³, as in §5, whether typed or worked out from
+  the other two; §3 shows ✖ beside the samples and the server refuses the
+  same values in the same words. A density of 5000 kg/m³ used to be saved
+  and exported without a word. Found by the release stress test. On a
+  phone the board now fits its card: its Density column was cut off.
+
 - **One pit's photographs in another pit's form.** Opening an archived pit
   straight after another one locked its §9 Pit pictures or Stratigraphy
   pictures to Y on the last pit's photographs (stored or still queued in

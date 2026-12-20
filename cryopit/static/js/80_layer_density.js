@@ -87,12 +87,30 @@ function siteChecks(){
   return{hard,soft};
 }
 
+// §3 INTERVAL BOARD. A sample's depth and SWE are above 0, and its density is
+// snow's, as in §5, whether typed or worked out from the other two (ibSolve).
+// Read by §3's box, its cells and the Archive gate; the server mirrors the
+// wording (_swe_sample_error in repository.py).
+function sweSampleChecks(){
+  const hard=[],red=[];
+  ['a','b','c'].forEach(k=>{
+    [['d','depth',' cm',v=>v>0,'must be above 0'],
+     ['s','SWE',' mm',v=>v>0,'must be above 0'],
+     ['r','density',' kg/m³',v=>v>0&&v<=DENSITY_MAX,'is '+_IV.db.outside]].forEach(([f,name,unit,ok,says])=>{
+      const el=document.getElementById(`ib-${f}-${k}`),v=num(el?.value);
+      if(v!==null&&!ok(v)){hard.push(`Interval board sample ${k.toUpperCase()}: ${name} (${v}${unit}) ${says}`);red.push(el);}
+    });
+  });
+  return{hard,red};
+}
+
 // The Archive gate's measurement rules, in the order the server checks them:
-// site limits, §5, §6, §7, §4. Each section's blocking lines are computed once
-// and read by both this gate and the section's own box, so the two cannot
+// site limits, §3, §5, §6, §7, §4. Each section's blocking lines are computed
+// once and read by both this gate and the section's own box, so the two cannot
 // drift; the server mirrors them word for word.
 function _physicalBounds(){
   return [...siteChecks().hard,
+          ...sweSampleChecks().hard,
           ...['db','lb','sb'].flatMap(id=>intervalChecks(id).hard),
           ...temperatureChecks().hard,
           ...ssaChecks().hard];
@@ -321,7 +339,7 @@ function ssaChecks(){
   return{hard,soft,red,amber};
 }
 
-// Every section's box (§1, §4–§8) and every measurement cell's colour, redrawn
+// Every section's box (§1, §3–§8) and every measurement cell's colour, redrawn
 // together. Despite the name it is not only §5's.
 function densityWarnings(){
   document.querySelectorAll('#db tr,#lb tr,#sb tr,#tb tr,#ssab tr').forEach(tr=>{
@@ -337,6 +355,12 @@ function densityWarnings(){
   // §8 has its own. See timeWarnings() in 20_tables.js.
   // §1's box also carries the site-measurement limits (depth, slope,
   // coordinates, elevation), so a bad value is flagged beside its field.
+  const gEl=document.getElementById('g-warn');
+  if(gEl){
+    const g=sweSampleChecks();
+    _paintBox(gEl,g.hard,[]);
+    document.querySelectorAll('#s3 [id^="ib-"]').forEach(inp=>inp.classList.toggle('inp-bad',g.red.includes(inp)));
+  }
   const tmEl=document.getElementById('time-warn');
   if(tmEl){
     const site=siteChecks();

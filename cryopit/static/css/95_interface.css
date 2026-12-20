@@ -355,5 +355,11 @@ body.post-banner-open:not(.workspace-open) .shell{
 /* the pill's mark (circle: pick one, square: pick several) stays, but quiet */
 .tog > input[type="radio"] + span::before,.tog > input[type="checkbox"] + span::before{opacity:.45}
 .tog > input:checked + span::before{opacity:1}
-/* two columns fit any phone; only the wide tables need to scroll sideways */
-#s4 .pt{min-width:0}
+/* two columns fit any phone; only the wide tables need to scroll sideways.
+   §3's interval board has four short ones and no scroller: at 580px its
+   Density column was cut off on a phone, so it fits instead, its headings
+   wrapping when they must. */
+#s4 .pt,#s3 .pt{min-width:0}
+#s3 .pt th{white-space:normal}
+/* §3's box sits inside the interval board's card, in line with its hint */
+#g-warn{margin:0 13px 12px}

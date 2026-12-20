@@ -111,6 +111,13 @@ precipitation rate or type; choosing either side clears the other in the form,
 and the server rejects contradictory payloads. Sequence is not inferred — use
 the weather comments when the order or timing of a transition matters.
 
+## §3 Ground
+
+| | severity | rule |
+|---|---|---|
+| Interval board depth or SWE not above 0 | ✖ | |
+| Interval board density outside 1–917 kg/m³ | ✖ | as in §5, whether typed or worked out from depth and SWE |
+
 ## §4 Temperature
 
 Heights are measured **up from the ground**: a 40 cm pack runs 40, 30, 20, 10, 0.

@@ -715,6 +715,23 @@ def _site_limit_error(m):
     return None
 
 
+# §3's interval board: (key, name, unit, in range, says). Depth and SWE are
+# above 0 and density is snow's, as in §5. Mirrors sweSampleChecks() in
+# static/js/80_layer_density.js, wording included.
+_SWE_SAMPLE_RULES = (("depth", "depth", " cm", lambda v: v > 0, "must be above 0"),
+                     ("swe", "SWE", " mm", lambda v: v > 0, "must be above 0"),
+                     ("density", "density", " kg/m³", lambda v: 0 < v <= 917, "is " + _DENSITY_RANGE))
+
+
+def _swe_sample_error(g):
+    for r in g.get("swe_samples") or []:
+        for key, name, unit, in_range, says in _SWE_SAMPLE_RULES:
+            v = r.get(key)
+            if v is not None and not in_range(v):
+                return f"Interval board sample {r.get('sample')}: {name} ({_num_text(v)}{unit}) {says}."
+    return None
+
+
 def _dropdown_error(payload):
     for section, row_label, key, field_label, allowed in _DROPDOWNS:
         for i, r in enumerate(payload.get(section) or []):
@@ -815,7 +832,8 @@ def _validate_payload(payload):
                          (sc.get("measured_at"), "Calibration time (§8, HHMM)")):
         if value and value.strip() and not _good_hhmm(value.strip()):
             return f"{label} must be a valid 24-hour time such as 0830."
-    err = _site_limit_error(m) or _dropdown_error(payload) or _choice_error(payload)
+    err = (_site_limit_error(m) or _dropdown_error(payload) or _choice_error(payload)
+           or _swe_sample_error(payload.get("ground") or {}))
     if err:
         return err
 
