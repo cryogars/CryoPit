@@ -334,14 +334,17 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 - **The LWC file gives the liquid water content beside each permittivity**,
   in SnowEx's own columns, `LWC-vol A (%)` and `LWC-vol B (%)`. It is worked
-  out from the permittivity and the row's Avg Density with the formula the
-  SnowEx user guides use, from the A2 Photonic WISe user manual, and solved
-  the way SnowEx solves it: a test reproduces SnowEx23's published values to
-  two decimals. Each sensor has its own calibration, and Denoth's 1994
-  formula calls dry a SnowEx reading that the WISe's puts at 0.56 %, so the
-  values are worked out only when §6 names the WISe; otherwise, and where a
-  row has no density at its height, they are -9999. Below zero is written as
-  0.0, as SnowEx writes it, and a header line names the formula.
+  out from the permittivity and the row's Avg Density with the formula of
+  the sensor §6 names, since each has its own calibration: for the SLF
+  SnowPro-40 and -30, Denoth's 1989 relation as the SnowPro manual (3.01)
+  gives it; for the SnowPro-17, the manual's own fit; for the A2 Photonic
+  WISe, the formula the SnowEx user guides use, solved as SnowEx solves it
+  (a test reproduces SnowEx23's published values to two decimals). The
+  cutter's density includes the water, so the water found is taken back out
+  of it and the value worked out again, as SnowEx does and the SnowPro
+  manual suggests. With no sensor named, and where a row has no density at
+  its height, the values are -9999. Below zero is written as 0.0, as SnowEx
+  writes it, and a header line names the formula.
 
 - **A stress test, run by hand: `python3 tests/stress.py`.** It archives
   hundreds of random pits of seven kinds and checks each one's seven CSVs,

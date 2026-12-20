@@ -13,7 +13,8 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit import __version__
 from cryopit.export import export_from_payload
-from cryopit.lwc import wise_lwc
+from cryopit.lwc import snowpro17_lwc, snowpro_lwc, wise_lwc
+from cryopit.repository import LWC_INSTRUMENTS
 
 KINDS = ("siteDetails", "temperature", "density", "density_gap_filled",
          "LWC", "stratigraphy", "SSA")
@@ -195,6 +196,39 @@ def test_lwc_from_a_wise_is_snowex_s():
     assert wise_lwc(None, 200) is None and wise_lwc(1.3, None) is None
 
 
+def test_lwc_from_a_snowpro_40_or_30_is_its_manual_s():
+    # The manual's Eq. 2 is ε = 1 + 1.92 ρ + 0.44 ρ² + 0.206 W + 0.0046 W²,
+    # ρ the dry density in g/cm3; the cutter weighs the water too.
+    for dry, water in ((250, 3.0), (180, 0.5), (420, 8.0), (300, 15.0)):
+        rho = dry / 1000
+        eps = 1 + 1.92 * rho + 0.44 * rho ** 2 + 0.206 * water + 0.0046 * water ** 2
+        got = snowpro_lwc(eps, dry + 10 * water)
+        assert abs(got - water) < 0.01, (dry, water, got)
+    dry_snow = 1 + 1.92 * 0.25 + 0.44 * 0.25 ** 2
+    assert snowpro_lwc(dry_snow, 250) == 0.0
+    assert snowpro_lwc(dry_snow - 0.1, 250) == 0.0          # below zero: dry
+    assert snowpro_lwc(None, 250) is None and snowpro_lwc(1.3, None) is None
+
+
+def test_lwc_from_a_snowpro_17_is_its_maker_s_fit():
+    # Eq. 3, ρ = −59.938 x² + 586.514 x with x the permittivity less air's,
+    # solved here by bisection; Eq. 4, W = 0.271 Δε³ − 2.688 Δε² + 10.337 Δε.
+    def x_for(rho):
+        lo, hi = 0.0, 3.0
+        for _ in range(80):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if -59.938 * mid ** 2 + 586.514 * mid < rho else (lo, mid)
+        return lo
+    assert round(0.271 - 2.688 + 10.337, 2) == 7.92          # the manual's chart: about 8 at Δε 1
+    for dry, rise in ((300, 1.0), (200, 0.3), (450, 2.5)):
+        water = 0.271 * rise ** 3 - 2.688 * rise ** 2 + 10.337 * rise
+        eps = 1 + x_for(dry) + rise
+        got = snowpro17_lwc(eps, dry + 10 * water)
+        assert abs(got - water) < 0.01, (dry, rise, got)
+    assert snowpro17_lwc(1 + x_for(300), 300) < 0.005         # dry snow
+    assert snowpro17_lwc(None, 300) is None
+
+
 def lwc_file(sensor):
     p = pit(lwc=[{"top": 100, "bottom": 90, "a": 1.452, "b": 1.05},   # density 182.5
                  {"top": 60, "bottom": 50, "a": 1.40, "b": None},      # density 244.5
@@ -218,6 +252,24 @@ def test_lwc_file_has_snowex_s_columns_and_lwc_for_a_wise():
     # No reading, or no density at that height: nothing to work it out from.
     assert rows[1][2:] == ["244.5", "1.4", "-9999", one(1.40, 244.5), "-9999"], rows[1]
     assert rows[2][2:] == ["-9999", "1.4", "1.41", "-9999", "-9999"], rows[2]
+
+
+def test_each_sensor_s_readings_become_lwc_with_its_own_formula():
+    formulas = {"SLF SnowPro-40": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc),
+                "SLF SnowPro-30": ("SLF SnowPro manual 3.01, Eq. 2 (Denoth 1989)", snowpro_lwc),
+                "SLF SnowPro-17": ("SLF SnowPro manual 3.01, Eq. 3 and 4 (SnowPro-17)", snowpro17_lwc),
+                "A2 Photonic WISe": ("A2 Photonic WISe (SnowEx)", wise_lwc)}
+    assert set(formulas) == set(LWC_INSTRUMENTS)
+    first = {}
+    for sensor, (label, formula) in formulas.items():
+        text = lwc_file(sensor)
+        assert header(text)["# LWC-vol Formula"] == [label], sensor
+        row = table(text)[1][0]
+        assert row[5:] == [str(round(formula(1.452, 182.5), 1)), str(round(formula(1.05, 182.5), 1))], (sensor, row)
+        first[sensor] = row[5]
+    # 1.452 at 182.5 kg/m3, sensor by sensor: the formulas disagree
+    assert first["SLF SnowPro-40"] == first["SLF SnowPro-30"]
+    assert len({first["SLF SnowPro-40"], first["SLF SnowPro-17"], first["A2 Photonic WISe"]}) == 3, first
 
 
 def test_lwc_is_not_worked_out_without_a_sensor():
