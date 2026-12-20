@@ -95,9 +95,15 @@ function scheduleDraft(){
 // used to be swallowed: the crew believed a refresh was safe when nothing was
 // being kept. Say so once when saving starts failing, and once when it works
 // again; one toast id so the two replace each other.
+// The form as the draft keeps it: collect(), and a date still being typed,
+// which the files never get, so a reload or New pit does not lose it unasked.
+function draftOf(){
+  const d=collect();if(!d.meta.date)d.meta.date=gv('date').trim();
+  return d;
+}
 function writeDraft(){
   try{
-    localStorage.setItem('cp-draft',JSON.stringify(collect()));
+    localStorage.setItem('cp-draft',JSON.stringify(draftOf()));
     if(_draftFailing){
       _draftFailing=false;
       toast('Draft saving works again.','ok',{id:'draft-store'});
@@ -382,7 +388,7 @@ function recoverPit(siteId,pitId,button){
 // unchanged, and Home offered no Continue.
 function formDirty(){
   if((typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
-  if(_blankForm)return _draftDiffersFromBlank(collect(),_blankForm);
+  if(_blankForm)return _draftDiffersFromBlank(draftOf(),_blankForm);
   const pid=document.getElementById('pitid').textContent.trim();   // before startup finishes
   return !!(pid||gv('recby').trim()||
     document.getElementById('tb').children.length>0||
