@@ -63,13 +63,14 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   100 s, while every other archive and photo upload waited for the storage
   lock; a Pit ID of a few hundred characters left its pit pending with "File
   name too long". The form's fields now stop typing at their limit and the
-  server refuses anything longer, naming the field: 64 characters for the Pit
-  ID and the campaign, which begin every file and folder name, 5,000 for a
+  server refuses anything longer, naming the field: 32 characters for the Pit
+  ID and the campaign, which begin every file and folder name (at 32 a
+  photo's longest path still fits Windows' 260 characters), 5,000 for a
   comment box, 200 for any other field. The limits are defined once, in
   `cryopit/text_limits.py`, and written into the page. The Pit ID is not an
   input, so §1 shows a ✖ when it is too long, and an automatic Pit ID keeps
   the date and as much of the site as fits. A `CRYOPIT_CAMPAIGN` longer than
-  64 characters stops startup.
+  32 characters stops startup.
 - **The server saved, or failed on, values the form cannot send.** The
   stress run's fuzzing found them: an integer past 2^63 failed with "The pit
   could not be saved"; half of an emoji (a lone surrogate) failed the archive

@@ -143,12 +143,12 @@ def test_a_campaign_too_long_for_file_names_refuses_to_start():
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT)
     code = "from cryopit.config import validate_config; validate_config()"
-    for value, ok in (("S" * 65, False), ("S" * 64, True)):
+    for value, ok in (("S" * 33, False), ("S" * 32, True)):
         env["CRYOPIT_CAMPAIGN"] = value
         proc = subprocess.run([sys.executable, "-c", code], env=env, text=True, capture_output=True)
         out = proc.stdout + proc.stderr
         assert (proc.returncode == 0) is ok, out
-        assert ok or "CRYOPIT_CAMPAIGN is longer than 64 characters" in out, out
+        assert ok or "CRYOPIT_CAMPAIGN is longer than 32 characters" in out, out
 
 
 def test_invalid_sqlite_journal_refuses_to_start():

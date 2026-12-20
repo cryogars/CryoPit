@@ -532,8 +532,8 @@ def test_text_longer_than_its_field_is_refused():
     # waited; a Pit ID of a few hundred characters left its pit pending
     # ("File name too long").
     for edit, text in (
-        (lambda p: p["meta"].__setitem__("pit_id", "P" * 65), "Pit ID is longer than 64 characters."),
-        (lambda p: p["meta"].__setitem__("campaign", "C" * 65), "Campaign is longer than 64 characters."),
+        (lambda p: p["meta"].__setitem__("pit_id", "P" * 33), "Pit ID is longer than 32 characters."),
+        (lambda p: p["meta"].__setitem__("campaign", "C" * 33), "Campaign is longer than 32 characters."),
         (lambda p: p["meta"].__setitem__("location", "L" * 201), "Location is longer than 200 characters."),
         (lambda p: p["meta"].__setitem__("figure_title", "T" * 30000),
          "Figure title is longer than 200 characters."),
@@ -548,8 +548,8 @@ def test_text_longer_than_its_field_is_refused():
 
 def test_text_at_its_limit_archives_and_names_its_files():
     def edit(p):
-        p["meta"]["pit_id"] = "P" * 60 + f"{_counter:04d}"
-        p["meta"]["campaign"] = "C" * 64
+        p["meta"]["pit_id"] = "P" * 28 + f"{_counter:04d}"
+        p["meta"]["campaign"] = "C" * 32
         p["meta"]["location"] = "L" * 200
         p["meta"]["figure_title"] = "T" * 200
         p["meta"]["comments"] = "x" * 5000

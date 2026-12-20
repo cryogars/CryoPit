@@ -7,9 +7,12 @@ while every other archive waited for the storage lock, and a Pit ID of a few
 hundred characters left its pit pending: "File name too long".
 """
 # The campaign and the Pit ID name every file and folder of a pit
-# ({campaign}_{Pit ID}_{date}_{parameter}_v01_0.csv), so together they stay
-# well inside the 255-byte limit on a file name.
-NAME_MAX = 64
+# ({campaign}_{Pit ID}_{date}_{parameter}_v01_0.csv), and a photo's path
+# has them twice: exports/{folder}/uploads/stratigraphy/1200-1190cm/
+# {folder}_stratigraphy_01.jpeg. At 32 each, its longest path, under
+# C:\Users\<a 20-character name>\CryoPit-data, stays inside the 260
+# characters Windows allows by default (tests/test_smoke.py measures it).
+NAME_MAX = 32
 # Any other one-line field: names, places, serial numbers, the figure title.
 TEXT_MAX = 200
 # The four comment boxes.

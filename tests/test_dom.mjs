@@ -392,30 +392,30 @@ if (window.collect) {
 // added later included; the Pit ID, which is not an input, gets a ✖ in §1.
 {
   const L = window.eval("TEXT_LIMITS");
-  check(L && L.name === 64 && L.text === 200 && L.note === 5000, "the page carries the server's text limits");
+  check(L && L.name === 32 && L.text === 200 && L.note === 5000, "the page carries the server's text limits");
   const focus = el => el.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
   const site = document.getElementById("site"), campaign = document.getElementById("campaign");
   const comments = document.getElementById("comments");
   [site, campaign, comments].forEach(focus);
-  check(site.maxLength === 200 && campaign.maxLength === 64 && comments.maxLength === 5000,
+  check(site.maxLength === 200 && campaign.maxLength === 32 && comments.maxLength === 5000,
         "one-line fields, the campaign and comment boxes get their limits on focus");
   const added = window.addRow ? window.addRow("s", false) : null;
   const cell = added && added.querySelector("input");
   if (cell) focus(cell);
   check(!cell || cell.maxLength === 200, "a row added later gets the one-line limit");
   const pid = document.getElementById("pitid"), was = pid.textContent;
-  pid.textContent = "P".repeat(65);
-  check(window.siteChecks().hard.includes("Pit ID is longer than 64 characters"), "§1 blocks a Pit ID over 64 characters");
-  pid.textContent = "P".repeat(64);
-  check(!window.siteChecks().hard.some(x => x.startsWith("Pit ID")), "a 64-character Pit ID is fine");
+  pid.textContent = "P".repeat(33);
+  check(window.siteChecks().hard.includes("Pit ID is longer than 32 characters"), "§1 blocks a Pit ID over 32 characters");
+  pid.textContent = "P".repeat(32);
+  check(!window.siteChecks().hard.some(x => x.startsWith("Pit ID")), "a 32-character Pit ID is fine");
   // An automatic Pit ID keeps the date and as much of the site as fits.
   const date = document.getElementById("date"), before = [site.value, date.value, window.eval("_pe")];
   window.eval("_pe=false");
   site.value = "North Ridge Snow Stake Transect ".repeat(3);
   date.value = "2026-02-10";
   window.updateId();
-  check(pid.textContent.length === 64 && pid.textContent.endsWith("20260210")
-        && pid.textContent.startsWith("NORTHRIDGESNOWSTAKE"), "an automatic Pit ID is cut to 64 characters, keeping the date");
+  check(pid.textContent.length === 32 && pid.textContent.endsWith("20260210")
+        && pid.textContent.startsWith("NORTHRIDGESNOWSTAKE"), "an automatic Pit ID is cut to 32 characters, keeping the date");
   [site.value, date.value] = before;
   window.eval(`_pe=${before[2]}`);
   pid.textContent = was;

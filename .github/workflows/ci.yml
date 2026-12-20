@@ -117,6 +117,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # As on a laptop: Windows allows 260 characters in a path unless long
+      # paths are turned on, which a runner may have. Temporary folders go to
+      # the runner's short one (D:\a\_temp), shorter than CryoPit-data under
+      # a user folder, so the suites run within the paths a laptop has.
+      - name: Long paths off (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 0
+          "TMP=${{ runner.temp }}" >> $env:GITHUB_ENV
+          "TEMP=${{ runner.temp }}" >> $env:GITHUB_ENV
       - name: Install (Windows)
         if: runner.os == 'Windows'
         shell: cmd

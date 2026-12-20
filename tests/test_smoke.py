@@ -620,5 +620,39 @@ _cp["density"] = [{"top": 100, "bottom": 50, "a": 250, "b": 260, "c": 255}]
 _g2 = [t for n, t in _bc(_cp).items() if "gap" in n][0]
 check("# Measured Coverage Extra (%),50.0" in _g2, "Extra appears once it is used")
 
+# --- the longest path, as Windows counts it ---------------------------------
+# Windows allows 260 characters in a path unless long paths are turned on.
+# Campaign and Pit ID at their limit, the deepest snow allowed and a photo in
+# its top layer, under C:\Users\<a 20-character name>\CryoPit-data: every
+# file fits, counting the worst a photo can be named (the 150th, kept as
+# .heic) and the .cryopit-prev- copies a re-archive makes for a moment.
+from pathlib import Path                                         # noqa: E402
+from cryopit.text_limits import NAME_MAX                       # noqa: E402
+from cryopit.attachment_storage import target_relpath           # noqa: E402
+from cryopit.repository import HS_MAX_CM                        # noqa: E402
+WINDOWS_DATA = "C:\\Users\\" + "u" * 20 + "\\CryoPit-data\\"
+_long = pit("L" * NAME_MAX)
+_long["meta"]["campaign"] = "C" * NAME_MAX
+_long["meta"]["total_depth"] = float(HS_MAX_CM)
+_long["stratigraphy"].insert(0, {"top": float(HS_MAX_CM), "bottom": float(HS_MAX_CM - 10),
+                                 "gtype": "PP", "hardness": "F", "wetness": "D"})
+_long["stratigraphy"][1]["top"] = float(HS_MAX_CM - 10)
+_r = archive(_long)
+check(_r.status_code == 200, f"a pit with every name at its limit archives ({_r.get_json().get('msg', 'ok')})")
+_folder = Path(_r.get_json()["folder"]).resolve()
+_shot = attach_layer("L" * NAME_MAX, uniq(JPEG, 777), "top.jpg", HS_MAX_CM, HS_MAX_CM - 10)
+check(_shot.get("ok"), f"and takes a photo in its top layer ({_shot.get('msg', 'ok')})")
+_data = Path(_TMP).resolve()
+_paths = [str(f.relative_to(_data)) for f in _folder.rglob("*") if f.is_file()]
+_paths += [x.replace(f"{_folder.name}/csv/", f"{_folder.name}/.cryopit-prev-csv/")
+            .replace(f"{_folder.name}/figures/", f"{_folder.name}/.cryopit-prev-figures/")
+           for x in _paths]
+_paths.append(str((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM - 10,
+                   f"{_folder.name}_stratigraphy_{ATTACH_TOTAL}.heic")).relative_to(_data)))
+_worst = max(_paths, key=len)
+check(any("/uploads/stratigraphy/" in x for x in _paths[:-1]), "the photo is among the files measured")
+check(len(WINDOWS_DATA) + len(_worst) < 260,
+      f"the longest path is {len(WINDOWS_DATA) + len(_worst)} characters on Windows: {_worst}")
+
 print(f"\n{_pass} passed, {_fail} failed")
 sys.exit(1 if _fail else 0)
