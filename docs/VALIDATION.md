@@ -78,6 +78,7 @@ field-type messages, which the form can never trigger, still number rows.
 | Missing site | required | |
 | Missing Pit ID | required | site + date, or typed by hand |
 | Pit ID longer than 64 characters | ✖ | with the campaign it begins every file and folder name of the pit; an automatic ID keeps the date and as much of the site as fits |
+| Pit ID whose folder another pit has | ✖ | server: a folder name keeps only letters, digits, `-` and `_`, and ignores capitals, so on the same date and campaign `Pit 1` and `Pit_1`, or `Ridge` and `RIDGE`, would share one; refused before anything is saved |
 | Missing Recorded by / Field observers | required | whitespace alone does not count |
 | Missing date | required | the date picker always gives a valid date; the server also refuses one that is not a real `YYYY-MM-DD` date |
 | Time not a valid 24-hour `HHMM` | ✖ | Pit open here; Profile start/end (§4) and Calibration time (§8) follow the same rule, each in its own section. A time still being typed is checked once you leave the field, so `08` is not flagged on the way to `0830` |

@@ -38,6 +38,11 @@ archive operations.
 The friendly name is derived from `{campaign}_{pitID}_{date}`. The database,
 however, records the current authoritative name in `sites.export_folder`.
 
+The name keeps only letters, digits, `-` and `_`, and CryoPit ignores capitals
+in it on every system, as macOS and Windows disks do. Archive refuses a Pit ID
+whose folder another pit already has, such as `Pit_1` beside `Pit 1` or `RIDGE`
+beside `Ridge` on the same date, before anything is saved.
+
 On a first archive, CryoPit builds a complete folder privately, publishes it,
 then records it as complete. On a re-archive it compares:
 

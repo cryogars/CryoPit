@@ -18,7 +18,7 @@ from .config import EXPORT_DIR, campaign_for
 from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import safe_name
 from .repository import (_validate_payload, attachment_upload_summary, finalize_export,
-                         get_site_state, save_pit)
+                         folder_holder, get_site_state, save_pit)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 fsync_file, storage_lock, sync_tree)
 _MARKER = ".cryopit-archive.json"
@@ -158,6 +158,34 @@ def _replace_generated(final, stage, name):
         durable_rmtree(backup)
 
 
+def folder_clash(site_id, pit_id, desired):
+    """Why ``desired`` cannot be this pit's folder, else None.
+
+    A folder name keeps only letters, digits, - and _ (safe_name), so "Pit 1"
+    and "Pit_1" fold to one name; and macOS and Windows disks ignore capitals,
+    so "Ridge" and "RIDGE" do too, and CryoPit ignores them on every system.
+    Checked before anything is saved: a pit saved with a folder it cannot have
+    would wait to be published for ever.
+    """
+    holder = folder_holder(desired, site_id)
+    # The very same Pit ID is save_pit()'s to answer: a new form is offered
+    # that pit to load, a loaded one is told the ID is taken.
+    if holder and holder["mine"] and holder["pit_id"] == pit_id:
+        return None
+    if holder:
+        other = f"pit “{holder['pit_id']}”" if holder["mine"] else "a pit of another account"
+        return (f"Pit ID “{pit_id}” would share the folder {desired} with {other}: folder "
+                "names keep only letters, digits, - and _, and ignore capitals. "
+                "Choose another Pit ID.")
+    state = get_site_state(site_id) if site_id else None
+    own = {state["export_folder"], state["pending_export_folder"]} if state else set()
+    for entry in _root().iterdir():
+        if entry.name.lower() == desired.lower() and entry.name not in own:
+            return (f"A folder named {entry.name} is already in the exports folder, and no "
+                    "pit has it. Move it out of exports, or choose another Pit ID.")
+    return None
+
+
 def _resolve_rearchive_folder(site_id, old_name, desired):
     old = _path(old_name)
     new = _path(desired)
@@ -167,6 +195,10 @@ def _resolve_rearchive_folder(site_id, old_name, desired):
         return old
     old_exists, new_exists = old.is_dir(), new.is_dir()
     if old_exists and not new_exists:
+        durable_rename(old, new)
+        return new
+    if old_exists and new_exists and old.samefile(new):
+        # Only capitals changed, on a disk that ignores them: one folder.
         durable_rename(old, new)
         return new
     if not old_exists and new_exists:
@@ -275,6 +307,10 @@ def archive_payload(payload, site_id, render_figures):
         if err:
             return {"ok": False, "msg": err}
         desired = derive_export_folder(payload)
+        clash = folder_clash(site_id, ((payload.get("meta") or {}).get("pit_id") or "").strip(),
+                             desired)
+        if clash:
+            return {"ok": False, "msg": clash}
         status, info = save_pit(payload, site_id=site_id,
                                 pending_export_folder=desired)
         if status == "exists":

@@ -1228,6 +1228,22 @@ def get_site_state(site_id, include_raw=False):
         conn.close()
 
 
+def folder_holder(folder, site_id=None):
+    """The pit other than ``site_id`` whose folder, published or pending, is
+    ``folder`` but for capitals, as {"pit_id", "mine"}; else None. Folder
+    names are safe_name's ASCII, which SQLite's lower() folds as a disk that
+    ignores capitals (macOS, Windows) would."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT pit_id, owner FROM sites WHERE site_id IS NOT ?
+               AND (lower(export_folder)=lower(?) OR lower(pending_export_folder)=lower(?))""",
+            (site_id, folder, folder)).fetchone()
+    finally:
+        conn.close()
+    return {"pit_id": row[0], "mine": row[1] == current_user()} if row else None
+
+
 def attachment_upload_summary(site_id):
     conn = get_conn()
     try:

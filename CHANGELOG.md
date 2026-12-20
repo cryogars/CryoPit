@@ -7,6 +7,15 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Fixed
 
+- **Two Pit IDs with one folder name locked a pit.** A folder name keeps
+  only letters, digits, - and _, and macOS and Windows disks ignore
+  capitals, so "Pit 1" and "Pit_1", or "Ridge" and "RIDGE", on the same
+  date got one folder. The second pit was saved but never published, and
+  renaming an archived pit into such a clash left it unopenable: Recover
+  failed and renaming it back did not help. Archive now refuses the Pit
+  ID before anything is saved and names the pit that has the folder. A pit
+  can still change only the capitals of its own ID.
+
 - **On a phone, §5's Avg shows the whole number.** The column was as narrow
   as its heading, so 185 showed as 18.
 

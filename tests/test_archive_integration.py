@@ -193,17 +193,67 @@ def test_rearchive_renames_folder_and_preserves_attachments_in_place():
         conn.close()
 
 
-def test_rearchive_collision_stays_pending_and_does_not_guess():
+def test_a_folder_no_pit_has_is_refused_before_anything_is_saved():
     reset()
     first = lifecycle.archive_payload(payload("COLLIDE"), None, render_ok)
     sid = first["site_id"]
     desired = "NEW_COLLIDE_20260211"
     Path(EXPORTS_DIR, desired).mkdir(parents=True)
     result = lifecycle.archive_payload(payload("COLLIDE", "NEW", "2026-02-11"), sid, render_ok)
-    assert result["ok"] is False and result["pending"] is True
-    assert "Both recorded and desired" in result["msg"]
-    assert repository.search_pits(limit=10)["pits"] == []
-    assert repository.list_pending_pits()[0]["site_id"] == sid
+    assert result["ok"] is False and not result.get("pending")
+    assert f"A folder named {desired} is already in the exports folder" in result["msg"]
+    # nothing was saved: the pit is as it was, listed and loadable
+    assert repository.list_pending_pits() == []
+    assert repository.search_pits(limit=10)["pits"][0]["site_id"] == sid
+    loaded, err = repository.load_pit(sid)
+    assert err is None and loaded["meta"]["campaign"] == "WY2026"
+
+
+def test_pit_ids_that_fold_to_one_folder_are_refused():
+    # safe_name keeps letters, digits, - and _; capitals are ignored on every
+    # system, as macOS and Windows disks ignore them.
+    for first_id, second_id in (("Pit 1", "Pit_1"), ("Ridge", "RIDGE"), ("Mesa-Ä", "Mesa-Ö")):
+        reset()
+        first = lifecycle.archive_payload(payload(first_id), None, render_ok)
+        assert first["ok"], first
+        second = lifecycle.archive_payload(payload(second_id), None, render_ok)
+        assert second["ok"] is False and not second.get("pending"), second
+        assert f"Pit ID “{second_id}” would share the folder" in second["msg"]
+        assert f"with pit “{first_id}”" in second["msg"]
+        conn = sqlite3.connect(DB_FILE)
+        try:
+            assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 1, "nothing saved"
+        finally:
+            conn.close()
+        # another date is another folder
+        assert lifecycle.archive_payload(payload(second_id, date="2026-02-11"), None, render_ok)["ok"]
+
+
+def test_renaming_into_another_pits_folder_leaves_the_pit_as_it_was():
+    reset()
+    lifecycle.archive_payload(payload("Pit 1"), None, render_ok)
+    second = lifecycle.archive_payload(payload("Pit 2"), None, render_ok)
+    sid = second["site_id"]
+    renamed = lifecycle.archive_payload(payload("Pit_1"), sid, render_ok)
+    assert renamed["ok"] is False and not renamed.get("pending")
+    assert "with pit “Pit 1”" in renamed["msg"]
+    loaded, err = repository.load_pit(sid)
+    assert err is None and loaded["meta"]["pit_id"] == "Pit 2"
+    assert repository.list_pending_pits() == []
+    # and it can still be archived
+    again = lifecycle.archive_payload(payload("Pit 2"), sid, render_ok)
+    assert again["ok"], again
+
+
+def test_a_pit_can_change_only_the_capitals_of_its_id():
+    reset()
+    first = lifecycle.archive_payload(payload("ridge"), None, render_ok)
+    sid = first["site_id"]
+    result = lifecycle.archive_payload(payload("Ridge"), sid, render_ok)
+    assert result["ok"], result
+    names = [p.name for p in Path(EXPORTS_DIR).iterdir() if not p.name.startswith(".")]
+    assert names == ["WY2026_Ridge_20260210"], names
+    assert Path(result["folder"]).name == "WY2026_Ridge_20260210"
 
 
 def test_new_form_cannot_overwrite_existing_pit_id():
@@ -294,9 +344,12 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
     sid = first["site_id"]
     changed = payload("RETRYCONFLICT", "NEW", "2026-02-11")
     desired = lifecycle.derive_export_folder(changed)
+    # A pending re-archive whose folder then turned up on disk: archive_payload
+    # checks before saving, so the state is made here directly.
+    status, _ = repository.save_pit(json.loads(json.dumps(changed)), site_id=sid,
+                                    pending_export_folder=desired)
+    assert status == "ok"
     Path(EXPORTS_DIR, desired).mkdir(parents=True)
-    first_failure = lifecycle.archive_payload(changed, sid, render_ok)
-    assert first_failure["pending"] is True
 
     retry = lifecycle.archive_payload(changed, sid, render_ok)
     assert retry["ok"] is False and retry["pending"] is True

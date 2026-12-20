@@ -785,7 +785,8 @@ def _classify_record(conn, record, owner, export_dir: Path):
     ).fetchone()
     if not row:
         folder_owner = conn.execute(
-            "SELECT site_id FROM sites WHERE export_folder=? OR pending_export_folder=?",
+            "SELECT site_id FROM sites WHERE lower(export_folder)=lower(?) "
+            "OR lower(pending_export_folder)=lower(?)",
             (desired, desired),
         ).fetchone()
         if folder_owner or (export_dir / desired).exists():
@@ -853,7 +854,8 @@ def _classify_record(conn, record, owner, export_dir: Path):
             if has_new_attachments or has_upload_updates else ("already", "Already imported.")
     if destination_revision in incoming_ids[:-1]:
         folder_owner = conn.execute(
-            "SELECT site_id FROM sites WHERE site_id<>? AND (export_folder=? OR pending_export_folder=?)",
+            "SELECT site_id FROM sites WHERE site_id<>? AND (lower(export_folder)=lower(?) "
+            "OR lower(pending_export_folder)=lower(?))",
             (site_id, desired, desired),
         ).fetchone()
         if folder_owner or ((export_dir / desired).exists() and desired != export_folder):
