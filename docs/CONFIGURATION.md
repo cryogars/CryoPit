@@ -20,7 +20,7 @@ settings, so a port or data folder set once applies everywhere.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_HOST` | `127.0.0.1` | Bind address. `0.0.0.0` accepts network connections, and startup then shows the address phones and other computers on the network can open — read DEPLOYMENT.md §2–3 first. |
+| `CRYOPIT_HOST` | `127.0.0.1` | Bind address. `0.0.0.0` accepts network connections, and startup then shows the address phones and other computers on the network can open — read [DEPLOYMENT.md](DEPLOYMENT.md) first. |
 | `CRYOPIT_ALLOWED_HOSTS` | *(none)* | Names CryoPit answers to besides `localhost` and IP addresses, comma-separated, such as a shared server's `cryopit.example.edu`. A request made under any other name gets `400`: a web page could otherwise give a name of its own this computer's address and use CryoPit through the browser (DNS rebinding). `/healthz` and `/readyz` answer under any name. |
 | `CRYOPIT_PORT` | `8502` | A port conflict exits with a clear message. |
 | `CRYOPIT_THREADS` | `8` | Waitress worker threads (ignored under Flask's dev fallback or an external WSGI host). Keep 8 as the shared-server starting point; tune only after representative load testing. |
@@ -55,7 +55,7 @@ for completeness:
 | Mode | How it works | When to use |
 |---|---|---|
 | `WAL` *(default)* | Changes append to a `-wal` sidecar, merged in periodically. Readers and the writer never block each other. | Local disk (laptop, Docker volume, lab server). The right choice almost always. |
-| `DELETE` | Pages about to change are copied to a `-journal` undo file, deleted after commit. Whole-file locking; simple and conservative. | **Network-backed storage** (e.g. PythonAnywhere), where WAL's shared-memory coordination is unreliable. |
+| `DELETE` | Pages about to change are copied to a `-journal` undo file, deleted after commit. Whole-file locking; simple and conservative. | **Network-backed storage**, where WAL's shared-memory coordination is unreliable. |
 | `TRUNCATE` | DELETE, but the journal is truncated instead of unlinked (marginally faster on some filesystems). | Rarely worth choosing over DELETE. |
 | `PERSIST` | DELETE, but the journal header is zeroed and the file left in place. | Same niche as TRUNCATE. |
 | `MEMORY` | Journal kept in RAM only. **A crash mid-write can corrupt the database.** | Never for real data. |
@@ -88,7 +88,7 @@ space for approximately the size of the largest download that may be generated.
 | Variable | Default | Notes |
 |---|---|---|
 | `CRYOPIT_ENABLE_EDIT` | `true` | The pit list on Home, reopening archived pits to edit them, and deleting them (Recently Deleted). Turn OFF on a shared instance without SSO — otherwise all visitors share one owner identity and can open or update the same pits. |
-| `CRYOPIT_TRUST_PROXY_AUTH` | `false` | Honor the SSO username header. Enable ONLY when an authenticating reverse proxy is the sole path to the app and strips client-supplied copies of the header (DEPLOYMENT.md §3). |
+| `CRYOPIT_TRUST_PROXY_AUTH` | `false` | Honor the SSO username header. Enable ONLY when an authenticating reverse proxy is the sole path to the app and strips client-supplied copies of the header ([DEPLOYMENT.md](DEPLOYMENT.md)). |
 | `CRYOPIT_AUTH_HEADER` | `X-Remote-User` | Header the proxy injects. Ignored unless the trust flag is on. |
 | `CRYOPIT_DEV_USER` | `local` | Identity used when proxy auth is off — everyone shares it. |
 | `CRYOPIT_SECRET_KEY` | random per process locally | Stable HMAC secret. Required in trusted-proxy mode and must be at least 32 characters. Optional locally: a restart changes the random secret, and open tabs renew their token automatically. |

@@ -165,7 +165,7 @@ NO_DATA        = -9999
 
 # SQLite journal mode. WAL (default) gives concurrent readers+writer on REAL
 # LOCAL DISK; DELETE is the conservative classic mode for network-backed
-# storage (e.g. PythonAnywhere). Full trade-offs: docs/CONFIGURATION.md.
+# storage. Full trade-offs: docs/CONFIGURATION.md.
 SQLITE_JOURNAL_MODES = ("WAL", "DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF")
 # Kept as entered so validate_config() can name a typo. An invalid value used
 # to fall back to WAL silently: "DELET" on network storage (where WAL is

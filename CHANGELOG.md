@@ -530,9 +530,13 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
 
 ### Changed
 
-- **docs/MERGING.md is a short how-to.** Export on each laptop, a dry run,
-  then import on the central computer, what each result means, and what to
-  do about each usual conflict; how it works comes last, in a paragraph.
+- **The docs are shorter and plainer, and say each thing once.**
+  - MERGING.md is a short how-to: export on each laptop, a dry run, then
+    import on the central computer, what each result means, and what to do
+    about each usual conflict; how it works comes last, in a paragraph.
+  - DEPLOYMENT.md no longer covers hosting on PythonAnywhere, and is about
+    half as long. It now says plainly to run one CryoPit per data folder: a
+    second one starting clears the first one's uploads in progress.
 
 - **The form's top bar no longer has a New pit button.** A new pit read "New
   pit" twice in the bar, as its name and as the button beside it. A pit is
