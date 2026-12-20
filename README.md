@@ -156,6 +156,7 @@ See:
 CryoPit keeps the scientific rules and storage behavior documented separately so the README does not duplicate implementation details:
 
 - **Density and SWE:** [docs/DENSITY.md](docs/DENSITY.md)
+- **Liquid water content:** [docs/LWC.md](docs/LWC.md)
 - **Profile figure conventions:** [docs/PLOTS.md](docs/PLOTS.md)
 - **Photographs and attachments:** [docs/PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md)
 - **Archive folders and downloads:** [docs/STRUCTURE.md](docs/STRUCTURE.md)
@@ -180,6 +181,7 @@ See **[docs/MERGING.md](docs/MERGING.md)** for export, inspection, dry-run, impo
 | Upgrade and rollback | [docs/UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
 | Field transfer | [docs/MERGING.md](docs/MERGING.md) |
 | Density and SWE | [docs/DENSITY.md](docs/DENSITY.md) |
+| Liquid water content | [docs/LWC.md](docs/LWC.md) |
 | Profile figures | [docs/PLOTS.md](docs/PLOTS.md) |
 | Photographs | [docs/PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md) |
 | Archive structure | [docs/STRUCTURE.md](docs/STRUCTURE.md) |
