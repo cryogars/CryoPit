@@ -1,9 +1,9 @@
 # ❄ CryoPit
 
-CryoPit is a snow-pit data logger that runs in the browser, from the
+CryoPit is a snow-pit data logger that runs in the browser. It was built by the
 [CryoGARS research group](https://www.cryogars.com/) at Boise State
-University. It follows the [digitized pit sheet](docs/reference/digitized_pit_sheet.pdf),
-checks each entry as you type, works out density and SWE as you go, draws
+University. It follows this [digitized pit sheet](docs/reference/digitized_pit_sheet.pdf). It
+checks entries as you type, works out density and SWE live, draws
 the snow profile, and archives each pit as SnowEx-style CSVs with its figure
 and photographs. It runs on a Mac, Windows or Linux laptop in the field, with
 no internet, or as a server for a team.
