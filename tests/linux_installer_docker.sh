@@ -1,7 +1,7 @@
 #!/bin/bash
 # End-to-end check of the Linux installer and launchers in a clean Ubuntu
 # container (no Python, no curl), as an ordinary user. Needs Docker and
-# internet; not part of run_all.sh. Run from anywhere:
+# internet; not part of run_all.sh, but CI runs it. Run from anywhere:
 #     bash tests/linux_installer_docker.sh
 #
 # It walks the path a new Linux user takes: no Python (clear stop), Python

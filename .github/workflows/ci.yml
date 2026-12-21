@@ -150,6 +150,17 @@ jobs:
           PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
           "$PY" tests/stress.py --pits 40 --fuzz 100
 
+  clean-ubuntu:
+    # The Linux side of Install and run. The other Linux jobs install the
+    # packages with pip and the Docker build is the server image; neither runs
+    # install/Linux/install.sh. This one does, on an Ubuntu with no Python, as
+    # a new user has it: the stops and hints, the install, Start and Back up.
+    name: Install and run on a clean Ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/linux_installer_docker.sh
+
   docker:
     name: Docker build
     runs-on: ubuntu-latest
