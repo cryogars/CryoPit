@@ -8,7 +8,7 @@ Configuration is env-driven (CRYOPIT_*); see docs/CONFIGURATION.md.
 """
 from __future__ import annotations
 
-__version__ = "3.7.0rc6"
+__version__ = "1.0.0"
 
 
 def make_app():

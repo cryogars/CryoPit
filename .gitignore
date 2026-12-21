@@ -25,6 +25,9 @@ venv/
 env/
 .pytest_cache/
 
+# ── Release downloads, built by tools/build_release.py ──
+dist/
+
 # ── Node (dev-only DOM test harness in tests/; npm ci --prefix tests restores it) ──
 node_modules/
 

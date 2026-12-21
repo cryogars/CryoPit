@@ -8,7 +8,7 @@
 - [ ] Run `tests/run_all.sh` with no skipped suites.
 - [ ] CI's **Install and run** job passes on Windows and macOS.
 - [ ] Confirm the DOM suite reports at least 300 executed assertions, not merely exit code 0.
-- [ ] Confirm the release ZIP checksum and clean-extraction comparison.
+- [ ] Build the downloads with `python3 tools/build_release.py`; it checks each one.
 
 ## SSO boundary
 

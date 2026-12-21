@@ -1,9 +1,32 @@
 # Changelog
 
-Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
-(`cryopit/__init__.py`).
+Notable changes to CryoPit.
 
-## Unreleased (2026-12-15)
+## 1.0.0 (2026-12-20)
+
+The first release. New since the test build of August 2026:
+
+- **Install with a double-click** on macOS or Windows (one command on
+  Linux), then **Start CryoPit** and **Back up CryoPit** from the CryoPit
+  folder.
+- **§1 takes the date as YYYYMMDD** and reads it back, and **says where the
+  coordinates are** in words, so a swapped pair, a missing minus or a GPS's
+  zone letter shows before Archive.
+- **Delete a pit.** It waits 30 days in Recently Deleted, where it can be
+  restored.
+- **Use it from a phone or tablet** on the same Wi-Fi: CryoPit's window
+  shows the address to open, and two devices editing one pit are told
+  before one replaces the other.
+- **A grain-type picker** with every ICSSG grain shape, a live temperature
+  profile in §4, and liquid water content worked out in §6 and in the LWC
+  file.
+- **The server checks every value the form checks**, in the same words.
+- **A calmer form**: fields start blank, Home is the list of pits, and each
+  section says only what is wrong.
+- **Shorter docs**, including a how-to for combining field laptops
+  ([docs/MERGING.md](docs/MERGING.md)).
+
+The details follow.
 
 ### Fixed
 
@@ -401,6 +424,11 @@ Notable changes to CryoPit. The current release candidate is `3.7.0rc6`
   tests` now reports nothing.
 
 ### Added
+
+- **One download per kind of computer.** `python3 tools/build_release.py`
+  builds CryoPit-<version>-macOS.zip, -Windows.zip and -Linux.zip from the
+  release tag, each with only its own installer, checks each against the
+  tag, and writes their SHA-256 sums.
 
 - **Delete a pit, and Recently Deleted.** An archived pit's form ends with
   **Delete Pit**, which asks first. The pit leaves the list and the archive

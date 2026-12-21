@@ -33,7 +33,7 @@ def load_instance(name, data_dir):
     os.environ["CRYOPIT_DATA_DIR"] = str(data_dir)
     pkg = types.ModuleType(name)
     pkg.__path__ = [str(ROOT / "cryopit")]
-    pkg.__version__ = "3.7.0rc1"
+    pkg.__version__ = "test"
     sys.modules[name] = pkg
     return types.SimpleNamespace(**{
         mod: importlib.import_module(f"{name}.{mod}")
