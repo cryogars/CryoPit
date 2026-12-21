@@ -10,10 +10,13 @@ no internet, or as a server for a team.
 
 ## Install and run
 
-You need Python 3.11 to 3.14 from any source, such as Homebrew or your Linux
-package manager. If you have none, [python.org](https://www.python.org/downloads/)
-has installers for macOS and Windows. Unzip CryoPit somewhere permanent and
-outside iCloud or OneDrive, such as `~/CryoPit` or `C:\CryoPit`.
+Download the ZIP for your computer from the
+[latest release](https://github.com/cryogars/CryoPit/releases/latest) and unzip
+it somewhere permanent and outside iCloud or OneDrive, such as `~/CryoPit` or
+`C:\CryoPit`. You need Python 3.11 to 3.14 from any source, such as Homebrew or
+your Linux package manager. If you have none,
+[python.org](https://www.python.org/downloads/) has installers for macOS and
+Windows.
 
 **1. Install** (once, and again after updating or moving CryoPit). Sets up
 CryoPit, using the internet this once, and puts **Start CryoPit** and **Back up
@@ -122,8 +125,9 @@ or combine the database files themselves.
 bash tests/run_all.sh
 ```
 
-The tests are listed in [tests/README.md](tests/README.md); CI also installs
-and runs CryoPit on Windows and macOS, on Python 3.11 to 3.14. Releases follow
+The tests are listed in [tests/README.md](tests/README.md). CI runs them on
+Python 3.11 to 3.14, and installs CryoPit as a user would on Windows, macOS and
+a clean Ubuntu. Releases follow
 [RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). The database's shape is
 [`cryopit/schema.sql`](cryopit/schema.sql), drawn in
 [docs/schema.png](docs/schema.png). `requirements.lock` pins every package;
