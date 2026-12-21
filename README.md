@@ -115,7 +115,6 @@ or combine the database files themselves.
 | Pit folders and downloads | [STRUCTURE.md](docs/STRUCTURE.md) |
 | Interface | [INTERFACE.md](docs/INTERFACE.md) |
 | Future work | [FUTURE_WORK.md](docs/FUTURE_WORK.md) |
-| Changes | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Development
 

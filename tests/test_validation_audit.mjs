@@ -19,7 +19,7 @@
 //
 // The first run of this audit found 19 of 60 cases wrong: a "Blocks archive"
 // message that did not block, a §9 combination the form archived and the
-// server refused, and six blockers invisible until Archive. See CHANGELOG.md.
+// server refused, and six blockers invisible until Archive.
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execFileSync, execSync } from "child_process";
 import { readFileSync } from "fs";
