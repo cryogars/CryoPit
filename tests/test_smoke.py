@@ -647,13 +647,14 @@ _folder = Path(_r.get_json()["folder"]).resolve()
 _shot = attach_layer("L" * NAME_MAX, uniq(JPEG, 777), "top.jpg", HS_MAX_CM, HS_MAX_CM - 10)
 check(_shot.get("ok"), f"and takes a photo in its top layer ({_shot.get('msg', 'ok')})")
 _data = Path(_TMP).resolve()
-_files = [str(f.relative_to(_data)) for f in _folder.rglob("*") if f.is_file()]
+# Written with / on every system, so the checks below read the same on Windows.
+_files = [f.relative_to(_data).as_posix() for f in _folder.rglob("*") if f.is_file()]
 check(any("/uploads/stratigraphy/" in x for x in _files), "the photo is among the files measured")
 _csv = max((x for x in _files if x.endswith(".csv")), key=len)
 check(len(WINDOWS_DATA) + len(_csv) <= 218,
       f"Excel opens every CSV: the longest path is {len(WINDOWS_DATA) + len(_csv)} characters")
-_worst_photo = str((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM - 10,
-                    f"{_folder.name}_stratigraphy_{ATTACH_TOTAL}.heic")).relative_to(_data))
+_worst_photo = ((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM - 10,
+                    f"{_folder.name}_stratigraphy_{ATTACH_TOTAL}.heic")).relative_to(_data).as_posix())
 _id = "i" * 36                       # a uuid
 _here, _staged = f"exports/{_folder.name}/", f"exports/.transfer-staging/{_id}/{_id}/"
 _paths = _files + [_worst_photo]
@@ -662,7 +663,7 @@ _paths += [x.replace("/csv/", f"/.cryopit-{k}-csv/").replace("/figures/", f"/.cr
 _paths += [x.replace(_here, _staged) for x in _files + [_worst_photo]]
 _paths += ["." + "cryopit-restore-xxxxxxxx/" + x for x in _files + [_worst_photo]]
 _paths += [x.replace(_here, f"exports/.deleted/{_id}/") for x in _files + [_worst_photo]]
-_paths.append(str(_transfer_temp(Path(_worst_photo))))
+_paths.append(_transfer_temp(Path(_worst_photo)).as_posix())
 _worst = max(_paths, key=len)
 check(len(WINDOWS_DATA) + len(_worst) < 260,
       f"every path fits Windows: the longest is {len(WINDOWS_DATA) + len(_worst)} characters, {_worst}")
