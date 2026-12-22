@@ -1488,7 +1488,7 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
             "recorded_by": r[7], "surveyors": r[8], "total_depth": r[9], "pending_photos": r[11],
             "attachment_count": r[12], "missing_attachments": r[13],
         } for r in rows]
-        _add_snow(conn, pits, {r[0]: r[10] for r in rows})
+        _add_swe(conn, pits, {r[0]: r[10] for r in rows})
         return {
             "pits": pits, "total": total, "limit": limit, "offset": offset,
             "has_more": offset + len(pits) < total,
@@ -1519,9 +1519,8 @@ def known_locations():
             for name, at in sorted(points.items(), key=lambda kv: kv[0].casefold())]
 
 
-def _add_snow(conn, pits, methods):
-    """Give each listed pit its layers, as [top, bottom, grain type], and the
-    SWE its density CSV reports, so a row on Home shows the snow."""
+def _add_swe(conn, pits, methods):
+    """Give each listed pit the SWE its density CSV reports."""
     found = {p["site_id"]: {"stratigraphy": [], "density": []} for p in pits}
     if not found:
         return
@@ -1535,8 +1534,6 @@ def _add_snow(conn, pits, methods):
             if kind == "stratigraphy" else {"top": top, "bottom": bottom, "a": a, "b": b, "c": c})
     for pit in pits:
         rows = found[pit["site_id"]]
-        pit["layers"] = [[r["top"], r["bottom"], r["gtype"]] for r in rows["stratigraphy"]
-                         if r["top"] is not None and r["bottom"] is not None]
         try:
             pit["swe"] = analyze(rows["density"], pit["total_depth"], rows["stratigraphy"],
                                  method=methods[pit["site_id"]])["swe"]

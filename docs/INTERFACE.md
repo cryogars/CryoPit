@@ -31,10 +31,8 @@ then every archived pit, grouped by the campaign it was archived under: the
 campaign with the newest pit first, and newest observation first within each.
 Changing a pit's Campaign and archiving moves it to that group. A row leads
 with the site name, then location and observers, with the date on the right,
-and beneath it the total depth and the SWE the pit's density CSV reports. At
-its left stand the pit's layers, surface at the top, in the ICSSG colours: a
-depth with no layer recorded is blank, and a pit with none has an outline. The
-pit that is open is marked *open*.
+and beneath it the total depth and the SWE the pit's density CSV reports. The pit that is
+open is marked *open*.
 Only problems get a label (photos to upload, files missing). When a search
 matched something the list does not show (the Pit ID, the recorder), the row
 says so; matches are highlighted, in a campaign's heading too.

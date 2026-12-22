@@ -239,19 +239,8 @@ function _libSpan(className,content){
   return span;
 }
 const _LIB_CHEVRON='<svg class="lib-chev" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// The pit's layers as a small column in the ICSSG colours, surface at the top.
-// Snow with no layer recorded stays blank; a pit with no layers has an outline.
-function _libSnow(p){
-  const layers=p.layers||[],hs=Math.max(Number(p.total_depth)||0,...layers.map(l=>l[0]),0);
-  const box=_libSpan('lib-snow'+(layers.length&&hs?'':' none'),'');
-  if(!layers.length||!hs)return box;
-  const rects=layers.map(([top,bottom,code])=>`<rect y="${(hs-top)/hs*100}" height="${(top-bottom)/hs*100}" width="10" fill="${grainColor(code)}"/>`).join('');
-  box.innerHTML=`<svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true">${rects}</svg>`;
-  return box;
-}
 function _libRow(p,q){
   const row=document.createElement('button');row.type='button';row.className='lib-row';
-  row.append(_libSnow(p));
   row.append(_libSpan('lib-title',_libMarked(p.site||p.pit_id||'Unnamed pit',q)));
   row.append(_libSpan('lib-date',_libMarked(p.date||'',q)));
   const sub=[p.location,p.surveyors||p.recorded_by].filter(Boolean).join(' · ');
