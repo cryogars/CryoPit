@@ -55,7 +55,7 @@ function toast(msg,kind,opts={}){
   }
   const x=document.createElement('button');x.type='button';x.className='toast-x';x.setAttribute('aria-label','Close');
   x.onclick=()=>{clearTimeout(t._tm);t.remove();};
-  t.append(x);
+  t.appendChild(x);
   const ms=kind==='err'||opts.act?12000:6000;
   const arm=()=>{t._tm=setTimeout(()=>{t.classList.add('bye');setTimeout(()=>t.remove(),350);},ms);};
   clearTimeout(t._tm);arm();
