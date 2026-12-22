@@ -1,14 +1,40 @@
-# CryoPit configuration reference
+# Settings
 
-Every setting is an environment variable or a line in `.env` (copy
-`.env.example` to `.env` and uncomment what you change). Nothing is required
-— an empty `.env` runs the app in safe local mode.
+You do not need to change anything: CryoPit works as it is.
 
-CryoPit reads only the `.env` in the CryoPit folder (next to `README.md`),
-wherever it is started from; a `.env` anywhere else is ignored. A variable set
-in the environment wins over the same line in `.env`. Start CryoPit, Back up
-CryoPit and the `cryopit.ops` and `cryopit.transfer` commands all use these same
-settings, so a port or data folder set once applies everywhere.
+To change a setting, copy the file `.env.example` in the CryoPit folder, name the
+copy `.env`, and open it in a text editor. Each line is one setting. Remove the
+`#` in front of the one you want, change its value, save, and start CryoPit
+again. (Names that start with a dot may be hidden. On a Mac, Shift-Command-Period
+shows them.)
+
+## On a laptop
+
+| To | Set | For example |
+|---|---|---|
+| Keep the data somewhere else | `CRYOPIT_DATA_DIR` | `/Users/me/SnowData` |
+| Give every pit the same campaign | `CRYOPIT_CAMPAIGN` | `SnowEx2026` |
+| Use CryoPit from a phone on the same Wi-Fi | `CRYOPIT_HOST` | `0.0.0.0` |
+| Use another port, if 8502 is taken | `CRYOPIT_PORT` | `8503` |
+| Save sharper PNG figures | `CRYOPIT_FIGURE_DPI` | `300` |
+| Choose the Python to install with | `CRYOPIT_PYTHON` | `/usr/local/bin/python3.12` |
+
+- **The data folder** must be on the computer's own disk, never in iCloud,
+  OneDrive, Dropbox, Google Drive or a network folder: syncing can damage the
+  database. Changing the setting does not move your pits. Close CryoPit and move
+  what is in CryoPit-data there yourself.
+- **Campaign.** When it is not set, each pit gets the water year of its date:
+  1 October to 30 September, named for the year it ends.
+- **From a phone,** everyone on that Wi-Fi can see and change every pit. Use a
+  network you trust.
+
+The rest of this page is every setting in full, for people who run a server.
+
+## Where settings come from
+
+CryoPit reads the `.env` next to `README.md` and no other. A variable set in the
+environment wins over the same line in `.env`. Start CryoPit, Back up CryoPit and
+the `cryopit.ops` and `cryopit.transfer` commands all use the same settings.
 
 ## Installing
 
@@ -44,8 +70,7 @@ How many threads a shared server needs:
 ### SQLite journal modes
 
 SQLite always keeps enough on disk to survive a crash mid-write; the journal
-mode chooses *how*. CryoPit accepts all six; two are sensible, the rest exist
-for completeness:
+mode chooses *how*. Use `WAL`, or `DELETE` on network-backed storage:
 
 | Mode | How it works | When to use |
 |---|---|---|
@@ -57,8 +82,7 @@ for completeness:
 | `OFF` | No journal at all. **Any interruption can corrupt the database.** | Never for real data. |
 
 Case doesn't matter. Any other value stops CryoPit at startup with a message
-naming the valid modes; it used to fall back to `WAL` silently. The `busy_timeout` (10 s) is
-set regardless of mode.
+naming the valid modes. The `busy_timeout` (10 s) is set regardless of mode.
 
 Run one CryoPit per data folder, and keep free disk space for the largest
 download, which is assembled in `exports/.download-staging` and removed once

@@ -1,149 +1,109 @@
 # ❄ CryoPit
 
-CryoPit is a snow-pit data logger that runs in the browser. It was built by the
-[CryoGARS research group](https://www.cryogars.com/) at Boise State
-University. It follows this [digitized pit sheet](docs/reference/digitized_pit_sheet.pdf). It
-checks entries as you type, calculates density and SWE live, draws
-the snow profile, and archives each pit as SnowEx-style CSVs with its figure
-and photographs. It runs on a Mac, Windows or Linux laptop in the field, with
-no internet, or as a server for a team.
+CryoPit is a snow-pit notebook for your computer. Type in what you measure, and
+it checks your entries, works out density and snow water equivalent (SWE), draws
+the snow profile, and saves everything as files that open in Excel. It works in
+the field with no internet.
 
-## Install and run
+It was built by the [CryoGARS research group](https://www.cryogars.com/) at
+Boise State University, follows this
+[pit sheet](docs/reference/digitized_pit_sheet.pdf), and saves its files in the
+layout SnowEx uses.
 
-Download the ZIP for your computer from the
-[latest release](https://github.com/cryogars/CryoPit/releases/latest) and unzip
-it somewhere permanent and outside iCloud or OneDrive, such as `~/CryoPit` or
-`C:\CryoPit`. You need Python 3.11 to 3.14 from any source, such as Homebrew or
-your Linux package manager. If you have none,
-[python.org](https://www.python.org/downloads/) has installers for macOS and
-Windows.
+## Get started
 
-**1. Install** (once, and again after updating or moving CryoPit). Sets up
-CryoPit, using the internet this once, and puts **Start CryoPit** and **Back up
-CryoPit** in the CryoPit folder. It never touches your data.
+You need a Mac, Windows or Linux computer, and the internet for the first step
+only.
 
-- macOS: double-click `install/macOS/Install CryoPit.command`
-- Windows: double-click `install\Windows\Install CryoPit.bat`
-- Linux: `bash install/Linux/install.sh`
+**1. Download.** Get the ZIP for your computer from the
+[latest release](https://github.com/cryogars/CryoPit/releases/latest). Unzip it
+somewhere it can stay, such as your home folder. Keep it out of iCloud,
+OneDrive and Dropbox. On many Windows computers, Desktop and Documents are in
+OneDrive.
 
-It uses the first Python 3.12 it finds (then 3.13, 3.14, 3.11). To use a
-particular Python instead, such as one from pyenv or Conda, set
-`CRYOPIT_PYTHON` in `.env` (below) to its full path before installing.
+**2. Get Python**, the free program CryoPit runs on, if you do not have it:
+[python.org/downloads](https://www.python.org/downloads/). Versions 3.11 to 3.14
+work.
 
-**2. Start CryoPit** (each session). Starts CryoPit and opens it in your
-browser; close its window to stop it. Linux: `./start-cryopit.sh`.
+**3. Install.** Open the CryoPit folder, then:
 
-**3. Back up CryoPit** (after each session). Saves the database, pits and
-photos in one verified ZIP in `CryoPit-data/backups`, or says nothing has
-changed since the last one. Copy the newest ZIP off the computer too. CryoPit
-never deletes backups: delete old ones yourself once a newer one is safely
-copied off. Linux: `./backup-cryopit.sh`.
+- **Mac:** double-click `install/macOS/Install CryoPit.command`
+- **Windows:** double-click `install\Windows\Install CryoPit.bat`
+- **Linux:** run `bash install/Linux/install.sh`
 
-Your data lives in **CryoPit-data** in your home folder. To keep it elsewhere,
-copy `.env.example` to `.env` in the CryoPit folder and set `CRYOPIT_DATA_DIR`
-there; other settings, such as the port, go in the same file
-([docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
+This puts two new files in the CryoPit folder: **Start CryoPit** and **Back up
+CryoPit**.
 
-**On a phone or tablet.** CryoPit runs on a computer, and a phone on the same
-Wi-Fi can use it in its browser: set `CRYOPIT_HOST=0.0.0.0` in `.env` and
-start CryoPit, and its window shows the address to open on the phone. Everyone
-on that network can then reach every pit, so do this only on a network you
-trust, such as the team's own hotspot.
+**4. Start.** Double-click **Start CryoPit**. It opens in your browser. A small
+window opens too: leave it open while you work, and close it to stop CryoPit.
+(Linux: `./start-cryopit.sh`)
 
-First run: if macOS "cannot verify" a file, right-click it and choose **Open**;
-if Windows "protected your PC", choose **More info**, then **Run anyway**. If
-macOS says the installer "could not be executed", run
-`chmod +x "install/macOS/Install CryoPit.command"` in Terminal from the
-CryoPit folder.
+**5. Back up** after each field day. Double-click **Back up CryoPit**, then copy
+the newest ZIP from `CryoPit-data/backups` to a USB drive or another computer.
+(Linux: `./backup-cryopit.sh`)
 
-On macOS and Linux, CryoPit will not start on SQLite 3.51.0 or 3.51.1, which
-can freeze it, and says how to update (`brew upgrade sqlite` for Homebrew's
-Python). Python 3.15 is not supported yet.
+Next, read the one-page **[field guide](docs/FIELD_GUIDE.md)**.
 
-## From a terminal
+## Your data
 
-The installer does this for you. By hand, on macOS or Linux:
+Everything you record is in a folder called **CryoPit-data** in your home
+folder, apart from the program. Installing, updating or deleting the program
+does not touch it.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.lock
-python -m cryopit              # add --open to open it in the browser too
-python -m cryopit.ops backup   # what Back up CryoPit runs
-```
+## If your computer will not open the installer
 
-In Windows PowerShell, name the version, since a plain `py` picks the newest
-Python installed, which CryoPit may not support yet:
+- **Mac says it cannot verify the file:** right-click it and choose **Open**. If
+  there is no Open button, go to **System Settings → Privacy & Security**, scroll
+  down, and press **Open Anyway**.
+- **Mac says it could not be executed:** open Terminal, type `chmod +x ` with a
+  space after it, drag the installer into the window, and press Return. Then
+  double-click it again.
+- **Windows says it protected your PC:** choose **More info**, then **Run
+  anyway**.
+- **CryoPit says SQLite must be updated** (Mac or Linux): do what the message
+  says. Two versions of SQLite, the database CryoPit uses, have a fault that can
+  freeze it.
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.lock
-python -m cryopit
-```
+## On a phone or tablet
 
-If PowerShell blocks `Activate.ps1`, run
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. Keep the
-CryoPit folder and its data out of OneDrive (on many Windows computers,
-Desktop and Documents are synced): syncing can lock or damage the database.
+CryoPit runs on a computer, and a phone on the same Wi-Fi can use it.
 
-CryoPit opens at <http://localhost:8502>. To try it on throwaway data, set
-`CRYOPIT_DATA_DIR` for that run:
+1. In the CryoPit folder, copy the file `.env.example` and name the copy `.env`.
+   (These names start with a dot, so they may be hidden. On a Mac, press
+   Shift-Command-Period to see them.)
+2. Open `.env` in a text editor, add the line `CRYOPIT_HOST=0.0.0.0`, and save.
+3. Start CryoPit. Its window shows the address to type on the phone.
 
-```bash
-CRYOPIT_DATA_DIR="$PWD/test-data" python -m cryopit
-```
+Anyone on that Wi-Fi can then see and change every pit, so use a network you
+trust, such as your team's own hotspot.
 
-## Combining field laptops
+## All the guides
 
-To bring several laptops' pits into one CryoPit, export a transfer file on
-each and import it centrally: [docs/MERGING.md](docs/MERGING.md). Never copy
-or combine the database files themselves.
-
-## Documentation
-
-**Recording pits:** start with the one-page
-**[field guide](docs/FIELD_GUIDE.md)**.
-
-| Using CryoPit | |
+| Recording pits | |
 |---|---|
-| Every check and message | [VALIDATION.md](docs/VALIDATION.md) |
-| Density and SWE | [DENSITY.md](docs/DENSITY.md) |
-| Liquid water content | [LWC.md](docs/LWC.md) |
-| The profile figure | [PLOTS.md](docs/PLOTS.md) |
-| Photographs | [PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md) |
-| Pit folders and downloads | [STRUCTURE.md](docs/STRUCTURE.md) |
+| [Field guide](docs/FIELD_GUIDE.md) | Start here. One page. |
+| [Checks and messages](docs/VALIDATION.md) | What each ✖ and ⚠ means |
+| [Photographs](docs/PHOTOGRAPHS.md) | Adding photos, and where they go |
+| [Density and SWE](docs/DENSITY.md) | How they are worked out |
+| [Liquid water content](docs/LWC.md) | How it is worked out |
+| [The profile figure](docs/PLOTS.md) | How to read it |
+| [Files and folders](docs/STRUCTURE.md) | What CryoPit saves, and where |
 
-| Looking after it | |
+| Looking after CryoPit | |
 |---|---|
-| Backup and restore | [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
-| Upgrading | [UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
-| Combining field laptops | [MERGING.md](docs/MERGING.md) |
-| Settings | [CONFIGURATION.md](docs/CONFIGURATION.md) |
+| [Backup and restore](docs/BACKUP_RESTORE.md) | Keeping your data safe |
+| [Updating](docs/UPGRADE_ROLLBACK.md) | Moving to a new version |
+| [Combining laptops](docs/MERGING.md) | Bringing several laptops' pits together |
+| [Settings](docs/CONFIGURATION.md) | Changing the data folder, campaign and more |
 
-| Running a server | |
+| For IT staff and developers | |
 |---|---|
-| Serving a team | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Security | [SECURITY.md](docs/SECURITY.md) |
-
-## Development
-
-```bash
-bash tests/run_all.sh
-```
-
-How the interface behaves is set out in
-[INTERFACE.md](docs/INTERFACE.md), and what may come next in
-[FUTURE_WORK.md](docs/FUTURE_WORK.md). The tests are listed in [tests/README.md](tests/README.md). CI runs them on
-Python 3.11 to 3.14, and installs CryoPit as a user would on Windows, macOS and
-a clean Ubuntu. Releases follow
-[RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). The database's shape is
-[`cryopit/schema.sql`](cryopit/schema.sql), drawn in
-[docs/schema.png](docs/schema.png). `requirements.lock` pins every package;
-`requirements.txt` holds the ranges to update it from.
+| [Running a server](docs/DEPLOYMENT.md) | One CryoPit for a whole team |
+| [Security](docs/SECURITY.md) | Sign-in, and what CryoPit protects |
+| [Developer notes](docs/developer/README.md) | Running from a terminal, tests, how it works |
 
 ## Citation
 
-Citation metadata is in [`CITATION.cff`](CITATION.cff). The outlines of
-states, provinces and countries that §1 names a pit's place from are
-[Natural Earth](https://www.naturalearthdata.com)'s, in the public domain.
+To cite CryoPit, see [`CITATION.cff`](CITATION.cff). Place names under the
+coordinates come from [Natural Earth](https://www.naturalearthdata.com), which
+is in the public domain.

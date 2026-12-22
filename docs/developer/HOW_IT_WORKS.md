@@ -1,0 +1,80 @@
+# How CryoPit works inside
+
+## Checks
+
+The form and the server apply the same blocking rules in the same words
+(`repository.py`; `80_layer_density.js`). The server does not trust the form. It
+also refuses what no field can hold: numbers sent as text, NaN, control
+characters, over-long text (`text_limits.py`), and choices the form does not
+offer. `/api/profile` checks types only, because it draws unfinished pits.
+
+Rows with no reading are dropped after validation (`drop_unmeasured_rows`), so a
+refusal still names what was sent.
+
+## Archiving
+
+The folder name comes from campaign, Pit ID and date, with only letters, digits,
+`-` and `_`, and capitals ignored. `sites.export_folder` records the name in use.
+
+- **First archive:** the folder is built in `exports/.staging/`, moved into
+  place, then recorded.
+- **Archive again:** `csv/` and `figures/` are replaced and `uploads/` is left
+  alone. If the name changed, the new one goes in `sites.pending_export_folder`,
+  the whole folder is renamed, and then the record is updated.
+- A pending name means the work was interrupted. The pit is listed under **Needs
+  attention**, and recovery looks at which folder exists before going on. It
+  never guesses when both or neither do. A missing folder is reported, not
+  recreated, since its photographs would be lost without a word.
+
+## Revisions
+
+Every archive adds a row to `site_revisions`, naming the revision it was edited
+from. **Archive Changes** sends the revision the form opened
+(`base_revision_id`). If the pit was archived elsewhere since, with other
+content, nothing is saved until the user agrees to replace it.
+
+## Photographs
+
+1. A chosen photo is kept in the browser (IndexedDB) with an id and a SHA-256.
+2. Archive sends the list of photos to expect (`attachment_uploads`), then each
+   photo.
+3. The server writes it to `.attachment-staging/`, moves it into `uploads/` and
+   records it, with a journal at each step. A crash is finished or undone at the
+   next start.
+4. The browser deletes its copy once the server confirms.
+
+The type is read from the file's first bytes, not its name. HEIC becomes JPEG at
+quality 95 with no chroma subsampling, or is stored as it is if `pillow-heif` is
+missing. A photo is a duplicate when its bytes, pit, category and layer match.
+Layer folders are named by depth, because layer numbers change when one is
+inserted. Deleted files wait in `.attachment-trash/`, and files the database does
+not know go to `.attachment-orphans/`.
+
+## Deleting
+
+A deleted pit's rows move to `deleted_pits` and its folder to
+`exports/.deleted/<site_id>/` for 30 days. The database is committed first; a
+crash between the two is finished at the next start.
+
+## Locks
+
+Archiving, photos, backups and transfers share `exports/.locks/storage.lock`.
+Backups and imports also create `exports/.cryopit-maintenance`, which makes the
+server refuse writes. A running CryoPit holds `.cryopit-running` in the data
+folder, so a restore can tell that it is open.
+
+## Transfers
+
+An import takes a laptop's revision only when it continues the central one. If
+both were edited since they parted, it is a conflict, whatever the timestamps
+say. Rows are rebuilt from the revision and checked again, never copied: row
+numbers mean nothing in another database. Work in progress is in
+`exports/.transfer-staging/`, conflicts in `.transfer-conflicts/`, and the record
+of each import in `transfer_imports` and `transfer_import_items`.
+
+## Density
+
+`density.py` is the authority. The live panel repeats its rules in JavaScript,
+and tests hold the two to the same answers. Depth-grid averaging uses 1 cm cells
+with extra edges at every sample's top and bottom and at the middle of every gap,
+then joins equal neighbors that came about the same way.

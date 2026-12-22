@@ -1,8 +1,9 @@
-# Deploying CryoPit
+# Running a server
 
-For one laptop, the README is all you need. This page is for serving a team:
-on a local network, in Docker, or behind institutional sign-in. Use Python
-3.11 to 3.14 and install `requirements.lock`.
+This page is for IT staff who run one CryoPit for a whole team: on a local
+network, in Docker, or behind institutional sign-in. On your own laptop, the
+[README](../README.md) is all you need. Use Python 3.11 to 3.14 and install
+`requirements.lock`.
 
 ## On a local network
 
@@ -195,7 +196,7 @@ database and the export folder, and returns `503` during maintenance (a
 backup, a transfer) or a storage fault. Neither shows any pit data. An
 unexpected server error gives a request ID, which is also in the log.
 
-Before going live, complete [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), run
+Before going live, complete [RELEASE_CHECKLIST.md](developer/RELEASE_CHECKLIST.md), run
 `bash tests/run_all.sh`, and practise a restore.
 
 ## Importing records from field laptops

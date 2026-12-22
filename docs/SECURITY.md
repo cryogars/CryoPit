@@ -1,8 +1,13 @@
 # Security
 
-CryoPit runs either on one laptop, where everyone using it is the same user,
-or behind an institution's single sign-on, where each person sees only their
-own pits.
+**On your own laptop** there is nothing to set up. Only that computer can open
+CryoPit, and your pits never leave it unless you copy them.
+
+The one thing to know: `CRYOPIT_HOST=0.0.0.0` opens CryoPit to everyone on the
+same network, with no password. Use it only on a network you trust.
+
+The rest of this page is for IT staff who run CryoPit for a team, behind an
+institution's sign-in, where each person sees only their own pits.
 
 ## Behind single sign-on
 
@@ -25,7 +30,7 @@ gets `401`. This mode also needs a stable `CRYOPIT_SECRET_KEY` of at least 32
 characters. Setting it up: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 There are no supervisors, administrators, teams or shared campaigns yet
-([FUTURE_WORK.md](FUTURE_WORK.md)). Staff who report across owners should
+([FUTURE_WORK.md](developer/FUTURE_WORK.md)). Staff who report across owners should
 query a read-only copy of the database, such as a restored backup, never the
 live one.
 

@@ -72,7 +72,6 @@ def test_labels_say_what_they_hold():
     assert "text-transform:uppercase" not in form_css
     for gone in ("<th>Bot</th>", "<th>Gmin</th>", "<th>Wet</th>", "per layer, "):
         assert gone not in strat, gone
-    # the per-layer photo limit is with the other limits, in Attachments
     assert "Extra = Profile C" not in _section("_density.html")
     lwc = _section("_lwc.html")
     assert "Permittivity profiles A and B" not in lwc and "pulls the same top/bottom" not in lwc

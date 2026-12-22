@@ -1,105 +1,79 @@
 # Combining field laptops
 
-Each field laptop runs its own CryoPit. To bring their pits together in one
-central CryoPit, export a transfer file on each laptop and import it on the
-central computer. Each pit arrives with its revisions, photos and files.
-Nothing goes back to the laptops.
+Did several laptops record pits? You can bring them all into one CryoPit, with
+their photographs and history. Make a transfer file on each laptop, carry it to
+the main computer, and import it there. The laptops keep their own pits.
 
-```text
-laptop A ─┐
-laptop B ─┼─ transfer files (.zip) ─→ central CryoPit
-laptop C ─┘
-```
+Never copy or combine the `cryopit.db` files themselves.
 
-Run the commands in a terminal, in the CryoPit folder; on a server, as the
-account that runs CryoPit. On Windows, type `.venv\Scripts\python` where they
-say `.venv/bin/python`, and close CryoPit first. On macOS and Linux it can
-stay open: it holds off archiving while a transfer runs.
+You type these commands in a terminal, in the CryoPit folder
+([how to open one](BACKUP_RESTORE.md#restore)). They are written for Mac and
+Linux. On Windows, close CryoPit first, type `.\.venv\Scripts\python` in place of
+`.venv/bin/python`, and `$HOME\Desktop\` in place of `~/Desktop/`.
 
-## 1. Export, on each laptop
+## 1. On each laptop
+
+Archive every pit, so its photographs are included. Then:
 
 ```bash
 .venv/bin/python -m cryopit.transfer export --output ~/Desktop/laptop-A.zip
 ```
 
-This puts every pit on the laptop in one file, except those in Recently
-Deleted. If a pit is not ready to move, because its last archive was
-interrupted or a photo file is missing, export stops and says which. Open
-CryoPit, deal with it under **Needs attention** on Home, and export again.
+This puts every pit in one file on the Desktop. Copy it to the main computer, on
+a USB drive for example.
 
-Copy the file to the central computer, on a USB drive for example.
+If it stops and names a pit, open CryoPit, sort that pit out under **Needs
+attention** on Home, and try again.
 
-## 2. Import, on the central computer
+## 2. On the main computer
 
-Back up first (**Back up CryoPit**). Then see what the import would do, which
-changes nothing:
+**Back up CryoPit** first. Then see what would happen, without changing anything:
 
 ```bash
 .venv/bin/python -m cryopit.transfer import ~/Desktop/laptop-A.zip --owner local --dry-run
 ```
 
-and import:
+If that looks right, run it again without `--dry-run`:
 
 ```bash
 .venv/bin/python -m cryopit.transfer import ~/Desktop/laptop-A.zip --owner local
 ```
 
-`--owner` is who the pits belong to here: `local`, unless `CRYOPIT_DEV_USER`
-names someone else. Behind institutional sign-in, it is the sign-in identity
-of the person whose pits these are. Pits imported for another owner do not
-appear in the list.
+It lists each pit with one of these words:
 
-Each pit is listed with what happens to it:
-
-| Result | Meaning |
+| Word | Meaning |
 |---|---|
-| `new` | not here yet: added |
-| `fast_forward` | here, and edited since on the laptop: updated |
-| `attachments` | here, with photos the laptop added: photos added |
-| `already` | here as it is: nothing to do |
-| `resume` | an earlier import of it was interrupted: finished |
-| `conflict` | left as it is here: see below |
+| `new` | Not here yet. It is added. |
+| `fast_forward` | Here, but changed on the laptop since. It is updated. |
+| `attachments` | Here, and the laptop has more photographs. They are added. |
+| `already` | Here already. Nothing to do. |
+| `resume` | An earlier import was interrupted. It is finished. |
+| `imported` | Done. |
+| `conflict` | Left as it is. See below. |
+| `error` | Did not work, and it says why. Fix that and import the file again. |
 
-After a real import, the pits added or updated read `imported`. One that
-fails reads `error`, with the reason: fix it and import the same file again.
-Importing a file twice is always safe.
+Importing the same file twice does no harm.
 
-## Conflicts
+## If it says conflict
 
-A conflict never changes what is here. The usual ones:
+CryoPit never overwrites a pit when it is unsure. What you have on the main
+computer stays as it is.
 
-| The import says | Do this |
+| Message | What to do |
 |---|---|
-| Pit changed independently on the field and central installations | It was edited in both places since it was last imported. Compare the two and make the changes in the central one. |
-| Pit ID '…' is already used | A different pit here has that Pit ID. Give one of them another, then import again. |
+| Pit changed independently on the field and central installations | Someone edited it in both places. Compare them, and make the changes on the main computer. |
+| Pit ID '…' is already used | Two different pits have the same Pit ID. Change one, then import again. |
 | … is in Recently Deleted here | Restore it, or delete it for good, then import again. |
 | Destination folder '…' is already occupied | Move that folder out of `exports`, then import again. |
 
-The laptop's version of each pit that conflicted or failed is kept for review
-in `exports/.transfer-conflicts/`.
+The laptop's version is kept in `exports/.transfer-conflicts/` for you to look at.
 
 ## Good to know
 
-- Photos still queued in a browser are not in the file. Upload them before
-  exporting; otherwise the central CryoPit lists them as expected but missing.
-- Deleting a pit or a photo on a laptop does not delete it centrally.
-- Keep each laptop's data until its pits are in the central CryoPit and
-  that has been backed up.
-- A transfer file is checked for damage, not signed: move it by a route you
-  trust.
-- To export some pits only, add `--site-id <id>` for each; a pit's id is in
-  the `.cryopit-archive.json` in its folder.
-- `--report result.json` keeps a record of an import.
-- A backup restores one CryoPit as a whole ([BACKUP_RESTORE.md](BACKUP_RESTORE.md));
-  a transfer moves pits from one CryoPit to another.
-
-## How it works
-
-Every pit has a permanent ID (`site_id`) and a chain of revisions, each
-naming the one it was edited from. The import takes a laptop's revision only
-when it continues the central one; if both were edited since they parted,
-that is a conflict, whatever the timestamps say. Each revision is checked
-against the current rules and rebuilt in the central database, never copied
-row by row: a database's own row numbers (layers, observers, photos) mean
-nothing in another. Each import is recorded in the `transfer_imports` and
-`transfer_import_items` tables.
+- Deleting a pit on a laptop does not delete it on the main computer.
+- Keep the laptop's pits until they are on the main computer and backed up.
+- To send only some pits, add `--site-id` and the pit's id for each. The id is in
+  the file `.cryopit-archive.json` in the pit's folder.
+- `--report result.json` saves a record of the import.
+- **On a server where people sign in**, `--owner` is the sign-in name of the
+  person whose pits these are. On a laptop it is `local`.

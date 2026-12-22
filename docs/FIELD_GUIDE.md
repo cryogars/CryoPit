@@ -3,59 +3,64 @@
 One page for the person with the pit book. To install CryoPit, see the
 [README](../README.md).
 
-## Start
+## Fill it in
 
-Open CryoPit and press **New pit**. Fill in the sections in any order: the
-list on the left goes to each one, and in a table Enter goes down a row.
+Open CryoPit and press **New pit**. Do the sections in any order; the list on
+the left takes you to each one.
 
-- **Location and coordinates (§1).** Type latitude and longitude, or UTM; the
-  other pair is worked out. Under them CryoPit names the state or country the
-  coordinates are in. If that is not where you are, check the signs and the
-  order: longitude is negative in the Americas. Locations of your earlier
-  pits are in the Location list.
-- **Heights** are centimeters above the ground, so the surface is the total
-  depth and the ground is 0. Temperatures below the ground have negative
-  heights.
-- **Tables.** Enter total depth first; **Fill every … cm** then writes the
-  heights for you. A height you never measured can stay blank: it is left out
-  when you archive.
-- **Photographs** go on their stratigraphy layer (§7), or under Attachments
-  (§11) for the pit wall and the paper sheet.
+- **Same crew as last time?** Press **Same crew and instruments as …** under the
+  names. It fills in only what is still empty.
+- **Location.** Pick it from the list. For a new place choose **Other…** and type
+  it. Once you archive the pit, that place is in the list for next time. If you
+  type a place you have used before, three letters are enough for CryoPit to
+  offer it, and small spelling mistakes are fine.
+- **Coordinates.** Type latitude and longitude, or UTM. CryoPit fills in the
+  other pair and names the place underneath. If that is not where you are, check
+  for a missing minus sign: longitude is negative in the Americas.
+- **Heights** are in centimeters up from the ground. The ground is 0, and the
+  surface is the total depth. Below the ground is negative.
+- **Tables.** Enter the total depth first. **Fill every … cm** then writes the
+  heights for you. Enter moves down a row.
+- **Already in a spreadsheet?** Copy the cells there, click the first cell here,
+  and paste.
+- **Photographs.** Use the camera on a layer in §7, or §11 for the pit wall and
+  the paper sheet.
+
+Pasted the wrong thing, or removed a row by mistake? Press **Undo** in the
+message that appears. It stays for 12 seconds.
 
 ## What the marks mean
 
 | Mark | Meaning |
 |---|---|
-| ⚠ | Unusual. Check it; you can still archive. |
-| ✖ | Cannot be right, such as a layer above the surface. Archive waits until it is fixed. |
-| % at the top | How much of a full pit is recorded. Press it to see what Archive still needs, and what else is left. |
+| ⚠ | Unusual. Have a look; you can still archive. |
+| ✖ | Cannot be right, such as a layer above the surface. Fix it before you archive. |
+| % at the top | How much of a full pit you have recorded. Press it to see what is left. |
 
-Archive needs only a location, site, date, Pit ID, who recorded it and who
-observed. Everything else can be added later.
+You can archive once the pit has a location, site, date, Pit ID, who recorded it
+and who observed. Everything else can wait.
 
-## Save
+## Save it
 
-What you type is kept in this browser as you go, so you can close the page,
-lose the connection or run out of battery and carry on where you stopped. It
-is on **this device only** until you press **Archive**, which saves the pit,
-its photographs, the CSV files and the profile figure in the CryoPit data
-folder. The top bar says which: **● not archived**, **● changes not
-archived**, or **● archived**.
+Your work is kept in this browser as you type. You can close the page or run out
+of battery and carry on later. But until you press **Archive**, it is **only in
+this browser**.
 
-If Archive cannot reach CryoPit, nothing is lost. Press it again when the
-connection is back.
+**Archive** saves the pit, its photographs, its data files and its figure in the
+CryoPit-data folder. The top of the page says whether the pit is archived. If
+Archive does not get through, nothing is lost: press it again.
 
 ## Afterwards
 
-- **Change a pit:** open it from Home, edit, and press Archive Changes. Every
-  earlier version is kept.
-- **Take a copy:** Download gives a ZIP with the CSVs, figure and photographs.
-- **Delete a pit:** it stays in Recently Deleted on Home for 30 days.
-- **Back up** at the end of the day with **Back up CryoPit**, and copy the
-  newest ZIP off the computer.
+- **Change a pit:** open it from Home, edit it, and press **Archive Changes**.
+- **Send it to someone:** **Download** gives you a ZIP of its files.
+- **Delete it:** **Delete Pit** is at the end of the form. You can get the pit
+  back from Recently Deleted for 30 days.
+- **Back up** at the end of the day with **Back up CryoPit**, and copy the newest
+  ZIP to another device.
 
 ## More
 
-[Every check and message](VALIDATION.md) ·
+[Checks and messages](VALIDATION.md) · [Photographs](PHOTOGRAPHS.md) ·
 [Density and SWE](DENSITY.md) · [Liquid water content](LWC.md) ·
-[The profile figure](PLOTS.md) · [Photographs](PHOTOGRAPHS.md)
+[The profile figure](PLOTS.md) · [Files and folders](STRUCTURE.md)

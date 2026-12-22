@@ -1,0 +1,63 @@
+# The interface
+
+What to keep true when changing the page. CryoPit is used outdoors, in glare and
+with gloves: clear labels, units on every number, large targets, few words.
+
+## Style
+
+- **Few words.** Labels and units say what a field is. No sentences that explain
+  the form, no subtitles, no sample values in empty fields. A message appears
+  when something needs attention, and says what and where.
+- System font, no downloads: the page must look the same with no internet.
+- Light and dark themes, both checked for contrast.
+- Color is never the only sign. Marks have a shape or a word too.
+
+## Layout
+
+- **Top bar:** CryoPit › pit, New pit, the percentage, Download, Archive, status,
+  theme. **CryoPit** is the one way Home.
+- **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖.
+- **Right:** the live profile.
+- **Under 900 px** the sections become a drawer behind ☰. On a phone, Download
+  and the theme are at its foot. Nothing scrolls sideways.
+- **§1** keeps the paper sheet's order, with all the coordinates in one card.
+
+## Home
+
+One search over one list, grouped by campaign, newest first. A row has the site,
+location, observers, date, depth and SWE. Only problems get a label. **Continue**,
+**Needs attention**, **Photo queue** and **Recently Deleted** show only when they
+hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
+
+## Messages
+
+- Every message has a ×. On its own it goes after 6 seconds, or 12 for an error or
+  an Undo. The clock stops while the pointer is on it.
+- Opening a pit says nothing: the top bar already names it.
+- CryoPit asks before anything that loses work, and for nothing else.
+
+## Fields
+
+- A number changes only when typed: scrolling and arrow keys never step it.
+- `0,5` is read as 0.5. In Elevation and UTM a comma marks thousands.
+- Dates are typed `YYYYMMDD` and times `HHMM`; both are kept as ISO in the files.
+- In tables, Enter and ↓ go down, ↑ goes up, and neither adds a row.
+- Pasted cells fill down and across from the cursor and add rows as needed. A
+  heading row, blanks and `-9999` are skipped.
+- Tapping a selected pill clears it. A circle means pick one, a square pick
+  several.
+- Offers (**Same crew…**, a Location, a coordinate fix) are buttons. They fill
+  only what is empty or what they name, and never act by themselves.
+
+## Drafts
+
+Every edit is saved in the browser half a second after typing stops, and restored
+at the next visit. Archive and New pit clear it. If the browser cannot save, the
+page says so.
+
+## Accessibility
+
+- Every control has a name; table cells are named by column and row.
+- Focus is always visible, and pills keep their real checkbox or radio.
+- `prefers-contrast`, `prefers-reduced-motion`, zoom and print all work.
+- Scripts that improve the look must not read, change or send field values.

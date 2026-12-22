@@ -1,10 +1,15 @@
 # Liquid water content
 
-The LWC file gives `LWC-vol A (%)` and `LWC-vol B (%)` beside each
-permittivity. Each comes from the reading, the density of the §5 interval
-with the same top, and the formula of the sensor chosen in §6, which the
-file's `# LWC-vol Formula` line names. With no sensor or no density it is
--9999. §6 shows each value beside its reading as it is typed.
+How much of the snow is water, in percent of its volume. The sensor does not
+measure that. It measures *permittivity*, how the snow responds to an electric
+field, and CryoPit works out the water from it.
+
+It needs three things: your reading, the sensor chosen in §6, and the density
+of the §5 interval with the same top. §6 shows the result beside each reading
+as you type. If the sensor or the density is missing, the file has `-9999`,
+which means no value. The file also names the formula used.
+
+## The formulas
 
 ε is the permittivity, ρ the dry snow density in g/cm³, and W the liquid
 water in % by volume.
@@ -32,7 +37,7 @@ moisture range of 0–20 % by volume (p. 4). §6 shows "> 20 %" and the file
 -9999, as its `# LWC-vol Range` line says; the reading itself is kept. No
 source gives the WISe's range yet, so it is held to the same 20 %.
 
-**Notes**
+## Notes
 
 - SLF's ISSW 2023 paper prints 0.187 and 0.0045 in Denoth's relation, which
   gives 7–10 % more water. CryoPit follows the manual.
@@ -40,7 +45,7 @@ source gives the WISe's range yet, so it is held to the same 20 %.
   air at zero density.
 - SnowEx writes the WISe's 0.213W as 21.3W, with W a fraction.
 
-**Sources**
+## Sources
 
 - [SLF SnowPro User Manual 3.01](https://snow-sen.com/wp-content/uploads/2026/12/2026-SnowPro-User-Manual.pdf), FPGA Company with SLF, 2026, pp. 4, 5 and 7
 - [SnowEx23 snow pit user guide](https://nsidc.org/sites/default/files/documents/user-guide/snex23_mar23_sp-v001-userguide.pdf), NSIDC

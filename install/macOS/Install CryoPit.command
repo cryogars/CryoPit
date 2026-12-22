@@ -1,6 +1,7 @@
 #!/bin/bash
 # Double-click to install CryoPit on this Mac. The first time, macOS may say it
-# cannot verify the file: right-click it, choose Open, then Open again.
+# cannot verify the file: right-click it and choose Open, or press Open Anyway in
+# System Settings, Privacy & Security.
 #
 # Safe to run again, to repair the setup or after updating CryoPit. It:
 #   1. finds a supported Python (3.11 to 3.14), or uses CRYOPIT_PYTHON;

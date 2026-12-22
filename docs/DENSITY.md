@@ -1,127 +1,52 @@
-# Density and SWE: rules and derivations
+# Density and SWE
 
-This document is the authoritative description of how CryoPit turns density
-measurements into a resolved density column, derived bulk density, and SWE.
-Measured density values remain distinct from derived values. CryoPit stores the
-selected **density resolution method** with the pit so every derived product can
-be reproduced later.
+How CryoPit turns your density cuts into one density for every depth, and from
+that the bulk density and the snow water equivalent (SWE).
 
-## Inputs
+What you measured is never changed. It stays in the `density` file. What
+CryoPit works out goes in a second file, `density_gap_filled`, which says how
+each row came about.
 
-* **Section 05 interval densities**: up to three cutter profiles (A, B, Extra =
-  Profile C) over depth intervals `top -> bottom` in centimeters above ground.
-* **Section 07 per-layer densities** (optional): one density per stratigraphy
-  layer. These are used only when no Section 05 interval densities exist.
-* **HS**: total snow depth. Everything is counted from it down. A top may sit
-  up to 10 cm above it, since the surface along a pit wall is rarely flat (the
-  form warns), and that part is cut off before anything is resolved: bulk
-  density, SWE and coverage describe the pit's recorded depth. With interval
-  precedence the shortened interval's Source reads `A measured, clipped`; an interval
-  wholly above the surface drops out. The stored rows keep what was recorded.
-* **Density resolution method**: controls how overlaps and unmeasured depth are
-  resolved before bulk density and SWE are calculated.
+## The steps
 
-Density values must lie in 1-917 kg/m3. Zero and negative values are rejected
-and never enter an average.
+1. **Average each cut.** If you measured profiles A and B on an interval, its
+   density is their mean. A profile you did not measure is not counted.
+2. **Settle overlaps and gaps**, by the method you choose in §5 (below).
+3. **Add it up.** Thicker layers count for more:
 
-## Measured interval value
+       bulk density = sum(density × thickness) / sum(thickness)
+       SWE in mm    = sum(density × thickness in cm) / 100
 
-For a single entered interval, CryoPit first computes the arithmetic mean of the
-profiles actually measured on that interval. Missing profiles are not invented.
-For example, an interval containing A=220 and B=230 with no Extra measurement
-has a measured interval mean of 225 kg/m3.
+Everything is counted from the total depth down. If a cut starts a few
+centimeters above it, that part is left out. Densities must be 1–917 kg/m³.
 
-The profile figure uses mean plus/minus half-range whiskers for measured
-replicates where applicable.
+If §5 is empty, CryoPit uses the layer densities from §7 instead, and the file
+says so.
 
-## Density resolution method
+## The two methods
 
-The selected method is stored in `meta.density_resolution_method` and is written
-to the `density_gap_filled` CSV's header. The form starts on `interval_precedence`; a pit
-always names its method, and the server refuses one that does not.
+**Interval precedence** (the one a new pit starts with)
 
-### Interval precedence
+- Where two cuts overlap, the upper one counts.
+- A gap takes the mean of the cuts just above and below it.
+- A gap at the surface or the ground takes the nearest cut's density.
 
-This is CryoPit's original interval method.
+**Depth-grid averaging**
 
-1. Sort measured intervals surface to ground.
-2. Reject inverted intervals (`top <= bottom`).
-3. Resolve an overlap by giving precedence to the upper interval. The lower
-   interval is clipped to the upper interval's bottom. A fully swallowed lower
-   interval is dropped from the derived column.
-4. Fill an interior gap with the arithmetic mean of the resolved intervals
-   immediately above and below it.
-5. Extend the highest resolved density to HS when there is a top-edge gap.
-6. Extend the lowest resolved density to 0 cm when there is a bottom-edge gap.
-7. Calculate bulk density and SWE by exact interval thickness weighting.
+- The snow is split into 1 cm steps, and at the edges of every cut, so thin
+  layers keep their true thickness.
+- Where cuts overlap, their mean counts.
+- A gap takes the nearest cut's density, so it splits halfway between the two.
 
-The CSV's `Source` column names the profiles measured on a row, then what
-resolution did to it. Typical values:
+The method is saved with the pit and named at the top of the file.
 
-* `A+B measured`
-* `A+B measured, clipped`, the part of an interval the one above it left
-* `gap-filled (neighbor-mean)`
-* `A+B measured, extended to HS`
-* `A+B measured, extended to 0`
-* `A measured, extended to HS and 0`, for a single interval stretched both ways
-* `A+B measured, clipped, extended to 0`
+## An example
 
-### Depth-grid averaging
+100 cm of snow, with cuts at 100–70 cm (200 kg/m³), 80–50 cm (300) and
+40–20 cm (400). The first two overlap from 80 to 70 cm, and nothing was
+measured from 50 to 40 cm or below 20 cm.
 
-This method resolves the column on a depth grid: overlaps are averaged and
-every unmeasured depth takes the nearest measured density.
-
-1. Build a regular **1 cm** depth grid across the full snow depth. If HS is not
-   an integer number of centimeters, the final cell is shortened so the
-   resolved column still covers exactly 0 to HS.
-2. Add a cell edge at every sample's Top and Bottom and at the midpoint of
-   every unmeasured gap between samples. No cell then straddles a sample
-   boundary, so:
-   * a sample thinner than 1 cm (an ice lens, a 70.6-70.9 cm cut) counts at
-     its true thickness;
-   * fractional boundaries are kept as entered (10.3-12.9 stays 10.3-12.9);
-   * a gap splits exactly halfway between its two neighbours.
-
-   With whole-centimeter samples and gaps of an even length this adds no
-   edges, and the grid is the plain 1 cm grid.
-3. For each cell, find all entered density intervals that cover it.
-4. If one interval covers the cell, use its measured interval mean.
-5. If multiple intervals overlap there, use the arithmetic mean of their
-   measured interval means.
-6. If no measurement covers a cell, use the value of the nearest populated
-   cell in depth. This applies to interior gaps and edge gaps.
-7. Calculate bulk density and SWE by thickness weighting the resolved cells.
-
-The internal calculation is grid based, but CryoPit does **not** write one CSV
-row per centimeter. Consecutive grid cells with identical value and provenance
-are compressed back into Top/Bottom intervals for `density_gap_filled`. The CSV
-therefore remains an interval product while preserving the depth-grid method.
-Measured, overlap-averaged, and nearest-neighbor regions are not merged across
-provenance boundaries even when their numerical densities happen to match.
-
-Typical `Source` values:
-
-* `A+B measured`
-* `A+B+Extra measured, overlap-averaged`
-* `gap-filled (nearest-neighbor)`
-* `gap-filled (nearest-neighbor to HS)`
-* `gap-filled (nearest-neighbor to 0)`
-
-The CSV header records both `depth_grid_averaging` and the 1 cm grid spacing.
-
-## Example showing the two methods
-
-For HS = 100 cm and these profile A measurements:
-
-| Top | Bottom | Density |
-|---:|---:|---:|
-| 100 | 70 | 200 |
-| 80 | 50 | 300 |
-| 40 | 20 | 400 |
-
-there is a 10 cm overlap from 80-70 cm and a 10 cm gap from 50-40 cm.
-
-**Interval precedence** resolves:
+**Interval precedence** gives 315 kg/m³ and 315 mm of SWE:
 
 | Top | Bottom | Density | Source |
 |---:|---:|---:|---|
@@ -130,9 +55,7 @@ there is a 10 cm overlap from 80-70 cm and a 10 cm gap from 50-40 cm.
 | 50 | 40 | 350 | gap-filled (neighbor-mean) |
 | 40 | 0 | 400 | A measured, extended to 0 |
 
-Bulk density = **315 kg/m3** and SWE = **315 mm**.
-
-**Depth-grid averaging** resolves, after contiguous cells are compressed:
+**Depth-grid averaging** gives 320 kg/m³ and 320 mm of SWE:
 
 | Top | Bottom | Density | Source |
 |---:|---:|---:|---|
@@ -144,76 +67,23 @@ Bulk density = **315 kg/m3** and SWE = **315 mm**.
 | 40 | 20 | 400 | A measured |
 | 20 | 0 | 400 | gap-filled (nearest-neighbor to 0) |
 
-Bulk density = **320 kg/m3** and SWE = **320 mm**.
+## What the Source column says
 
-## Derived bulk density and SWE
+| Words | Meaning |
+|---|---|
+| `A measured`, `A+B measured` | Which profiles were measured there |
+| `clipped` | Shortened, because the cut above it overlaps |
+| `extended to HS`, `extended to 0` | Stretched to the surface (HS is the total depth) or to the ground |
+| `overlap-averaged` | The mean of cuts that overlap |
+| `gap-filled (neighbor-mean)` | Not measured: the mean of the cuts above and below |
+| `gap-filled (nearest-neighbor)` | Not measured: the nearest cut |
 
-For every method, CryoPit derives values from the method's fully resolved
-column:
+## The rest of the file
 
-    bulk = sum(rho * thickness) / sum(thickness)
-    SWE [mm] = sum(rho * thickness_cm) / 100
+- The top lists the method, the total depth used, the bulk density and SWE, the
+  CryoPit version, and for each profile how much of the snow it covered and its
+  own bulk density and SWE.
+- Each profile you measured has its own column, worked out from that profile
+  alone. A profile you never measured has none.
 
-The overall values appear in the `density_gap_filled` CSV header, the live
-rail, and the profile figure.
-
-Each measured profile A, B, and Extra is also resolved independently with the
-same selected method, from its own readings alone: another profile's interval
-decides the pit's column, never this profile's. Its own `bulk_X`, `SWE_X`, and
-measured coverage are written to the gap-filled density CSV. A wholly absent
-profile is omitted.
-
-Measured coverage is the exact union of depths carrying original measurements,
-so overlapping measurements are never double-counted as extra coverage.
-
-## The `density_gap_filled` CSV
-
-The raw `density` CSV is the measurement record. `density_gap_filled` is the
-analysis-ready resolved product, and the only file with values derived from
-the density profile.
-
-The header records:
-
-* density resolution method;
-* 1 cm grid spacing when `depth_grid_averaging` is selected;
-* the CryoPit version that derived it (`# Derived By`);
-* HS used for resolution;
-* the pit's derived bulk density and SWE;
-* whether per-layer density fallback was required;
-* for each profile measured, its coverage, bulk density and SWE.
-
-The table contains:
-
-* **Top / Bottom**: resolved interval geometry. For depth-grid averaging these
-  are contiguous grid cells compressed back into interval rows.
-* **Density Profile A / Density Profile B / Extra Density**, named as in the
-  density CSV: each profile's independently resolved density over that output
-  interval.
-* **Density (kg/m3)**: the overall resolved density used for bulk density, SWE,
-  and the profile figure.
-* **Source**: how each row of the overall column came about, in the words
-  listed under each method above.
-
-A profile with no measurements anywhere is omitted because there is no value
-from which to resolve it.
-
-## Per-layer fallback
-
-When no Section 05 interval densities exist, CryoPit builds the overall column
-from Section 07 per-layer densities. The selected density resolution method is
-still applied to any gaps or overlaps in those layer intervals. The CSV header
-records that per-layer fallback was used, and the live rail labels the result
-with `layer rho`.
-
-Interval densities always take precedence over per-layer fallback when any
-interval density measurements exist.
-
-## Live rail parity
-
-The live rail uses the selected density resolution method immediately while the
-user edits the pit. Changing the method recalculates bulk density and SWE and,
-if a profile preview is already on screen, triggers a profile re-render.
-
-The backend density analysis remains authoritative for archive/export products.
-Regression tests compare the browser rail against the same canonical cases so
-the live display and archived science products do not drift apart.
+The panel at the right of the form shows the same numbers as you type.
