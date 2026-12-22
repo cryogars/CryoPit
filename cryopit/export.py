@@ -60,6 +60,16 @@ def _one_decimal(v):
     return NO_DATA if v is None else round(v, 1)
 
 
+def _serial(sn):
+    """A serial number as text: "SN 0123". Bare, a spreadsheet opening the CSV
+    reads it as a number or a date (0123 -> 123, 3-12 -> 12 March) and saves it
+    so. The instrument rows say "Y (SN 0123)"."""
+    sn = (sn or "").strip()
+    if not sn:
+        return NO_DATA
+    return sn if sn.upper().startswith("SN") else f"SN {sn}"
+
+
 def _iso_time(t):
     """Field times are entered as military HHMM ('0830'). CSV headers and time
     columns emit ISO HH:MM ('08:30') so downstream datetime parsers accept the
@@ -172,7 +182,7 @@ def _build_csvs(payload):
             f"{m.get('gps_uncertainty')} {m.get('gps_uncertainty_unit') or 'm'}"
             if m.get("gps_uncertainty") is not None else NO_DATA],
         ["# LWC Instrument", _c(m.get("lwc_instrument"))],
-        ["# LWC Instrument SN", _c(m.get("lwc_device_sn"))],
+        ["# LWC Instrument SN", _serial(m.get("lwc_device_sn"))],
         ["# Precipitation Rate", _joined(wx.get("precip_rate"))],
         ["# Precipitation Type", _joined(wx.get("precip_type"))],
         ["# Sky", _joined(wx.get("sky"))],
@@ -204,7 +214,7 @@ def _build_csvs(payload):
         raw_used = inst.get("used")
         used = raw_used if raw_used in ("Y", "N") else NO_DATA
         sn = inst.get("sn") or ""
-        val = str(used) + (f" (SN {sn})" if used == "Y" and sn else "")
+        val = str(used) + (f" ({_serial(sn)})" if used == "Y" and sn else "")
         rows.append([f"# Instrument: {inst.get('name')}", val])
     out[_fname(m, "siteDetails")] = _csv(rows)
 

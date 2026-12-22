@@ -192,7 +192,7 @@ def test_lwc_sensor_is_named_once_in_section_6():
         status, info = repository.save_pit(chosen)
         assert status == "ok", (sensor, info)
         text = next(v for k, v in export._build_csvs(chosen).items() if "siteDetails" in k)
-        assert f"# LWC Instrument,{sensor}" in text and "# LWC Instrument SN,0119" in text
+        assert f"# LWC Instrument,{sensor}" in text and "# LWC Instrument SN,SN 0119" in text
         assert "# Instrument: Digital LWC,Y (SN 0119)" in text
         assert "# LWC Device" not in text                           # no Model line
         rows, _ = normalized(info["site_id"])

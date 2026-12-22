@@ -229,6 +229,19 @@ def test_lwc_from_a_snowpro_17_is_its_maker_s_fit():
     assert snowpro17_lwc(None, 300) is None
 
 
+def test_a_serial_number_stays_text_in_a_spreadsheet():
+    """Bare, Excel opens 0123 as 123 and 3-12 as a date, and saves it so."""
+    def rows(sn):
+        p = pit(instruments=[{"name": "Digital LWC", "used": "Y", "sn": sn}, {"name": "SMP", "used": "Y", "sn": ""}])
+        p["meta"].update(lwc_instrument="SLF SnowPro-40", lwc_device_sn=sn)
+        h = header(files(p)["siteDetails"])
+        return h["# LWC Instrument SN"], h["# Instrument: Digital LWC"], h["# Instrument: SMP"]
+    assert rows("0123") == (["SN 0123"], ["Y (SN 0123)"], ["Y"])
+    assert rows("3-12") == (["SN 3-12"], ["Y (SN 3-12)"], ["Y"])
+    assert rows("SN0123") == (["SN0123"], ["Y (SN0123)"], ["Y"])     # typed with it
+    assert rows("") == (["-9999"], ["Y"], ["Y"])
+
+
 def lwc_file(sensor):
     p = pit(lwc=[{"top": 100, "bottom": 90, "a": 1.452, "b": 1.05},   # density 182.5
                  {"top": 60, "bottom": 50, "a": 1.40, "b": None},      # density 244.5
