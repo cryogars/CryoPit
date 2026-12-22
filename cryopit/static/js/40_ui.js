@@ -68,6 +68,46 @@ function refreshStatusGlyphs(){
     }
     if(txt){txt.classList.toggle('bad',bad);txt.classList.toggle('warn',warn);}
   });
+  refreshNeeds();
+}
+// What stops Archive now: §1's required fields still blank, then every ✖ the
+// sections show, each a way to its field. The rest of the panel is what a full
+// pit holds; Archive does not wait for it.
+const NEEDED=[['loc','Location'],['site','Site / transect'],['date','Date'],['recby','Recorded by'],['surv','Field observers'],['pitid','Pit ID']];
+function archiveNeeds(){
+  const blank=id=>id==='pitid'?!document.getElementById(id).textContent.trim()
+    :id==='loc'&&gv('loc')==='__c'?!gv('loc-c').trim():!gv(id).trim();
+  const need=NEEDED.filter(([id])=>blank(id)).map(([id,label])=>({sec:'s1',id:id==='loc'&&gv('loc')==='__c'?'loc-c':id,label}));
+  // site and date make the Pit ID, so it is only named once they are there
+  const missing=need.some(n=>n.id==='site'||n.id==='date')?need.filter(n=>n.id!=='pitid'):need;
+  document.querySelectorAll('.warn-box.has-block').forEach(box=>{
+    if(box.style.display==='none')return;
+    const sec=box.closest('.sec');
+    box.querySelectorAll('.warn-block').forEach(l=>missing.push({sec:sec.id,id:'',block:true,label:l.textContent.replace(/^✖ Blocks archive: /,'')}));
+  });
+  return missing;
+}
+function refreshNeeds(){
+  const box=document.getElementById('cl-need');if(!box)return;
+  const need=archiveNeeds();
+  document.getElementById('cl-need-hd').textContent=need.length?'Needed before Archive':'Ready to archive';
+  document.getElementById('cl-need-hd').classList.toggle('ok',!need.length);
+  box.innerHTML=need.map(n=>`<button type="button" class="ci need" data-t="${n.sec}" data-f="${n.id}" onclick="goToField(this.dataset.t,this.dataset.f)">`
+    +`<div class="cd${n.block?' bad':''}">${n.block?'✖':''}</div><span class="cl-num">${n.sec.slice(1).padStart(2,'0')}</span>`
+    +`<span class="ct${n.block?' bad':''}">${esc(n.label)}</span></button>`).join('');
+}
+function goToField(sec,id){
+  toggleTodo(false);
+  const el=id&&document.getElementById(id);
+  if(!el){goToSection(sec);return;}
+  expandSection(sec);el.focus({preventScroll:true});el.scrollIntoView?.({block:'center'});
+}
+// Archive or Download was refused: say so briefly, and open the list of why.
+function showNeeds(what){
+  toggleTodo(true);
+  const n=archiveNeeds().length;
+  setst(`${what}: ${n} thing${n===1?'':'s'} to fix first.`,'err',{id:'archive'});
+  document.querySelector('#cl-need .ci')?.focus();
 }
 
 // A section header carries a glyph only when something needs attention:
@@ -145,6 +185,10 @@ function toggleTodo(force){
   const panel=document.getElementById('todo-panel'),btn=document.getElementById('tb-progress');
   if(!panel)return;
   const open=(force!==undefined)?force:panel.hidden;
+  if(open){   // the section checks run a moment after typing: read them as of now
+    if(typeof densityWarnings==='function')densityWarnings();
+    refreshNeeds();
+  }
   panel.hidden=!open;
   if(btn)btn.setAttribute('aria-expanded',String(open));
 }
@@ -162,7 +206,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
   const panel=document.getElementById('todo-panel');
   if(!panel||panel.hidden||!e.target.closest)return;
-  if(e.target.closest('#todo-panel,#tb-progress'))return;
+  if(e.target.closest('#todo-panel,#tb-progress,#archive-btn,.tb-download,.idx-act'))return;
   toggleTodo(false);
 });
 
@@ -475,7 +519,9 @@ function tick(){
   // conditional members join the denominator only once this pit wants them
   if(wantLWC)chk.push(lwcOK);
   if(wantSSA)chk.push(ssaOK);
-  const done=chk.filter(Boolean).length,pct=Math.round(done/chk.length*100);
+  // The bar counts what was recorded. Who, where and when are not among it:
+  // Archive needs them, and the panel lists those still missing (archiveNeeds).
+  const rec=chk.slice(3),done=rec.filter(Boolean).length,pct=Math.round(done/rec.length*100);
   document.getElementById('tb-fill').style.width=pct+'%';
   document.getElementById('tb-pct').textContent=pct+'%';
   const prog=document.getElementById('tb-prog');
@@ -507,9 +553,9 @@ function tick(){
   document.getElementById('cl-pct').textContent=pct+'%';
   document.getElementById('cl-fill').style.width=pct+'%';
   // "sections" was wrong: four of these live inside §1 alone.
-  document.getElementById('cl-lbl').textContent=`${done} of ${chk.length} required items`;
+  document.getElementById('cl-lbl').textContent=`${done} of ${rec.length} recorded`;
   const progBtn=document.getElementById('tb-progress');
-  if(progBtn)progBtn.title=`${pct}% complete (${done} of ${chk.length} required items): show them`;
+  if(progBtn)progBtn.title=`${pct}% complete (${done} of ${rec.length} recorded): show what is left`;
   // Section numbers so an unchecked item says WHERE to go, not just what is
   // missing. Order must track chk[] exactly.
   const labels=[['01','Location & Pit ID'],['01','Recorded by'],['01','Field observers'],
@@ -518,7 +564,7 @@ function tick(){
     .concat(wantLWC?[['06','LWC']]:[]).concat(wantSSA?[['08','SSA']]:[]);
   // keep chk[] and labels[] paired while sorting into section order, so a
   // conditional item appears where the form actually puts it
-  const rows=labels.map((l,i)=>({num:l[0],label:l[1],ok:chk[i]}))
+  const rows=labels.map((l,i)=>({num:l[0],label:l[1],ok:chk[i]})).slice(3)
     .sort((a,b)=>a.num.localeCompare(b.num));
   // Each row is a button: seeing what is missing and going to fix it should
   // not be two separate acts of navigation.

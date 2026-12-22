@@ -32,7 +32,7 @@ const document={
   body:{classList:bodyClasses,style:bodyStyle},
   querySelectorAll(sel){if(sel==='.ri')return [card];if(sel==='table')return [];return [];},
   addEventListener(type,fn){listeners[type]=fn;},
-  getElementById(id){if(id==='record-mode')return record;if(id==='post-archive')return post;return null;}
+  getElementById(id){if(id==='record-mode')return record;return null;}
 };
 class MutationObserver{constructor(fn){this.fn=fn;}observe(){}}
 const context={document,MutationObserver,queueMicrotask,globalThis:null,console};context.globalThis=context;
@@ -44,7 +44,6 @@ check(control.attrs['aria-labelledby']==='field-label-1','unlabelled field recei
 check(!card.classList.contains('has-value'),'field cards get no filled-in marker (the sidebar and % say that)');
 check(bodyClasses.contains('ui-ready'),'page records completion of UI enhancement');
 check(bodyClasses.contains('record-banner-open'),'visible edit banner is represented below the fixed command bar');
-check(!bodyClasses.contains('post-banner-open'),'hidden post-archive banner does not reserve space');
 check(bodyStyle.props['--lifecycle-banner-h']==='47px','working shell reserves the measured banner height');
 
 check(!listeners.input&&!listeners.change,'the enhancer does not watch every edit');

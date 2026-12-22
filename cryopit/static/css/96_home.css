@@ -14,7 +14,7 @@
    (last, margin-top:auto) sits at the bottom of a short list. */
 .workspace-inner{width:min(820px,100%);min-height:100%;margin:0 auto;display:flex;flex-direction:column;
   padding-top:clamp(28px,5vw,56px)}
-body.workspace-open .record-mode,body.workspace-open .post-archive,
+body.workspace-open .record-mode,
 body.workspace-open .tb-form-only{display:none}
 
 .lib-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}

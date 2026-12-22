@@ -18,7 +18,7 @@ function el(extra={}){
 const els={
   'record-mode':el({hidden:true}), 'record-mode-title':el(),
   'record-mode-detail':el(), 'archive-btn':el({textContent:'Archive'}),
-  'post-archive':el({hidden:true}), 'tb-st':el(),
+  'tb-st':el(),
   pitid:el({textContent:''}), tb:el({children:[]}), sb:el({children:[]}),
 };
 let confirmText=''; let reloaded=false; let populated=null; let fetched=''; let discarded=0; let switched=null;

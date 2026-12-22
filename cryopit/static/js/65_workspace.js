@@ -157,6 +157,7 @@ function loadWorkspaceSummary(){
 // Pits were archived or recovered: refresh Needs attention and the list, the
 // list now if Home is showing, otherwise the next time it opens.
 function pitsChanged(){
+  if(typeof loadKnownLocations==='function')loadKnownLocations();
   _libStale=true;
   loadWorkspaceSummary();
   if(document.body.classList.contains('workspace-open'))loadPitList();

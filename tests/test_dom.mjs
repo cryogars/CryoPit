@@ -470,7 +470,7 @@ if (window.collect) {
   check(hint.textContent === "band T: north of the equator", `and the hint says why (got "${hint.textContent}")`);
   check(Math.abs(Number(document.getElementById("lat").value) - 43.7665) < 1e-3, "and it converts to latitude and longitude");
   put("utmz", "11N");
-  check(hint.textContent === "zone + N/S hemisphere", "11N needs no note");
+  check(hint.textContent === "zone + N/S", "11N needs no note");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
   window.eval("zoneHint()");
 }
@@ -521,12 +521,12 @@ if (window.collect) {
     const u = window.latLonToUtm(+lat, +lon), whole = `${u.e}, ${u.n}, ${u.zn}${u.hemisphere}`;
     check(utm() === whole && (!want || whole === want), `typed ${lat}, ${lon}: the UTM saved is that of the whole number (got ${utm()})`);
   }
-  check(note("utme") === "↑ converted from lat/lon" && note("lat") === "", "and is noted as converted");
+  check(note("utme") === "from lat/lon" && note("lat") === "", "and is noted as converted");
   clear(); type("utmz", "12N"); type("utme", "754495.6"); type("utmn", "4324219.5");
-  check(el("lat").value === "39.03" && el("lon").value === "-108.06" && note("lat") === "↑ converted from UTM",
+  check(el("lat").value === "39.03" && el("lon").value === "-108.06" && note("lat") === "from UTM",
         `typed UTM gives the whole number's latitude and longitude (got ${el("lat").value}, ${el("lon").value})`);
   type("lat", "39.04");
-  check(note("lat") === "" && note("utme") === "↑ converted from lat/lon" && utm() !== "754495.6, 4324219.5, 12N",
+  check(note("lat") === "" && note("utme") === "from lat/lon" && utm() !== "754495.6, 4324219.5, 12N",
         "correcting the latitude then makes the UTM the converted one");
   erase("lon");
   check(utm() === "null, null, null" && note("utme") === "", "erasing the longitude empties the UTM it gave, not leaves that of its last digit");
@@ -1723,15 +1723,15 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   });
   for (let i = 0; i < ids.length; i++) window.eval("setyn")(i, "N");
   window.eval("tick()");
-  check(/of 10 required items/.test(lbl()),
-        `base denominator is 10 and the noun is "items" (got ${JSON.stringify(lbl())})`);
+  check(/of 7 recorded/.test(lbl()),
+        `a pit has 7 things to record, who and where aside (got ${JSON.stringify(lbl())})`);
   window.eval("setyn")(ids.indexOf("Digital LWC"), "Y"); window.eval("tick()");
-  check(/of 11 required items/.test(lbl()), "declaring LWC makes it 11");
+  check(/of 8 recorded/.test(lbl()), "declaring LWC makes it 8");
   window.eval("setyn")(ids.indexOf("SSA / NIR Box"), "Y"); window.eval("tick()");
-  check(/of 12 required items/.test(lbl()), "declaring SSA too makes it 12");
+  check(/of 9 recorded/.test(lbl()), "declaring SSA too makes it 9");
 
   const rows = [...document.querySelectorAll("#cl-items .ci")];
-  check(rows.length === 12, "every counted item has a row");
+  check(rows.length === 9, "every counted item has a row");
   check(rows.every(r => r.tagName === "BUTTON" && r.dataset.t),
         "each row is a button that navigates to its section");
   const nums = rows.map(r => r.querySelector(".cl-num").textContent);
@@ -2597,6 +2597,31 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   sb.innerHTML = "";
   document.getElementById("ssab").innerHTML = "";
   window.densityWarnings();
+}
+
+// What stops Archive is listed apart from what a full pit holds, and each line
+// goes to its field. A refused Archive opens the list.
+{
+  const el = id => document.getElementById(id), kept = {};
+  for (const id of ["loc", "site", "date", "recby", "surv", "depth"]) { kept[id] = el(id).value; el(id).value = ""; }
+  window.eval("_pe=false;updateId()"); el("depth").value = "-5"; window.densityWarnings(); window.eval("tick()");
+  const lines = () => [...document.querySelectorAll("#cl-need .ct")].map(x => x.textContent);
+  check(["Location", "Site / transect", "Date", "Recorded by", "Field observers"].every(x => lines().includes(x))
+        && lines().some(x => x.startsWith("Total depth (-5 cm)")) && !lines().includes("Pit ID"),
+        `the blank fields and the ✖ are listed, not the Pit ID they make (got ${lines().join(", ")})`);
+  el("todo-panel").hidden = true;
+  await window.doArchive();
+  check(!el("todo-panel").hidden && document.getElementById("toasts").textContent.includes("Not archived:"),
+        "a refused Archive says so and opens the list");
+  document.querySelector('#cl-need .ci[data-f="recby"]').click();
+  check(el("todo-panel").hidden && document.activeElement === el("recby"), "a line goes to its field");
+  el("loc").value = "Grand Mesa, CO"; el("site").value = "S"; el("date").value = "20261216"; el("recby").value = el("surv").value = "x"; el("depth").value = "100";
+  window.eval("updateId()"); window.densityWarnings(); window.eval("tick()");
+  const others = lines();
+  check(others.length ? el("cl-need-hd").textContent === "Needed before Archive" : el("cl-need-hd").textContent === "Ready to archive",
+        `and with nothing left it says Ready to archive (left: ${others.join(", ") || "nothing"})`);
+  for (const id in kept) el(id).value = kept[id];
+  window.eval("updateId()"); window.eval("tick()");
 }
 
 {

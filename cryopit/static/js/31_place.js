@@ -101,6 +101,53 @@ function _site(){
   const o=document.getElementById('loc')?.selectedOptions?.[0];
   return o&&o.dataset&&o.dataset.lat?{name:o.textContent,lat:+o.dataset.lat,lon:+o.dataset.lon}:null;
 }
+// The list's site the coordinates are at, when no Location is chosen yet.
+function _siteAt(lat,lon){
+  const at=[...document.querySelectorAll('#loc option')].filter(o=>o.dataset.lat)
+    .map(o=>({name:o.textContent,km:_km(lat,lon,+o.dataset.lat,+o.dataset.lon)})).sort((a,b)=>a.km-b.km)[0];
+  return at&&at.km<=LOCATION_KM?at:null;
+}
+// Locations of earlier pits join the list, each with where those pits were, so
+// a site of the team's own is picked, and checked, like the four above it.
+function addKnownLocations(list){
+  const sel=document.getElementById('loc');if(!sel)return;
+  const have=new Set([...sel.options].map(o=>o.textContent));
+  const add=list.filter(l=>!have.has(l.name));
+  if(!add.length)return;
+  let grp=sel.querySelector('optgroup');
+  if(!grp){grp=document.createElement('optgroup');grp.label='Used before';sel.insertBefore(grp,sel.querySelector('option[value="__c"]'));}
+  for(const l of add){
+    const o=document.createElement('option');o.textContent=o.value=l.name;
+    if(l.lat!==null){o.dataset.lat=l.lat;o.dataset.lon=l.lon;}
+    grp.append(o);
+  }
+  // a pit opened before the list arrived holds its Location as typed
+  if(sel.value==='__c'&&add.some(l=>l.name===gv('loc-c').trim())){sel.value=gv('loc-c').trim();document.getElementById('loc-c').value='';onLoc();}
+  refreshPlace();
+}
+function loadKnownLocations(){
+  if(!ENABLE_EDIT)return Promise.resolve();
+  return apiFetch('/api/locations').then(r=>r.ok?r.json():null).then(r=>{if(r)addKnownLocations(r.locations||[]);}).catch(()=>{});
+}
+// The state, province or country a typed Location ends in: "Togwotee Pass, WY".
+// Two letters are read as a US state or Canadian province, which the same
+// letters abroad may not be (DE), so `code` says it was read that way.
+const REGION={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',
+  FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',
+  ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',
+  NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',
+  OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',
+  UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming',AB:'Alberta',
+  BC:'British Columbia',MB:'Manitoba',NB:'New Brunswick',NL:'Newfoundland and Labrador',NS:'Nova Scotia',NT:'Northwest Territories',
+  NU:'Nunavut',ON:'Ontario',PE:'Prince Edward Island',QC:'Quebec',SK:'Saskatchewan',YT:'Yukon',USA:'United States'};
+function _regionSaid(){
+  if(!_places||gv('loc')!=='__c')return null;
+  const tail=gv('loc-c').split(',').slice(1).at(-1)?.trim();if(!tail)return null;
+  const name=REGION[tail.toUpperCase()];
+  if(name)return{name,code:tail.length===2};
+  const f=tail.toLowerCase(),hit=_places.flatMap(p=>p.name.split(', ')).find(n=>n.toLowerCase()===f);
+  return hit?{name:hit,code:false}:null;
+}
 // The coordinates as typed (UTM when latitude and longitude were converted
 // from it), and the slips worth undoing, simplest first.
 function _coordsTyped(){
@@ -133,7 +180,7 @@ function _coordsTyped(){
 // right (fix, offered under the coordinates). null when there are none.
 let _placeMemo={};
 function placeCheck(){
-  const key=['lat','lon','utme','utmn','utmz','loc'].map(gv).join('|')
+  const key=['lat','lon','utme','utmn','utmz','loc','loc-c'].map(gv).join('|')+'|'+document.getElementById('loc')?.options?.length
     +'|'+(document.getElementById('lat-note')?.textContent||'')+'|'+!!_places;
   if(!(key in _placeMemo))_placeMemo={[key]:_placeCheck()};
   return _placeMemo[key];
@@ -151,7 +198,8 @@ function _placeCheck(){
   const ok=lat!==null&&lon!==null&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
   const where=ok?placeOf(lat,lon):null;
   const out={at:ok?`${_deg(lat,'N','S')}, ${_deg(lon,'E','W')}`:'',
-             where:where?(where.sea?'At sea':where.name):'',warn:'',fix:null};
+             where:where?(where.sea?'At sea':where.name):'',tie:'',warn:'',fix:null};
+  const said=ok&&where&&!site?_regionSaid():null;
   if(typed&&typed.utm&&typed.e>=1e6&&typed.n<1e6){
     out.warn='Easting and northing look swapped: an easting has 6 digits';
     out.fix=offer(tries.find(t=>t.act==='Swap them'));
@@ -160,7 +208,11 @@ function _placeCheck(){
     if(d>LOCATION_KM){
       out.warn=`Coordinates are ${fmtKm(d)} from ${site.name}. Check their order and signs, or the Location`;
       out.fix=offer(tries.find(t=>_km(t.lat,t.lon,site.lat,site.lon)<=LOCATION_KM));
-    }
+    }else out.tie=`${fmtKm(d)} from ${site.name}`;
+  }else if(said&&where.name.includes(said.name)){
+    out.tie='as the Location says';
+  }else if(said&&!/border/.test(where.name)&&_regionWarns(said,where,tries,out,offer)){
+    // _regionWarns has filled in warn and fix
   }else if(where&&where.sea){
     out.warn='Coordinates are at sea. Check their order and signs';
     out.fix=offer(tries.find(t=>{const w=placeOf(t.lat,t.lon);return w&&!w.sea;}));
@@ -169,7 +221,19 @@ function _placeCheck(){
     out.fix=offer(tries.find(t=>site?_km(t.lat,t.lon,site.lat,site.lon)<=LOCATION_KM
                                     :(w=>w&&!w.sea)(placeOf(t.lat,t.lon))));
   }
+  // Coordinates first, Location after: offer the site they are at.
+  if(ok&&!out.warn&&!gv('loc')){
+    const at=_siteAt(lat,lon);
+    if(at)out.fix={site:at.name,say:`This is ${fmtKm(at.km)} from ${at.name}.`,act:'Set as Location'};
+  }
   return out.at||out.warn||out.fix?out:null;
+}
+function _regionWarns(said,where,tries,out,offer){
+  const right=tries.find(t=>{const w=placeOf(t.lat,t.lon);return w&&!w.sea&&w.name.includes(said.name);});
+  if(said.code&&!right&&!/United States|Canada/.test(where.name))return false;   // DE may be Germany
+  out.warn=`Location says ${said.name}, but the coordinates are ${where.sea?'at sea':'in '+where.name}. Check their order and signs, or the Location`;
+  out.fix=offer(right);
+  return true;
 }
 function refreshPlace(){
   const box=document.getElementById('place');if(!box)return;
@@ -178,6 +242,7 @@ function refreshPlace(){
   box.hidden=!c;if(!c)return;
   document.getElementById('place-where').textContent=c.where;
   document.getElementById('place-at').textContent=c.at;
+  document.getElementById('place-tie').textContent=c.tie;
   box.querySelector('.place-line').hidden=!c.at;
   box.classList.toggle('off',!!c.warn);
   const fix=document.getElementById('place-fix');
@@ -188,6 +253,7 @@ function refreshPlace(){
   btn.onclick=c.fix?()=>_applyFix(c.fix):null;
 }
 function _applyFix(fix){
+  if(fix.site){const s=document.getElementById('loc');s.value=fix.site;onLoc();s.focus();return;}
   const put=(id,v)=>{const el=document.getElementById(id);el.value=v;return el;};
   let last;
   if(fix.utm){const[e,n,z,h]=fix.utm;put('utme',e);put('utmn',n);last=put('utmz',z+h);}

@@ -49,13 +49,16 @@ __GRAIN_SYMBOLS__
   </div>
 </div>
 
-<!-- The required items: each says where it lives and goes there. -->
-<div class="todo-panel" id="todo-panel" hidden role="region" aria-label="Required items">
+<!-- What the pit still needs: first what stops Archive, then the rest of a
+     full pit. Each row goes to its place. -->
+<div class="todo-panel" id="todo-panel" hidden role="region" aria-label="What is left">
+  <h2 class="cl-hd" id="cl-need-hd">Needed before Archive</h2>
+  <div id="cl-need"></div>
   <div class="cl-sum">
     <div class="cl-pct" id="cl-pct">0%</div>
     <div class="cl-bw">
       <div class="cl-bt"><div class="cl-bf" id="cl-fill"></div></div>
-      <div class="cl-bl" id="cl-lbl">0 of 10 required items</div>
+      <div class="cl-bl" id="cl-lbl">0 of 7 recorded</div>
     </div>
   </div>
   <div id="cl-items"></div>
@@ -64,11 +67,6 @@ __GRAIN_SYMBOLS__
 <div class="record-mode" id="record-mode" hidden role="status" aria-live="polite">
   <strong id="record-mode-title">Editing archived pit</strong>
   <span id="record-mode-detail"></span>
-</div>
-<div class="post-archive" id="post-archive" hidden>
-  <span>Pit archived successfully. You are continuing to edit this record.</span>
-  <button type="button" onclick="dismissPostArchive()">Continue editing</button>
-  <button type="button" onclick="newPit()">New pit</button>
 </div>
 <!-- Leaving a pit that holds work that is not archived (askLeave). -->
 <dialog class="ask" id="ask-new" aria-labelledby="ask-new-title" aria-describedby="ask-new-text">

@@ -38,12 +38,9 @@
   }
   function syncLifecycleBanners(){
     const record=document.getElementById('record-mode');
-    const post=document.getElementById('post-archive');
     const recordOpen=!!record&&!record.hidden;
-    const postOpen=!!post&&!post.hidden;
     document.body.classList.toggle('record-banner-open',recordOpen);
-    document.body.classList.toggle('post-banner-open',postOpen);
-    const active=postOpen?post:(recordOpen?record:null);
+    const active=recordOpen?record:null;
     const measure=()=>{
       const h=active&&active.getBoundingClientRect?Math.ceil(active.getBoundingClientRect().height):0;
       if(h&&document.body.style&&document.body.style.setProperty){
@@ -64,7 +61,7 @@
     });
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
     const bannerObserver=new MutationObserver(syncLifecycleBanners);
-    ['record-mode','post-archive'].forEach(id=>{const el=document.getElementById(id);if(el)bannerObserver.observe(el,{attributes:true,attributeFilter:['hidden']});});
+    const record=document.getElementById('record-mode');if(record)bannerObserver.observe(record,{attributes:true,attributeFilter:['hidden']});
   }
   enhanceCryoPitUI();
   globalThis.enhanceCryoPitUI=enhanceCryoPitUI;

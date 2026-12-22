@@ -37,7 +37,8 @@ from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
                          drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, load_pit, normalize_queue_id,
-                         payload_shape_error, search_pits, workspace_summary)
+                         payload_shape_error, search_pits, workspace_summary,
+                         known_locations)
 
 bp = Blueprint("cryopit", __name__)
 
@@ -323,6 +324,12 @@ def api_pits():
     # end; search_pits then returns an empty last page, not an error.
     return jsonify(search_pits(limit=limit, offset=offset,
                                query=(request.args.get("q") or "").strip()))
+
+
+@bp.get("/api/locations")
+def api_locations():
+    """The Locations of the owner's archived pits, for §1's list."""
+    return jsonify({"locations": known_locations() if ENABLE_EDIT else []})
 
 
 @bp.get("/api/workspace")

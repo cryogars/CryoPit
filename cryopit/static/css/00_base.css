@@ -1005,12 +1005,9 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
    this bar lost its bottom border and the buttons below inherited their colour
    from whatever surrounded them. In dark mode that resolved to dark text on a
    dark panel. */
-.record-mode,.post-archive{margin:0;padding:8px 18px;font-family:var(--sans);font-size:12px;display:flex;gap:12px;align-items:center;justify-content:center;border-bottom:1px solid var(--rule)}
+.record-mode{margin:0;padding:8px 18px;font-family:var(--sans);font-size:12px;display:flex;gap:12px;align-items:center;justify-content:center;border-bottom:1px solid var(--rule)}
 .record-mode{background:var(--panel2)}
-.record-mode[hidden],.post-archive[hidden]{display:none}
-.post-archive{background:var(--panel);flex-wrap:wrap}
-.post-archive button{font:inherit;padding:5px 9px;border:1px solid var(--rule2);border-radius:4px;background:var(--panel2);color:var(--ink);cursor:pointer}
-.post-archive button:hover{border-color:var(--acc);color:var(--acc)}
+.record-mode[hidden]{display:none}
 
 
 /* Delete Pit, the end of an archived pit's form: quiet, red, out of the way */

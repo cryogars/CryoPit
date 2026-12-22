@@ -52,7 +52,7 @@ function parseZone(v){
 }
 function zoneHint(){
   const z=parseZone(gv('utmz')),h=document.getElementById('utmz-hint');
-  if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'zone + N/S hemisphere';
+  if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'zone + N/S';
 }
 // Latitude/longitude and UTM each fill in the other on every keystroke, so what
 // is saved comes from the whole number typed. Setting a field here fires no
@@ -80,10 +80,10 @@ function onUTM(){
   zoneHint();
   const e=num(gv('utme')),n=num(gv('utmn')),z=parseZone(gv('utmz'));
   const r=e===null||n===null||!z?null:utmToLatLon(e,n,z.zn,z.hemi);
-  _fillCoords(UTM,LATLON,r&&[r.lat,r.lon],'↑ converted from UTM');
+  _fillCoords(UTM,LATLON,r&&[r.lat,r.lon],'from UTM');
 }
 function onLatLon(){
   const lat=num(gv('lat')),lon=num(gv('lon'));
   const r=lat===null||lon===null?null:latLonToUtm(lat,lon);
-  _fillCoords(LATLON,UTM,r&&[r.e,r.n,r.zn+r.hemisphere],'↑ converted from lat/lon');
+  _fillCoords(LATLON,UTM,r&&[r.e,r.n,r.zn+r.hemisphere],'from lat/lon');
 }

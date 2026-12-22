@@ -222,7 +222,6 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
   refreshNewPitButtons();
 }
-function dismissPostArchive(){const el=document.getElementById('post-archive');if(el)el.hidden=true;}
 // What would be lost by leaving this form: an unarchived pit, or what changed
 // in an archived one since it was opened or last archived.
 let _archivedForm=null;   // the open archived pit's form, as archived
@@ -312,7 +311,7 @@ async function newPit(){
 // is never forced into the database.
 function doDownload(){
   const{p,e}=validate();
-  if(e.length){setst('Download blocked: '+e.join('; '),'err');return;}
+  if(e.length){showNeeds('Not downloaded');return;}
   if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Download'))return;
   setst('exporting…','');
   post('/api/download',p)
@@ -341,7 +340,7 @@ async function doArchive(){
     if(typeof awaitAttachmentQueueReady==='function')await awaitAttachmentQueueReady();
   }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
   const{p,e}=validate();
-  if(e.length){setst('Archive blocked: '+e.join('; '),'err');return;}
+  if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
   if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Archive'))return;
   if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
   return _archive(p);
@@ -404,8 +403,6 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
         const figs=[r.has_png&&'PNG',r.has_pdf&&'PDF'].filter(Boolean).join(' + ');
         lines.push('CSVs: '+r.csv_count+(figs?' · profile figure: '+figs:''));
       }
-      if(!r.updated){const post=document.getElementById('post-archive');if(post)post.hidden=false;}
-      else dismissPostArchive();
       const registered=(r.photo_uploads&&r.photo_uploads.pending)||0;
       const localManifest=(p.attachment_manifest||[]).length;
       const unavailable=Math.max(0,registered-localManifest);
@@ -507,7 +504,6 @@ async function loadPit(siteId,pitId){
         _loaded_revision_id=r.revision_id||null;
         if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);
       }finally{_openingPit=false;}
-      dismissPostArchive();
       if(typeof refreshAttachUI==='function')refreshAttachUI();
       _archivedForm=_formText();
       scheduleDraft();

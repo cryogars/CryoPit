@@ -11,6 +11,7 @@ import json
 import logging
 import math
 import re
+import statistics
 import unicodedata
 import uuid
 from datetime import date as _date
@@ -1493,6 +1494,28 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
         }
     finally:
         conn.close()
+
+
+def known_locations():
+    """The Locations of the owner's archived pits, by name, each with the
+    median of its pits' coordinates (None when none has any), for §1's list."""
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """SELECT TRIM(location), latitude, longitude FROM sites
+                WHERE owner=? AND pending_export_folder IS NULL
+                  AND TRIM(COALESCE(location,''))<>''""", (current_user(),)).fetchall()
+    finally:
+        conn.close()
+    points = {}
+    for name, lat, lon in rows:
+        points.setdefault(name, [])
+        if lat is not None and lon is not None:
+            points[name].append((lat, lon))
+    return [{"name": name,
+             "lat": statistics.median(p[0] for p in at) if at else None,
+             "lon": statistics.median(p[1] for p in at) if at else None}
+            for name, at in sorted(points.items(), key=lambda kv: kv[0].casefold())]
 
 
 def workspace_summary():

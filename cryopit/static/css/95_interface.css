@@ -153,11 +153,9 @@ body{
 #mini-core{border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
 
 /* ---------- record lifecycle banners ---------- */
-.record-mode,.post-archive{min-height:42px;padding:9px 18px;box-shadow:0 6px 22px -18px rgba(0,0,0,.65)}
+.record-mode{min-height:42px;padding:9px 18px;box-shadow:0 6px 22px -18px rgba(0,0,0,.65)}
 /* shown only when an archive needs recovery */
 .record-mode{background:color-mix(in srgb,var(--amber) 16%,var(--surface-raised));color:var(--ink)}
-.post-archive{background:color-mix(in srgb,var(--grn) 9%,var(--surface-raised))}
-.post-archive button{min-height:32px;border-radius:999px;padding:6px 11px;background:var(--surface-raised)}
 
 
 /* ---------- responsive and accessibility ---------- */
@@ -185,7 +183,7 @@ body{
   .ink3,.hint,.workspace-label{color:var(--ink2)}
 }
 @media print{
-  .topbar,.index,.rail,.workspace,.record-mode,.post-archive,.update-notice{display:none!important}
+  .topbar,.index,.rail,.workspace,.record-mode,.update-notice{display:none!important}
   html,body{overflow:visible;background:#fff;color:#000}
   .shell{display:block!important;height:auto;margin:0}
   .main{overflow:visible}
@@ -200,16 +198,11 @@ body{
    downward, producing a mysterious blank strip. Pin the active banner below
    the command bar and reserve exactly one banner row for the working shell. */
 :root{--lifecycle-banner-h:42px}
-.record-mode,.post-archive{position:fixed;left:0;right:0;top:var(--nav);z-index:190}
-body.post-banner-open .record-mode{display:none}
-body.record-banner-open:not(.post-banner-open):not(.workspace-open) .shell{
-  margin-top:calc(var(--nav) + var(--lifecycle-banner-h));
-  height:calc(100vh - var(--nav) - var(--lifecycle-banner-h))}
-body.post-banner-open:not(.workspace-open) .shell{
+.record-mode{position:fixed;left:0;right:0;top:var(--nav);z-index:190}
+body.record-banner-open:not(.workspace-open) .shell{
   margin-top:calc(var(--nav) + var(--lifecycle-banner-h));
   height:calc(100vh - var(--nav) - var(--lifecycle-banner-h))}
 @media(max-width:720px){
-  .post-archive{align-content:center}
 }
 
 /* Tablet command bar: preserve every consequential action without allowing the
@@ -342,7 +335,7 @@ body.post-banner-open:not(.workspace-open) .shell{
 }
 
 /* ---------- §10: the title option on one line ---------- */
-.fig-opts{align-items:stretch;max-width:760px}
+.fig-opts{align-items:stretch}
 .fig-opts .ri-tog{flex:0 0 auto;justify-content:center;padding:0 14px}
 .fig-opts .ri-tog .tog{margin:0}
 
@@ -378,3 +371,42 @@ body.post-banner-open:not(.workspace-open) .shell{
 #s3 .pt th{white-space:normal}
 /* §3's box sits inside the interval board's card, in line with its hint */
 #g-warn{margin:0 13px 12px}
+
+/* ---------- §1: where, when and who, the pit ---------- */
+.sec-sub{margin:26px 2px 10px;font:700 13px/1.3 var(--sans);color:var(--ink2)}
+.sec-body > .sec-sub:first-of-type{margin-top:0}
+.sec-sub-note{margin-left:8px;font-weight:400;font-size:12.5px;color:var(--ink3)}
+/* One card for the coordinates: either pair fills the other. */
+.coords .coord-or{flex:none;align-self:stretch;display:grid;place-items:center;width:44px;padding:0;
+  background:var(--surface-soft);border-right:1px solid var(--rule)}
+.coords .ri{min-width:0}
+#place-tie:not(:empty){color:var(--grn);font-weight:600}
+#place-tie:not(:empty)::before{content:"·";margin-right:8px;color:var(--ink3);font-weight:400}
+@media (max-width:1180px){.coords{flex-wrap:wrap}.coords .ri{flex:1 1 30%}.coords .ri:nth-of-type(-n+2){flex:1 1 40%}
+  .coords .coord-or{width:100%;padding:5px 0;border:0;border-block:1px solid var(--rule)}}
+
+/* ---------- what is left: what stops Archive, then the rest ---------- */
+.cl-hd{margin:8px 10px 4px;font:700 13px/1.4 var(--sans);color:var(--ink)}
+.cl-hd.ok{color:var(--grn)}
+.cl-hd.ok::before{content:"✓ "}
+#cl-need{margin-bottom:12px}
+#cl-need .cd{border-color:var(--amber)}
+#cl-need .cd.bad{border-color:var(--red)}
+#cl-need .ct{line-height:1.4}
+
+/* §4's table shares its row with the chart: its buttons sit on two lines there,
+   on purpose rather than by wrapping mid-word. */
+#s4 .table-actions > .add{flex:1 0 100%}
+#s4 .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule);border-left:0}
+#s4 .table-actions > .tbl-act{border-top:1px solid var(--rule)}
+
+/* Gloves and thumbs: nothing to press is smaller than 40 px on a touch screen. */
+@media (pointer:coarse){
+  .tog,.fill-btn,.tbl-act{min-height:44px}
+  .place-fix button{min-height:40px;padding-inline:16px}
+  .del,.cam,.lp-toggle,.att-x{min-width:40px;min-height:40px}
+  .fill-every select{min-height:40px}
+  .yn button,.yn label,.yn span{min-width:44px;min-height:40px}
+  .nav-toggle,.tb-home-link,.tb-progress,.tb-save{min-height:44px;min-width:44px}
+}
+@media (max-width:640px){#place-where:not(:empty)+#place-at::before,#place-tie:not(:empty)::before{display:none}}

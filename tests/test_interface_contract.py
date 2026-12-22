@@ -144,7 +144,7 @@ def test_empty_fields_start_empty():
     assert tables.count('<td class="avg"><input readonly placeholder="—" tabindex="-1"></td>') == 2
     # Prompts that say what goes in a field stay.
     assert 'placeholder="Your name"' in identity
-    assert 'placeholder="Type location"' in identity
+    assert 'placeholder="Name, state or country"' in identity
 
 
 def test_campaign_follows_the_date_unless_configured():
@@ -222,7 +222,6 @@ def test_buttons_and_attachment_states_are_explicitly_styled():
     assert ".att-chip.failed::before" in CSS
     assert ".att-chip.uploading::before" in CSS
     assert "body.record-banner-open" in CSS
-    assert "body.post-banner-open" in CSS
 
 
 

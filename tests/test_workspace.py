@@ -180,6 +180,26 @@ def test_workspace_listing_is_empty_when_saved_record_access_is_disabled():
         web.ENABLE_EDIT = original
 
 
+def test_known_locations_are_the_owners_archived_ones():
+    """§1's list of earlier Locations: the owner's, once each, with where those
+    pits were; a pit still being recovered, and other people's, are left out."""
+    reset()
+    with sqlite3.connect(DB_FILE) as conn:
+        conn.execute("UPDATE sites SET latitude=39.03, longitude=-108.06 WHERE site_id='a-new'")
+        conn.execute("UPDATE sites SET location='Togwotee Pass, WY' WHERE site_id='a-old'")
+        conn.execute("UPDATE sites SET location='Not yet archived' WHERE site_id='a-recover'")
+        conn.execute("UPDATE sites SET location='Bob only' WHERE site_id='b-private'")
+    assert web.api_locations() == {"locations": [
+        {"name": "Grand Mesa", "lat": 39.03, "lon": -108.06},
+        {"name": "Togwotee Pass, WY", "lat": None, "lon": None}]}
+    original = web.ENABLE_EDIT
+    try:
+        web.ENABLE_EDIT = False
+        assert web.api_locations() == {"locations": []}
+    finally:
+        web.ENABLE_EDIT = original
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

@@ -15,7 +15,7 @@ function check(cond, label) {
 // The form's fields, as far as these checks read them.
 const els = {};
 const field = (id, value = "") => (els[id] = { id, value, textContent: "" });
-["lat", "lon", "utme", "utmn", "utmz", "lat-note"].forEach(id => field(id));
+["lat", "lon", "utme", "utmn", "utmz", "lat-note", "loc-c"].forEach(id => field(id));
 const template = read("cryopit/templates/sections/01_identity.html");
 const options = [...template.matchAll(/<option data-lat="([^"]+)" data-lon="([^"]+)">([^<]+)<\/option>/g)]
   .map(m => ({ textContent: m[3], dataset: { lat: m[1], lon: m[2] } }));
@@ -23,7 +23,7 @@ els.loc = { id: "loc", value: "", get selectedOptions() { return [options.find(o
 const ctx = {
   console, Math, Number, String, JSON, Float64Array, Object, Promise,
   atob: s => Buffer.from(s, "base64").toString("latin1"),
-  document: { getElementById: id => els[id] || null },
+  document: { getElementById: id => els[id] || null, querySelectorAll: s => (s === "#loc option" ? options : []) },
   gv: id => (els[id] ? els[id].value : ""),
   num: v => { const s = String(v ?? "").trim(); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : null; },
   apiFetch: () => Promise.reject(new Error("offline")),
@@ -67,22 +67,41 @@ for (const o of options) {
 
 // The checks, as §1 makes them. set() types the coordinates as a person would:
 // UTM converts to latitude and longitude, or latitude and longitude are typed.
-function set({ loc = "", utm, ll }) {
+function set({ loc = "", typed = "", utm, ll }) {
   Object.keys(els).forEach(id => { if (id !== "loc") { els[id].value = ""; els[id].textContent = ""; } });
-  els.loc.value = loc;
+  els.loc.value = typed ? "__c" : loc; els["loc-c"].value = typed;
   if (utm) {
     [els.utme.value, els.utmn.value, els.utmz.value] = utm;
     const z = vm.runInContext(`parseZone(${JSON.stringify(utm[2])})`, ctx);
     const r = vm.runInContext(`utmToLatLon(${+utm[0]},${+utm[1]},${z.zn},${JSON.stringify(z.hemi)})`, ctx);
-    els.lat.value = String(r.lat); els.lon.value = String(r.lon); els["lat-note"].textContent = "↑ converted from UTM";
+    els.lat.value = String(r.lat); els.lon.value = String(r.lon); els["lat-note"].textContent = "from UTM";
   } else [els.lat.value, els.lon.value] = ll;
   return vm.runInContext("placeCheck()", ctx);
 }
 const GM = "Grand Mesa, CO", E = "754496", N = "4324220";   // Grand Mesa's reference point, 12N
 
 let c = set({ loc: GM, ll: ["39.0300", "-108.0600"] });
-check(c.where === "Colorado, United States" && c.at === "39.0300° N, 108.0600° W" && !c.warn && !c.fix,
-      `fine coordinates read "${c.where} · ${c.at}", and nothing more`);
+check(c.where === "Colorado, United States" && c.at === "39.0300° N, 108.0600° W" && c.tie === "under 1 km from Grand Mesa, CO" && !c.warn && !c.fix,
+      `fine coordinates read "${c.where} · ${c.at} · ${c.tie}", and nothing more`);
+
+// The Location and the coordinates, tied both ways.
+c = set({ ll: ["39.031", "-108.062"] });
+check(c.fix && c.fix.site === GM && c.fix.act === "Set as Location" && !c.warn, `no Location yet: "${c.fix && c.fix.say}" [${c.fix && c.fix.act}]`);
+c = set({ ll: ["46.83", "9.81"] });
+check(!c.fix && !c.warn, "coordinates away from every listed site offer none");
+c = set({ typed: "Togwotee Pass, WY", ll: ["39.03", "-108.06"] });
+check(/^Location says Wyoming, but the coordinates are in Colorado, United States\./.test(c.warn), `a typed Location in another state: "${c.warn}"`);
+c = set({ typed: "Togwotee Pass, WY", ll: ["43.75", "110.07"] });
+check(c.fix && c.fix.act === "Use −110.07", `and the minus left off is offered back [${c.fix && c.fix.act}]`);
+c = set({ typed: "Togwotee Pass, Wyoming", ll: ["43.75", "-110.07"] });
+check(!c.warn && c.tie === "as the Location says", "a state written out that agrees says so");
+c = set({ typed: "Davos, Switzerland", ll: ["39.03", "-108.06"] });
+check(/^Location says Switzerland/.test(c.warn), "a country is checked too");
+c = set({ typed: "Munich, DE", ll: ["47.6", "11.2"] });
+check(!c.warn, "DE abroad is not read as Delaware");
+c = set({ typed: "Lolo Pass, MT", ll: ["46.635", "-114.58"] });
+check(!c.warn, "a pass on the state line agrees with either state");
+for (const typed of ["North bowl", "Ridge, upper"]) { c = set({ typed, ll: ["39.03", "-108.06"] }); check(!c.warn && !c.tie, `"${typed}" names no region, so nothing is claimed`); }
 
 c = set({ loc: GM, utm: [E, N, "12S"] });
 check(c.where === "At sea" && c.warn === "Coordinates are 10,031 km from Grand Mesa, CO. Check their order and signs, or the Location",
