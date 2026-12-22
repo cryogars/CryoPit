@@ -59,6 +59,65 @@ def test_stacked_hairline_layers_render_at_true_height():
     assert render_profile(p).startswith(b"\x89PNG")
 
 
+def _many_thin(n, hs=100.0):
+    """n equal layers cycling through soft and hard grain types."""
+    kinds = [("PP", "F"), ("RGlr", "1F"), ("FCso", "4F"), ("MFcr", "P"), ("IFil", "I")]
+    th = hs / n
+    return {"meta": {"pit_id": "SKYWAY20260210", "location": "Grand Mesa, CO", "date": "2026-02-10",
+                     "total_depth": hs, "density_resolution_method": "interval_precedence"},
+            "stratigraphy": [{"top": hs - i * th, "bottom": hs - (i + 1) * th, "gtype": kinds[i % 5][0],
+                              "hardness": kinds[i % 5][1], "wetness": "D"} for i in range(n)],
+            "temperature": [{"height": 50, "temp": -5}], "density": []}
+
+
+def _drawn(pit):
+    fig = _figure_of(pit)
+    fig.canvas.draw()
+    return fig, fig.axes[0], fig.canvas.get_renderer()
+
+
+def test_labels_of_a_very_layered_pit_never_overlap():
+    """Past about 50 layers the labels shrink, then the page grows. They used
+    to keep their size: 100 layers put 16 pt symbols 10 pt apart."""
+    from matplotlib.offsetbox import AnnotationBbox
+    for n in (40, 60, 100, 200):
+        fig, ax, r = _drawn(_many_thin(n))
+        boxes = sorted((a.get_window_extent(r) for a in ax.artists if isinstance(a, AnnotationBbox)),
+                       key=lambda b: -b.y0)
+        assert len(boxes) == n
+        worst = min(a.y0 - b.y1 for a, b in zip(boxes, boxes[1:]))
+        assert worst >= 0, f"{n} layers: symbols overlap by {-worst:.1f} px"
+        frame = ax.get_window_extent(r)
+        assert boxes[0].y1 <= frame.y1 and boxes[-1].y0 >= frame.y0, f"{n} layers: a label crosses the frame"
+        assert fig.get_figheight() <= 24.01
+
+
+def test_a_leader_never_crosses_a_bar_or_another_leader():
+    """A leader runs level with its layer until it is past the hardest bar and
+    only then slants to its label. It used to go straight there, over the
+    longer bars, and a stack of crusts could not be followed."""
+    pit = _many_thin(30, 30)
+    pit["meta"]["total_depth"] = 150
+    _fig, ax, _r = _drawn(pit)
+    hmax = 26                                   # I, the hardest here
+    leaders = sorted((ln.get_xydata() for ln in ax.lines if len(ln.get_xdata()) == 3), key=lambda d: -d[0][1])
+    assert len(leaders) == 30
+    for d in leaders:
+        assert d[1][0] >= hmax and d[0][1] == d[1][1], "a leader slants before it is past the bars"
+    ends = [d[2][1] for d in leaders]
+    assert ends == sorted(ends, reverse=True), "leaders keep their layers' order, so none cross"
+
+
+def test_the_title_clears_the_temperature_axis_on_a_tall_page():
+    """The title was placed at 97% of the page's height, which on a 16-inch
+    page is level with the temperature axis's label."""
+    for n in (6, 60, 100):
+        fig, _ax, r = _drawn(_many_thin(n))
+        title = fig._suptitle.get_window_extent(r)
+        label = next(a.xaxis.label for a in fig.axes if a.get_xlabel().startswith("Temperature"))
+        assert label.get_window_extent(r).y1 < title.y0, f"{n} layers: the title meets the axis label"
+
+
 def test_custom_title_used():
     p = dict(DRY); p["meta"] = {**DRY["meta"], "figure_title": "My Title"}
     assert render_profile(p).startswith(b"\x89PNG")

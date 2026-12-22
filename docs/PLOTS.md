@@ -113,7 +113,11 @@ The profile is **adaptive rather than fixed-size**. The base canvas is 9 × 7.2
 inches. It grows with layer count, annotation-symbol height, and the thinnest
 colored stratigraphy layers, up to 12 × 16 inches. This gives crowded profiles
 more annotation room and preserves useful vertical resolution without changing
-any measured layer boundary.
+any measured layer boundary. A 16-inch page holds about 50 labels at full size.
+With more layers than that the symbols and codes shrink to fit, so they never
+overlap; from about 70 layers the page grows instead, to 24 inches at most, to
+keep codes at 6.5 pt. Past about 115 layers they shrink further, and the PDF is
+the copy to read.
 
 The archived PNG uses `CRYOPIT_FIGURE_DPI` (150 DPI by default; supported range
 72–300). The on-screen preview remains fixed at 150 DPI. Because the canvas is
@@ -133,5 +137,7 @@ when arbitrary publication scaling is needed.
   outline because the outline is necessary for visibility.
 * **Annotation declutter**: symbol+code annotations for tightly packed layers
   are nudged apart vertically while preserving surface-to-ground order and
-  staying inside the panel. Leader lines point back to the true layer midpoint.
+  staying inside the panel. A leader line runs level with its layer's true
+  midpoint until it is past the hardest bar, then slants to its label, so it
+  crosses no bar and no other leader.
 * **Legends** live in the footer and only show what the pit contains.

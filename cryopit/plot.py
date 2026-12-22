@@ -24,6 +24,7 @@ from matplotlib.patches import Patch, PathPatch
 from matplotlib.lines import Line2D
 from matplotlib.offsetbox import DrawingArea, AnnotationBbox
 from matplotlib.path import Path
+from matplotlib.transforms import ScaledTranslation
 from matplotlib import rcParams
 from matplotlib.colors import to_rgba
 
@@ -53,6 +54,7 @@ GAPFILL_FC, GAPFILL_EC = "#f2f2f2", "#333333"
 NOHARD_EC = "#8a8a8a"   # edge of a layer whose hardness was not recorded
 SYMBOL_PT = 16          # a grain symbol's square, in points
 CODE_FONTSIZE = 9
+LABEL_SCALE_MIN = 0.72  # labels shrink this far (6.5 pt codes) before the page grows past 16 in
 
 # Layer boundaries are the only thing separating two consecutive layers of the
 # same grain type, so they are drawn as a full-strength black line rather than
@@ -82,14 +84,15 @@ def _symbol_path(ops):
     return Path(verts, codes)
 
 
-def _symbol_box(code):
-    """The ICSSG symbol for a grain code as vector paths in a SYMBOL_PT square,
-    or None when the code has none (blank): the code is printed beside it."""
+def _symbol_box(code, size=SYMBOL_PT):
+    """The ICSSG symbol for a grain code as vector paths in a square ``size``
+    points wide, or None when the code has none (blank): the code is printed
+    beside it."""
     shapes = grains.SYMBOLS.get(code)
     if not shapes:
         return None
-    half = SYMBOL_PT / 2
-    box = DrawingArea(SYMBOL_PT, SYMBOL_PT)
+    half = size / 2
+    box = DrawingArea(size, size)
     for kind, ops, width in shapes:
         path = _symbol_path(ops)
         path = Path(path.vertices * half + half, path.codes)
@@ -271,6 +274,19 @@ def _render_profile(payload, dpi, fmt):
         _span = y_hi - y_lo
         _axes_needed = 3.2 * _span / (72.0 * min(_thin))
         fig_h = min(16.0, max(fig_h, _axes_needed + 2.6))
+
+    # MORE LAYERS THAN THE PAGE HAS LANES FOR (about 50 at 16 in). The labels
+    # used to keep their size and pile up: 100 layers put 16 pt symbols 10 pt
+    # apart. They now shrink to what fits, so they never overlap. Past
+    # LABEL_SCALE_MIN the page grows instead, up to 24 in (about 115 layers);
+    # beyond that they shrink further, and stay sharp in the PDF.
+    def _label_scale():
+        return min(1.0, (fig_h - 2.6) / max(n_lay * lane_in, 1e-9))
+    if _label_scale() < LABEL_SCALE_MIN:
+        fig_h = min(24.0, n_lay * lane_in * LABEL_SCALE_MIN + 2.6)
+    label_scale = _label_scale()
+    symbol_pt, code_pt = SYMBOL_PT * label_scale, CODE_FONTSIZE * label_scale
+    lane_in *= label_scale
     fig_w = min(12.0, 9.0 + 0.30 * (fig_h - 7.2))
     fig = Figure(figsize=(fig_w, fig_h))
 
@@ -295,7 +311,10 @@ def _render_profile(payload, dpi, fmt):
         title = (str(ft).strip() if ft else "") or " · ".join(
             x for x in [m.get("pit_id"), m.get("location"), m.get("date")] if x)
     if title:
-        fig.suptitle(title, fontsize=13, y=0.97)
+        # In inches from the top, not a share of the page: at 0.97 a 16-inch
+        # page put the title level with the temperature axis's own label, and
+        # a title of ordinary length ran into it.
+        fig.suptitle(title, fontsize=13, y=1 - 0.05 / fig_h, va="top")
 
     # ---- stratigraphy panel -------------------------------------------------
     # A layer with no hardness recorded claims no width, so the panel spans the
@@ -397,17 +416,22 @@ def _render_profile(payload, dpi, fmt):
     ax3.set_xticks(sorted(ticks))
     ax3.set_xticklabels([h for h in HH_ORDER if HH_VALUE[h] <= hmax])
     ax3.grid(axis="x", ls=":", alpha=0.5)
-    ax3.plot([0, 0], [0, -0.085], transform=ax3.get_xaxis_transform(),
-             color="#555", lw=1.2, clip_on=False)
+    # Below the axis everything is placed in points, so a tall page keeps the
+    # labels beside the axis they name.
+    def _below(points):
+        return ax3.get_xaxis_transform() + ScaledTranslation(0, -points / 72.0, fig.dpi_scale_trans)
+    ax3.annotate("", xy=(0, 0), xycoords=ax3.get_xaxis_transform(), xytext=(0, -30),
+                 textcoords="offset points", annotation_clip=False,
+                 arrowprops={"arrowstyle": "-", "color": "#555", "lw": 1.2, "shrinkA": 0, "shrinkB": 0})
     # centered over the FULL zone left of the divider (bars + annotation
     # lane), not just the bar span — an all-F pit (hmax=1) would otherwise
     # push the label into the divider and the Wetness label
-    _hh_label = ax3.text((hmax + pad) / 2, -0.062, "Hand Hardness",
-                         transform=ax3.get_xaxis_transform(), ha="center",
+    _hh_label = ax3.text((hmax + pad) / 2, 0, "Hand Hardness",
+                         transform=_below(22), ha="center",
                          va="top", fontsize=11)
     # vertical, larger wetness label alongside the strip
-    ax3.text(strip_l + strip_w / 2, -0.038, "Wetness",
-             transform=ax3.get_xaxis_transform(), ha="center", va="top",
+    ax3.text(strip_l + strip_w / 2, 0, "Wetness",
+             transform=_below(8), ha="center", va="top",
              fontsize=11.5, rotation=90, style="italic", color="#333")
     ax3.yaxis.tick_right()
     ax3.yaxis.set_label_position("right")
@@ -430,24 +454,48 @@ def _render_profile(payload, dpi, fmt):
     # down the side of the profile, which is how a snow-pit sheet is read.
     fig.canvas.draw()
     _r0 = fig.canvas.get_renderer()
-    _inv0 = ax3.transData.inverted()
-    _dx_per_px = abs(_inv0.transform((1, 0))[0] - _inv0.transform((0, 0))[0])
     # Empty stratigraphy is a normal in-progress state.  Keep the renderer
     # defensive even though the browser avoids requesting a completely blank
     # profile: temperature/density-only profiles must still render, and direct
     # callers must never trip max() on an empty layer list.
     _longest = max((f"{(r.get('gtype') or '')} (W)" for r in strat), key=len, default="")
-    _probe = ax3.text(0, 0, _longest, fontsize=CODE_FONTSIZE)
-    _pb = _probe.get_window_extent(_r0)
-    code_w = abs(_inv0.transform((_pb.x1, 0))[0] - _inv0.transform((_pb.x0, 0))[0])
+    _probe = ax3.text(0, 0, _longest, fontsize=code_pt)
+    code_px = _probe.get_window_extent(_r0).width
     _probe.remove()
-    sym_w = SYMBOL_PT * (fig.dpi / 72.0) * _dx_per_px
-    gap = 4.0 * (fig.dpi / 72.0) * _dx_per_px          # 4 pt between elements
+    _px = fig.dpi / 72.0
+    sym_px, gap_px = symbol_pt * _px, 4.0 * _px        # 4 pt between elements
+
+    # THE GUTTER, where leaders change height.
+    #
+    # A leader ran straight from the end of its bar to its label. It crossed
+    # the longer bars above and below on the way, and that of the hardest layer,
+    # whose bar ends beside the lane, was a vertical stroke: in a stack of
+    # crusts they fell on one another and no label could be followed to its
+    # layer. A leader now runs level with its own layer, where there is nothing
+    # but its own bar, as far as the hardest bar reaches, and only then slants
+    # to its label. Labels keep the layers' order, so no two leaders cross.
+    # The gutter is wider when labels sit further from their layers.
+    min_sep = (y_hi - y_lo) * lane_in / axes_in
+    _half = min_sep / 2                                # a whole label inside the frame
+    label_ys = _declutter(mids, min_sep, y_lo + _half, y_hi - _half)
+    _drift_pt = max((abs(y - m) for y, m in zip(label_ys, mids)), default=0.0) * pt_per_cm
+    gutter_px = min(54.0, 16.0 + 0.30 * _drift_pt) * _px
+
+    # The lane takes the room it needs, and the bars the rest: `pad` data units
+    # as before, or more when the panel is too narrow for the lane at that scale.
+    _lane_px = gutter_px + sym_px + gap_px + code_px + 2 * gap_px
+    _panel_px = ax3.get_window_extent(_r0).width
+    _strip = abs(strip_l + strip_w - 0.2)
+    pad = max(pad, _lane_px * (hmax + _strip) / max(_panel_px - _lane_px, 1.0))
+    ax3.set_xlim(hmax + pad, strip_l + strip_w - 0.2)
+    _hh_label.set_x((hmax + pad) / 2)
+    _dx_per_px = (hmax + pad + _strip) / _panel_px
 
     # data x grows leftwards (the axis is inverted), so each successive slot
     # sits further from the bars
-    lane_s = hmax + gap + sym_w / 2                 # symbol
-    lane_t = lane_s + sym_w / 2 + gap + code_w / 2  # code beside it
+    lane_g = hmax + 0.3 + gutter_px * _dx_per_px                      # leaders reach their label
+    lane_s = lane_g + (gap_px * 0.4 + sym_px / 2) * _dx_per_px        # symbol
+    lane_t = lane_s + (sym_px / 2 + gap_px + code_px / 2) * _dx_per_px  # code beside it
     # MINIMUM LABEL PITCH, in centimetres of snow.
     #
     # This was hs * 0.050 — five per cent of the axis. That is a constant
@@ -457,11 +505,11 @@ def _render_profile(payload, dpi, fmt):
     # derived from those instead and converted into data units through the axis
     # that is really being drawn. Now that the figure grows with layer count
     # (above), capacity grows with it.
-    min_sep = (y_hi - y_lo) * lane_in / axes_in
+    # (`min_sep`, above: the gutter depends on it.)
     _lane_texts = []
-    for r, y in zip(strat, _declutter(mids, min_sep, y_lo, y_hi)):
+    for r, y in zip(strat, label_ys):
         code = r.get("gtype") or ""
-        box = _symbol_box(code)
+        box = _symbol_box(code, symbol_pt)
         if box is not None:
             # pad=0: AnnotationBbox otherwise adds 0.4 * font size of padding on
             # every side. With frameon=False that padding draws nothing, but it
@@ -475,10 +523,10 @@ def _render_profile(payload, dpi, fmt):
         wet = (r.get("wetness") or "").strip()
         lane_code = f"{code} ({wet})" if (wet and th_true < 3.0) else code
         _lane_texts.append(ax3.text(lane_t, y, lane_code, ha="center", va="center",
-                                    fontsize=CODE_FONTSIZE, color="black"))
+                                    fontsize=code_pt, color="black"))
         mid = (_num(r["top"]) + _num(r["bottom"])) / 2
-        ax3.plot([HH_VALUE.get(r.get("hardness"), hmax) + 0.3, lane_s - sym_w / 2 - gap * 0.4],
-                 [mid, y], color="gray", lw=0.5, alpha=0.55)
+        ax3.plot([HH_VALUE.get(r.get("hardness"), hmax), hmax + 0.3, lane_g],
+                 [mid, mid, y], color="#777", lw=0.6, alpha=0.8, solid_joinstyle="round")
 
     # WIDEN THE PANEL TO FIT THE LANE.
     #
@@ -574,12 +622,12 @@ def _render_profile(payload, dpi, fmt):
         den_leg.append(Patch(facecolor="none", edgecolor=NOHARD_EC, linestyle="--",
                              label="Hardness not recorded"))
     if wet_leg:
-        fig.legend(handles=wet_leg, loc="lower left", bbox_to_anchor=(0.02, -0.035),
+        fig.legend(handles=wet_leg, loc="lower left", bbox_to_anchor=(0.02, -0.25 / fig_h),
                    ncol=len(wet_leg), fontsize=8, title="Wetness (strip)",
                    title_fontsize=8, frameon=False)
-    fig.legend(handles=den_leg, loc="lower right", bbox_to_anchor=(0.99, -0.055),
+    fig.legend(handles=den_leg, loc="lower right", bbox_to_anchor=(0.99, -0.40 / fig_h),
                ncol=1, fontsize=8, frameon=False)
-    fig.tight_layout(rect=[0, 0.02, 1, 1])
+    fig.tight_layout(rect=[0, 0.15 / fig_h, 1, 1])
 
     def _save_pdf():
         # PDF is vector: this figure is line art (bars, rules, text, a few
