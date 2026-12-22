@@ -116,6 +116,8 @@ the weather comments when the order or timing of a transition matters.
 | | severity | rule |
 |---|---|---|
 | Interval board depth or SWE not above 0 | ✖ | |
+| Interval board depth above 1200 cm | ✖ | the total depth's own limit (§1) |
+| Interval board depth above the pit's total depth | ⚠ | *"Interval board sample A: depth (60 cm) is more than the 45 cm total depth. Check the reading."* Not ✖: the board stands beside the pit, where the wind may leave more snow |
 | Interval board density outside 1–917 kg/m³ | ✖ | as in §5, whether typed or worked out from depth and SWE |
 
 ## §4 Temperature

@@ -89,19 +89,26 @@ function siteChecks(){
 
 // §3 INTERVAL BOARD. A sample's depth and SWE are above 0, and its density is
 // snow's, as in §5, whether typed or worked out from the other two (ibSolve).
+// No depth passes the total depth's own ceiling. One deeper than the pit only
+// warns: the board stands beside it, where the wind may leave more snow.
 // Read by §3's box, its cells and the Archive gate; the server mirrors the
 // wording (_swe_sample_error in repository.py).
 function sweSampleChecks(){
-  const hard=[],red=[];
+  const hard=[],soft=[],red=[],amber=[],hs=num(gv('depth'));
   ['a','b','c'].forEach(k=>{
     [['d','depth',' cm',v=>v>0,'must be above 0'],
+     ['d','depth',' cm',v=>v<=HS_MAX_CM,`exceeds ${HS_MAX_CM} cm, deeper than any recorded seasonal snowpack`],
      ['s','SWE',' mm',v=>v>0,'must be above 0'],
      ['r','density',' kg/m³',v=>v>0&&v<=DENSITY_MAX,'is '+_IV.db.outside]].forEach(([f,name,unit,ok,says])=>{
       const el=document.getElementById(`ib-${f}-${k}`),v=num(el?.value);
       if(v!==null&&!ok(v)){hard.push(`Interval board sample ${k.toUpperCase()}: ${name} (${v}${unit}) ${says}`);red.push(el);}
     });
+    const el=document.getElementById(`ib-d-${k}`),d=num(el?.value);
+    if(d!==null&&hs&&d>hs+0.51&&d<=HS_MAX_CM){
+      soft.push(`Interval board sample ${k.toUpperCase()}: depth (${d} cm) is more than the ${hs} cm total depth. Check the reading.`);amber.push(el);
+    }
   });
-  return{hard,red};
+  return{hard,soft,red,amber};
 }
 
 // The Archive gate's measurement rules, in the order the server checks them:
@@ -358,8 +365,10 @@ function densityWarnings(){
   const gEl=document.getElementById('g-warn');
   if(gEl){
     const g=sweSampleChecks();
-    _paintBox(gEl,g.hard,[]);
-    document.querySelectorAll('#s3 [id^="ib-"]').forEach(inp=>inp.classList.toggle('inp-bad',g.red.includes(inp)));
+    _paintBox(gEl,g.hard,g.soft);
+    document.querySelectorAll('#s3 [id^="ib-"]').forEach(inp=>{
+      inp.classList.toggle('inp-bad',g.red.includes(inp));inp.classList.toggle('inp-warn',g.amber.includes(inp));
+    });
   }
   const tmEl=document.getElementById('time-warn');
   if(tmEl){

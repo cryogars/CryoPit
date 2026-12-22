@@ -716,9 +716,12 @@ def _site_limit_error(m):
 
 
 # §3's interval board: (key, name, unit, in range, says). Depth and SWE are
-# above 0 and density is snow's, as in §5. Mirrors sweSampleChecks() in
+# above 0, depth is within the total depth's own ceiling, and density is
+# snow's, as in §5. A depth beyond the pit's only warns, in the form. Mirrors sweSampleChecks() in
 # static/js/80_layer_density.js, wording included.
 _SWE_SAMPLE_RULES = (("depth", "depth", " cm", lambda v: v > 0, "must be above 0"),
+                     ("depth", "depth", " cm", lambda v: v <= HS_MAX_CM,
+                      f"exceeds {HS_MAX_CM} cm, deeper than any recorded seasonal snowpack"),
                      ("swe", "SWE", " mm", lambda v: v > 0, "must be above 0"),
                      ("density", "density", " kg/m³", lambda v: 0 < v <= 917, "is " + _DENSITY_RANGE))
 

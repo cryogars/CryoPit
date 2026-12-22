@@ -138,6 +138,11 @@ const CASES = [
     "Interval board sample A: density (40000 kg/m³) is outside 1–917 kg/m³"],
   ["s3-depth-0", "s3", "block", "Sample C: depth 0, density 300", h => { h.set("ib-d-c", 0); h.set("ib-r-c", 300); },
     "Interval board sample C: depth (0 cm) must be above 0"],
+  ["s3-depth-5000", "s3", "block", "Sample A: depth 5000, density 300", h => { h.set("ib-d-a", 5000); h.set("ib-r-a", 300); },
+    "Interval board sample A: depth (5000 cm) exceeds 1200 cm, deeper than any recorded seasonal snowpack"],
+  ["s3-deeper-than-pit", "s3", "warn", "Sample B: depth 120 in a 100 cm pit", h => { h.set("ib-d-b", 120); h.set("ib-r-b", 100); },
+    "Interval board sample B: depth (120 cm) is more than the 100 cm total depth. Check the reading."],
+  ["s3-as-deep-as-pit", "s3", "none", "Sample B: depth 100 in a 100 cm pit", h => { h.set("ib-d-b", 100); h.set("ib-r-b", 100); }],
   ["s3-fine", "s3", "none", "Sample A: depth 20, density 300", h => { h.set("ib-d-a", 20); h.set("ib-r-a", 300); }],
   ["s3-ice", "s3", "none", "Sample A: depth 10, density 917 (ice, the edge)", h => { h.set("ib-d-a", 10); h.set("ib-r-a", 917); }],
   // §4 temperature

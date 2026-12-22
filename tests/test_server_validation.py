@@ -456,7 +456,7 @@ def test_site_measurement_limits_accept_their_boundaries():
 
 
 def test_interval_board_samples_are_snow():
-    """§3: depth and SWE above 0, density 1–917 kg/m³ as in §5."""
+    """§3: depth above 0 and up to 1200 cm, SWE above 0, density 1–917 kg/m³ as in §5."""
     def samples(*rows):
         return lambda p: p["ground"].__setitem__("swe_samples", [dict(zip(("sample", "depth", "swe", "density"), r)) for r in rows])
     for edit, text in (
@@ -465,10 +465,13 @@ def test_interval_board_samples_are_snow():
         (samples(("A", 20, None, 0)), "Interval board sample A: density (0 kg/m³) is outside 1–917 kg/m³ (ice is 917)."),
         (samples(("C", 0, None, 300)), "Interval board sample C: depth (0 cm) must be above 0."),
         (samples(("A", -4, None, None)), "Interval board sample A: depth (-4 cm) must be above 0."),
+        (samples(("B", 1200.5, None, 300)), "Interval board sample B: depth (1200.5 cm) exceeds 1200 cm, "
+                                            "deeper than any recorded seasonal snowpack."),
         (samples(("A", 10, -3, None)), "Interval board sample A: SWE (-3 mm) must be above 0."),
     ):
         assert_refused(edit, text)
-    r = client.post("/api/archive", json=pit(samples(("A", 10, None, 917), ("B", 0.5, 0.1, None))), headers=HEADERS)
+    r = client.post("/api/archive", json=pit(samples(("A", 10, None, 917), ("B", 0.5, 0.1, None),
+                                                    ("C", 1200, None, 300))), headers=HEADERS)
     assert r.status_code == 200, r.get_json()
 
 
