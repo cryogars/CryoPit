@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import shutil
 import sqlite3
@@ -189,15 +190,30 @@ def test_known_locations_are_the_owners_archived_ones():
         conn.execute("UPDATE sites SET location='Togwotee Pass, WY' WHERE site_id='a-old'")
         conn.execute("UPDATE sites SET location='Not yet archived' WHERE site_id='a-recover'")
         conn.execute("UPDATE sites SET location='Bob only' WHERE site_id='b-private'")
-    assert web.api_locations() == {"locations": [
+    assert web.api_earlier()["locations"] == [
         {"name": "Grand Mesa", "lat": 39.03, "lon": -108.06},
-        {"name": "Togwotee Pass, WY", "lat": None, "lon": None}]}
+        {"name": "Togwotee Pass, WY", "lat": None, "lon": None}]
     original = web.ENABLE_EDIT
     try:
         web.ENABLE_EDIT = False
-        assert web.api_locations() == {"locations": []}
+        assert web.api_earlier() == {"locations": [], "last": None}
     finally:
         web.ENABLE_EDIT = original
+
+
+def test_a_location_spelled_twice_is_one_and_the_last_pit_lends_its_crew():
+    reset()
+    pit = {"meta": {"site": "Upper Ridge", "date": "2026-02-01", "recorded_by": "Ana", "surveyors": "Ana, Ben",
+                    "gps_device": "Garmin 66i", "comments": "not carried over"},
+           "instruments": [{"name": "SMP", "sn": "19", "used": "Y"}, {"name": "Lyte Probe", "sn": "", "used": "N"}]}
+    with sqlite3.connect(DB_FILE) as conn:
+        conn.execute("UPDATE sites SET location='grand  mesa', raw_json=? WHERE site_id='a-old'", (json.dumps(pit),))
+        conn.execute("UPDATE sites SET created_at='2026-09-09 00:00:00' WHERE site_id='a-old'")
+    got = web.api_earlier()
+    assert [l["name"] for l in got["locations"]] == ["grand  mesa"], got["locations"]
+    assert got["last"] == {"site": "Upper Ridge", "date": "2026-02-01", "recorded_by": "Ana", "surveyors": "Ana, Ben",
+                           "gps_device": "Garmin 66i", "lwc_instrument": "", "lwc_device_sn": "",
+                           "instruments": [{"name": "SMP", "sn": "19"}]}, got["last"]
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]

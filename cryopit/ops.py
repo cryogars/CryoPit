@@ -35,7 +35,7 @@ from .db import open_readonly
 from .fileutil import sha256_file, zip_member_digest
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
-from .storage_lifecycle import (durable_replace, durable_unlink, fsync_file,
+from .storage_lifecycle import (cryopit_is_open, durable_replace, durable_unlink, fsync_file,
                                 storage_lock)
 
 MAINTENANCE_FILENAME = ".cryopit-maintenance"
@@ -423,6 +423,9 @@ def main(argv=None):
             print(f"Backup valid: {Path(args.bundle).resolve()}")
             print(f"Created: {manifest['created_at']}")
         else:
+            if cryopit_is_open(data):
+                raise SystemExit("CryoPit is open, so nothing was restored. Close its window "
+                                 "(or stop its service), then run this again.")
             result = restore_backup(args.bundle, db_path=db_path, export_dir=export_dir,
                                     force=args.force)
             print(f"Restore complete: {data}")

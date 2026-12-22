@@ -108,7 +108,16 @@ function sweSampleChecks(){
       soft.push(`Interval board sample ${k.toUpperCase()}: depth (${d} cm) is more than the ${hs} cm total depth. Check the reading.`);amber.push(el);
     }
   });
+  loneSwe().forEach(({k,has,needs})=>soft.push(`Interval board sample ${k} has ${has} but no ${needs}`));
   return{hard,soft,red,amber};
+}
+// A sample with one of its three values: the other two cannot be worked out.
+function loneSwe(){
+  const one={d:['a depth','SWE or density'],s:['SWE','depth or density'],r:['a density','depth or SWE']};
+  return ['a','b','c'].flatMap(k=>{
+    const held=['d','s','r'].filter(f=>num(document.getElementById(`ib-${f}-${k}`)?.value)!==null);
+    return held.length===1?[{k:k.toUpperCase(),has:one[held[0]][0],needs:one[held[0]][1]}]:[];
+  });
 }
 
 // The Archive gate's measurement rules, in the order the server checks them:

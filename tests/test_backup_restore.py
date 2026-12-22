@@ -370,6 +370,31 @@ def test_a_start_rewrites_nothing():
     assert digest() == first, "starting CryoPit rewrote an up-to-date database"
 
 
+def test_restore_waits_until_cryopit_is_closed():
+    """Restoring under an open CryoPit left it writing to the data moved aside."""
+    from cryopit.storage_lifecycle import cryopit_is_open, hold_running_mark
+    data, bundle = TMP / "open-laptop", TMP / "open-laptop.zip"
+    (data / "exports").mkdir(parents=True)
+    conn = sqlite3.connect(data / "cryopit.db")
+    conn.execute("CREATE TABLE note(t)")
+    conn.commit()
+    conn.close()
+    _cryopit(data, "-m", "cryopit.ops", "backup", "--output", str(bundle), "--quiesce-seconds", "0")
+    restore = ("-m", "cryopit.ops", "restore", str(bundle), "--force")
+    assert not cryopit_is_open(data)
+    mark = hold_running_mark(data)
+    assert cryopit_is_open(data)
+    try:
+        _cryopit(data, *restore)
+        raise RuntimeError("restored under an open CryoPit")
+    except AssertionError as refused:
+        assert "CryoPit is open, so nothing was restored" in str(refused), refused
+    assert not list(data.glob("*.pre-restore-*"))
+    mark.close()
+    assert not cryopit_is_open(data)
+    assert "Restore complete" in _cryopit(data, *restore)
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

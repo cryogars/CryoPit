@@ -2599,6 +2599,69 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.densityWarnings();
 }
 
+// Pasting copied cells, the last pit's crew, a Location typed again, a sample
+// with one value, and closing a message.
+{
+  const el = id => document.getElementById(id), toasts = () => el("toasts").textContent;
+  const paste = (target, text) => { const e = new window.Event("paste", { bubbles: true, cancelable: true });
+    e.clipboardData = { getData: () => text }; target.dispatchEvent(e); return e.defaultPrevented; };
+  const grid = id => [...document.querySelectorAll(`#${id} tr`)].map(tr => [...tr.querySelectorAll("input:not([readonly]):not([type=file]),select")].map(x => x.value).join("|"));
+  const kept = el("tb").innerHTML, keptD = el("db").innerHTML, keptS = el("sb").innerHTML;
+  el("tb").innerHTML = ""; window.addRow("t", false);
+  const first = el("tb").querySelector("input");
+  check(!paste(first, "12.5\n"), "one copied value is left to the browser");
+  check(paste(first, "Height\tTemp\r\n100\t\u22124,5\r\n90\t-6\r\n80\t-9999\r\n70\twarm\r\n") && grid("tb").join(" ") === "100|-4.5 90|-6 80| 70|",
+        `copied cells fill rows and columns, without the heading (got ${grid("tb").join(" ")})`);
+  check(/^4 rows pasted\. 1 cell was not understood/.test(toasts().slice(toasts().indexOf("4 rows"))), "and what could not be read is said");
+  document.querySelector('[data-tid="pasted"] .toast-act').click();
+  check(grid("tb").join(" ") === "|", "Undo takes the rows and values out again");
+  el("db").innerHTML = ""; window.addRow("d", false);
+  paste(el("db").querySelector("input"), "100\t90\t250\t270\n90\t80\t300\t\n");
+  check([...document.querySelectorAll("#db .avg input")].map(x => x.value).join() === "260,300", "a pasted density row works out its average");
+  el("sb").innerHTML = ""; window.addRow("s", false);
+  paste(el("sb").querySelector("input"), "100\t60\t\t\t1\tpp\tF\n60\t0\t\t\t2\tDH\t4F\n");
+  check(grid("sb")[0].startsWith("100|60|||1|PP|F") && grid("sb")[1].startsWith("60|0|||2|DH|4F"), `a grain type or hardness is picked from its list (got ${grid("sb").join(" ")})`);
+  el("tb").innerHTML = kept; el("db").innerHTML = keptD; el("sb").innerHTML = keptS;
+
+  window.eval("setst('A message','ok',{id:'closable'})");
+  document.querySelector('[data-tid="closable"] .toast-x').click();
+  check(!document.querySelector('[data-tid="closable"]'), "× closes a message");
+
+  const was = {}; for (const id of ["loc", "loc-c", "recby", "surv", "gps", "ib-d-a", "ib-s-a", "ib-r-a", "depth"]) was[id] = el(id).value;
+  window.addKnownLocations([{ name: "Togwotee Pass, WY", lat: 43.75, lon: -110.07 }]);
+  const guess = typed => { el("loc").value = "__c"; el("loc-c").value = typed; window.refreshLocGuess(); return el("loc-guess").hidden ? null : el("loc-guess").textContent; };
+  check(["tog", "togwotee", "TOGWOTE PASS", "Pass", "Togwottee"].every(t => guess(t) === "Togwotee Pass, WY"), "three letters, any capitals and a slip or two still offer the Location");
+  check(guess("to") === null && guess("Teton Village") === null, "two letters, or another place, offer nothing");
+  guess("togwotee pass wy"); window.settleLocation();
+  check(el("loc").value === "Togwotee Pass, WY", "typed in full, it is taken from the list");
+  guess("grand"); el("loc-guess").click();
+  check(el("loc").value === "Grand Mesa, CO" && el("loc-guess").hidden, "a tap takes the one offered");
+
+  for (const id of ["recby", "surv", "gps"]) el(id).value = "";
+  window.eval(`_lastPit=${JSON.stringify({ site: "Ridge", date: "2026-12-19", recorded_by: "Ana", surveyors: "Ana, Ben", gps_device: "66i",
+    lwc_instrument: "", lwc_device_sn: "", instruments: [{ name: "SMP", sn: "19" }, { name: "Pit pictures", sn: "" }] })};_loaded_site_id=null;tick()`);
+  const smp = window.eval("_instRow('SMP')"), pics = [...document.querySelectorAll(".it tr")].find(tr => /Pit pictures/.test(tr.textContent));
+  window.setyn(smp, null); window.setyn(+pics.querySelector(".y").id.slice(2), null); window.eval("tick()");
+  check(!el("same-crew").hidden && el("same-crew").textContent === "Same crew and instruments as Ridge, 19 Dec", `a new pit offers the last one's crew (got "${el("same-crew").textContent}")`);
+  el("same-crew").click();
+  check(el("recby").value === "Ana" && el("surv").value === "Ana, Ben" && el("gps").value === "66i" && el("sn" + smp).value === "19" && el("yy" + smp).classList.contains("on"),
+        "a tap fills the crew, the GPS and the instruments with their serials");
+  check(!pics.querySelector(".on") && el("same-crew").hidden, "not the tasks, and the offer goes");
+  document.querySelector('[data-tid="same-crew"] .toast-act').click();
+  check(!el("recby").value && !el("surv").value && !el("sn" + smp).value && !el("yy" + smp).classList.contains("on"), "Undo clears them");
+  window.eval("_lastPit=null");
+
+  for (const f of ["d", "s", "r"]) el(`ib-${f}-a`).value = "";
+  el("ib-d-a").value = "40"; window.densityWarnings();
+  check(/Interval board sample A has a depth but no SWE or density/.test(el("g-warn").textContent), "an interval board sample with one value warns");
+  let asked = ""; const confirmWas = window.confirm; window.confirm = m => { asked = m; return false; };
+  check(window.confirmUnmeasured("Archive") === false && /sample A has a depth but no SWE or density\.[\s\S]*Archive anyway\?/.test(asked), "and Archive asks about it");
+  window.confirm = confirmWas;
+  for (const id in was) el(id).value = was[id];
+  window.eval("onLoc();updateId();tick()"); window.densityWarnings();
+  el("toasts").innerHTML = "";
+}
+
 // What stops Archive is listed apart from what a full pit holds, and each line
 // goes to its field. A refused Archive opens the list.
 {

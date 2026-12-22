@@ -409,3 +409,13 @@ body.record-banner-open:not(.workspace-open) .shell{
 @media (max-width:640px){#place-where:not(:empty)+#place-at::before,#place-tie:not(:empty)::before{display:none}}
 /* A field says something under it only when there is something to say. */
 .hint:empty{display:none}
+/* An offer to fill something in: one tap, and gone once it is not needed. */
+.offer{display:inline-flex;align-items:center;min-height:30px;padding:4px 13px;border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);
+  border-radius:999px;background:transparent;color:var(--acc);font:600 13px/1.4 var(--sans);text-align:left;cursor:pointer}
+.offer[hidden]{display:none}
+.offer:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.offer:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sec-body > .offer{margin:0 0 16px}
+.ri > .offer{align-self:flex-start;margin:0 12px 12px}
+@media (pointer:coarse){.offer{min-height:40px}.toast-x{width:40px;height:40px;top:2px;right:2px}
+  .toast-x::before,.toast-x::after{top:19px;left:14px}}

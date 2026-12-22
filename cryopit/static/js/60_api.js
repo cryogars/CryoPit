@@ -25,7 +25,7 @@ function validate(){
 }
 
 // Transient messages are TOASTS (bottom-right, self-dismissing: 6 s for
-// info/success, 12 s for errors, hover pauses). The topbar chip (#tb-st)
+// info/success, 12 s for errors and Undo, hover pauses, × closes). The topbar chip (#tb-st)
 // keeps only the pit's persistent STATE — see setchip().
 function setst(msg,cls,opts){toast(msg,cls,opts);}
 // tb-form-only keeps the chip off Home, as the page first renders it.
@@ -53,6 +53,9 @@ function toast(msg,kind,opts={}){
     b.onclick=()=>{clearTimeout(t._tm);t.remove();opts.run();};
     t.append(b);
   }
+  const x=document.createElement('button');x.type='button';x.className='toast-x';x.setAttribute('aria-label','Close');
+  x.onclick=()=>{clearTimeout(t._tm);t.remove();};
+  t.append(x);
   const ms=kind==='err'||opts.act?12000:6000;
   const arm=()=>{t._tm=setTimeout(()=>{t.classList.add('bye');setTimeout(()=>t.remove(),350);},ms);};
   clearTimeout(t._tm);arm();
@@ -313,7 +316,7 @@ function doDownload(){
   const{p,e}=validate();
   if(e.length){showNeeds('Not downloaded');return;}
   if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Download'))return;
-  setst('exporting…','');
+  setst('exporting…','',{id:'download'});
   post('/api/download',p)
     .then(async r=>{
       // Success is a zip; failure is JSON. Distinguish by Content-Type rather
@@ -321,13 +324,13 @@ function doDownload(){
       const ct=r.headers.get('Content-Type')||'';
       if(!r.ok||ct.includes('application/json')){
         const j=await r.json().catch(()=>({msg:'download failed ('+r.status+')'}));
-        setst('error: '+(j.msg||'download failed'),'err');
+        setst('error: '+(j.msg||'download failed'),'err',{id:'download'});
         return;
       }
       const zipname=r.headers.get('X-CryoPit-Zipname')||'cryopit.zip';
       downloadZip(zipname,await r.blob());
       // NOTE: downloading does NOT change archived state — files ≠ recorded.
-      setst((hasUnarchivedWork()||!_loaded_site_id?'● downloaded (not archived) · ':'● downloaded · ')+zipname,'ok-dl');
+      setst((hasUnarchivedWork()||!_loaded_site_id?'● downloaded (not archived) · ':'● downloaded · ')+zipname,'ok-dl',{id:'download'});
     })
     .catch(err=>setst(fetchErr(err),'err'));
 }
@@ -510,6 +513,5 @@ async function loadPit(siteId,pitId){
       if(typeof openRecord==='function')openRecord({focus:false});
       if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
       refreshArchiveState();
-      setst('Loaded '+r.pit_id+'. Archive Changes updates this existing record.','ok');
     }).catch(err=>setst(fetchErr(err),'err'));
 }

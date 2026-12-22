@@ -79,6 +79,64 @@ function initNumberFields(){
   });
 }
 
+// PASTE FROM A SPREADSHEET ---------------------------------------------
+// Copied cells land where the cursor is: down the rows, adding what is
+// missing, and across the columns. A heading row is skipped, an empty cell or
+// CryoPit's own -9999 changes nothing, and Undo puts it all back.
+const _ADD_ROW={tb:'t',db:'d',lb:'l',sb:'s',ssab:'sa'};
+const PASTE_ROWS=500;
+const _pasteCells=tr=>[...tr.querySelectorAll('input:not([readonly]):not([type=file]),select')];
+// What a copied cell puts in a field: '' for nothing, null when it cannot go there.
+function _pasteValue(el,text){
+  const s=text.trim();if(!s)return'';
+  if(el.tagName==='SELECT')return [...el.options].find(o=>o.value.toLowerCase()===s.toLowerCase())?.value??null;
+  if(el.type!=='number')return s;
+  const n=plainNumber(s);
+  return !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(n)?null:+n===-9999?'':String(+n);
+}
+function pasteTable(body,input,text){
+  const grid=text.replace(/[\r\n]+$/,'').split(/\r\n|\r|\n/).map(l=>l.split('\t')).slice(0,PASTE_ROWS+1);
+  const start=input.closest('tr'),at=_pasteCells(start).indexOf(input),cells=_pasteCells(start).slice(at);
+  const read=line=>cells.map((el,c)=>line[c]===undefined?'':_pasteValue(el,line[c]));
+  const first=read(grid[0]);   // headings: nothing in it can go where it would land
+  if(grid.length>1&&first.includes(null)&&first.every(v=>v===null||v===''))grid.shift();
+  const before=[],added=[],rows=[...body.rows];let from=rows.indexOf(start),odd=0,done=0;
+  grid.slice(0,PASTE_ROWS).forEach((line,r)=>{
+    if(!line.some(c=>c.trim()))return;
+    let tr=rows[from+r];
+    if(!tr){tr=addRow(_ADD_ROW[body.id],false);added.push(tr);}
+    read(line).forEach((v,c)=>{
+      const el=_pasteCells(tr)[at+c];
+      if(v===null)odd++;
+      if(!v||!el)return;
+      before.push([el,el.value]);el.value=v;
+    });
+    done++;_afterPaste(body.id,tr);
+  });
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  toast(`${done} row${done===1?'':'s'} pasted.${odd?` ${odd} cell${odd===1?' was':'s were'} not understood and left as ${odd===1?'it was':'they were'}.`:''}`,'',
+    {id:'pasted',act:'Undo',run:()=>{
+      before.reverse().forEach(([el,v])=>{el.value=v;});added.forEach(tr=>tr.remove());
+      [...body.rows].forEach(tr=>_afterPaste(body.id,tr));
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }});
+}
+// the averages a row works out for itself
+function _afterPaste(id,tr){
+  if(id==='db')calcAvg(tr);
+  const den=id==='sb'&&tr.querySelector('.s-den input');
+  if(den)calcLayerAvg(den);
+}
+function initTablePaste(){
+  document.addEventListener('paste',e=>{
+    const input=e.target,body=input.closest&&input.closest('tbody');
+    if(!body||!TABLE_ENTER_BODIES.has(body.id)||!_isTableEnterInput(input))return;
+    const text=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';
+    if(!/[\t\r\n]/.test(text.trim()))return;   // one value: the browser's own paste
+    e.preventDefault();pasteTable(body,input,text);
+  });
+}
+
 // §6's two permittivity cells, each with room for the LWC worked out from
 // its reading (22_lwc.js), for every way a §6 row is made
 const LWC_PERM_CELLS=`<td class="perm"><input type="number" step="0.001"><span class="lwc-out"></span></td>
@@ -240,10 +298,12 @@ function unmeasuredSummary(){
   }).filter(Boolean);
 }
 function confirmUnmeasured(action){
-  const lines=unmeasuredSummary();
-  if(!lines.length)return true;
-  const where=action==='Archive'?'archived':'in the download';
-  return confirm(`These have no reading, so they will not be ${where}:\n\n${lines.join('\n')}\n\n${action} without them?`);
+  const lines=unmeasuredSummary(),lone=typeof loneSwe==='function'?loneSwe():[];
+  if(!lines.length&&!lone.length)return true;
+  const where=action==='Archive'?'archived':'in the download',say=[];
+  if(lines.length)say.push(`These have no reading, so they will not be ${where}:\n\n${lines.join('\n')}`);
+  if(lone.length)say.push(lone.map(l=>`Interval board sample ${l.k} has ${l.has} but no ${l.needs}.`).join('\n'));
+  return confirm(`${say.join('\n\n')}\n\n${lone.length?`${action} anyway?`:`${action} without them?`}`);
 }
 
 // Fill helpers ("↧ Fill every N cm" under the table) ----------------

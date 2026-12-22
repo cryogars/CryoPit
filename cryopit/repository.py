@@ -1499,24 +1499,49 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
 
 def known_locations():
     """The Locations of the owner's archived pits, by name, each with the
-    median of its pits' coordinates (None when none has any), for §1's list."""
+    median of its pits' coordinates (None when none has any), for §1's list.
+    "Togwotee pass" and "Togwotee Pass" are one, as last spelled."""
     conn = get_conn()
     try:
         rows = conn.execute(
             """SELECT TRIM(location), latitude, longitude FROM sites
                 WHERE owner=? AND pending_export_folder IS NULL
-                  AND TRIM(COALESCE(location,''))<>''""", (current_user(),)).fetchall()
+                  AND TRIM(COALESCE(location,''))<>''
+                ORDER BY created_at, rowid""", (current_user(),)).fetchall()
     finally:
         conn.close()
-    points = {}
+    points, spelled = {}, {}
     for name, lat, lon in rows:
-        points.setdefault(name, [])
+        key = " ".join(_search_fold(name).split())
+        spelled[key] = name
+        points.setdefault(key, [])
         if lat is not None and lon is not None:
-            points[name].append((lat, lon))
-    return [{"name": name,
+            points[key].append((lat, lon))
+    return [{"name": spelled[name],
              "lat": statistics.median(p[0] for p in at) if at else None,
              "lon": statistics.median(p[1] for p in at) if at else None}
-            for name, at in sorted(points.items(), key=lambda kv: kv[0].casefold())]
+            for name, at in sorted(points.items())]
+
+
+def last_pit():
+    """The crew and instruments of the pit the owner archived last, which a new
+    pit offers to start with; None before the first."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT site_id FROM sites WHERE owner=? AND pending_export_folder IS NULL
+                ORDER BY created_at DESC, rowid DESC LIMIT 1""", (current_user(),)).fetchone()
+    finally:
+        conn.close()
+    pit = load_pit(row[0])[0] if row else None
+    if not pit:
+        return None
+    meta = pit.get("meta") or {}
+    return {"site": meta.get("site"), "date": meta.get("date"),
+            **{key: meta.get(key) or "" for key in
+               ("recorded_by", "surveyors", "gps_device", "lwc_instrument", "lwc_device_sn")},
+            "instruments": [{"name": i.get("name"), "sn": i.get("sn") or ""}
+                            for i in pit.get("instruments") or [] if i.get("used") == "Y"]}
 
 
 def _add_swe(conn, pits, methods):

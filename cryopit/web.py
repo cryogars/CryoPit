@@ -38,7 +38,7 @@ from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, load_pit, normalize_queue_id,
                          payload_shape_error, search_pits, workspace_summary,
-                         known_locations)
+                         known_locations, last_pit)
 
 bp = Blueprint("cryopit", __name__)
 
@@ -326,10 +326,12 @@ def api_pits():
                                query=(request.args.get("q") or "").strip()))
 
 
-@bp.get("/api/locations")
-def api_locations():
-    """The Locations of the owner's archived pits, for §1's list."""
-    return jsonify({"locations": known_locations() if ENABLE_EDIT else []})
+@bp.get("/api/earlier")
+def api_earlier():
+    """What a new pit can take from the owner's earlier ones: their Locations,
+    and the last one's crew and instruments."""
+    return jsonify({"locations": known_locations() if ENABLE_EDIT else [],
+                    "last": last_pit() if ENABLE_EDIT else None})
 
 
 @bp.get("/api/workspace")

@@ -18,6 +18,7 @@ import urllib.request
 import webbrowser
 
 from . import __version__, make_app
+from .storage_lifecycle import hold_running_mark
 from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_EDIT,
                      ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT, THREADS,
                      TRUST_PROXY_AUTH)
@@ -170,6 +171,7 @@ def main(argv=None):
     app = make_app()
     _one_log_handler(app)
     _preflight_bind()
+    running = hold_running_mark(DATA_DIR)   # held until the server stops: restore waits for it
     print(f"CryoPit v{__version__} · campaign {CAMPAIGN}")
     print(f"  data     : {DATA_DIR}")
     print(f"  edit     : {'enabled' if ENABLE_EDIT else 'disabled'}")
@@ -209,6 +211,8 @@ def main(argv=None):
     except OSError as e:
         # Bind failures get a human answer instead of a traceback.
         raise _port_error(e) or e
+    if running is not None:
+        running.close()
     print("\nCryoPit stopped.")
 
 

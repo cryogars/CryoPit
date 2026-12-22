@@ -125,9 +125,97 @@ function addKnownLocations(list){
   if(sel.value==='__c'&&add.some(l=>l.name===gv('loc-c').trim())){sel.value=gv('loc-c').trim();document.getElementById('loc-c').value='';onLoc();}
   refreshPlace();
 }
-function loadKnownLocations(){
+function loadEarlierPits(){
   if(!ENABLE_EDIT)return Promise.resolve();
-  return apiFetch('/api/locations').then(r=>r.ok?r.json():null).then(r=>{if(r)addKnownLocations(r.locations||[]);}).catch(()=>{});
+  return apiFetch('/api/earlier').then(r=>r.ok?r.json():null).then(r=>{
+    if(!r)return;
+    addKnownLocations(r.locations||[]);_lastPit=r.last||null;refreshSameCrew();
+  }).catch(()=>{});
+}
+// A Location typed under Other that the list already has: capitals, accents
+// and a slip or two aside. Three letters are enough to offer it; typed in
+// full, it is taken from the list.
+const _locFold=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function _slips(a,b){   // letters to change, add or leave out
+  let row=[...b].map((_,i)=>i+1);row.unshift(0);
+  [...a].forEach((x,i)=>{const next=[i+1];[...b].forEach((y,j)=>next.push(Math.min(row[j]+(x!==y),row[j+1]+1,next[j]+1)));row=next;});
+  return row.at(-1);
+}
+function locationLike(typed){
+  const t=_locFold(typed);if(t.length<3)return null;
+  const names=[...document.getElementById('loc').options].filter(o=>o.value&&o.value!=='__c').map(o=>o.value);
+  const exact=names.find(n=>_locFold(n)===t);if(exact)return{name:exact,exact:true};
+  const slack=t.length>=8?2:t.length>=5?1:0;
+  const hit=names.map(name=>{
+    const f=_locFold(name),place=_locFold(name.split(',')[0]);
+    const near=(' '+f).includes(' '+t)?0:Math.min(_slips(t,place),_slips(t,f.slice(0,t.length)));
+    return{name,near};
+  }).filter(x=>x.near<=slack).sort((a,b)=>a.near-b.near)[0];
+  return hit?{name:hit.name,exact:false}:null;
+}
+function refreshLocGuess(){
+  const b=document.getElementById('loc-guess');if(!b)return;
+  const like=gv('loc')==='__c'?locationLike(gv('loc-c')):null;
+  b.hidden=!like;b.textContent=like?like.name:'';
+}
+function takeLocation(name){
+  document.getElementById('loc').value=name;document.getElementById('loc-c').value='';
+  onLoc();document.getElementById('site').focus();
+}
+function settleLocation(){
+  const like=gv('loc')==='__c'?locationLike(gv('loc-c')):null;
+  if(like&&like.exact){document.getElementById('loc').value=like.name;document.getElementById('loc-c').value='';onLoc();}
+}
+// A new pit offers the crew and instruments of the one archived last. It is
+// asked for with a tap, fills only what is blank, and can be undone.
+let _lastPit=null;
+function refreshSameCrew(){
+  const b=document.getElementById('same-crew');if(!b)return;
+  const p=_lastPit,offer=!!p&&!_loaded_site_id&&!!(p.recorded_by||p.surveyors)&&!gv('recby').trim()&&!gv('surv').trim();
+  b.hidden=!offer;
+  if(offer)b.textContent=`Same crew and instruments as ${p.site||'the last pit'}${p.date?', '+_shortDate(p.date):''}`;
+}
+const _shortDate=iso=>{const[,m,d]=iso.split('-').map(Number);return`${d} ${_MONTH[m-1]}`;};
+function takeSameCrew(){
+  const p=_lastPit;if(!p)return;
+  const fields=[['recby',p.recorded_by],['surv',p.surveyors],['gps',p.gps_device]].filter(([id,v])=>v&&!gv(id).trim());
+  const sensor=p.lwc_instrument&&!gv('lwc-inst');
+  if(sensor)fields.push(['lwc-inst',p.lwc_instrument],['lwc-sn',p.lwc_device_sn]);
+  const rows=[];
+  if(!document.getElementById('none-inst')?.checked)p.instruments.forEach(({name,sn})=>{
+    const i=_instRow(name);
+    if(i===null||(sensor&&name===LWC_ROW)||document.querySelector(`#yy${i}.on,#yn${i}.on`))return;
+    rows.push([i,name,sn]);
+  });
+  fields.forEach(([id,v])=>{document.getElementById(id).value=v;});
+  if(sensor)_syncLwcRows();
+  rows.forEach(([i,name,sn])=>{
+    setyn(i,'Y');
+    const s=document.getElementById('sn'+i),other=document.getElementById('on'+i);
+    if(s)s.value=sn;if(other)other.value=name;
+  });
+  _crewChanged();
+  toast(`Crew and instruments filled in from ${p.site||'the last pit'}.`,'ok',{id:'same-crew',act:'Undo',run:()=>{
+    fields.forEach(([id,v])=>{const el=document.getElementById(id);if(el.value===v)el.value='';});
+    if(sensor)_syncLwcRows();
+    rows.forEach(([i])=>{const other=document.getElementById('on'+i);if(other)other.value='';setyn(i,null);});
+    _crewChanged();
+  }});
+}
+// the instrument's row in §9: its own, or the write-in's; never a task's
+function _instRow(name){
+  let i=0,task=false,other=null;
+  for(const it of INST){
+    if(it.g){task=!it.g.startsWith('Instrument');continue;}
+    if(it.n===name&&!it.w)return task?null:i;
+    if(it.w)other=i;
+    i++;
+  }
+  return other!==null&&!document.getElementById('on'+other)?.value.trim()?other:null;
+}
+function _crewChanged(){
+  if(typeof refreshLwc==='function')refreshLwc();
+  document.getElementById('recby').dispatchEvent(new Event('input',{bubbles:true}));
 }
 // The state, province or country a typed Location ends in: "Togwotee Pass, WY".
 // Two letters are read as a US state or Canadian province, which the same

@@ -758,6 +758,14 @@ table.it.group-none tbody{opacity:.42}
 .toast-act{display:inline-block;margin-left:10px;padding:4px 10px;border:1px solid var(--rule);border-radius:7px;
   background:var(--w);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
 .toast-act:hover{border-color:var(--acc)}
+.toast{position:relative;padding-right:40px}
+.toast-x{position:absolute;top:7px;right:7px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;
+  color:var(--ink3);cursor:pointer}
+.toast-x::before,.toast-x::after{content:'';position:absolute;top:12px;left:7px;width:12px;height:1.5px;border-radius:1px;
+  background:currentColor;transform:rotate(45deg)}
+.toast-x::after{transform:rotate(-45deg)}
+.toast-x:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.toast-x:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .toast.bye{opacity:0;transition:opacity .3s}
 @keyframes toast-in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 /* CryoPit's code changed under the running CryoPit (web.py, _page): one calm

@@ -122,6 +122,55 @@ def storage_lock(export_root: str | os.PathLike[str]):
             fh.close()
 
 
+RUNNING_NAME = ".cryopit-running"
+
+
+def _try_lock(fh, *, shared: bool) -> bool | None:
+    """Lock an open file without waiting. False when another program holds it,
+    None where files cannot be locked. The system lets go when a program ends,
+    however it ends."""
+    try:
+        import fcntl
+    except ImportError:
+        try:
+            import msvcrt
+        except ImportError:
+            return None
+        try:
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+    try:
+        fcntl.flock(fh.fileno(), (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+    except OSError:
+        return None
+
+
+def hold_running_mark(data_dir):
+    """Mark the data folder as open in CryoPit for as long as the returned file
+    stays open, so a restore does not replace the data under it."""
+    try:
+        fh = open(Path(data_dir) / RUNNING_NAME, "a+b")
+    except OSError:
+        return None
+    _try_lock(fh, shared=True)
+    return fh
+
+
+def cryopit_is_open(data_dir) -> bool:
+    """True while a CryoPit holds the mark on this data folder."""
+    mark = Path(data_dir) / RUNNING_NAME
+    if not mark.exists():
+        return False
+    with open(mark, "a+b") as fh:
+        return _try_lock(fh, shared=False) is False
+
+
 def ensure_directory(path: str | os.PathLike[str]) -> Path:
     """Create a directory tree and durably publish newly created components."""
     target = Path(path)

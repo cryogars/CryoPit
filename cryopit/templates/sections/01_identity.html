@@ -9,14 +9,15 @@
         <select id="loc" onchange="onLoc()">
           <option value="">Select…</option>
           <!-- data-lat/data-lon: the site's reference point, for the place check.
-               Locations of earlier pits join the list (loadKnownLocations). -->
+               Locations of earlier pits join the list (loadEarlierPits). -->
           <option data-lat="39.03" data-lon="-108.06">Grand Mesa, CO</option>
           <option data-lat="37.907" data-lon="-107.726">Senator Beck Basin, CO</option>
           <option data-lat="43.93" data-lon="-115.67">Mores Creek, ID</option>
           <option data-lat="44.30" data-lon="-115.23">Banner Summit, ID</option>
           <option value="__c">Other…</option>
         </select>
-        <input id="loc-c" placeholder="Name, state or country" style="display:none;border-top:1px solid var(--rule)" oninput="updateId();refreshPlace();tick()">
+        <input id="loc-c" placeholder="Name, state or country" style="display:none;border-top:1px solid var(--rule)" oninput="updateId();refreshPlace();refreshLocGuess();tick()" onchange="settleLocation()">
+        <button type="button" id="loc-guess" class="offer" hidden onclick="takeLocation(this.textContent)"></button>
       </div>
       <div class="ri"><div class="rl">Site / transect <span class="req">*</span></div><input id="site" oninput="updateId()"></div>
       <div class="ri"><div class="rl">Date <span class="req">*</span></div><input id="date" inputmode="numeric" autocomplete="off" maxlength="10" aria-describedby="date-hint" oninput="onDate();tick()"><div class="hint" id="date-hint">YYYYMMDD</div></div>
@@ -36,6 +37,7 @@
       <div class="ri"><div class="rl">Recorded by <span class="req">*</span></div><input id="recby" placeholder="Your name" oninput="tick()"></div>
       <div class="ri" style="flex:2"><div class="rl">Field observers <span class="req">*</span></div><input id="surv" oninput="tick()"></div>
     </div>
+    <button type="button" id="same-crew" class="offer" hidden onclick="takeSameCrew()"></button>
     <div class="row">
       <div class="ri" style="flex:1.3"><div class="rl">GPS device</div><input id="gps"></div>
       <div class="ri"><div class="rl">GPS uncertainty</div>
