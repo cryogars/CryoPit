@@ -474,6 +474,31 @@ if (window.collect) {
   window.eval("_cl=false; zoneHint()");
 }
 
+// §1's coordinates are done when they place the pit: a latitude alone does not.
+{
+  const ids = ["utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
+  const put = (id, v) => { window.eval("_cl=false"); const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const clear = () => ids.forEach(id => { document.getElementById(id).value = ""; });
+  const done = () => [...document.querySelectorAll("#cl-items .ci")].find(x => /Coordinates/.test(x.textContent))
+    .querySelector(".cd").classList.contains("done");
+  clear(); put("lat", "39.03");
+  check(!done(), "a latitude alone does not complete Coordinates");
+  put("lon", "-108.06");
+  check(done(), "latitude and longitude do");
+  put("lon", "");
+  check(document.getElementById("utme").value !== "" && !done(), "clearing the longitude undoes it, though the converted UTM is still there");
+  clear(); put("lon", "-108.06");
+  check(!done(), "nor does a longitude alone");
+  clear(); put("utme", "754496"); put("utmn", "4324220");
+  check(!done(), "easting and northing with no zone do not");
+  put("utmz", "12N");
+  check(done(), "with the zone they do");
+  clear(); put("lat", "39.03"); put("lon", "west");
+  check(!done(), "a longitude that is not a number does not count");
+  ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
+  window.eval("_cl=false; zoneHint(); tick()");
+}
+
 // §1's place readout: where the coordinates are, what looks wrong in §1's
 // box, and the one change that puts it right, a button away.
 {

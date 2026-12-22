@@ -411,6 +411,15 @@ function syncCampaign(){
   if((v===''||v===_campaignAuto)&&el.value!==want)el.value=want;
   _campaignAuto=want;
 }
+// §1's coordinates place the pit once latitude and longitude, or easting,
+// northing and zone, are all there (one gives the other). A latitude alone
+// used to complete them. Part of either is unfinished, even beside the other
+// whole: it is what clearing one box of a converted pair leaves.
+function coordsComplete(){
+  const count=ids=>ids.filter(id=>num(gv(id))!==null).length;
+  const latlon=count(['lat','lon']), utm=count(['utme','utmn'])+(parseZone(gv('utmz'))?1:0);
+  return (latlon===2||utm===3)&&latlon!==1&&(utm===0||utm===3);
+}
 function tick(){
   syncCampaign();
   if(typeof syncFigTitlePlaceholder==='function')syncFigTitlePlaceholder();
@@ -452,7 +461,7 @@ function tick(){
   const chk=[
     lok&&pid,
     gv('recby').trim(), gv('surv').trim(),
-    gv('utme').trim()||gv('lat').trim(),
+    coordsComplete(),
     gcs('pr').length>0, gr('gc'),
     tempOK, densOK, stratOK,
     instDone,        // §9 counts: it is real work, and the section a crew is
