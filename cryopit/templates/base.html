@@ -70,13 +70,13 @@ __GRAIN_SYMBOLS__
   <button type="button" onclick="dismissPostArchive()">Continue editing</button>
   <button type="button" onclick="newPit()">New pit</button>
 </div>
-<!-- New pit, when the open one holds work that is not archived (askNewPit). -->
+<!-- Leaving a pit that holds work that is not archived (askLeave). -->
 <dialog class="ask" id="ask-new" aria-labelledby="ask-new-title" aria-describedby="ask-new-text">
   <form method="dialog">
     <h2 id="ask-new-title"></h2>
     <p id="ask-new-text"></p>
     <div class="ask-actions">
-      <button value="archive" class="ask-main" autofocus>Archive, then new pit</button>
+      <button value="archive" class="ask-main" id="ask-new-archive" autofocus>Archive, then new pit</button>
       <button value="discard" class="ask-lose" id="ask-new-discard"></button>
       <button value="cancel">Cancel</button>
     </div>

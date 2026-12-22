@@ -50,7 +50,7 @@ vm.runInContext(source,context,{filename:'60_api.js'});
 context.setRecordMode('site-1','PIT-1',false);
 check(vm.runInContext('_loaded_site_id',context)==='site-1','edit mode binds immutable site_id');
 // An ordinary reopened pit gets no banner: the top bar already names the pit,
-// says "editing archived pit" and offers Archive Changes.
+// says whether it has changes, and offers Archive Changes.
 check(els['record-mode'].hidden===true,'an ordinary reopened pit shows no banner');
 check(els['archive-btn'].textContent==='Archive Changes','primary action becomes Archive Changes');
 check(els['archive-btn'].innerHTML.includes('tb-save-more'),'a phone can shorten it to Archive');
@@ -66,15 +66,15 @@ check(vm.runInContext('_loaded_site_id',context)===null,'new mode clears archive
 check(els['record-mode'].hidden===true && els['archive-btn'].textContent==='Archive','new mode restores the first-archive UI');
 
 // New pit asks only when something would be lost, and then offers to archive
-// first. askNewPit() is the dialog; `choice` is the button pressed.
+// first. askLeave() is the dialog; `choice` is the button pressed.
 let askedForForm=0, opened=0, asked=0, choice='', archives=0, flash='', form='as archived';
-const real={ask:context.askNewPit,archive:context.doArchive,draftOf:context.draftOf,dirty:context.formDirty};
+const real={ask:context.askLeave,archive:context.doArchive,draftOf:context.draftOf,dirty:context.formDirty};
 context.openFormAfterReload=()=>{askedForForm++;};
 context.startBlankForm=()=>{opened++;};
 context.openRecord=()=>{};
 context.sessionStorage={setItem:(k,v)=>{flash=v;}};
 vm.runInContext("var _FLASH_KEY='flash';",context);
-context.askNewPit=async()=>{asked++;return choice;};
+context.askLeave=async()=>{asked++;return choice;};
 context.draftOf=()=>({site_id:'x',base_revision_id:'y',meta:{comments:form}});
 const press=async what=>{choice=what;reloaded=false;asked=0;flash='';askedForForm=0;await context.newPit();};
 const archivedAs=text=>{form=text;vm.runInContext('_archivedForm=_formText()',context);};
@@ -111,18 +111,30 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
 // What the dialog says, and the buttons that open it.
 {
   const box=el({showModal(){this.returnValue='discard';this.done();},addEventListener(_t,fn){this.done=fn;}});
-  for(const id of ['ask-new-title','ask-new-text','ask-new-discard','tb-new','idx-new'])els[id]=el();
+  for(const id of ['ask-new-title','ask-new-text','ask-new-archive','ask-new-discard','tb-new','idx-new'])els[id]=el();
   els['ask-new']=box;
   context.setRecordMode('site-2','PIT-2',false);
   check(await real.ask(2)==='discard'&&els['ask-new-title'].textContent==='PIT-2 has changes that are not archived','the dialog names the pit');
   check(els['ask-new-text'].textContent.includes('2 photographs waiting to upload'),'and the photographs that would go');
+  await real.ask(0,'PIT-7');
+  check(els['ask-new-text'].textContent.includes('before opening PIT-7')&&els['ask-new-archive'].textContent==='Archive, then open it','and the pit about to be opened instead');
   check(els['tb-new'].hidden===false&&els['idx-new'].hidden===false,'New pit is offered inside an archived pit');
   context.setRecordMode(null,null,false);
   check(els['tb-new'].hidden===true&&els['idx-new'].hidden===true,'not on a form that is still blank');
   context.formDirty=()=>true;context.refreshNewPitButtons();
   check(els['tb-new'].hidden===false,'and again once something is entered');
 }
-Object.assign(context,{askNewPit:real.ask,doArchive:real.archive,draftOf:real.draftOf,formDirty:real.dirty});
+// The top bar says where the open pit stands.
+{
+  const state=()=>{context.refreshArchiveState();return els['tb-st'].textContent;};
+  context.setRecordMode(null,null,false);check(state()==='● not archived','a new pit is not archived');
+  context.setRecordMode('site-2','PIT-2',false);archivedAs('as archived');
+  check(state()==='● archived','an archived pit says so');
+  form='edited';check(state()==='● changes not archived','and says when it has changes that are not');
+  context.setRecordMode('site-2','PIT-2',true);els['tb-st'].textContent='● archive needs recovery';
+  check(state()==='● archive needs recovery','an archive that needs recovery keeps saying so');
+}
+Object.assign(context,{askLeave:real.ask,doArchive:real.archive,formDirty:real.dirty});
 delete context.startBlankForm; delete context.openFormAfterReload; delete context.openRecord;
 
 // Loading is by immutable site_id, then binds the returned identity.
@@ -135,23 +147,31 @@ check(populated?.meta?.pit_id==='PIT-9','Load Pit restores the selected form pay
 check(vm.runInContext('_loaded_site_id',context)==='site-9','Load Pit enters edit mode for the returned site_id');
 
 
+// Opening another pit asks as New pit does: only when something would be lost.
+const asks=[];
+context.askLeave=async(queued,to)=>{asks.push([queued,to]);return choice;};
+context.setRecordMode('site-9','PIT-9',false);archivedAs('as archived');fetched='';
+await context.loadPit('site-8','PIT-8');
+check(asks.length===0&&fetched==='/api/load/site-8','an archived pit with nothing changed gives way to another without a question');
+context.setRecordMode('site-9','PIT-9',false);form='changed';fetched='';choice='';
+await context.loadPit('site-8','PIT-8');
+check(asks.length===1&&asks[0][1]==='PIT-8'&&fetched==='','one with changes asks, and Cancel stays');
+
 // Replacing an unarchived draft never strands its durable photo queue.
 context.setRecordMode(null,null,false);
 els.pitid.textContent='DIRTY';
-context._pendingTotal=()=>2;confirmText='';discarded=0;switched=null;
-context.loadPit('site-draft-target','PIT-DRAFT-TARGET');
-await new Promise(resolve=>setTimeout(resolve,0));
-check(confirmText.includes('will be discarded'),'loading over an unarchived photo draft warns about discard');
-check(discarded===1,'confirmed replacement explicitly clears the draft photo queue');
+context._pendingTotal=()=>2;choice='discard';asks.length=0;discarded=0;switched=null;
+await context.loadPit('site-draft-target','PIT-DRAFT-TARGET');
+check(asks[0][0]===2,'loading over an unarchived photo draft names the photographs that would go');
+check(discarded===1,'Discard explicitly clears the draft photo queue');
 check(switched==='site-9','loaded record switches to its site-specific photo queue');
 
 // Switching between archived pits preserves, rather than transfers, local photos.
 context.setRecordMode('site-old','PIT-OLD',false);
-els.pitid.textContent='DIRTY';
-context._pendingTotal=()=>2;confirmText='';discarded=0;
-context.loadPit('site-new','PIT-NEW');
-await new Promise(resolve=>setTimeout(resolve,0));
-check(confirmText.includes('remain associated with the pit currently open'),'switching pits explains queued photos remain with their original pit');
+archivedAs('as archived');
+context._pendingTotal=()=>2;asks.length=0;discarded=0;
+await context.loadPit('site-new','PIT-NEW');
+check(asks.length===0,'queued photos stay with their own archived pit, so nothing is asked about them');
 check(discarded===0,'switching archived pits does not delete the original pit queue');
 
 

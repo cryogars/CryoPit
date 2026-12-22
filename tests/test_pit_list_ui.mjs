@@ -105,6 +105,7 @@ function open(env, before = () => {}) {
     beforeParse(window) {
       window.fetch = stubFetch(window);
       window.confirm = () => true;
+      window.HTMLDialogElement.prototype.showModal = function () { this.returnValue = "discard"; this.dispatchEvent(new window.Event("close")); };
       window.IntersectionObserver = class {
         constructor(cb, options) { io.callback = cb; io.options = options; }
         observe() {} unobserve() {} disconnect() {}
@@ -277,7 +278,7 @@ await settle();
 check(calls.slice(before).some(c => c.startsWith("/api/pits")), "and the list refreshes when Home opens");
 
 // ---------- the top-bar status stays off Home ----------
-window.setchip("● editing archived pit", "ok");
+window.setchip("● archived", "ok");
 check(document.getElementById("tb-st").classList.contains("tb-form-only"),
   "the form's status chip keeps its form-only class, so Home never shows it");
 

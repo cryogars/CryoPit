@@ -755,6 +755,9 @@ table.it.group-none tbody{opacity:.42}
 .toast.ok{border-left:3px solid var(--green)}
 .toast.err{border-left:3px solid var(--red)}
 .toast.info{border-left:3px solid var(--acc)}
+.toast-act{display:inline-block;margin-left:10px;padding:4px 10px;border:1px solid var(--rule);border-radius:7px;
+  background:var(--w);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
+.toast-act:hover{border-color:var(--acc)}
 .toast.bye{opacity:0;transition:opacity .3s}
 @keyframes toast-in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 /* CryoPit's code changed under the running CryoPit (web.py, _page): one calm

@@ -78,6 +78,14 @@ font request, so loss of network connectivity does not alter form metrics or
 remove the intended hierarchy. Scientific and coordinate libraries already ship
 with the application.
 
+## Number fields
+
+A number changes only when someone types it. Scrolling over a field, or ↑ and
+↓ in it, never steps its value. A decimal comma is taken as a point (`0,5` is
+0.5), except in Elevation and the UTM fields, where a comma after the first
+digits marks thousands (`3,050`). A table row removed with × that held
+anything can be put back with **Undo**.
+
 ## Form hierarchy
 
 Each scientific section retains its stable number, title, fields, IDs, and
@@ -118,8 +126,9 @@ The outlines, US states, Canadian provinces and every country, are
 simplified to a few km and fetched once from the server, so this works with
 no internet in the field. `python tools/build_places.py` rebuilds them.
 
-A reopened pit is named in the top bar: its Pit ID, "editing archived pit",
-and **Archive Changes**. A banner below the bar appears only when an archive
+A reopened pit is named in the top bar: its Pit ID, "archived" or "changes
+not archived", and **Archive Changes**. Opening another pit from Home asks
+only when this one holds work not yet archived, as **New pit** does. A banner below the bar appears only when an archive
 needs recovery.
 
 Archive Changes names the revision the form opened (`base_revision_id`). If
@@ -151,7 +160,7 @@ scrolling for primary form use.
 - Native labels remain authoritative; the enhancer labels controls only when a
   usable accessible name is absent.
 - Table inputs receive a column-and-row name.
-- In the Temperature, Density, LWC/Permittivity, Stratigraphy and SSA tables, Enter moves to the same editable input in the next existing row. It never creates a row or submits the form; Tab and Shift+Tab retain native horizontal navigation.
+- In the Temperature, Density, LWC/Permittivity, Stratigraphy and SSA tables, Enter and ↓ move to the same editable input in the next existing row, and ↑ to the one before. They never create a row or submits the form; Tab and Shift+Tab retain native horizontal navigation.
 - Every pill group follows one rule: tap to select, tap the selected pill again to unselect. A pill's mark says which kind of group it is, as on a paper form: a circle for pick-one (a native radio; selected, it gets a dot) and a square for pick-several (a native checkbox; selected, it gets a tick). Pick-one groups are enhanced to unselect, since a native radio cannot be unselected; pick-several groups do it natively. With the keyboard, arrow keys move a pick-one choice and Space on the selected pill unselects it.
 - Keyboard focus is visible and is not represented by colour alone.
 - Attachment states combine text, shape, and colour.

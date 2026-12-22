@@ -48,7 +48,12 @@ function toast(msg,kind,opts={}){
   if(!t){t=document.createElement('div');if(opts.id)t.dataset.tid=opts.id;wrap.appendChild(t);}
   t.className='toast '+(kind==='ok'?'ok':kind==='err'?'err':'info');
   t.textContent=msg;
-  const ms=kind==='err'?12000:6000;
+  if(opts.act){
+    const b=document.createElement('button');b.type='button';b.className='toast-act';b.textContent=opts.act;
+    b.onclick=()=>{clearTimeout(t._tm);t.remove();opts.run();};
+    t.append(b);
+  }
+  const ms=kind==='err'||opts.act?12000:6000;
   const arm=()=>{t._tm=setTimeout(()=>{t.classList.add('bye');setTimeout(()=>t.remove(),350);},ms);};
   clearTimeout(t._tm);arm();
   t.onmouseenter=()=>clearTimeout(t._tm);
@@ -103,6 +108,10 @@ function draftOf(){
 }
 function writeDraft(){
   refreshNewPitButtons();
+  refreshArchiveState();
+  // An archived pit with nothing changed is no draft: a reload has nothing to
+  // restore, and said "draft restored — not saved" of a pit safely archived.
+  if(_loaded_site_id&&!hasUnarchivedWork()){clearDraft();return;}
   try{
     localStorage.setItem('cp-draft',JSON.stringify(draftOf()));
     if(_draftFailing){
@@ -178,6 +187,7 @@ function restoreDraft(){
     if(!_draftDiffersFromBlank(p,blank))return;
     populate(p);
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
+    refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
     setst('● draft restored — not saved','unsaved');
   }catch(e){}
@@ -193,7 +203,7 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   const btn=document.getElementById('archive-btn');
   if(_loaded_site_id){
     // The banner is for a problem. An ordinary reopened pit says so in the top
-    // bar already: its name, "editing archived pit", and Archive Changes.
+    // bar already: its name, whether it has changes, and Archive Changes.
     if(banner)banner.hidden=!pending;
     if(title)title.textContent='Archive needs recovery';
     if(detail)detail.textContent=(pitId||'')+' · retry Archive to recover';
@@ -220,26 +230,38 @@ function _formText(){
   const d={...draftOf()};delete d.site_id;delete d.base_revision_id;
   return JSON.stringify(d);
 }
-function hasUnarchivedWork(){
-  if((typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
+function hasUnarchivedWork(photos=true){
+  if(photos&&(typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
   return _loaded_site_id?_formText()!==_archivedForm:formDirty();
+}
+// The top bar's state: archived, or not, or changed since it was. An archive
+// that needs recovery keeps saying so until it is recovered.
+function refreshArchiveState(){
+  const banner=document.getElementById('record-mode');
+  if(_loaded_site_id&&banner&&!banner.hidden)return;
+  if(!_loaded_site_id)setchip('● not archived');
+  else if(hasUnarchivedWork())setchip('● changes not archived');
+  else setchip('● archived','ok');
 }
 // New pit, in the top bar and the phone's drawer: there once there is a pit to leave.
 function refreshNewPitButtons(){
   const off=!_loaded_site_id&&!formDirty();
   ['tb-new','idx-new'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=off;});
 }
-// 'archive', 'discard', or anything else to stay.
-function askNewPit(queued){
+// Leaving a pit whose work is not archived, for a new pit or for another one
+// (`to`, its Pit ID): 'archive', 'discard', or anything else to stay.
+function askLeave(queued,to=''){
   const box=document.getElementById('ask-new'),put=(id,t)=>{document.getElementById(id).textContent=t;};
   const photos=queued?` ${queued} photograph${queued===1?'':'s'} waiting to upload would go too.`:'';
+  put('ask-new-archive',to?'Archive, then open it':'Archive, then new pit');
+  const then=to?`opening ${to}`:'starting a new pit';
   if(_loaded_site_id){
     put('ask-new-title',`${_loaded_pit_id} has changes that are not archived`);
-    put('ask-new-text',`Archive them before starting a new pit? If you discard them, the pit stays as it was last archived.${photos}`);
+    put('ask-new-text',`Archive them before ${then}? If you discard them, the pit stays as it was last archived.${photos}`);
     put('ask-new-discard','Discard changes');
   }else{
     put('ask-new-title','This pit is not archived');
-    put('ask-new-text',`Archive it before starting a new one? If you discard it, everything entered here is cleared.${photos}`);
+    put('ask-new-text',`Archive it before ${to?then:'starting a new one'}? If you discard it, everything entered here is cleared.${photos}`);
     put('ask-new-discard','Discard this pit');
   }
   return new Promise(resolve=>{
@@ -247,6 +269,14 @@ function askNewPit(queued){
     box.addEventListener('close',()=>resolve(box.returnValue),{once:true});
     box.showModal();
   });
+}
+// Archives the open pit so it can be left. False when it was blocked or
+// refused, or photographs still wait: the pit stays open, and says why.
+async function archiveToLeave(){
+  await doArchive();
+  if(_loaded_site_id&&!hasUnarchivedWork())return true;
+  if(typeof openRecord==='function')openRecord({focus:false});
+  return false;
 }
 async function newPit(){
   if(_archiveBusy||((typeof attachmentQueueIsBusy==='function')&&attachmentQueueIsBusy())){
@@ -260,15 +290,9 @@ async function newPit(){
   // changed is simply left.
   let archived='';
   if(work){
-    const choice=await askNewPit(queued);
+    const choice=await askLeave(queued);
     if(choice==='archive'){
-      await doArchive();
-      // Blocked, refused, or photographs still waiting: stay on the pit, where
-      // the message says why.
-      if(!_loaded_site_id||hasUnarchivedWork()){
-        if(typeof openRecord==='function')openRecord({focus:false});
-        return;
-      }
+      if(!await archiveToLeave())return;
       archived=_loaded_pit_id;
     }else if(choice!=='discard')return;
   }
@@ -304,7 +328,7 @@ function doDownload(){
       const zipname=r.headers.get('X-CryoPit-Zipname')||'cryopit.zip';
       downloadZip(zipname,await r.blob());
       // NOTE: downloading does NOT change archived state — files ≠ recorded.
-      setst('● downloaded (not archived) · '+zipname,'ok-dl');
+      setst((hasUnarchivedWork()||!_loaded_site_id?'● downloaded (not archived) · ':'● downloaded · ')+zipname,'ok-dl');
     })
     .catch(err=>setst(fetchErr(err),'err'));
 }
@@ -372,7 +396,7 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
-      setchip('● archived','ok');
+      refreshArchiveState();   // archived, unless typed into meanwhile
       const lines=[r.updated?'Changes archived':'Pit archived'];
       if(r.recovered)lines[0]+=' (recovered interrupted operation)';
       if(r.folder)lines.push('Export: '+shortPath(r.folder));
@@ -455,13 +479,15 @@ async function loadPit(siteId,pitId){
     setst('Cannot switch pits while photographs are queued only in memory. Archive them or remove them first.','err');
     return;
   }
-  if(formDirty()&&switching){
-    const notes=[];
-    if(queued&&!_loaded_site_id)notes.push(`${queued} queued photograph${queued===1?'':'s'} for this unarchived form will be discarded.`);
-    else if(queued&&_loaded_site_id)notes.push(`${queued} queued photograph${queued===1?'':'s'} will remain associated with the pit currently open and will reappear when that pit is loaded again.`);
-    const extra=notes.length?'\n\n'+notes.join('\n'):'';
-    if(!confirm('Replace the current form contents with pit "'+pitId+'"?'+extra))return;
-    if(queued&&!_loaded_site_id&&typeof discardAttachmentQueue==='function'){
+  // Asked only when something would be lost, as for New pit. An archived
+  // pit's queued photographs are not: they stay with it for when it is next
+  // opened, so they are not counted.
+  if(switching&&hasUnarchivedWork(!_loaded_site_id)){
+    const choice=await askLeave(_loaded_site_id?0:queued,pitId);
+    if(choice==='archive'){
+      if(!await archiveToLeave())return;
+    }else if(choice!=='discard')return;
+    else if(queued&&!_loaded_site_id&&typeof discardAttachmentQueue==='function'){
       try{await discardAttachmentQueue({rotateDraft:true});}
       catch(e){setst('Could not clear the current local photo queue: '+e.message,'err');return;}
     }
@@ -487,7 +513,7 @@ async function loadPit(siteId,pitId){
       scheduleDraft();
       if(typeof openRecord==='function')openRecord({focus:false});
       if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
-      setchip('● editing archived pit','ok');
+      refreshArchiveState();
       setst('Loaded '+r.pit_id+'. Archive Changes updates this existing record.','ok');
     }).catch(err=>setst(fetchErr(err),'err'));
 }
