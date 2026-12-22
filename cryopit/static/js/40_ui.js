@@ -296,16 +296,9 @@ function onPitEdit(){
   // template or silently forks it.
   const hint=document.getElementById('pidhint');
   if(hint){
-    if(_loaded_site_id && v && v!==_loaded_pit_id){
-      hint.textContent='identifier correction: Archive Changes updates this same pit.';
-      hint.classList.add('pid-new');
-    }else if(_loaded_site_id){
-      hint.textContent='editing saved pit: Archive Changes updates this record.';
-      hint.classList.remove('pid-new');
-    }else{
-      hint.textContent='auto: site + date. Tap to edit.';
-      hint.classList.remove('pid-new');
-    }
+    const renamed=!!(_loaded_site_id&&v&&v!==_loaded_pit_id);
+    hint.textContent=renamed?'Archive Changes renames this same pit.':'';
+    hint.classList.toggle('pid-new',renamed);
   }
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
   tick();

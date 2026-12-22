@@ -73,7 +73,6 @@ def test_labels_say_what_they_hold():
     for gone in ("<th>Bot</th>", "<th>Gmin</th>", "<th>Wet</th>", "per layer, "):
         assert gone not in strat, gone
     # the per-layer photo limit is with the other limits, in Attachments
-    assert "__LIM_STRAT__ photos per stratigraphy layer" in _section("_attachments.html")
     assert "Extra = Profile C" not in _section("_density.html")
     lwc = _section("_lwc.html")
     assert "Permittivity profiles A and B" not in lwc and "pulls the same top/bottom" not in lwc

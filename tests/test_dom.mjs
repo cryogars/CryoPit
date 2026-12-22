@@ -1307,9 +1307,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const pid = document.getElementById("pitid");
   window.eval("_loaded_site_id='site-test';_loaded_pit_id='GM120260210'");
   pid.textContent = "GM120260210"; window.eval("onPitEdit()");
-  check(/editing saved pit/.test(hint.textContent), "same ID → hint says this record is being edited");
+  check(hint.textContent === "", "same ID → nothing to say: the top bar names the pit");
   pid.textContent = "GM220260210"; window.eval("onPitEdit()");
-  check(/identifier correction/.test(hint.textContent), "changed ID → hint says it corrects the same pit");
+  check(/renames/.test(hint.textContent), "changed ID → hint says it renames the pit");
   check(/same pit/.test(hint.textContent), "and explicitly rules out a new record");
   check(hint.classList.contains("pid-new"), "the hint is highlighted when it changes meaning");
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("onPitEdit()");

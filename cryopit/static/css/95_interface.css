@@ -372,10 +372,6 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* §3's box sits inside the interval board's card, in line with its hint */
 #g-warn{margin:0 13px 12px}
 
-/* ---------- §1: where, when and who, the pit ---------- */
-.sec-sub{margin:26px 2px 10px;font:700 13px/1.3 var(--sans);color:var(--ink2)}
-.sec-body > .sec-sub:first-of-type{margin-top:0}
-.sec-sub-note{margin-left:8px;font-weight:400;font-size:12.5px;color:var(--ink3)}
 /* One card for the coordinates: either pair fills the other. */
 .coords .coord-or{flex:none;align-self:stretch;display:grid;place-items:center;width:44px;padding:0;
   background:var(--surface-soft);border-right:1px solid var(--rule)}
@@ -411,3 +407,5 @@ body.record-banner-open:not(.workspace-open) .shell{
   .tb-home-link{min-height:44px}
 }
 @media (max-width:640px){#place-where:not(:empty)+#place-at::before,#place-tie:not(:empty)::before{display:none}}
+/* A field says something under it only when there is something to say. */
+.hint:empty{display:none}
