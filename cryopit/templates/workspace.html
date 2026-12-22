@@ -39,6 +39,16 @@
     </section>
 
     <div id="lib-list" class="lib-list" aria-busy="true"></div>
+    <!-- Before the first pit is archived, in place of an empty list -->
+    <section class="lib-first" id="lib-first" hidden aria-labelledby="lib-first-title">
+      <h2 id="lib-first-title">Your first pit</h2>
+      <ol>
+        <li><strong>Start it</strong> with New pit. Only the location, site, date and names are needed; fill in the rest as you measure, in any order.</li>
+        <li><strong>Leave it any time.</strong> What you type is kept in this browser until you archive it, with or without a connection.</li>
+        <li><strong>Archive</strong> saves the pit, its photos and a folder of CSV files. It then appears here, and you can open and change it.</li>
+      </ol>
+      <button type="button" class="lib-new" onclick="workspaceStartNewPit()">New pit</button>
+    </section>
     <p id="lib-status" class="lib-status" role="status" aria-live="polite"></p>
     <div id="lib-more" aria-hidden="true"></div>
 

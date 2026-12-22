@@ -20,13 +20,14 @@ function _workspaceDetail(el,parts,date){
 function refreshWorkspaceCurrent(){
   const card=_workspaceEl('workspace-current');if(!card)return;
   const dirty=(typeof formDirty==='function')&&formDirty();
-  if(!_loaded_site_id&&!dirty){card.hidden=true;return;}
+  // An archived pit with nothing changed is only a row in the list, marked open.
+  if(_loaded_site_id?!hasUnarchivedWork():!dirty){card.hidden=true;return;}
   card.hidden=false;
   const label=_workspaceEl('workspace-current-title');
   const pit=_workspaceEl('workspace-current-pit');
   const detail=_workspaceEl('workspace-current-detail');
   const continueButton=_workspaceEl('workspace-current-continue');
-  if(label)label.textContent=_loaded_site_id?'Currently editing':'Current draft';
+  if(label)label.textContent=_loaded_site_id?'Changes not archived':'Not archived yet';
   if(continueButton){
     continueButton.textContent='Continue';
     continueButton.setAttribute('aria-label',_loaded_site_id?'Continue record':'Continue draft');
@@ -55,7 +56,7 @@ function openWorkspace(opts={}){
   _markHome(true);
   if(typeof toggleNav==='function')toggleNav(false);
   if(typeof toggleTodo==='function')toggleTodo(false);
-  refreshWorkspaceCurrent();
+  refreshWorkspaceCurrent();_libMarkOpen();
   if(!_workspaceSummary||opts.reload)loadWorkspaceSummary();
   if(_libStale)loadPitList();
   refreshWorkspacePhotoQueue();
@@ -238,14 +239,28 @@ function _libSpan(className,content){
   return span;
 }
 const _LIB_CHEVRON='<svg class="lib-chev" viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// The pit's layers as a small column in the ICSSG colours, surface at the top.
+// Snow with no layer recorded stays blank; a pit with no layers has an outline.
+function _libSnow(p){
+  const layers=p.layers||[],hs=Math.max(Number(p.total_depth)||0,...layers.map(l=>l[0]),0);
+  const box=_libSpan('lib-snow'+(layers.length&&hs?'':' none'),'');
+  if(!layers.length||!hs)return box;
+  const rects=layers.map(([top,bottom,code])=>`<rect y="${(hs-top)/hs*100}" height="${(top-bottom)/hs*100}" width="10" fill="${grainColor(code)}"/>`).join('');
+  box.innerHTML=`<svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true">${rects}</svg>`;
+  return box;
+}
 function _libRow(p,q){
   const row=document.createElement('button');row.type='button';row.className='lib-row';
+  row.append(_libSnow(p));
   row.append(_libSpan('lib-title',_libMarked(p.site||p.pit_id||'Unnamed pit',q)));
   row.append(_libSpan('lib-date',_libMarked(p.date||'',q)));
   const sub=[p.location,p.surveyors||p.recorded_by].filter(Boolean).join(' · ');
   row.append(_libSpan('lib-sub',_libMarked(sub,q)));
   // Only problems get a label.
   const missing=Number(p.missing_attachments||0),pending=Number(p.pending_photos||0);
+  const depth=Number(p.total_depth)||0,swe=p.swe==null?'':`${Math.round(p.swe)} mm SWE`;
+  const snow=[depth?`${depth} cm`:'',swe].filter(Boolean).join(' · ');
+  if(snow)row.append(_libSpan('lib-depth',snow));
   const flag=missing?`${missing} file${missing===1?'':'s'} missing`
     :pending?`${pending} photo${pending===1?'':'s'} to upload`:'';
   if(flag)row.append(_libSpan('lib-flag '+(missing?'missing':'pending'),flag));
@@ -264,10 +279,19 @@ function _libRow(p,q){
     row.append(box);
   }
   row.insertAdjacentHTML('beforeend',_LIB_CHEVRON);
-  row.setAttribute('aria-label',[p.site||p.pit_id,p.location,p.date,flag,
+  row.dataset.site=p.site_id;
+  row.setAttribute('aria-label',[p.site||p.pit_id,p.location,p.date,snow,flag,
     ...why.map(([label,value])=>label+' '+value)].filter(Boolean).join(', '));
   row.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
   return row;
+}
+// The row of the pit the form holds is marked, so the way back to it shows.
+function _libMarkOpen(){
+  document.querySelectorAll('#lib-list .lib-row').forEach(row=>{
+    const open=!!_loaded_site_id&&row.dataset.site===_loaded_site_id;
+    row.classList.toggle('is-open',open);
+    if(open)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');
+  });
 }
 function _libGroup(list,name,q){
   const section=document.createElement('section');section.className='lib-section';
@@ -286,12 +310,15 @@ function _libRender(pits,append){
     if(group!==_libLastGroup||!card){card=_libGroup(list,group,q);_libLastGroup=group;}
     card.append(_libRow(p,q));
   });
+  _libMarkOpen();
   const status=_workspaceEl('lib-status');
   if(status){
     if(!_libTotal&&q)status.textContent=`No pits match “${q}”. Search looks in site, location, observers, date, campaign and Pit ID.`;
-    else if(!_libTotal)status.textContent='No pits yet. Archived pits appear here.';
+    else if(!_libTotal)status.textContent='';
     else status.textContent=q?`${_libTotal} ${_libTotal===1?'pit matches':'pits match'}`:`${_libTotal} pit${_libTotal===1?'':'s'}`;
     status.classList.toggle('empty',!_libTotal);
+    const first=_workspaceEl('lib-first');if(first)first.hidden=!!_libTotal||!!q;
+    const search=_workspaceEl('lib-search');if(search)search.hidden=!_libTotal&&!q;
   }
 }
 function loadPitList(opts={}){

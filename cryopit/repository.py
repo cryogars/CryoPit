@@ -22,7 +22,7 @@ from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_
 from .auth import current_user
 from .config import ATTACHMENT_MAX_MB, campaign_for
 from .db import get_conn
-from .density import DENSITY_METHODS, METHOD_REQUIRED
+from .density import DENSITY_METHODS, METHOD_REQUIRED, DensityValidationError, analyze
 from . import grains
 from .revisions import record_hash, record_revision
 
@@ -1468,7 +1468,7 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
         rows = conn.execute(
             f"""SELECT s.site_id, s.pit_id, s.location, s.site, s.date,
                        COALESCE(s.updated_at, s.created_at), c.name,
-                       s.recorded_by, s.surveyors,
+                       s.recorded_by, s.surveyors, s.total_depth_cm, s.density_resolution_method,
                        (SELECT COUNT(*) FROM attachment_uploads u
                          WHERE u.site_id=s.site_id AND u.status='pending'),
                        (SELECT COUNT(*) FROM attachments a
@@ -1485,9 +1485,10 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
         pits = [{
             "site_id": r[0], "pit_id": r[1], "location": r[2], "site": r[3],
             "date": r[4], "updated_at": r[5], "campaign": r[6],
-            "recorded_by": r[7], "surveyors": r[8], "pending_photos": r[9],
-            "attachment_count": r[10], "missing_attachments": r[11],
+            "recorded_by": r[7], "surveyors": r[8], "total_depth": r[9], "pending_photos": r[11],
+            "attachment_count": r[12], "missing_attachments": r[13],
         } for r in rows]
+        _add_snow(conn, pits, {r[0]: r[10] for r in rows})
         return {
             "pits": pits, "total": total, "limit": limit, "offset": offset,
             "has_more": offset + len(pits) < total,
@@ -1516,6 +1517,31 @@ def known_locations():
              "lat": statistics.median(p[0] for p in at) if at else None,
              "lon": statistics.median(p[1] for p in at) if at else None}
             for name, at in sorted(points.items(), key=lambda kv: kv[0].casefold())]
+
+
+def _add_snow(conn, pits, methods):
+    """Give each listed pit its layers, as [top, bottom, grain type], and the
+    SWE its density CSV reports, so a row on Home shows the snow."""
+    found = {p["site_id"]: {"stratigraphy": [], "density": []} for p in pits}
+    if not found:
+        return
+    for site_id, kind, top, bottom, a, b, c, grain, layer_density in conn.execute(
+            f"""SELECT site_id, kind, top_cm, bottom_cm, value_a, value_b, value_c,
+                       grain_type, layer_density_kgm3
+                  FROM layers WHERE kind IN ('stratigraphy','density')
+                   AND site_id IN ({','.join('?' * len(found))}) ORDER BY layer_id""", list(found)):
+        found[site_id][kind].append(
+            {"top": top, "bottom": bottom, "gtype": grain, "layer_density": layer_density}
+            if kind == "stratigraphy" else {"top": top, "bottom": bottom, "a": a, "b": b, "c": c})
+    for pit in pits:
+        rows = found[pit["site_id"]]
+        pit["layers"] = [[r["top"], r["bottom"], r["gtype"]] for r in rows["stratigraphy"]
+                         if r["top"] is not None and r["bottom"] is not None]
+        try:
+            pit["swe"] = analyze(rows["density"], pit["total_depth"], rows["stratigraphy"],
+                                 method=methods[pit["site_id"]])["swe"]
+        except DensityValidationError:
+            pit["swe"] = None
 
 
 def workspace_summary():

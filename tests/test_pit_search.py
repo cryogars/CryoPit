@@ -226,6 +226,27 @@ def test_status_counts():
     assert alpha["missing_attachments"] == 1
 
 
+def test_a_row_carries_its_snow():
+    """The layers, and the SWE the pit's density CSV reports, for Home's rows."""
+    reset()
+    bare = repository.search_pits(query="ALPHA")["pits"][0]
+    assert bare["layers"] == [] and bare["swe"] is None, bare
+    conn = sqlite3.connect(DB_FILE)
+    with conn:
+        conn.execute("UPDATE sites SET total_depth_cm=100 WHERE pit_id='ALPHA-01'")
+        site = conn.execute("SELECT site_id FROM sites WHERE pit_id='ALPHA-01'").fetchone()[0]
+        for kind, top, bottom, a, grain in (("stratigraphy", 100, 60, None, "PP"), ("stratigraphy", 60, 0, None, "DH"),
+                                            ("density", 100, 50, 200, None), ("density", 50, 0, 300, None)):
+            conn.execute("INSERT INTO layers(site_id,kind,top_cm,bottom_cm,value_a,grain_type) VALUES(?,?,?,?,?,?)",
+                         (site, kind, top, bottom, a, grain))
+    conn.close()
+    row = repository.search_pits(query="ALPHA")["pits"][0]
+    assert row["layers"] == [[100, 60, "PP"], [60, 0, "DH"]] and row["total_depth"] == 100, row
+    assert abs(row["swe"] - 250) < 0.5, row["swe"]          # 0.5 m at 200 and 0.5 m at 300 kg/m3
+    others = [p for p in repository.search_pits()["pits"] if p["pit_id"] != "ALPHA-01"]
+    assert all(p["layers"] == [] for p in others)
+
+
 def test_api_lists_newest_observation_first():
     reset()
     request.args = {}

@@ -61,7 +61,7 @@ const context={
   document:{
     body,getElementById:id=>els[id]||null,
     createElement:tag=>new El(tag),
-    querySelector:sel=>sel==='[data-t="s11"]'?els.s11:null,
+    querySelectorAll:()=>[],querySelector:sel=>sel==='[data-t="s11"]'?els.s11:null,
   },
   globalThis:null,
   gv:id=>els[id]?.value||'',
@@ -106,9 +106,11 @@ check(els['lib-q'].focused,'with the cursor in the search');
 
 // Loaded/current-record awareness.
 context._loaded_site_id='s-current';context._loaded_pit_id='UPR20260120';
-context.refreshWorkspaceCurrent();
-check(els['workspace-current'].hidden===false,'loaded record appears in current-work card');
-check(els['workspace-current-title'].textContent==='Currently editing','current-work card distinguishes archived edit mode');
+context.hasUnarchivedWork=()=>false;context.refreshWorkspaceCurrent();
+check(els['workspace-current'].hidden===true,'an archived pit with nothing changed needs no card: its row is marked open');
+context.hasUnarchivedWork=()=>true;context.refreshWorkspaceCurrent();
+check(els['workspace-current'].hidden===false,'an archived pit with changes appears in the current-work card');
+check(els['workspace-current-title'].textContent==='Changes not archived','which says what is unfinished about it');
 check(els['workspace-current-pit'].textContent==='Upper Ridge','the open pit is named by its site, as in the list');
 check(els['workspace-current-detail'].textContent==='Grand Mesa, CO · 2026-01-20'&&
       els['workspace-current-detail'].children[0]?.className==='lib-nowrap','then its location and date, the date kept on one line');
@@ -116,7 +118,7 @@ check(els['workspace-current-continue'].textContent==='Continue'&&els['workspace
 
 context._loaded_site_id=null;context._loaded_pit_id=null;context.formDirty=()=>true;
 context.refreshWorkspaceCurrent();
-check(els['workspace-current-title'].textContent==='Current draft','current-work card distinguishes an unarchived draft');
+check(els['workspace-current-title'].textContent==='Not archived yet','current-work card distinguishes an unarchived draft');
 check(els['workspace-current-continue'].attrs['aria-label']==='Continue draft','unarchived work uses Continue draft');
 
 // Recovery carries the immutable identity.

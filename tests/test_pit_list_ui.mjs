@@ -25,7 +25,8 @@ function render(env) {
 const PITS = [
   { site_id: "s1", pit_id: "PUTNEY20260304", site: "Putney", location: "Senator Beck Basin, CO",
     date: "2026-03-04", campaign: "WY2026", recorded_by: "D. Kim", surveyors: "D. Kim, A. Jones",
-    pending_photos: 2, missing_attachments: 0 },
+    pending_photos: 2, missing_attachments: 0, total_depth: 120, swe: 341.6,
+    layers: [[100, 70, "PP"], [70, 0, "DH"]] },
   { site_id: "s3", pit_id: "LSOS20251002", site: "LSOS", location: "Grand Mesa, CO",
     date: "2025-10-02", campaign: "WY2026", recorded_by: "A. Jones", surveyors: "A. Jones",
     pending_photos: 0, missing_attachments: 0 },
@@ -138,6 +139,14 @@ check(errors.length === 0, "no runtime errors on load" + (errors.length ? " -> "
 // ---------- what the list shows ----------
 check(calls.includes("/api/pits?offset=0"), "Home asks for the first page, with no query, sort or filters");
 check(rows().length === 4, `the first page is listed (${rows().length} rows)`);
+{
+  const [putney, lsos] = rows(), rects = [...putney.querySelectorAll(".lib-snow rect")];
+  check(rects.map(r => r.getAttribute("fill")).join() === "#00FF00,#0000FF" && Math.abs(+rects[0].getAttribute("y") - 100 / 6) < 0.01,
+        "a row draws its layers in the ICSSG colours, the unrecorded top 20 of 120 cm left blank");
+  check(text(putney.querySelector(".lib-depth")) === "120 cm · 342 mm SWE", "with its depth and SWE");
+  check(lsos.querySelector(".lib-snow.none") && !lsos.querySelector(".lib-depth"), "a pit with neither says nothing");
+  check(document.getElementById("lib-first").hidden, "the first-pit steps are only for an empty Home");
+}
 const groupOf = row => row.closest(".lib-section").querySelector(".lib-group").textContent;
 check(JSON.stringify(groups()) === JSON.stringify(["WY2026", "SnowEx2026", "WY2025"]),
   `grouped by campaign, in the server's order (${groups().join(", ")})`);
@@ -152,7 +161,7 @@ check(text(putney.querySelector(".lib-flag.pending")) === "2 photos to upload", 
 check(!/archived/i.test(text(putney)) && !text(putney).includes("PUTNEY20260304"),
   "no ARCHIVED tag and no Pit ID on an ordinary row");
 check(putney.tagName === "BUTTON" && putney.getAttribute("aria-label") ===
-  "Putney, Senator Beck Basin, CO, 2026-03-04, 2 photos to upload", "a row is a button with a readable name");
+  "Putney, Senator Beck Basin, CO, 2026-03-04, 120 cm · 342 mm SWE, 2 photos to upload", "a row is a button with a readable name");
 const mesa = rows()[2];
 check(text(mesa.querySelector(".lib-flag")) === "1 file missing" && mesa.querySelector(".lib-flag.missing"),
   "missing files outrank photos to upload");
