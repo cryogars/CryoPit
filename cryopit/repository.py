@@ -1425,8 +1425,8 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
 
     Home groups them by campaign, so each campaign's pits come together: the
     campaign with the newest pit first, and its pits newest observation first.
-    ``query`` matches site, location, observers, date, campaign and Pit ID,
-    ignoring case. Pits whose archive was interrupted are left out: Home lists
+    ``query``'s words each match site, location, observers, date, campaign or
+    Pit ID, ignoring case. Pits whose archive was interrupted are left out: Home lists
     them under Needs attention via :func:`list_pending_pits`. The owner
     predicate is always present and cannot be supplied by the client.
     """
@@ -1436,8 +1436,9 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
 
     where = ["s.owner=?", "s.pending_export_folder IS NULL"]
     params = [current_user()]
-    if query:
-        pattern = _like_pattern(_search_fold(query))
+    # Every word has to match, each in any field: "ridge 2026".
+    for word in _search_fold(query).split():
+        pattern = _like_pattern(word)
         where.append("""(
             cp_fold(s.pit_id) LIKE ? ESCAPE '!'
             OR cp_fold(COALESCE(s.site,'')) LIKE ? ESCAPE '!'

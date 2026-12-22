@@ -211,19 +211,22 @@ let _libLoading=false,_libStale=true,_libScroll=0,_libLastGroup=null,_libObserve
 
 function _libFold(s){return String(s||'').normalize('NFC').toLowerCase();}
 function _libQuery(){const q=_workspaceEl('lib-q');return q?q.value.trim():'';}
-function _libHas(text,q){return !!q&&_libFold(text).includes(_libFold(q));}
-// Text with each occurrence of the query marked, as the server's
+// The search's words, each found on its own, as the server finds them.
+function _libWords(q){return _libFold(q).split(/\s+/).filter(Boolean);}
+function _libHas(text,word){return _libFold(text).includes(word);}
+// Text with each occurrence of the query's words marked, as the server's
 // case-insensitive search matched it. Left unmarked where lower-casing
 // changes the text's length, so the offsets would no longer line up.
 function _libMarked(text,q){
   const frag=document.createDocumentFragment(),t=String(text||'');
-  const hay=_libFold(t),needle=_libFold(q);
-  if(!needle||hay.length!==t.length){frag.append(t);return frag;}
-  let i=0,j;
-  while((j=hay.indexOf(needle,i))!==-1){
-    frag.append(t.slice(i,j));
-    const m=document.createElement('mark');m.textContent=t.slice(j,j+needle.length);frag.append(m);
-    i=j+needle.length;
+  const hay=_libFold(t),words=_libWords(q).sort((a,b)=>b.length-a.length);
+  if(!words.length||hay.length!==t.length){frag.append(t);return frag;}
+  const found=new RegExp(words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+  let i=0,hit;
+  while((hit=found.exec(hay))){
+    frag.append(t.slice(i,hit.index));
+    i=hit.index+hit[0].length;
+    const m=document.createElement('mark');m.textContent=t.slice(hit.index,i);frag.append(m);
   }
   frag.append(t.slice(i));
   return frag;
@@ -247,10 +250,9 @@ function _libRow(p,q){
   if(flag)row.append(_libSpan('lib-flag '+(missing?'missing':'pending'),flag));
   // What the search matched is named when neither the row nor its campaign's
   // heading already shows it.
-  const seen=[p.site,sub,p.date,p.campaign].some(v=>_libHas(v,q));
-  const why=[];
-  if(!seen&&_libHas(p.pit_id,q))why.push(['Pit ID',p.pit_id]);
-  if(!seen&&_libHas(p.recorded_by,q))why.push(['Recorded by',p.recorded_by]);
+  const unseen=_libWords(q).filter(w=>![p.site,sub,p.date,p.campaign].some(v=>_libHas(v,w)));
+  const why=[['Pit ID',p.pit_id],['Recorded by',p.recorded_by]]
+    .filter(([,value])=>unseen.some(w=>_libHas(value,w)));
   if(why.length){
     const box=_libSpan('lib-why','');
     why.forEach(([label,value])=>{

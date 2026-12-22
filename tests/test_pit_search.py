@@ -150,6 +150,15 @@ def test_searches_pit_site_campaign_date_and_observer():
     assert [p["site_id"] for p in repository.search_pits(query="%")["pits"]] == ["a-4"]
 
 
+def test_each_word_of_a_search_matches_on_its_own():
+    """Words from different fields find a pit, in any order; all must match."""
+    reset()
+    find = lambda q: [p["site_id"] for p in repository.search_pits(query=q)["pits"]]
+    assert find("ridge 2026-01") == find("2026-01 ridge") == ["a-1"]
+    assert find("ridge alpha") == ["a-1"]
+    assert find("ridge nowhere") == []
+
+
 def test_search_ignores_case_in_every_alphabet():
     """SQLite folds only A-Z, so accented names missed in the other case."""
     reset()
