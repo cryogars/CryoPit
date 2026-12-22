@@ -49,9 +49,8 @@ pit list and stops anyone reopening, changing or deleting an archived pit.
   names in `CRYOPIT_ALLOWED_HOSTS`, so a web page that points a name of its
   own at this computer (DNS rebinding) cannot use it.
 - **Sizes.** Request bodies and each file have limits.
-- **Rates**, per owner and kind of request, in each process: by default 120
-  writes, 200 uploads, 12 downloads and 60 profile previews a minute. 200
-  uploads let a full 150-photo queue send after a day offline. A refused
+- **Rates**, per owner and kind of request, in each process
+  ([the limits](CONFIGURATION.md#access--identity)). A refused
   upload stays in the browser and retries by itself after `Retry-After`; a
   refused preview keeps the figure on screen and redraws later. The limits
   are keyed by owner, not address, so people behind one proxy do not share

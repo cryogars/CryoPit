@@ -204,7 +204,7 @@ CREATE TABLE IF NOT EXISTS attachments (
     category TEXT NOT NULL CHECK (category IN ('sheet','pitwall','stratigraphy')),
     filename TEXT NOT NULL,
     sha256 TEXT NOT NULL,
-    -- What the photograph SHOWS, as a depth interval in cm below the surface.
+    -- What the photograph SHOWS, as a height interval in cm above the ground.
     -- Deliberately NOT a layer_id: layers are deleted and rebuilt from
     -- raw_json on every archive, so their ids are reassigned each time (and
     -- the counter is global across pits, so an id means nothing after a

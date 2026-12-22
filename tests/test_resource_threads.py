@@ -84,10 +84,12 @@ def test_docs_treat_threads_as_tunable_not_heavy_memory_control():
     deploy = (ROOT / "docs" / "DEPLOYMENT.md").read_text()
     production = (ROOT / ".env.production.example").read_text()
 
-    assert "### HTTP thread tuning" in config_doc
-    assert "a request waiting for an HEIC permit or a profile render still occupies its Waitress thread" in config_doc
-    assert "Four HTTP threads are valid" in config_doc
+    # Explained once, in DEPLOYMENT.md; the settings table points there.
+    assert "(DEPLOYMENT.md#http-concurrency-on-a-shared-server)" in config_doc
     assert "### HTTP concurrency on a shared server" in deploy
+    flat = " ".join(deploy.split())
+    assert "lowering the threads is not the way to save memory" in flat
+    assert "A request waiting for a heavy slot still holds its thread" in flat
     assert "CRYOPIT_THREADS=8" in production
 
 

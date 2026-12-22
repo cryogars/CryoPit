@@ -286,7 +286,7 @@ only: an empty height cannot make a profile reach the ground.
 |---|---|---|
 | Unrecognised file type | ✖ | JPEG, PNG, WebP, HEIC, or PDF (pit sheet only) — checked by the file's own bytes, not its name |
 | Over 10 MB | ✖ | applies to the real file: photographs upload at full resolution, so a high-end camera can exceed it where a shrunk copy never would |
-| Same photograph twice on one layer/category | — | silently skipped and reported: *"1 already attached (skipped)"* |
+| Same photograph twice on one layer/category | — | skipped when it uploads, and reported: *"1 skipped (already on Layer 100–62 cm)"* |
 | More than 20 on one layer, or 150 on the pit | ✖ | the pit ceiling is what the download can assemble, not rationing |
 
 **HEIC is accepted and converted.** iPhones have shot HEIC by default since
@@ -301,27 +301,22 @@ dependency would be the worse failure.
 
 ## Rows that are archived incomplete
 
-A partly-filled row does **not** block an archive — it is exported using the
-SnowEx no-data convention, `-9999`:
+A row with some of its readings is archived with what it has. `-9999`, the
+SnowEx no-data value, stands for the rest: here Profile B was not measured.
 
 ```
-100,-8,-9999          temperature: height 100, reading -8, no second sensor
-50,-9999,-9999        height 50 recorded, no temperature taken
+100,90,250,-9999,-9999,250.0
 ```
 
-For density this is not merely tolerated but useful: an interval with no reading
-is exactly what the gap-filler is for, and the derived product labels it
-honestly.
+A row with no reading at all is left out ([above](#rows-with-no-reading-readings-with-no-position)). Where
+that leaves a stretch of the density profile unmeasured, the density file has
+no row for it, and `density_gap_filled` fills it and says so:
 
 ```
-100.0,90.0,250.0,250.0,measured [A measured]
-90.0,80.0,275.0,275.0,gap-filled (neighbor-mean)
-80.0,70.0,300.0,300.0,measured [A measured]
+100,90,250.0,250.0,A measured
+90,80,275.0,275.0,gap-filled (neighbor-mean)
+80,70,300.0,300.0,A measured
 ```
-
-So nothing is silently invented. The ⚠ warning exists to catch the case where
-you *meant* to finish the row, not to stop you archiving a pit where a
-measurement genuinely was not taken.
 
 ## What is NOT checked
 
