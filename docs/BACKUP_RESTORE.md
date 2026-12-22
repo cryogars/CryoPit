@@ -1,4 +1,22 @@
-# Backup and restore runbook
+# Backup and restore
+
+## On a laptop
+
+**Back up CryoPit** saves everything in one ZIP in `CryoPit-data/backups`.
+Copy the newest one off the computer.
+
+To bring a backup back, close the CryoPit window first. Then, in a terminal
+in the CryoPit folder (on Windows, `.\.venv\Scripts\python`):
+
+```bash
+.venv/bin/python -m cryopit.ops restore ~/CryoPit-data/backups/cryopit-<date-time>.zip --force
+```
+
+The pits that were there are not lost: they are kept beside the restored ones,
+with `.pre-restore-` and the time in their names. The rest of this page is for
+servers.
+
+## What a backup is
 
 The SQLite database and export directory are one logical dataset. Backing up
 only one side can preserve records without files, or files without their
@@ -75,20 +93,9 @@ attachments load, and a new backup verifies.
 5. create and verify a fresh backup;
 6. record the restore date, operator, source bundle checksum, and outcome.
 
-## Process-lock warning
-
-On POSIX local filesystems CryoPit uses `flock` in addition to its in-process
-thread lock. If startup or an operation logs that cross-process storage locking
-is unavailable, schedule backups in the same single CryoPit process model and
-do not run multiple WSGI processes against the same database/export pair. The
-source fingerprint causes an inconsistent backup attempt to fail rather than
-publish a questionable bundle.
-
-## Idle WAL databases
-
-CryoPit initializes SQLite's read-side WAL/SHM state before taking the source
-fingerprint. This prevents the backup's own connection from looking like a
-concurrent write on an otherwise quiet system.
+If CryoPit logs that cross-process storage locking is unavailable, see
+[One CryoPit per data folder](DEPLOYMENT.md#one-cryopit-per-data-folder). A
+backup that catches the data changing fails rather than save a mixed copy.
 
 ## Before and after a field import
 

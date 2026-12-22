@@ -31,13 +31,8 @@ settings, so a port or data folder set once applies everywhere.
 | `CRYOPIT_LOG_LEVEL` | `INFO` | `CRITICAL`, `ERROR`, `WARNING`, `INFO`, or `DEBUG`. |
 | `CRYOPIT_ENABLE_HSTS` | `false` | Add a one-year HSTS header. Enable only when the public service is HTTPS-only. |
 
-### HTTP thread tuning
-
-`CRYOPIT_THREADS` controls how many requests the built-in Waitress server can service concurrently. It is intentionally independent from the expensive-operation limits. With the defaults, CryoPit runs one HEIC conversion and one profile render at once while Waitress retains eight request threads. Those two active heavy operations can therefore leave six threads for routine form/database traffic. Profiles render one at a time in each process, whatever the settings: Matplotlib is not thread-safe, and two figures drawn at once could fail.
-
-Do not lower the shared-server default merely to control image/profile RAM. The HEIC permit and the one-at-a-time profile renderer are the memory controls for those paths. Four HTTP threads are valid, but they can leave only two immediately available request threads during one HEIC conversion plus one profile render. Also note that a request waiting for an HEIC permit or a profile render still occupies its Waitress thread, so no thread count can guarantee responsiveness under an unlimited burst of heavy requests. Rate limits, normal browser behavior, and the resource qualification load/soak test are part of the capacity decision.
-
-Raising the thread count does not raise HEIC or profile concurrency. It only gives the server more room to service or queue other requests. Keep one CryoPit application process per data folder unless the multi-process storage model has been explicitly validated.
+How many threads a shared server needs:
+[DEPLOYMENT.md](DEPLOYMENT.md#http-concurrency-on-a-shared-server).
 
 ## Storage
 
@@ -65,23 +60,9 @@ Case doesn't matter. Any other value stops CryoPit at startup with a message
 naming the valid modes; it used to fall back to `WAL` silently. The `busy_timeout` (10 s) is
 set regardless of mode.
 
-### Storage lifecycle locking and durability
-
-Archive, re-archive, attachment upload/deletion/reconciliation, and backup all
-share one lock rooted at `exports/.locks/storage.lock` in the data folder. Threads are
-always serialized in-process. POSIX `flock` adds cross-process exclusion when
-supported. If `flock`, file `fsync`, or directory `fsync` is unavailable,
-CryoPit logs a warning instead of silently claiming the stronger guarantee. In
-that degraded mode, run exactly one CryoPit application process against the
-data folder. Pending journals still make interrupted operations
-recoverable.
-
-Browser Download ZIPs are assembled temporarily under
-`exports/.download-staging` in the data folder and streamed from disk so archive size
-does not become server RAM usage. These ZIPs are scratch files, are excluded
-from CryoPit backups, and are removed after the response closes. Startup also
-sweeps leftovers from a killed process or host restart. Plan temporary free disk
-space for approximately the size of the largest download that may be generated.
+Run one CryoPit per data folder, and keep free disk space for the largest
+download, which is assembled in `exports/.download-staging` and removed once
+sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 
 ## Access & identity
 

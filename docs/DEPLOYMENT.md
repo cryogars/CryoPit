@@ -139,13 +139,15 @@ storage.
 
 ### HTTP concurrency on a shared server
 
-Start with `CRYOPIT_THREADS=8`. The heavy work has its own limits: HEIC
-conversion (`CRYOPIT_HEIC_CONCURRENCY`, default 1) and profile figures
-(always one at a time), so lowering the threads is not the way to save
-memory. With 8 threads, two heavy requests can run at once and six threads
-remain for everything else; with 4, two remain. A request waiting for a heavy
-slot still holds its thread. CryoPit prints these settings when it starts.
-Measure on the server itself (below) before changing them.
+Start with `CRYOPIT_THREADS=8`. The heavy work has its own limits, whatever
+the threads: HEIC conversion (`CRYOPIT_HEIC_CONCURRENCY`, default 1) and
+profile figures (one at a time, since Matplotlib is not thread-safe). So
+lowering the threads is not the way to save memory. With 8 threads, two heavy
+requests can run at once and six threads remain for everything else; with 4,
+two remain. A request waiting for a heavy slot still holds its thread, so no
+number of threads keeps CryoPit quick under an unlimited burst. CryoPit prints
+these settings when it starts. Measure on the server itself (below) before
+changing them.
 
 ## Backups
 

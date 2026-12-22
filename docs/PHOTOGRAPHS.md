@@ -105,6 +105,6 @@ include only recorded photographs.
 
 The `..._profile_v01_0.png` in each pit folder is drawn from the
 measurements, and can be drawn again. It is 150 DPI by default
-(`CRYOPIT_FIGURE_DPI`, 72–300) on a canvas from 9 × 7.2 up to 12 × 16 inches,
+(`CRYOPIT_FIGURE_DPI`, 72–300) on a canvas from 9 × 7.2 inches up to 12 × 24,
 depending on the pit; the on-screen preview is always 150 DPI. The PDF beside
 it is vector, so it scales to any size. More in [PLOTS.md](PLOTS.md).

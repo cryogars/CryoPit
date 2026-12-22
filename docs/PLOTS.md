@@ -97,10 +97,10 @@ selected method is documented in [DENSITY.md](DENSITY.md); the figure uses the
 `Source` provenance to distinguish directly measured density from density that
 was resolved across an overlap or missing depth.
 
-| Style | Meaning | Typical Source tag |
+| Style | Meaning | Source in `density_gap_filled` |
 |---|---|---|
-| White, hatched `/`, black edge, whisker | Directly measured density | `measured`, `measured (clipped)` |
-| Hatched measured stretch plus grey dashed extension | Exact-interval edge extension | `measured (extended to HS/0)` |
+| White, hatched `/`, black edge, whisker | Directly measured density | `A measured`, `A+B measured, clipped` |
+| Hatched measured stretch plus grey dashed extension | Exact-interval edge extension | `A measured, extended to HS` (or `to 0`) |
 | Grey, dashed edge, no hatch | Derived density from a gap, depth-grid nearest neighbor, or overlap average | `gap-filled (neighbor-mean)`, `gap-filled (nearest-neighbor)`, `overlap-averaged` |
 
 An overlap-averaged segment (depth-grid averaging) is intentionally rendered

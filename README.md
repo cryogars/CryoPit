@@ -102,22 +102,29 @@ or combine the database files themselves.
 
 ## Documentation
 
-| Topic | Doc |
+**Recording pits:** start with the one-page
+**[field guide](docs/FIELD_GUIDE.md)**.
+
+| Using CryoPit | |
 |---|---|
-| Settings | [CONFIGURATION.md](docs/CONFIGURATION.md) |
-| Serving a team | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| Security | [SECURITY.md](docs/SECURITY.md) |
-| Backup and restore | [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
-| Upgrading | [UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
-| Combining field laptops | [MERGING.md](docs/MERGING.md) |
-| Errors and warnings | [VALIDATION.md](docs/VALIDATION.md) |
+| Every check and message | [VALIDATION.md](docs/VALIDATION.md) |
 | Density and SWE | [DENSITY.md](docs/DENSITY.md) |
 | Liquid water content | [LWC.md](docs/LWC.md) |
 | The profile figure | [PLOTS.md](docs/PLOTS.md) |
 | Photographs | [PHOTOGRAPHS.md](docs/PHOTOGRAPHS.md) |
 | Pit folders and downloads | [STRUCTURE.md](docs/STRUCTURE.md) |
-| Interface | [INTERFACE.md](docs/INTERFACE.md) |
-| Future work | [FUTURE_WORK.md](docs/FUTURE_WORK.md) |
+
+| Looking after it | |
+|---|---|
+| Backup and restore | [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) |
+| Upgrading | [UPGRADE_ROLLBACK.md](docs/UPGRADE_ROLLBACK.md) |
+| Combining field laptops | [MERGING.md](docs/MERGING.md) |
+| Settings | [CONFIGURATION.md](docs/CONFIGURATION.md) |
+
+| Running a server | |
+|---|---|
+| Serving a team | [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Security | [SECURITY.md](docs/SECURITY.md) |
 
 ## Development
 
@@ -125,7 +132,9 @@ or combine the database files themselves.
 bash tests/run_all.sh
 ```
 
-The tests are listed in [tests/README.md](tests/README.md). CI runs them on
+How the interface behaves is set out in
+[INTERFACE.md](docs/INTERFACE.md), and what may come next in
+[FUTURE_WORK.md](docs/FUTURE_WORK.md). The tests are listed in [tests/README.md](tests/README.md). CI runs them on
 Python 3.11 to 3.14, and installs CryoPit as a user would on Windows, macOS and
 a clean Ubuntu. Releases follow
 [RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). The database's shape is

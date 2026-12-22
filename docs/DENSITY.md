@@ -16,7 +16,7 @@ be reproduced later.
   up to 10 cm above it, since the surface along a pit wall is rarely flat (the
   form warns), and that part is cut off before anything is resolved: bulk
   density, SWE and coverage describe the pit's recorded depth. With interval
-  precedence the shortened interval is tagged `measured (clipped)`; an interval
+  precedence the shortened interval's Source reads `A measured, clipped`; an interval
   wholly above the surface drops out. The stored rows keep what was recorded.
 * **Density resolution method**: controls how overlaps and unmeasured depth are
   resolved before bulk density and SWE are calculated.
