@@ -16,10 +16,9 @@ driven from one state so they cannot disagree:
 - the section header, as a glyph — `✖` / `⚠` — which stays visible even
   when the section is **collapsed** (a complete section's header has none)
 - the sidebar pip
-- the section's row in the required items (the panel the top bar's % opens)
+- the panel the top bar's % opens, under *Needed before Archive* (✖ only)
 
-A section with warnings shows `⚠` in all four, not a green tick in the required
-items and `⚠` on the header.
+A refused Archive or Download opens that panel; each line goes to its place.
 
 **Blocking rules mirror the server exactly, wording included.** Anything that
 blocks in the form would also be refused by `save_pit()`; the point of showing
@@ -87,6 +86,7 @@ field-type messages, which the form can never trigger, still number rows.
 | Total depth above 1200 cm | ✖ | deeper than any recorded seasonal snowpack (about 11.8 m) |
 | Total depth negative | ✖ | |
 | Total depth above 500 cm | ⚠ | *"unusually deep. Check the units (cm, not mm)"*; still archives |
+| Location typed under Other in one state, province or country, coordinates in another | ⚠ | read from what follows its last comma (*Togwotee Pass, WY*) |
 | Slope outside 0–90° | ✖ | |
 | Latitude outside −90 to 90°, longitude outside −180 to 180° | ✖ | when latitude and longitude were swapped, the place readout offers **Swap them** |
 | Coordinates more than 50 km from the Location | ⚠ | *"Coordinates are 10,587 km from Grand Mesa, CO. Check their order and signs, or the Location"*. For the four sites in the list; the readout under the coordinates offers the change that brings them back (**Use −108.0600**, **Use 12N**), when one does |
@@ -324,7 +324,6 @@ Deliberately: weather beyond precipitation rate, ground beyond condition, grain
 size, comments, SSA calibration. These are optional and never block a pit the
 form produced; the server only refuses values the form cannot send (see above).
 
-**100% complete does not mean Archive will succeed.** The completion bar counts
-required *items*; Archive additionally refuses on any ✖ above. A pit can show
-100% while §5 holds a blocking error — which is why the `✖` glyph appears on the
-section header and in the required items, where the bar alone would not show it.
+**The percentage is not what Archive waits for.** It counts how much of a full
+pit is recorded. Archive needs §1's required fields and no ✖; the panel lists
+those first, or says *Ready to archive*.

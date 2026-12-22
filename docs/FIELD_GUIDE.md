@@ -11,7 +11,8 @@ list on the left goes to each one, and in a table Enter goes down a row.
 - **Location and coordinates (§1).** Type latitude and longitude, or UTM; the
   other pair is worked out. Under them CryoPit names the state or country the
   coordinates are in. If that is not where you are, check the signs and the
-  order: longitude is negative in the Americas.
+  order: longitude is negative in the Americas. Locations of your earlier
+  pits are in the Location list.
 - **Heights** are centimeters above the ground, so the surface is the total
   depth and the ground is 0. Temperatures below the ground have negative
   heights.
@@ -27,7 +28,7 @@ list on the left goes to each one, and in a table Enter goes down a row.
 |---|---|
 | ⚠ | Unusual. Check it; you can still archive. |
 | ✖ | Cannot be right, such as a layer above the surface. Archive waits until it is fixed. |
-| % at the top | How much of a full pit is recorded. Press it to see what is left. |
+| % at the top | How much of a full pit is recorded. Press it to see what Archive still needs, and what else is left. |
 
 Archive needs only a location, site, date, Pit ID, who recorded it and who
 observed. Everything else can be added later.

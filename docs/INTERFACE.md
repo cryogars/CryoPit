@@ -30,7 +30,11 @@ Home is the list of pits: a **Pits** title with **New pit**, one search field,
 then every archived pit, grouped by the campaign it was archived under: the
 campaign with the newest pit first, and newest observation first within each.
 Changing a pit's Campaign and archiving moves it to that group. A row leads
-with the site name, then location and observers, with the date on the right.
+with the site name, then location and observers, with the date on the right,
+and beneath it the total depth and the SWE the pit's density CSV reports. At
+its left stand the pit's layers, surface at the top, in the ICSSG colours: a
+depth with no layer recorded is blank, and a pit with none has an outline. The
+pit that is open is marked *open*.
 Only problems get a label (photos to upload, files missing). When a search
 matched something the list does not show (the Pit ID, the recorder), the row
 says so; matches are highlighted, in a campaign's heading too.
@@ -38,7 +42,7 @@ says so; matches are highlighted, in a campaign's heading too.
 match, and Esc clears the search. More pits load as the list scrolls. Coming
 back from a pit keeps the search and the place in the list. Inside a pit, the
 sidebar lists only that pit's sections; finding another pit happens on Home.
-**Continue** (the open draft or record), **Needs attention** (an interrupted
+**Continue** (work in the form that is not archived), **Needs attention** (an interrupted
 archive, missing attachment files) and **Photo queue** (photos queued in this
 browser, or browser storage unable to keep them) appear above the list only
 when they have something, and step aside while a search is showing results.
@@ -47,7 +51,8 @@ page, where each deleted pit shows the days it has left, with **Restore** and
 **Delete** (for good, after asking). An archived pit's form ends with **Delete
 Pit**, which asks first and moves the pit there: out of the list and the
 archive at once, restorable whole, revisions and photos included, for 30
-days, then removed. A pit whose archive needs recovery cannot be deleted
+days, then removed. Before the first pit, Home shows the first steps in place
+of the search and the list. A pit whose archive needs recovery cannot be deleted
 until it is recovered. Deleting is editing: with `CRYOPIT_ENABLE_EDIT` off
 there is no Delete Pit and no Recently Deleted.
 Home's footer, at the bottom of the window, credits CryoPit's designers
@@ -94,8 +99,10 @@ subtitles. Field cards and table headings expose labels and units before values.
 
 Completion is said in two places: the sidebar's pip per section (green when
 complete, amber or red when it has warnings or blockers), and the top bar's
-percentage, a button that opens the required items, each a link to its
-section. A section header carries a glyph only when something needs
+percentage, a button that opens what is left. That panel lists first what
+Archive needs (§1's required fields still blank, then every ✖), each line
+going to its field, and then the rest of a full pit, which Archive does not
+wait for. A refused Archive or Download opens it. A section header carries a glyph only when something needs
 attention (⚠ or ✖), and keeps it while the section is collapsed. Headers hold
 no buttons: a table's Sort, the §7 "ρ per layer" switch and §6 "Copy intervals
 from density" sit in the table's footer beside its Add button. The sidebar
@@ -121,7 +128,13 @@ amber, §1's box says what looks wrong (see [VALIDATION.md](VALIDATION.md)),
 and the change that would put it right is a button away (*In zone 12N, it is
 under 1 km from Grand Mesa, CO.* **Use 12N**). The zone field also takes a
 GPS's band (`11T`) as the hemisphere it lies in, and says so under the field.
-The outlines, US states, Canadian provinces and every country, are
+When the coordinates agree with the Location, the line says how far they are
+from it. The Location's list holds the four sites CryoPit knows and, under
+*Used before*, the Locations of archived pits, each with the median of its
+pits' coordinates; all are checked alike, at 50 km. With no Location chosen,
+one within 50 km is offered (**Set as Location**). A Location typed under
+Other is checked by the state, province or country it ends in (*Togwotee
+Pass, WY*). The outlines, US states, Canadian provinces and every country, are
 [Natural Earth](https://www.naturalearthdata.com)'s (public domain),
 simplified to a few km and fetched once from the server, so this works with
 no internet in the field. `python tools/build_places.py` rebuilds them.
@@ -172,7 +185,7 @@ scrolling for primary form use.
 
 ## Lifecycle banners
 
-Edit-mode and post-archive banners are fixed beneath the command bar. Their
+The recovery banner is fixed beneath the command bar. Its
 actual rendered height is measured into `--lifecycle-banner-h`, and the form
 shell is offset by that amount. This prevents overlap when text wraps at narrow
 widths or under browser zoom.
