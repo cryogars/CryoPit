@@ -14,9 +14,14 @@ remain distinguishable in both light and dark themes.
 
 The command bar starts with a breadcrumb, **CryoPit › pit ID** ("New pit"
 until Site and Date give one), then Download, Archive or Archive Changes,
-theme, and server status. **CryoPit** (logo and name) is the one way Home, and
-Home's **New pit** the one way to start a pit (the note after Archive offers
-it too). The pit crumb and the pit actions appear only in the pit form, not on
+theme, and server status. **CryoPit** (logo and name) is the one way Home.
+**New pit** starts one from Home and from inside a pit: in the bar, or on a
+phone in the section drawer. It is not shown while the form is still a blank
+new pit. It asks only when something would be lost: work not yet archived, an
+archived pit's changes included, gets **Archive, then new pit**, **Discard**
+or **Cancel**; if the archive is blocked, the pit stays open and says why. An
+archived pit with nothing changed is left without a question.
+The pit crumb and the pit actions appear only in the pit form, not on
 Home, as does the ☰ section-list button on narrow screens; the browser tab
 names the open pit too. On a phone the name shortens to the logo and a long
 pit ID to "…".

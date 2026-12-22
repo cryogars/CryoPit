@@ -33,6 +33,9 @@ __GRAIN_SYMBOLS__
     <span class="tb-pitid tb-form-only" id="tb-pid" aria-current="page">New pit</span>
   </nav>
   <div class="tb-right">
+    <!-- A new pit from inside a pit, without going Home first. Hidden while the
+         form is still a blank new pit (refreshNewPitButtons, 60_api.js). -->
+    <button type="button" class="tb-csv tb-new tb-form-only" id="tb-new" onclick="newPit()" title="Start a new pit" hidden><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>New pit</span></button>
     <!-- How complete the pit is; click for the required items it still needs. -->
     <button type="button" class="tb-progress tb-form-only" id="tb-progress" onclick="toggleTodo()"
             aria-expanded="false" aria-controls="todo-panel" title="Show the required items">
@@ -67,6 +70,18 @@ __GRAIN_SYMBOLS__
   <button type="button" onclick="dismissPostArchive()">Continue editing</button>
   <button type="button" onclick="newPit()">New pit</button>
 </div>
+<!-- New pit, when the open one holds work that is not archived (askNewPit). -->
+<dialog class="ask" id="ask-new" aria-labelledby="ask-new-title" aria-describedby="ask-new-text">
+  <form method="dialog">
+    <h2 id="ask-new-title"></h2>
+    <p id="ask-new-text"></p>
+    <div class="ask-actions">
+      <button value="archive" class="ask-main" autofocus>Archive, then new pit</button>
+      <button value="discard" class="ask-lose" id="ask-new-discard"></button>
+      <button value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 __UPDATE_NOTICE__
 
 __WORKSPACE__
@@ -76,8 +91,9 @@ __WORKSPACE__
 <nav class="index" id="section-index" aria-label="Form sections">
   __NAV__
   <!-- Phones only: the top bar keeps the pit's name, Progress and Archive;
-       these two move here. -->
+       these move here. -->
   <div class="idx-actions">
+    <button type="button" class="idx-act" id="idx-new" onclick="toggleNav(false);newPit()" hidden>+ New pit</button>
     <button type="button" class="idx-act" onclick="doDownload()">↓ Download CSVs</button>
     <button type="button" class="idx-act" onclick="toggleTheme()">◑ Light or dark</button>
   </div>

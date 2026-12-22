@@ -102,6 +102,7 @@ function draftOf(){
   return d;
 }
 function writeDraft(){
+  refreshNewPitButtons();
   try{
     localStorage.setItem('cp-draft',JSON.stringify(draftOf()));
     if(_draftFailing){
@@ -209,28 +210,75 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   if(del)del.hidden=!_loaded_site_id||pending||!ENABLE_EDIT;
   if(refreshAttachments&&typeof refreshAttachUI==='function')refreshAttachUI();
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
+  refreshNewPitButtons();
 }
 function dismissPostArchive(){const el=document.getElementById('post-archive');if(el)el.hidden=true;}
+// What would be lost by leaving this form: an unarchived pit, or what changed
+// in an archived one since it was opened or last archived.
+let _archivedForm=null;   // the open archived pit's form, as archived
+function _formText(){
+  const d={...draftOf()};delete d.site_id;delete d.base_revision_id;
+  return JSON.stringify(d);
+}
+function hasUnarchivedWork(){
+  if((typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
+  return _loaded_site_id?_formText()!==_archivedForm:formDirty();
+}
+// New pit, in the top bar and the phone's drawer: there once there is a pit to leave.
+function refreshNewPitButtons(){
+  const off=!_loaded_site_id&&!formDirty();
+  ['tb-new','idx-new'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=off;});
+}
+// 'archive', 'discard', or anything else to stay.
+function askNewPit(queued){
+  const box=document.getElementById('ask-new'),put=(id,t)=>{document.getElementById(id).textContent=t;};
+  const photos=queued?` ${queued} photograph${queued===1?'':'s'} waiting to upload would go too.`:'';
+  if(_loaded_site_id){
+    put('ask-new-title',`${_loaded_pit_id} has changes that are not archived`);
+    put('ask-new-text',`Archive them before starting a new pit? If you discard them, the pit stays as it was last archived.${photos}`);
+    put('ask-new-discard','Discard changes');
+  }else{
+    put('ask-new-title','This pit is not archived');
+    put('ask-new-text',`Archive it before starting a new one? If you discard it, everything entered here is cleared.${photos}`);
+    put('ask-new-discard','Discard this pit');
+  }
+  return new Promise(resolve=>{
+    box.returnValue='';
+    box.addEventListener('close',()=>resolve(box.returnValue),{once:true});
+    box.showModal();
+  });
+}
 async function newPit(){
   if(_archiveBusy||((typeof attachmentQueueIsBusy==='function')&&attachmentQueueIsBusy())){
     setst('Please wait for the current archive or photo upload to finish.','err');return;
   }
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
-  const dirty=(typeof formDirty==='function')&&formDirty();
+  const work=hasUnarchivedWork();
   // Nothing to lose: the form is already blank, so just open it.
-  if(!dirty&&!_loaded_site_id&&!queued&&typeof startBlankForm==='function'){startBlankForm();return;}
-  const bits=[];
-  if(_loaded_site_id)bits.push('The archived pit will remain saved.');
-  else bits.push('This form has not been archived. What you entered will be cleared.');
-  if(queued)bits.push(`${queued} locally queued photograph${queued===1?'':'s'} will be permanently discarded from this browser.`);
-  bits.push('CryoPit does not use archived pits as templates; the new form starts clean.');
-  if(!confirm('Start a new pit?\n\n'+bits.join('\n')))return;
+  if(!work&&!_loaded_site_id&&typeof startBlankForm==='function'){startBlankForm();return;}
+  // Asked only when something would be lost. An archived pit with nothing
+  // changed is simply left.
+  let archived='';
+  if(work){
+    const choice=await askNewPit(queued);
+    if(choice==='archive'){
+      await doArchive();
+      // Blocked, refused, or photographs still waiting: stay on the pit, where
+      // the message says why.
+      if(!_loaded_site_id||hasUnarchivedWork()){
+        if(typeof openRecord==='function')openRecord({focus:false});
+        return;
+      }
+      archived=_loaded_pit_id;
+    }else if(choice!=='discard')return;
+  }
   try{
     if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
     clearDraft();
     // Reloading is what makes the form clean, and a reload opens on Home: ask
     // it for the new form, so "Start new" does not need a second click.
     if(typeof openFormAfterReload==='function')openFormAfterReload();
+    if(archived)try{sessionStorage.setItem(_FLASH_KEY,`${archived} archived. This is a new pit.`);}catch(e){}
     location.reload();
   }catch(e){setst('Could not clear the local photo queue: '+e.message,'err');}
 }
@@ -272,7 +320,7 @@ async function doArchive(){
   if(e.length){setst('Archive blocked: '+e.join('; '),'err');return;}
   if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Archive'))return;
   if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
-  _archive(p);
+  return _archive(p);
 }
 // The server left the unmeasured rows out; take them off the form too, so it
 // shows what was archived. A row typed into meanwhile is measured now, and stays.
@@ -280,7 +328,7 @@ function _dropUnmeasuredRows(rows){
   rows.forEach(({id,tr})=>{if(tr.isConnected&&rowState(id,tr)==='unmeasured')tr.remove();});
   if(rows.length){['t','d','l','sa'].forEach(k=>cnt(k));tick();}
 }
-function _archive(p){
+function _archive(p,sent=_formText()){   // sent: the form p was taken from
   const unmeasured=(typeof rowsWhere==='function')
     ?['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr}))):[];
   _archiveBusy=true;
@@ -301,7 +349,7 @@ function _archive(p){
           setst('● not archived — '+r.msg+' Your edits are still here.','err',{id:'archive'});
           return;
         }
-        return _archive({...p,base_revision_id:r.revision_id});
+        return _archive({...p,base_revision_id:r.revision_id},sent);
       }
       if(!r.ok){
         if(r.pending&&r.site_id){
@@ -317,7 +365,10 @@ function _archive(p){
       }
       setRecordMode(r.site_id,r.pit_id,false);
       _loaded_revision_id=r.revision_id||null;
+      // anything typed while it was archiving is still to be archived
+      const unchanged=_formText()===sent;
       _dropUnmeasuredRows(unmeasured);
+      _archivedForm=unchanged?_formText():sent;
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
@@ -432,6 +483,7 @@ async function loadPit(siteId,pitId){
       }finally{_openingPit=false;}
       dismissPostArchive();
       if(typeof refreshAttachUI==='function')refreshAttachUI();
+      _archivedForm=_formText();
       scheduleDraft();
       if(typeof openRecord==='function')openRecord({focus:false});
       if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();

@@ -65,28 +65,65 @@ context.setRecordMode(null,null,false);
 check(vm.runInContext('_loaded_site_id',context)===null,'new mode clears archived identity');
 check(els['record-mode'].hidden===true && els['archive-btn'].textContent==='Archive','new mode restores the first-archive UI');
 
-context.setRecordMode('site-2','PIT-2',false);
-await context.newPit();
-check(reloaded,'New pit reloads a clean form after confirmation');
-check(confirmText.includes('does not use archived pits as templates'),'New pit explicitly rejects templating');
-check(confirmText.includes('archived pit will remain saved'),'New pit explains the existing record is retained');
-
-// Unsaved work: the question says it will be cleared, and the reload is asked
-// to open the new form rather than Home, so "Start new" takes one click.
-let askedForForm=0, opened=0;
-const realFormDirty=context.formDirty;
+// New pit asks only when something would be lost, and then offers to archive
+// first. askNewPit() is the dialog; `choice` is the button pressed.
+let askedForForm=0, opened=0, asked=0, choice='', archives=0, flash='', form='as archived';
+const real={ask:context.askNewPit,archive:context.doArchive,draftOf:context.draftOf,dirty:context.formDirty};
 context.openFormAfterReload=()=>{askedForForm++;};
 context.startBlankForm=()=>{opened++;};
+context.openRecord=()=>{};
+context.sessionStorage={setItem:(k,v)=>{flash=v;}};
+vm.runInContext("var _FLASH_KEY='flash';",context);
+context.askNewPit=async()=>{asked++;return choice;};
+context.draftOf=()=>({site_id:'x',base_revision_id:'y',meta:{comments:form}});
+const press=async what=>{choice=what;reloaded=false;asked=0;flash='';askedForForm=0;await context.newPit();};
+const archivedAs=text=>{form=text;vm.runInContext('_archivedForm=_formText()',context);};
+
+context.setRecordMode('site-2','PIT-2',false); archivedAs('as archived');
+await press('');
+check(asked===0&&reloaded&&askedForForm===1,'an archived pit with nothing changed is left without a question, for the new form');
+form='one more note';
+await press('');
+check(asked===1&&!reloaded,'one with changes asks, and Cancel or Escape stays');
+await press('discard');
+check(asked===1&&reloaded&&askedForForm===1&&flash==='','Discard starts the new pit');
+context.doArchive=async()=>{archives++;archivedAs(form);};
+await press('archive');
+check(archives===1&&reloaded&&flash.startsWith('PIT-2 archived'),'Archive archives first, and the new form says so');
+form='refused';context.doArchive=async()=>{};
+await press('archive');
+check(!reloaded,'an archive that is blocked or refused stays on the pit');
+context._pendingTotal=()=>1;archivedAs('as archived');
+await press('archive');
+check(asked===1&&!reloaded,'so do photographs still waiting to upload');
+context._pendingTotal=()=>0;
+
 context.setRecordMode(null,null,false); context.formDirty=()=>true;
-reloaded=false; confirmText='';
-await context.newPit();
-check(confirmText.includes('What you entered will be cleared'),'New pit says unsaved entries will be cleared');
-check(reloaded&&askedForForm===1,'and asks the reload to open the new form, not Home');
+await press('');
+check(asked===1&&!reloaded,'an unarchived pit asks');
+await press('discard');
+check(reloaded&&askedForForm===1,'and is cleared only when told to');
 // Nothing to lose: no question and no reload; the blank form just opens.
-context.formDirty=()=>false; reloaded=false; confirmText='';
-await context.newPit();
-check(opened===1&&!reloaded&&confirmText==='','New pit on an empty form opens it without asking');
-context.formDirty=realFormDirty; delete context.startBlankForm; delete context.openFormAfterReload;
+context.formDirty=()=>false;
+await press('');
+check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it without asking');
+
+// What the dialog says, and the buttons that open it.
+{
+  const box=el({showModal(){this.returnValue='discard';this.done();},addEventListener(_t,fn){this.done=fn;}});
+  for(const id of ['ask-new-title','ask-new-text','ask-new-discard','tb-new','idx-new'])els[id]=el();
+  els['ask-new']=box;
+  context.setRecordMode('site-2','PIT-2',false);
+  check(await real.ask(2)==='discard'&&els['ask-new-title'].textContent==='PIT-2 has changes that are not archived','the dialog names the pit');
+  check(els['ask-new-text'].textContent.includes('2 photographs waiting to upload'),'and the photographs that would go');
+  check(els['tb-new'].hidden===false&&els['idx-new'].hidden===false,'New pit is offered inside an archived pit');
+  context.setRecordMode(null,null,false);
+  check(els['tb-new'].hidden===true&&els['idx-new'].hidden===true,'not on a form that is still blank');
+  context.formDirty=()=>true;context.refreshNewPitButtons();
+  check(els['tb-new'].hidden===false,'and again once something is entered');
+}
+Object.assign(context,{askNewPit:real.ask,doArchive:real.archive,draftOf:real.draftOf,formDirty:real.dirty});
+delete context.startBlankForm; delete context.openFormAfterReload; delete context.openRecord;
 
 // Loading is by immutable site_id, then binds the returned identity.
 reloaded=false; confirmText='';
