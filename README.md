@@ -12,8 +12,8 @@ layout SnowEx uses.
 
 ## Get started
 
-You need a Mac, Windows or Linux computer, and the internet for the first step
-only.
+You need a Mac, Windows or Linux computer, and the internet while you set it up.
+After that, CryoPit works without it.
 
 **1. Download.** Get the ZIP for your computer from the
 [latest release](https://github.com/cryogars/CryoPit/releases/latest). Unzip it
