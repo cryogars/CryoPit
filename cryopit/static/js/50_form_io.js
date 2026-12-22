@@ -196,11 +196,11 @@ function populate(p){
     sv('recby',m.recorded_by);sv('surv',m.surveyors);
     sv('gps',m.gps_device);sv('gps-unc',m.gps_uncertainty);
     sv('gps-unc-unit',m.gps_uncertainty_unit||'m');
-    _cl=true;   // suppress the converters while restoring both coordinate sets
+    // Both sets as stored: neither is converted here, nor noted as converted.
     sv('utme',m.utm_easting);sv('utmn',m.utm_northing);
     sv('utmz',(m.utm_zone_number?String(m.utm_zone_number):'')+(m.utm_hemisphere||''));
     sv('elev',m.elevation);sv('lat',m.latitude);sv('lon',m.longitude);
-    setTimeout(()=>_cl=false,250);
+    [...LATLON,...UTM].forEach(id=>_coordNote(id,''));
     zoneHint();refreshPlace();
     sv('comments',m.comments);
     sv('cmt-weather',m.comment_weather);

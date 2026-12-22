@@ -414,7 +414,7 @@ function syncCampaign(){
 // §1's coordinates place the pit once latitude and longitude, or easting,
 // northing and zone, are all there (one gives the other). A latitude alone
 // used to complete them. Part of either is unfinished, even beside the other
-// whole: it is what clearing one box of a converted pair leaves.
+// whole: it is what clearing one box of a loaded pit's pair leaves.
 function coordsComplete(){
   const count=ids=>ids.filter(id=>num(gv(id))!==null).length;
   const latlon=count(['lat','lon']), utm=count(['utme','utmn'])+(parseZone(gv('utmz'))?1:0);

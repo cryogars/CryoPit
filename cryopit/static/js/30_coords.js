@@ -54,42 +54,36 @@ function zoneHint(){
   const z=parseZone(gv('utmz')),h=document.getElementById('utmz-hint');
   if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'zone + N/S hemisphere';
 }
-let _cl=false;
+// Latitude/longitude and UTM each fill in the other on every keystroke, so what
+// is saved comes from the whole number typed. Setting a field here fires no
+// input event, so one conversion cannot set off the other. (A 0.2 s rest after
+// each conversion used to guard against that. It ignored the keys pressed
+// meanwhile, and at typing speed kept the UTM of a longitude missing its last
+// digits.)
+// A field noted as converted was never typed: once what it came from is no
+// longer whole it is emptied, not left at what the last digit gave.
+const LATLON=['lat','lon'],UTM=['utme','utmn','utmz'];
+function _coordNote(id,text){
+  const el=document.getElementById(id+'-note');   // the zone has no note
+  if(el)el.textContent=text;
+}
+function _fillCoords(from,to,values,note){
+  if(!values){
+    if(!document.getElementById(to[0]+'-note').textContent)return;
+    values=to.map(()=>'');note='';
+  }
+  to.forEach((id,i)=>{document.getElementById(id).value=values[i];_coordNote(id,note);});
+  from.forEach(id=>_coordNote(id,''));
+  zoneHint();
+}
 function onUTM(){
   zoneHint();
-  if(_cl)return;
-  const e=num(document.getElementById('utme').value);
-  const n=num(document.getElementById('utmn').value);
-  const z=parseZone(document.getElementById('utmz').value);
-  if(e===null||n===null||!z)return;
-  try{
-    const r=utmToLatLon(e,n,z.zn,z.hemi);
-    _cl=true;
-    document.getElementById('lat').value=r.lat;
-    document.getElementById('lon').value=r.lon;
-    document.getElementById('lat-note').textContent='↑ converted from UTM';
-    document.getElementById('lon-note').textContent='↑ converted from UTM';
-    document.getElementById('utme-note').textContent='';
-    document.getElementById('utmn-note').textContent='';
-    setTimeout(()=>_cl=false,200);
-  }catch(ex){}
+  const e=num(gv('utme')),n=num(gv('utmn')),z=parseZone(gv('utmz'));
+  const r=e===null||n===null||!z?null:utmToLatLon(e,n,z.zn,z.hemi);
+  _fillCoords(UTM,LATLON,r&&[r.lat,r.lon],'↑ converted from UTM');
 }
 function onLatLon(){
-  if(_cl)return;
-  const lat=num(document.getElementById('lat').value);
-  const lon=num(document.getElementById('lon').value);
-  if(lat===null||lon===null)return;
-  try{
-    const r=latLonToUtm(lat,lon);
-    _cl=true;
-    document.getElementById('utme').value=r.e;
-    document.getElementById('utmn').value=r.n;
-    document.getElementById('utmz').value=r.zn+r.hemisphere;
-    document.getElementById('utme-note').textContent='↑ converted from lat/lon';
-    document.getElementById('utmn-note').textContent='↑ converted from lat/lon';
-    document.getElementById('lat-note').textContent='';
-    document.getElementById('lon-note').textContent='';
-    setTimeout(()=>_cl=false,200);
-  }catch(ex){}
+  const lat=num(gv('lat')),lon=num(gv('lon'));
+  const r=lat===null||lon===null?null:latLonToUtm(lat,lon);
+  _fillCoords(LATLON,UTM,r&&[r.e,r.n,r.zn+r.hemisphere],'↑ converted from lat/lon');
 }
-

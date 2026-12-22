@@ -462,22 +462,21 @@ if (window.collect) {
   const hint = document.getElementById("utmz-hint");
   const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
   ids.forEach(id => { document.getElementById(id).value = ""; });
-  window.eval("_cl=false");
   put("utme", "570125"); put("utmn", "4846312"); put("utmz", "11T");
   const m = window.collect().meta;
   check(m.utm_zone_number === 11 && m.utm_hemisphere === "N", "11T is kept as zone 11, north");
   check(hint.textContent === "band T: north of the equator", `and the hint says why (got "${hint.textContent}")`);
   check(Math.abs(Number(document.getElementById("lat").value) - 43.7665) < 1e-3, "and it converts to latitude and longitude");
-  window.eval("_cl=false"); put("utmz", "11N");
+  put("utmz", "11N");
   check(hint.textContent === "zone + N/S hemisphere", "11N needs no note");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
-  window.eval("_cl=false; zoneHint()");
+  window.eval("zoneHint()");
 }
 
 // §1's coordinates are done when they place the pit: a latitude alone does not.
 {
   const ids = ["utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
-  const put = (id, v) => { window.eval("_cl=false"); const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const put = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
   const clear = () => ids.forEach(id => { document.getElementById(id).value = ""; });
   const done = () => [...document.querySelectorAll("#cl-items .ci")].find(x => /Coordinates/.test(x.textContent))
     .querySelector(".cd").classList.contains("done");
@@ -486,7 +485,7 @@ if (window.collect) {
   put("lon", "-108.06");
   check(done(), "latitude and longitude do");
   put("lon", "");
-  check(document.getElementById("utme").value !== "" && !done(), "clearing the longitude undoes it, though the converted UTM is still there");
+  check(!done(), "clearing the longitude undoes it");
   clear(); put("lon", "-108.06");
   check(!done(), "nor does a longitude alone");
   clear(); put("utme", "754496"); put("utmn", "4324220");
@@ -495,8 +494,49 @@ if (window.collect) {
   check(done(), "with the zone they do");
   clear(); put("lat", "39.03"); put("lon", "west");
   check(!done(), "a longitude that is not a number does not count");
+  window.eval("[...LATLON,...UTM].forEach(id=>_coordNote(id,''))");   // as a loaded pit's are
+  ids.forEach((id, i) => { document.getElementById(id).value = ["754495.6", "4324219.5", "12N", "39.03", "-108.06"][i]; });
+  put("lon", "");
+  check(document.getElementById("utme").value === "754495.6" && !done(), "a loaded pit's UTM stays when its longitude is cleared, but half a pair is unfinished");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
-  window.eval("_cl=false; zoneHint(); tick()");
+  window.eval("zoneHint(); tick()");
+}
+
+// One set of coordinates fills in the other from the whole number typed. At
+// typing speed the converter used to miss the last digits, and the UTM saved
+// was that of a longitude cut short.
+{
+  const ids = ["utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
+  const el = id => document.getElementById(id), note = id => el(id + "-note").textContent;
+  const fire = id => el(id).dispatchEvent(new window.Event("input", { bubbles: true }));
+  // key by key, with no pause at all: faster than anyone types
+  const type = (id, text) => { el(id).value = ""; fire(id); for (const ch of text) { el(id).value += ch; fire(id); } };
+  const erase = id => { while (el(id).value) { el(id).value = el(id).value.slice(0, -1); fire(id); } };
+  const clear = () => { ids.forEach(id => { el(id).value = ""; }); window.eval("[...LATLON,...UTM].forEach(id=>_coordNote(id,''))"); };
+  const utm = () => { const m = window.collect().meta; return `${m.utm_easting}, ${m.utm_northing}, ${m.utm_zone_number}${m.utm_hemisphere}`; };
+  for (const [lat, lon, want] of [["39.03", "-108.06", "754495.6, 4324219.5, 12N"], ["-43.5312", "172.6362", ""], ["44.3042", "-115.2341", ""]]) {
+    clear(); type("lat", lat); type("lon", lon);
+    const u = window.latLonToUtm(+lat, +lon), whole = `${u.e}, ${u.n}, ${u.zn}${u.hemisphere}`;
+    check(utm() === whole && (!want || whole === want), `typed ${lat}, ${lon}: the UTM saved is that of the whole number (got ${utm()})`);
+  }
+  check(note("utme") === "↑ converted from lat/lon" && note("lat") === "", "and is noted as converted");
+  clear(); type("utmz", "12N"); type("utme", "754495.6"); type("utmn", "4324219.5");
+  check(el("lat").value === "39.03" && el("lon").value === "-108.06" && note("lat") === "↑ converted from UTM",
+        `typed UTM gives the whole number's latitude and longitude (got ${el("lat").value}, ${el("lon").value})`);
+  type("lat", "39.04");
+  check(note("lat") === "" && note("utme") === "↑ converted from lat/lon" && utm() !== "754495.6, 4324219.5, 12N",
+        "correcting the latitude then makes the UTM the converted one");
+  erase("lon");
+  check(utm() === "null, null, null" && note("utme") === "", "erasing the longitude empties the UTM it gave, not leaves that of its last digit");
+  type("lon", "-108.06");
+  check(window.collect().meta.utm_zone_number === 12, "typing it again brings the UTM back");
+  clear(); type("utme", "754495.6"); type("utmn", "4324219.5"); type("utmz", "12N"); erase("utme");
+  check(el("lat").value === "" && el("lon").value === "", "nor does erasing the easting leave a latitude and longitude");
+  clear(); type("utme", "754495.6"); type("utmn", "4324219.5"); type("utmz", "12N");
+  el("lon").value = ""; fire("lon");
+  check(utm() === "754495.6, 4324219.5, 12N", "a UTM that was typed stays when the longitude it gave is cleared");
+  clear(); ids.forEach((id, i) => { el(id).value = before[i]; });
+  window.eval("zoneHint(); refreshPlace(); tick()");
 }
 
 // §1's place readout: where the coordinates are, what looks wrong in §1's
@@ -510,7 +550,7 @@ if (window.collect) {
   const box = document.getElementById("place"), where = () => document.getElementById("place-where").textContent;
   const fix = document.getElementById("place-fix");
   ["utme", "utmn", "utmz", "lat", "lon"].forEach(id => { document.getElementById(id).value = ""; });
-  window.eval("_cl=false; refreshPlace()");
+  window.eval("refreshPlace()");
   check(box.hidden, "no coordinates, no readout");
   document.getElementById("loc").value = "Grand Mesa, CO"; window.onLoc();
   put("utme", "754496"); put("utmn", "4324220"); put("utmz", "12S");
@@ -528,7 +568,7 @@ if (window.collect) {
         && !window.siteChecks().soft.some(x => x.startsWith("Coordinates")), "then it reads Colorado, and the warning is gone");
   check(document.activeElement === document.getElementById("utmz"), "with the cursor in the field it changed");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
-  window.eval("_cl=false"); window.onLoc();
+  window.onLoc();
 }
 
 // Recently Deleted: Delete Pit, Home's row only when it holds something, and

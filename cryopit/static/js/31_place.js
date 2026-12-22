@@ -192,7 +192,6 @@ function _applyFix(fix){
   let last;
   if(fix.utm){const[e,n,z,h]=fix.utm;put('utme',e);put('utmn',n);last=put('utmz',z+h);}
   else{put('lat',fix.ll[0]);last=put('lon',fix.ll[1]);}
-  _cl=false;   // a conversion a moment ago must not hold this one back
   last.dispatchEvent(new Event('input',{bubbles:true}));
   last.focus();
 }
