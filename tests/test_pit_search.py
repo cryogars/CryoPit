@@ -1,4 +1,4 @@
-"""Home's pit list: owner-scoped search and paging, newest observation first."""
+"""Home's pit list: owner-scoped search and paging, campaign by campaign."""
 from __future__ import annotations
 
 import importlib
@@ -184,6 +184,29 @@ def test_pages_are_stable_and_newest_first():
     past_end = repository.search_pits(limit=2, offset=10)
     assert past_end["pits"] == [] and past_end["has_more"] is False
     assert repository.search_pits(limit=500)["limit"] == repository.PIT_PAGE == 50
+
+
+def test_a_campaign_s_pits_come_together():
+    """Home groups by campaign, so one dug among another's dates must not split
+    it, nor a page end; the campaign with the newest pit comes first."""
+    reset()
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        # A campaign typed over the default: CHARLIE is dug between two WY2026 pits.
+        conn.execute("INSERT INTO campaigns(name) VALUES('SnowEx')")
+        conn.execute("""UPDATE sites SET campaign_id=(SELECT campaign_id FROM campaigns WHERE name='SnowEx')
+                        WHERE site_id='a-3'""")
+        conn.commit()
+    finally:
+        conn.close()
+    want = [("BRAVO-02", "WY2027"), ("PIT%20", "WY2026"), ("ALPHA-01", "WY2026"), ("CHARLIE-03", "SnowEx")]
+    got = [(p["pit_id"], p["campaign"]) for p in repository.search_pits()["pits"]]
+    assert got == want, got
+    paged = [repository.search_pits(limit=1, offset=i)["pits"][0]["pit_id"] for i in range(4)]
+    assert paged == [pit_id for pit_id, _ in want], paged
+    # Bob's newer pits and the pits a search leaves out do not order Alice's.
+    found = [p["pit_id"] for p in repository.search_pits(query="upper ridge")["pits"]]
+    assert found == ["CHARLIE-03", "ALPHA-01"], found
 
 
 def test_status_counts():

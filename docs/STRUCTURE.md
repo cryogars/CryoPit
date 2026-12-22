@@ -70,13 +70,14 @@ never guesses when both or neither exists.
 The pit list (`/api/pits`) is owner-scoped at the repository layer. Its one
 query searches Pit ID, site, location, campaign, date, recorder, and normalized
 observers, ignoring letter case in every alphabet ("émilie" finds "Émilie"),
-and it returns pages of 50, newest observation first. Attachment-status counts
+and it returns pages of 50, campaign by campaign: the campaign with the newest
+pit first, and newest observation first within each. Attachment-status counts
 are calculated from the server manifest and attachment rows, not inferred from
 the filesystem.
 
 The Home page (called the workspace in the code) is the initial application
 view and the one place to find a pit: a search field over the pit list,
-grouped by water year, which fetches the next page as its end comes into view.
+grouped by campaign, which fetches the next page as its end comes into view.
 `/api/workspace` adds what needs attention (interrupted archives, missing
 attachment files), and the browser adds its own IndexedDB photo outbox. Home
 and the field form remain in one assembled page, so opening a pit and coming

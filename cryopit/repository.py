@@ -1418,8 +1418,10 @@ def _search_fold(value):
 
 
 def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
-    """One page of the current owner's archived pits, newest observation first.
+    """One page of the current owner's archived pits, campaign by campaign.
 
+    Home groups them by campaign, so each campaign's pits come together: the
+    campaign with the newest pit first, and its pits newest observation first.
     ``query`` matches site, location, observers, date, campaign and Pit ID,
     ignoring case. Pits whose archive was interrupted are left out: Home lists
     them under Needs attention via :func:`list_pending_pits`. The owner
@@ -1471,7 +1473,9 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
                            AND COALESCE(a.storage_status,'stored')='missing')
                   FROM sites s LEFT JOIN campaigns c ON c.campaign_id=s.campaign_id
                  WHERE {where_sql}
-                 ORDER BY s.date DESC, s.pit_id COLLATE NOCASE ASC
+                 ORDER BY MAX(s.date) OVER (PARTITION BY s.campaign_id) DESC,
+                          c.name COLLATE NOCASE ASC, s.campaign_id,
+                          s.date DESC, s.pit_id COLLATE NOCASE ASC
                  LIMIT ? OFFSET ?""", [*params, limit, offset]).fetchall()
         pits = [{
             "site_id": r[0], "pit_id": r[1], "location": r[2], "site": r[3],

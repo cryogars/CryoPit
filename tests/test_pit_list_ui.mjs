@@ -1,5 +1,5 @@
 // Home's pit list, in the real assembled page under jsdom: what a row shows,
-// grouping by water year, search and its highlighting, paging, the keyboard,
+// grouping by campaign, search and its highlighting, paging, the keyboard,
 // and keeping the list while a pit is open. The server is a stub over a few
 // pits, filtering and paging the way /api/pits does.
 // Run:  node tests/test_pit_list_ui.mjs  (needs `npm ci --prefix tests`)
@@ -21,17 +21,17 @@ function render(env) {
       env: { ...process.env, ...env } }).toString();
 }
 
+// In the server's order: a campaign's pits together, the newest pit's campaign first.
 const PITS = [
   { site_id: "s1", pit_id: "PUTNEY20260304", site: "Putney", location: "Senator Beck Basin, CO",
     date: "2026-03-04", campaign: "WY2026", recorded_by: "D. Kim", surveyors: "D. Kim, A. Jones",
     pending_photos: 2, missing_attachments: 0 },
-  { site_id: "s2", pit_id: "MESAMIDDLE20260212", site: "Mesa Middle", location: "Grand Mesa, CO",
-    date: "2026-02-12", campaign: "SnowEx2026", recorded_by: "B. Lee", surveyors: "B. Lee, Émilie Roy",
-    pending_photos: 1, missing_attachments: 1 },
-  // October belongs to the next water year.
   { site_id: "s3", pit_id: "LSOS20251002", site: "LSOS", location: "Grand Mesa, CO",
     date: "2025-10-02", campaign: "WY2026", recorded_by: "A. Jones", surveyors: "A. Jones",
     pending_photos: 0, missing_attachments: 0 },
+  { site_id: "s2", pit_id: "MESAMIDDLE20260212", site: "Mesa Middle", location: "Grand Mesa, CO",
+    date: "2026-02-12", campaign: "SnowEx2026", recorded_by: "B. Lee", surveyors: "B. Lee, Émilie Roy",
+    pending_photos: 1, missing_attachments: 1 },
   { site_id: "s4", pit_id: "BANNEROPEN20250218", site: "Banner Open", location: "Banner Summit, ID",
     date: "2025-02-18", campaign: "WY2025", recorded_by: "C. Morales", surveyors: "C. Morales, A. Jones",
     pending_photos: 0, missing_attachments: 0 },
@@ -137,11 +137,11 @@ check(errors.length === 0, "no runtime errors on load" + (errors.length ? " -> "
 // ---------- what the list shows ----------
 check(calls.includes("/api/pits?offset=0"), "Home asks for the first page, with no query, sort or filters");
 check(rows().length === 4, `the first page is listed (${rows().length} rows)`);
-check(JSON.stringify(groups()) === JSON.stringify(["WY2026", "WY2025"]),
-  `grouped by water year, newest first (${groups().join(", ")})`);
-check(rows()[2].querySelector(".lib-title").textContent === "LSOS" &&
-  rows()[2].closest(".lib-section").querySelector(".lib-group").textContent === "WY2026",
-  "a pit dug in October counts in the next water year");
+const groupOf = row => row.closest(".lib-section").querySelector(".lib-group").textContent;
+check(JSON.stringify(groups()) === JSON.stringify(["WY2026", "SnowEx2026", "WY2025"]),
+  `grouped by campaign, in the server's order (${groups().join(", ")})`);
+check(rows()[2].querySelector(".lib-title").textContent === "Mesa Middle" && groupOf(rows()[2]) === "SnowEx2026",
+  "a pit whose campaign was changed from its water year is under the new one");
 const putney = rows()[0];
 check(text(putney.querySelector(".lib-title")) === "Putney", "a row leads with the site name");
 check(text(putney.querySelector(".lib-sub")) === "Senator Beck Basin, CO · D. Kim, A. Jones",
@@ -152,11 +152,10 @@ check(!/archived/i.test(text(putney)) && !text(putney).includes("PUTNEY20260304"
   "no ARCHIVED tag and no Pit ID on an ordinary row");
 check(putney.tagName === "BUTTON" && putney.getAttribute("aria-label") ===
   "Putney, Senator Beck Basin, CO, 2026-03-04, 2 photos to upload", "a row is a button with a readable name");
-const mesa = rows()[1];
+const mesa = rows()[2];
 check(text(mesa.querySelector(".lib-flag")) === "1 file missing" && mesa.querySelector(".lib-flag.missing"),
   "missing files outrank photos to upload");
-check(text(mesa.querySelector(".lib-why")) === "Campaign SnowEx2026", "a campaign other than the default is named");
-check(!rows()[2].querySelector(".lib-why"), "the default campaign (its water year) is not repeated on the row");
+check(!document.querySelector("#lib-list .lib-why"), "no row repeats the campaign its heading gives");
 check(text(status) === "5 pits", `the total shows under the list (${text(status)})`);
 check(!document.querySelector("#section-index input"), "the sidebar holds no search; it lists the pit's sections");
 
@@ -188,8 +187,8 @@ check(io.options && io.options.root === workspace && io.options.rootMargin === "
 io.callback([{ isIntersecting: true }]);
 await settle();
 check(calls.includes("/api/pits?offset=4"), "the next page continues from the last row");
-check(rows().length === 5 && groups().length === 2,
-  "it is appended, and a pit in the same water year joins that group");
+check(rows().length === 5 && groups().length === 3 && groupOf(rows()[4]) === "WY2025",
+  "it is appended, and a pit of the same campaign joins that group");
 io.callback([{ isIntersecting: true }]);
 await settle();
 check(calls.filter(c => c.startsWith("/api/pits")).length === 2, "nothing more is fetched at the end");
@@ -210,6 +209,9 @@ check(rows().length === 1 && text(banner.querySelector(".lib-why")) === "Pit ID 
 check(banner.getAttribute("aria-label").endsWith("Pit ID BANNEROPEN20250218"), "and so does its readable name");
 await search("marshall");
 check(text(rows()[0].querySelector(".lib-why")) === "Recorded by P. Marshall", "so does a match on the recorder");
+await search("snowex");
+check(rows().length === 1 && text(document.querySelector("#lib-list .lib-group mark")) === "SnowEx" &&
+  !rows()[0].querySelector(".lib-why"), "a match on the campaign is marked in its heading");
 await search("zzz");
 check(rows().length === 0 && status.classList.contains("empty") && text(status).startsWith("No pits match “zzz”"),
   "no matches says so, and what search looks in");
@@ -238,7 +240,7 @@ check(q.value === "" && rows().length === 4 && !workspace.classList.contains("li
 const opened = [];
 const realLoadPit = window.loadPit;
 window.loadPit = (siteId, pitId) => { opened.push(siteId); };
-rows()[1].click();
+rows()[2].click();
 check(opened[0] === "s2", "clicking a row opens that pit by its site_id");
 opened.length = 0;
 key(q, "Enter");

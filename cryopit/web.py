@@ -304,7 +304,7 @@ def api_csrf_token():
 
 @bp.get("/api/pits")
 def api_pits():
-    """One page of the owner's archived pits for Home, newest observation first.
+    """One page of the owner's archived pits for Home, campaign by campaign.
 
     ``q`` searches site, location, observers, date, campaign and Pit ID;
     ``offset`` pages through the result, 50 pits a page.

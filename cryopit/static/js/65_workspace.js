@@ -203,8 +203,9 @@ function initWorkspace(){
 
 // Pit list -----------------------------------------------------------------
 // Home is the one place to find a pit: one search field over every archived
-// pit, newest observation first, grouped by water year, a page at a time as
-// the list scrolls. The sidebar lists only the open pit's sections.
+// pit, grouped by the campaign it was archived under, a page at a time as the
+// list scrolls. The server sends each campaign's pits together, the campaign
+// with the newest pit first. The sidebar lists only the open pit's sections.
 let _libOffset=0,_libTotal=0,_libHasMore=false,_libSeq=0,_libTimer=null;
 let _libLoading=false,_libStale=true,_libScroll=0,_libLastGroup=null,_libObserver=null;
 
@@ -244,11 +245,10 @@ function _libRow(p,q){
   const flag=missing?`${missing} file${missing===1?'':'s'} missing`
     :pending?`${pending} photo${pending===1?'':'s'} to upload`:'';
   if(flag)row.append(_libSpan('lib-flag '+(missing?'missing':'pending'),flag));
-  // A campaign other than the pit's default is named, and so is what the
-  // search matched when the row does not already show it.
-  const seen=[p.site,sub,p.date].some(v=>_libHas(v,q));
+  // What the search matched is named when neither the row nor its campaign's
+  // heading already shows it.
+  const seen=[p.site,sub,p.date,p.campaign].some(v=>_libHas(v,q));
   const why=[];
-  if(p.campaign&&!isAutoCampaign(p))why.push(['Campaign',p.campaign]);
   if(!seen&&_libHas(p.pit_id,q))why.push(['Pit ID',p.pit_id]);
   if(!seen&&_libHas(p.recorded_by,q))why.push(['Recorded by',p.recorded_by]);
   if(why.length){
@@ -266,9 +266,9 @@ function _libRow(p,q){
   row.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
   return row;
 }
-function _libGroup(list,name){
+function _libGroup(list,name,q){
   const section=document.createElement('section');section.className='lib-section';
-  const heading=document.createElement('h2');heading.className='lib-group';heading.textContent=name;
+  const heading=document.createElement('h2');heading.className='lib-group';heading.append(_libMarked(name,q));
   const card=document.createElement('div');card.className='lib-card';
   section.append(heading,card);list.append(section);
   return card;
@@ -279,8 +279,8 @@ function _libRender(pits,append){
   if(!append){list.innerHTML='';_libLastGroup=null;}
   let card=append?list.querySelector('.lib-section:last-child .lib-card'):null;
   pits.forEach(p=>{
-    const group=p.date?waterYearCampaign(p.date):'No date';
-    if(group!==_libLastGroup||!card){card=_libGroup(list,group);_libLastGroup=group;}
+    const group=p.campaign||'No campaign';
+    if(group!==_libLastGroup||!card){card=_libGroup(list,group,q);_libLastGroup=group;}
     card.append(_libRow(p,q));
   });
   const status=_workspaceEl('lib-status');

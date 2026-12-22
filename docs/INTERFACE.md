@@ -22,12 +22,13 @@ names the open pit too. On a phone the name shortens to the logo and a long
 pit ID to "…".
 
 Home is the list of pits: a **Pits** title with **New pit**, one search field,
-then every archived pit, newest observation first, grouped by water year
-(October to September, named for the year it ends). A row leads with the site
-name, then location and observers, with the date on the right. Only problems
-get a label (photos to upload, files missing). A campaign other than the pit's
-default is named on its row, and when a search matched something a row does
-not show (the Pit ID, the recorder), the row says so; matches are highlighted.
+then every archived pit, grouped by the campaign it was archived under: the
+campaign with the newest pit first, and newest observation first within each.
+Changing a pit's Campaign and archiving moves it to that group. A row leads
+with the site name, then location and observers, with the date on the right.
+Only problems get a label (photos to upload, files missing). When a search
+matched something the list does not show (the Pit ID, the recorder), the row
+says so; matches are highlighted, in a campaign's heading too.
 `/` or ⌘K moves to the search, ↑ and ↓ through the list, Enter opens the first
 match, and Esc clears the search. More pits load as the list scrolls. Coming
 back from a pit keeps the search and the place in the list. Inside a pit, the
