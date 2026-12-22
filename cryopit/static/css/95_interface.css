@@ -407,6 +407,7 @@ body.record-banner-open:not(.workspace-open) .shell{
   .del,.cam,.lp-toggle,.att-x{min-width:40px;min-height:40px}
   .fill-every select{min-height:40px}
   .yn button,.yn label,.yn span{min-width:44px;min-height:40px}
-  .nav-toggle,.tb-home-link,.tb-progress,.tb-save{min-height:44px;min-width:44px}
+  .nav-toggle,.tb-progress,.tb-save{min-height:44px;min-width:44px}
+  .tb-home-link{min-height:44px}
 }
 @media (max-width:640px){#place-where:not(:empty)+#place-at::before,#place-tie:not(:empty)::before{display:none}}
