@@ -49,6 +49,8 @@ const { window } = dom;
 const { document } = window;
 window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }), blob: () => Promise.resolve(new window.Blob()) });
 window.confirm = () => true;
+// jsdom draws no dialogs: the one asked before leaving a pit answers Discard
+window.HTMLDialogElement.prototype.showModal = function () { this.returnValue = "discard"; this.dispatchEvent(new window.Event("close")); };
 window.addEventListener("error", e => errors.push("window.onerror: " + e.message + " @ line " + e.lineno));
 
 // let scripts finish (they run synchronously on parse; timers may follow)
@@ -2595,6 +2597,30 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   sb.innerHTML = "";
   document.getElementById("ssab").innerHTML = "";
   window.densityWarnings();
+}
+
+{
+  // A site's accents go, its letters stay; a site with no letters or digits makes no ID
+  const idFor = site => { document.getElementById("site").value = site; window.eval("_pe=false;updateId()"); return document.getElementById("pitid").textContent; };
+  document.getElementById("date").value = "20261216";
+  check(idFor("Čertovica") === "CERTOVICA20261216" && idFor("Snow Stake") === "SNOWSTAKE20261216",
+    "a Pit ID keeps an accented letter's base letter");
+  check(idFor("雪山") === "雪山20261216" && idFor("!!!") === "", "and other alphabets, and is never the date alone");
+
+  // × on a row that holds a reading offers it back, in its place
+  const body = document.getElementById("tb"); body.innerHTML = "";
+  for (const [h, t] of [[30, -3], [20, -2], [10, -1]]) {
+    const tr = window.addRow("t", false), c = tr.querySelectorAll("input"); c[0].value = h; c[1].value = t;
+  }
+  const heights = () => [...body.querySelectorAll("tr")].map(tr => tr.querySelector("input").value).join();
+  body.querySelectorAll(".del")[1].click();
+  const undo = document.querySelector("#toasts .toast-act");
+  check(heights() === "30,10" && undo && undo.parentNode.textContent.includes("Temperature row 20 cm removed"),
+    "removing a row with a reading says which, with Undo");
+  undo.click();
+  check(heights() === "30,20,10" && body.rows[1].querySelectorAll("input")[1].value === "-2", "Undo puts it back where it was");
+  window.addRow("t", false).querySelector(".del").click();
+  check(!document.querySelector("#toasts .toast-act"), "a blank row goes without a word");
 }
 
 // A placeholder collision once made this file exit before a single assertion,

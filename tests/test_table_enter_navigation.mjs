@@ -25,7 +25,7 @@ class Body{
 }
 let active=null;
 const listeners={};
-const document={addEventListener(type,fn){listeners[type]=fn;}};
+const document={addEventListener(type,fn){listeners[type]=listeners[type]||fn;}};
 const context={document,console,globalThis:null};context.globalThis=context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/20_tables.js',import.meta.url),'utf8'),context,{filename:'20_tables.js'});
@@ -40,6 +40,24 @@ function key(target,opts={}){
            preventDefault(){prevented=true;},...opts};
   listeners.keydown(e);
   return prevented;
+}
+
+{
+  const a=new Input(),b=new Input();new Body('tb',[new Row([a]),new Row([b])]);
+  a.focus();check(key(a,{key:'ArrowDown'})&&active===b,'↓ moves down the column');
+  check(key(b,{key:'ArrowUp'})&&active===a,'↑ moves up it');
+  check(key(a,{key:'ArrowUp'})&&active===a,'and stays on the first row');
+}
+// What a comma or a copied minus means as it goes into a number field.
+for(const[text,before,thousands,want]of[[',','0',0,'.'],[',','3',2,''],[',','3050',2,'.'],[',','754495',3,'.'],
+    ['4,324,220','',4,'4324220'],['1,234.5','',0,'1234.5'],['0,5','',0,'0.5'],['\u22124.5','',0,'-4.5'],['-5.5','',0,'-5.5']])
+  check(context.plainNumber(text,before,thousands)===want,`"${text}" after "${before}" goes in as "${want}"`);
+{
+  context.initNumberFields();
+  const wheel=listeners.wheel,number=Object.assign(new Input(),{blurred:0,blur(){this.blurred++;},dataset:{}});
+  document.activeElement=number;wheel({target:number});
+  check(number.blurred===1,'scrolling over a focused number lets go of it instead of stepping it');
+  wheel({target:{}});check(number.blurred===1,'scrolling elsewhere keeps the focus');
 }
 
 for(const id of ['tb','db','lb','sb']){

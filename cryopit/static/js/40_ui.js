@@ -299,16 +299,19 @@ function updateId(){
   if(_pe)return;
   const site=document.getElementById('site').value.trim();
   const d=dateISO();
+  // Letters keep their base when accented (Čertovica -> CERTOVICA), as folder
+  // names hold plain ones; other alphabets are kept as they are.
+  const sc=site.normalize('NFD').replace(/\p{M}+/gu,'').replace(/[^\p{L}\p{N}_]+/gu,'').toUpperCase();
   // Pit ID is site + date. BOTH are required — without a site we'd generate a
   // malformed id like "PIT20260210" that could collide across pits. So if either
   // is missing, leave the id empty rather than auto-generating.
-  if(!d || !site){
+  if(!d || !sc){
     document.getElementById('pitid').textContent='';
     setTopbarPit('');
     tick();
     return;
   }
-  const ds=d.replace(/-/g,''),sc=site.replace(/\W+/g,'').toUpperCase();  // SNOW STAKE -> SNOWSTAKE...
+  const ds=d.replace(/-/g,'');
   // the whole site name, unless the ID would pass the Pit ID limit
   const id=sc.slice(0,TEXT_LIMITS.name-ds.length)+ds;
   document.getElementById('pitid').textContent=id;

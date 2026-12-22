@@ -7,8 +7,10 @@ function _isTableEnterInput(el){
   return !el.disabled&&!el.readOnly&&!['checkbox','radio','file','button','submit','reset','hidden'].includes(type);
 }
 
+// Enter and ↓ go to the same field one row down, ↑ one row up.
 function handleTableEnter(e){
-  if(e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+  if(!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;
+  if(e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
   const input=e.target;
   if(!_isTableEnterInput(input))return;
   const body=input.closest&&input.closest('tbody');
@@ -20,8 +22,8 @@ function handleTableEnter(e){
   const row=input.closest('tr'),cell=input.closest('td');
   if(!row||!cell)return;
   const rows=[...(body.rows||[])];
-  const next=rows[rows.indexOf(row)+1];
-  if(!next)return;  // final existing row: stay put
+  const next=rows[rows.indexOf(row)+(e.key==='ArrowUp'?-1:1)];
+  if(!next)return;  // first or final existing row: stay put
   const nextCell=next.cells&&next.cells[cell.cellIndex];
   if(!nextCell)return;
   const target=[...nextCell.querySelectorAll('input')].find(_isTableEnterInput);
@@ -32,6 +34,49 @@ function initTableEnterNavigation(){
   if(_tableEnterNavReady)return;
   document.addEventListener('keydown',handleTableEnter);
   _tableEnterNavReady=true;
+}
+
+// NUMBER FIELDS --------------------------------------------------------
+// What is recorded is what was typed. A browser steps a focused number field
+// when the page is scrolled over it, and on ↑ and ↓: one flick of a trackpad
+// turned a -5.5 °C reading into -7.5 without a word. Scrolling now lets go of
+// the field and scrolls the page; the arrows move between a table's rows
+// (handleTableEnter) and do nothing elsewhere.
+//
+// A decimal comma was dropped: "0,5" was kept as 05, and a latitude of
+// "39,03" as 39. It is a point now. Where a comma may mark thousands instead,
+// THOUSANDS holds the most digits that can come before one ("3,050" m), and
+// there it is left out. A browser set to a language that writes decimals with
+// a comma reads them in number fields itself.
+const THOUSANDS={elev:2,utme:3,utmn:4};
+const _COMMA_BROWSER=(()=>{try{return(1.5).toLocaleString().includes(',');}catch(e){return false;}})();
+const _isNumberField=el=>!!el&&el.tagName==='INPUT'&&(el.type==='number'||'coord' in el.dataset);
+// `text` as it goes into the field, after `before`, what the field holds
+function plainNumber(text,before='',thousands=0){
+  let t=text.replace(/[\u2212\u2013]/g,'-');         // − and –, as a copied minus often is
+  if(/,.*[.,]/.test(t))t=t.replace(/,(?=.*[.,])/g,'');  // 1,234.5 · 4,324,220
+  return t.replace(',',(m,at)=>{
+    const digits=(before+t.slice(0,at)).replace(/\D/g,'').length;
+    return digits<=thousands?'':'.';
+  });
+}
+function initNumberFields(){
+  document.addEventListener('wheel',e=>{
+    const el=document.activeElement;
+    if(el===e.target&&_isNumberField(el)&&el.type==='number')el.blur();
+  },{capture:true,passive:true});
+  document.addEventListener('keydown',e=>{
+    if((e.key==='ArrowUp'||e.key==='ArrowDown')&&e.target.type==='number')e.preventDefault();
+  });
+  document.addEventListener('beforeinput',e=>{
+    const el=e.target;
+    if(typeof e.data!=='string'||!_isNumberField(el))return;
+    if(el.type==='number'&&_COMMA_BROWSER)return;
+    const t=plainNumber(e.data,el.value,THOUSANDS[el.id]);
+    if(t===e.data)return;
+    e.preventDefault();
+    if(t)document.execCommand('insertText',false,t);   // as typed: undoable, and fires input
+  });
 }
 
 // §6's two permittivity cells, each with room for the LWC worked out from
@@ -45,7 +90,7 @@ function addRow(t,focus){
   if(t==='t'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number" step="0.1"></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('t')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
   } else if(t==='d'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number"></td>
@@ -53,12 +98,12 @@ function addRow(t,focus){
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td class="avg"><input readonly placeholder="—" tabindex="-1"></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('d')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
   } else if(t==='l'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number"></td>
       ${LWC_PERM_CELLS}
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
   } else if(t==='s'){
     // Each column is as narrow as its values allow — a 168.5 cm top, a
     // four-letter grain code — so the row fits a laptop's card; with the
@@ -84,7 +129,7 @@ function addRow(t,focus){
         title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled>📷<span class="cam-n"></span></button>
         <button class="lp-toggle" type="button" onclick="toggleLayerPhotos(this)" title="Show this layer's photographs"
         aria-label="Show this layer's photographs" style="display:none">▾</button></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('s')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
   } else if(t==='sa'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number" step="0.001"></td>
@@ -92,7 +137,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.01"></td>
       <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
       <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('sa')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);
   cnt(t); tick();
@@ -228,7 +273,7 @@ function autofillTemp(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="number" value="${h}"></td>
       <td><input type="number" step="0.1"></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('t')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
     document.getElementById('tb').appendChild(tr);
   });
   cnt('t'); tick();
@@ -250,7 +295,7 @@ function autofillDensity(){
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td class="avg"><input readonly placeholder="—" tabindex="-1"></td>
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('d')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
     document.getElementById('db').appendChild(tr);
   });
   cnt('d'); tick();
@@ -268,7 +313,7 @@ function copyDensityIntervals(){
     tr.innerHTML=`<td><input type="number" value="${top}"></td>
       <td><input type="number" value="${bot}"></td>
       ${LWC_PERM_CELLS}
-      <td><button class="del" onclick="this.closest('tr').remove();cnt('l')">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">×</button></td>`;
     document.getElementById('lb').appendChild(tr);
   });
   cnt('l'); tick();
@@ -296,6 +341,15 @@ function refreshCounts(){
   });
 }
 function cnt(){tick();}
+// × removes a row at once. One that held anything can be put back.
+function delRow(btn){
+  const tr=btn.closest('tr'),body=tr.parentNode,next=tr.nextSibling,held=rowState(body.id,tr)!=='blank';
+  const place=rowPlace(body.id,tr);
+  tr.remove();cnt();
+  if(!held)return;
+  toast(`${ROW_PARTS[body.id].label} row${/\d/.test(place)?` ${place} cm`:''} removed.`,'',{id:'row-removed',act:'Undo',
+    run:()=>{body.insertBefore(tr,next&&next.parentNode===body?next:null);cnt();}});
+}
 
 function milCheck(inp){
   // red alone isn't an explanation — a short local note says what's expected
