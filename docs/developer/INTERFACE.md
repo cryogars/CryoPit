@@ -20,7 +20,7 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Right:** the live profile.
 - **Under 900 px** the sections become a drawer behind ☰. On a phone, Download
   and the theme are at its foot. Nothing scrolls sideways.
-- **§1** keeps the paper sheet's order, with all the coordinates in one card.
+- **Identity** keeps the paper sheet's order, with all the coordinates in one card.
 
 ## Home
 
@@ -33,6 +33,8 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 
 - Every message has a ×. On its own it goes after 6 seconds, or 12 for an error or
   an Undo. The clock stops while the pointer is on it.
+- A section is called by its name in the list on the left: "chosen in LWC". No
+  section signs.
 - Opening a pit says nothing: the top bar already names it.
 - CryoPit asks before anything that loses work, and for nothing else. It asks in its
   own box, never the browser's, and Enter there never loses anything.

@@ -23,8 +23,8 @@ the left takes you to each one.
   heights for you. Enter moves down a row.
 - **Already in a spreadsheet?** Copy the cells there, click the first cell here,
   and paste.
-- **Photographs.** Use the camera on a layer in §7, or §11 for the pit wall and
-  the paper sheet.
+- **Photographs.** Use the camera on a layer in Stratigraphy, or Attachments for
+  the pit wall and the paper sheet.
 
 Pasted the wrong thing, or removed a row by mistake? Press **Undo** in the
 message that appears. It stays for 12 seconds.

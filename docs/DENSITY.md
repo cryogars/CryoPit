@@ -11,7 +11,7 @@ each row came about.
 
 1. **Average each cut.** If you measured profiles A and B on an interval, its
    density is their mean. A profile you did not measure is not counted.
-2. **Settle overlaps and gaps**, by the method you choose in §5 (below).
+2. **Settle overlaps and gaps**, by the method you choose in Density (below).
 3. **Add it up.** Thicker layers count for more:
 
        bulk density = sum(density × thickness) / sum(thickness)
@@ -20,8 +20,8 @@ each row came about.
 Everything is counted from the total depth down. If a cut starts a few
 centimeters above it, that part is left out. Densities must be 1–917 kg/m³.
 
-If §5 is empty, CryoPit uses the layer densities from §7 instead, and the file
-says so.
+If Density is empty, CryoPit uses the layer densities from Stratigraphy instead,
+and the file says so.
 
 ## The two methods
 

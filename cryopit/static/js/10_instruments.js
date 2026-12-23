@@ -203,11 +203,11 @@ function syncChecklistFromEvidence(){
   const lwcInst=gv('lwc-inst');
   if(noInst){
     noInst.disabled=!!(ssaRows||lwcInst);
-    noInst.parentElement.title=ssaRows?'SSA measurements are recorded in §8. Remove them first.'
-      :lwcInst?`${lwcInst} is chosen in §6. Clear it there first.`:'';
+    noInst.parentElement.title=ssaRows?'The SSA section has measurements. Remove them first.'
+      :lwcInst?`${lwcInst} is chosen in LWC. Clear it there first.`:'';
     if((ssaRows||lwcInst)&&noInst.checked){noInst.checked=false;onNoneGroup('inst');}
   }
-  _forceRow('SSA / NIR Box', ssaRows?`${ssaRows} SSA measurement${ssaRows>1?'s':''} recorded in §8`:'');
+  _forceRow('SSA / NIR Box', ssaRows?`${ssaRows} SSA measurement${ssaRows>1?'s':''} recorded`:'');
   _syncLwcRows();
 
   // A group cannot be declared empty while it holds evidence.
@@ -228,7 +228,7 @@ function syncChecklistFromEvidence(){
 // are set before setyn(), which can re-enter syncChecklistFromEvidence()
 // through tick().
 const LWC_ROW='Digital LWC';
-const LWC_SERIAL_NOTE='Typed in §6';
+const LWC_SERIAL_NOTE='Typed in LWC';
 function _syncLwcRows(){
   const chosen=gv('lwc-inst');
   const i=_rowIndex(LWC_ROW); if(i===null)return;
@@ -240,7 +240,7 @@ function _syncLwcRows(){
       y.dataset.lwcForced='1';
       if(!y.classList.contains('on'))y.dataset.lwcBefore=n.classList.contains('on')?'N':'';
     }
-    _forceRow(LWC_ROW,`${chosen} chosen in §6`);
+    _forceRow(LWC_ROW,`${chosen} chosen in LWC`);
     if(sn){sn.value=gv('lwc-sn').trim();sn.disabled=true;sn.title=LWC_SERIAL_NOTE;}
   }else if(y.dataset.lwcForced){
     const before=y.dataset.lwcBefore;

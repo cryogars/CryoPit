@@ -28,6 +28,29 @@ def test_no_two_scripts_define_the_same_function():
     assert not (twice := sorted({n for n in names if names.count(n) > 1})), twice
 
 
+def test_sections_are_called_by_name():
+    """People read "Density", as the list on the left says, not a section sign."""
+    sign = re.compile(r"§|\\u00a7|&sect;")
+    code = ROOT / "cryopit"
+    for f in code.glob("templates/**/*.html"):
+        text = re.sub(r"<!--.*?-->|\{#.*?#\}", "", f.read_text(encoding="utf-8"), flags=re.S)
+        assert not sign.search(text), f.name
+    for f in code.glob("static/js/*.js"):
+        text = re.sub(r"/\*.*?\*/", "", f.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"(^|\s)//.*", "", text)
+        assert not (m := sign.search(text)), (f.name, text[max(0, m.start() - 60):m.end() + 20])
+    for f in code.glob("*.py"):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body
+                and isinstance(n.body[0], ast.Expr)}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs:
+                assert "§" not in n.value, (f.name, n.value)
+    for f in [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]:
+        assert not sign.search(f.read_text(encoding="utf-8")), f.name
+
+
 def test_no_remote_font_dependency():
     assert "fonts.googleapis.com" not in BASE
     assert "fonts.gstatic.com" not in BASE

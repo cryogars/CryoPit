@@ -16,14 +16,14 @@ observed it, and no ✖. Everything else can be added later.
 
 A value exactly on a limit is accepted.
 
-## §1 Identity
+## Identity
 
 | What | Mark | |
 |---|---|---|
 | Pit ID longer than 24 characters | ✖ | It begins every file name. |
 | Pit ID almost the same as another pit's on that date, such as `Pit 1` and `Pit_1` | ✖ | The two would share a folder. |
 | A date that does not exist | ✖ | Type it as `20260210`. |
-| A time that is not 24-hour `HHMM` | ✖ | Also in §4 and §8. |
+| A time that is not 24-hour `HHMM` | ✖ | Also in Temperature and SSA. |
 | A time before 07:00 | ⚠ | Was 0530 meant to be 1730? |
 | Total depth below 0 or above 1200 cm | ✖ | |
 | Total depth above 500 cm | ⚠ | Centimeters, not millimeters? |
@@ -38,12 +38,12 @@ A value exactly on a limit is accepted.
 When a small change would put the coordinates right, such as a missing minus
 sign, a button under them makes it.
 
-## §2 Weather
+## Weather
 
 Choose everything you saw, since weather changes while a pit is open. For
 precipitation, **None** cannot go with another choice.
 
-## §3 Ground
+## Ground
 
 | Interval board | Mark | |
 |---|---|---|
@@ -52,7 +52,7 @@ precipitation, **None** cannot go with another choice.
 | Depth greater than the pit's total depth | ⚠ | Wind can leave more snow at the board. |
 | Only one of depth, SWE and density | ⚠ | Two are needed to work out the third. Archive asks about it too. |
 
-## §4 Temperature
+## Temperature
 
 | What | Mark | |
 |---|---|---|
@@ -65,7 +65,7 @@ precipitation, **None** cannot go with another choice.
 
 A height from −10 to 0 cm is a soil temperature. The file says so.
 
-## §5 Density
+## Density
 
 | What | Mark | |
 |---|---|---|
@@ -78,24 +78,24 @@ A height from −10 to 0 cm is a soil temperature. The file says so.
 | Intervals that overlap | ⚠ | [How overlaps are handled](DENSITY.md) |
 | Intervals that stop short of the ground or the surface | ⚠ | |
 
-## §6 Liquid water content
+## LWC (liquid water content)
 
-Tops and bottoms follow §5.
+Tops and bottoms follow the rules in Density.
 
 | What | Mark | |
 |---|---|---|
 | Permittivity of 1 or less, or above 12 | ✖ | Air is 1; slush is about 12. |
-| Readings with no sensor chosen | ⚠ | Choose it in §6, or mark Digital LWC in §9. |
+| Readings with no sensor chosen | ⚠ | Choose it in LWC, or mark Digital LWC in Instruments. |
 
-## §7 Stratigraphy
+## Stratigraphy
 
-Tops and bottoms follow §5. A layer's own density follows §5's limits.
+Tops and bottoms follow the rules in Density, and so does a layer's own density.
 
 | What | Mark | |
 |---|---|---|
 | A layer with no grain type, hardness or wetness | ⚠ | Left blank in the files, never guessed. |
 
-## §8 SSA
+## SSA
 
 | What | Mark | |
 |---|---|---|
@@ -103,12 +103,12 @@ Tops and bottoms follow §5. A layer's own density follows §5's limits.
 | Height up to 10 cm above the surface | ⚠ | |
 | Calibration values with no instrument chosen | ✖ | |
 
-## §9 Instruments and tasks
+## Instruments and tasks
 
 Each of the two lists is done when one row says Yes, or when you tick **No
 instruments used** or **No tasks done**. Some rows fill themselves in and lock:
-attached photos, SSA readings and the sensor chosen in §6 show that something
-was used.
+attached photos, SSA readings and the sensor chosen in LWC show that
+something was used.
 
 ## Photographs
 

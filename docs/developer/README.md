@@ -49,4 +49,4 @@ CI runs the same on Python 3.11 to 3.14, and installs CryoPit as a user would on
 Windows, macOS and a clean Ubuntu. `requirements.lock` pins every package;
 `requirements.txt` holds the ranges to update it from.
 
-`python tools/build_places.py` rebuilds the outlines that §1 names a place from.
+`python tools/build_places.py` rebuilds the outlines that Identity names a place from.

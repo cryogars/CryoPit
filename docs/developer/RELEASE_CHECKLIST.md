@@ -61,6 +61,6 @@
 
 - [ ] Backup bundle creates and verifies.
 - [ ] Restore drill succeeds on a separate path or host.
-- [ ] Migration and rollback steps have named operators.
+- [ ] Update and rollback steps have named operators.
 - [ ] Recovery-required pits and attachments have a response owner.
 - [ ] Completed environment file is stored outside version control.

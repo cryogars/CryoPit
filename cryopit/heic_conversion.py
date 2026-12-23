@@ -134,8 +134,8 @@ def convert_heic_to_jpeg(source_path: str | os.PathLike[str], *,
                          export_dir: str | os.PathLike[str] | None = None) -> ConvertedHeic | None:
     """Convert one HEIC under the configured concurrency cap.
 
-    Returns ``None`` when HEIC support is unavailable or conversion fails.  That
-    is deliberate backwards-compatible behavior: the caller stores the original
+    Returns ``None`` when HEIC support is unavailable or conversion fails: the
+    caller then stores the original
     field photograph rather than losing it because a server lacks a decoder.
     """
     with heic_conversion_slot():

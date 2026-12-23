@@ -133,7 +133,7 @@ print(json.dumps({r[0]: r[5:7] for r in lines[start + 1:] if r}))`,
 
 choose("SLF SnowPro-40");
 const noDensity = trs[4].querySelector("td.perm");
-check(noDensity.querySelector(".lwc-out").textContent === "—" && /§5 density/.test(noDensity.title),
+check(noDensity.querySelector(".lwc-out").textContent === "—" && /a density interval with the same top/.test(noDensity.title),
       "a reading with no §5 density at its top shows — and says why");
 const before = shown()[0][0];
 typeIn(doc.querySelectorAll("#db tr")[0].querySelectorAll("input")[2], "380");

@@ -76,7 +76,7 @@ type("lwc-sn", "0119");
 choose("SLF SnowPro-40");
 let d = row("Digital LWC");
 check(d.state === "Y" && d.locked, "choosing a sensor marks §9's Digital LWC row Yes and locks it");
-check(/SLF SnowPro-40 chosen in §6/.test(d.note), `and says which on screen (${d.note})`);
+check(/SLF SnowPro-40 chosen in LWC/.test(d.note), `and says which on screen (${d.note})`);
 check(d.sn.value === "0119" && d.sn.disabled, "its §9 serial is §6's, not typed again");
 type("lwc-sn", "0120");
 check(row("Digital LWC").sn.value === "0120", "editing §6's serial updates §9");
@@ -91,7 +91,7 @@ check(row("Lyte Probe").state === "" && !row("Lyte Probe").locked, "the Lyte Pro
 // another sensor: the same row, still Yes and locked, now naming it
 choose("A2 Photonic WISe");
 d = row("Digital LWC");
-check(d.state === "Y" && d.locked && /A2 Photonic WISe chosen in §6/.test(d.note),
+check(d.state === "Y" && d.locked && /A2 Photonic WISe chosen in LWC/.test(d.note),
       "switching sensors keeps the row Yes and names the new one");
 check(collected().meta.lwc_instrument === "A2 Photonic WISe", "collect() carries the new choice");
 

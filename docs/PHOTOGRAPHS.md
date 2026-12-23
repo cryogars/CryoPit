@@ -14,8 +14,8 @@ and place the phone recorded.
 
 ## Where to add them
 
-Press the camera on a layer in §7 for that layer, or use §11 for the pit wall
-and the paper sheet. The same photo can go on two layers. Added twice in one
+Press the camera on a layer in Stratigraphy for that layer, or use Attachments
+for the pit wall and the paper sheet. The same photo can go on two layers. Added twice in one
 place, it is skipped, and CryoPit tells you.
 
 ## When they are saved
@@ -25,7 +25,7 @@ Archive sends them and saves them with the pit. If sending fails, for example
 because the connection dropped, they stay in the browser and Archive tries
 again. Closing the browser does not lose them.
 
-If §11 says **in another browser**, the photo is waiting in another browser or
+If Attachments says **in another browser**, the photo is waiting in another browser or
 device. Archive from there, choose the photo again here, or cancel
 it.
 

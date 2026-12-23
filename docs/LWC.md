@@ -4,9 +4,9 @@ How much of the snow is water, in percent of its volume. The sensor does not
 measure that. It measures *permittivity*, how the snow responds to an electric
 field, and CryoPit works out the water from it.
 
-It needs three things: your reading, the sensor chosen in §6, and the density
-of the §5 interval with the same top. §6 shows the result beside each reading
-as you type. If the sensor or the density is missing, the file has `-9999`,
+It needs three things: your reading, the sensor you chose, and the density of the
+interval with the same top. CryoPit shows the result beside each reading as you
+type. If the sensor or the density is missing, the file has `-9999`,
 which means no value. The file also names the formula used.
 
 ## The formulas
@@ -33,7 +33,7 @@ found (10 kg/m³ per %) and solves again, five times, as SnowEx does. Below
 zero is dry snow, written 0.0. The code is `cryopit/lwc.py`.
 
 Above 20 % is beyond the sensor: the SnowPro manual gives each SnowPro a
-moisture range of 0–20 % by volume (p. 4). §6 shows "> 20 %" and the file
+moisture range of 0–20 % by volume (p. 4). CryoPit shows "> 20 %" and the file
 -9999, as its `# LWC-vol Range` line says; the reading itself is kept. No
 source gives the WISe's range yet, so it is held to the same 20 %.
 

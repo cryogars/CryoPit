@@ -249,7 +249,7 @@ function timeErrors(boxId){
 // §8 calibration data must name its device; validate() and the §8 box share it.
 function ssaCalibrationErrors(){
   return ((gv('ssa-spec').trim()||gv('ssa-calv').trim())&&!gv('ssa-inst'))
-    ? ['Select the SSA instrument (§8) before archiving calibration data'] : [];
+    ? ['Select the SSA instrument before archiving calibration data'] : [];
 }
 
 // Cells are coloured from the same checks as the messages, so a cell is red or
@@ -423,7 +423,7 @@ function densityWarnings(){
     const declared=(typeof _checklistYes==='function')&&_checklistYes('Digital LWC');
     const named=typeof gv==='function'&&gv('lwc-inst');
     const noInstrument=rows.length&&!declared&&!named
-      ? ['LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in §9.'] : [];
+      ? ['LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in Instruments.'] : [];
     _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb')]);
   }
   // A stratigraphy profile describes the WHOLE pack, so it is not finished

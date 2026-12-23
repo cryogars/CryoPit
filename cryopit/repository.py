@@ -292,7 +292,7 @@ def _sync_attachment_manifest(conn, site_id, manifest):
                 and existing[7] != item["client_sha256"]:
             raise ValueError(f"Photo queue_id {item['queue_id']} changed checksum.")
         if existing:
-            # A retry may fill metadata that was unavailable to an older browser,
+            # A retry may fill metadata the browser could not give the first time,
             # but never changes the identity or reverts stored to pending.
             conn.execute(
                 """UPDATE attachment_uploads SET original_filename=?, mime_type=?,
@@ -830,10 +830,10 @@ def _validate_payload(payload):
     except ValueError:
         return f"Date ({date_text}) must be a real date in YYYY-MM-DD form."
     sc = payload.get("ssa_calibration") or {}
-    for value, label in ((m.get("pit_open_time"), "Pit open (§1, HHMM)"),
-                         (m.get("temp_time_start"), "Profile start (§4, HHMM)"),
-                         (m.get("temp_time_end"), "Profile end (§4, HHMM)"),
-                         (sc.get("measured_at"), "Calibration time (§8, HHMM)")):
+    for value, label in ((m.get("pit_open_time"), "Pit open (Identity, HHMM)"),
+                         (m.get("temp_time_start"), "Profile start (Temperature, HHMM)"),
+                         (m.get("temp_time_end"), "Profile end (Temperature, HHMM)"),
+                         (sc.get("measured_at"), "Calibration time (SSA, HHMM)")):
         if value and value.strip() and not _good_hhmm(value.strip()):
             return f"{label} must be a valid 24-hour time such as 0830."
     err = (_site_limit_error(m) or _dropdown_error(payload) or _choice_error(payload)
@@ -886,7 +886,7 @@ def _validate_payload(payload):
         row = next((r for r in payload.get("instruments") or []
                     if (r.get("name") or "").strip() == LWC_CHECKLIST_ROW), None)
         if row is None or row.get("used") != "Y":
-            return (f"LWC instrument (§6) is {lwc_inst}, but §9 does not mark "
+            return (f"LWC instrument is {lwc_inst}, but Instruments does not mark "
                     f"{LWC_CHECKLIST_ROW} used.")
 
     # §8's measurements were made with the SSA / NIR Box, so §9's row for it
@@ -896,12 +896,12 @@ def _validate_payload(payload):
         row = next((r for r in payload.get("instruments") or []
                     if (r.get("name") or "").strip() == SSA_CHECKLIST_ROW), None)
         if row is None or row.get("used") != "Y":
-            return f"§8 records SSA measurements, but §9 does not mark the {SSA_CHECKLIST_ROW} used."
+            return f"SSA measurements are recorded, but Instruments does not mark the {SSA_CHECKLIST_ROW} used."
 
     sc = payload.get("ssa_calibration") or {}
     ssa_name = (sc.get("instrument") or "").strip()
     if (sc.get("spectralon") or sc.get("calib_values")) and not ssa_name:
-        return "Select the SSA instrument (§8) before archiving calibration data."
+        return "Select the SSA instrument before archiving calibration data."
     return None
 
 

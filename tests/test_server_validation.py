@@ -640,7 +640,7 @@ def test_survey_rows_take_no_serial_number():
 
 def test_ssa_measurements_need_the_ssa_row_marked_used():
     reading = {"height": 30, "ssa": 20, "grain_type": ""}
-    text = "§8 records SSA measurements, but §9 does not mark the SSA / NIR Box used."
+    text = "SSA measurements are recorded, but Instruments does not mark the SSA / NIR Box used."
     assert_refused(lambda p: p["ssa"].append(dict(reading)), text)
     assert_refused(lambda p: (p["ssa"].append(dict(reading)),
                               p["instruments"].append({**SSA_ROW_USED, "used": "N"})), text)

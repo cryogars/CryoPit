@@ -10,10 +10,10 @@ function validate(){
   // A date typed but no date is named by siteChecks(), with the rest of §1,
   // unless it is still being typed; then it is named here.
   if(blank(p.meta.date)&&!siteChecks().hard.some(x=>x.startsWith('Date (')))
-    e.push(gv('date').trim()?'Date (§1, YYYYMMDD)':'Date');
+    e.push(gv('date').trim()?'Date (YYYYMMDD)':'Date');
   // HHMM times block save when malformed instead of just tinting red
   // The blocker list IS global — it appears as one toast covering the whole
-  // form — so unlike the in-section warnings these keep their section number.
+  // form — so unlike the in-section warnings these name their section.
   TIME_FIELDS.forEach(([id,lbl,sec])=>{
     const v=gv(id);
     if(v&&!goodTime(v))e.push(`${lbl} (${sec}, HHMM)`);

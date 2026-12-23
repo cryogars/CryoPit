@@ -104,8 +104,8 @@ function refreshAttachUI(){
     if(!inp)return;
     const row=closedBy[id];
     inp.disabled=!!noTasks||!!row;
-    inp.title=noTasks?'Untick “No tasks done” in §9 to attach photos'
-      :(row?`“${row}” is marked N in §9. Change it to Y to attach photos.`:'');
+    inp.title=noTasks?'Untick “No tasks done” in Instruments to attach photos'
+      :(row?`“${row}” is marked N in Instruments. Change it to Y to attach photos.`:'');
     // the visible button is the label around the input: it carries the reason
     const pick=inp.closest('.pick-btn');
     if(pick){pick.title=inp.title;pick.classList.toggle('is-off',inp.disabled);}
@@ -215,7 +215,7 @@ function renderAttachList(r){
                 +`${_attachInfo.total||150}-file pit total`;
       return `<div class="att-row"><span class="att-cat">${label} `
         +`<span class="att-n" title="${esc(note)}">${n}</span></span>`
-        +`<span class="att-none">by layer in §7</span></div>`;
+        +`<span class="att-none">by layer in Stratigraphy</span></div>`;
     }
     let chips=files.map(a=>{const f=a.filename||'';const missing=a.storage_status==='missing';
         return `<span class="att-chip${missing?' missing':''}" title="${esc(missing?(a.storage_error||'file missing'):f)}">${esc(f.replace(/^.*_(\w+_\d+\.\w+)$/,'$1'))}`
@@ -476,8 +476,8 @@ function refreshLayerCams(){
     }
     btn.disabled=!b||blocked||n>=cap;
     const why=!b   ? 'Enter this layer\u2019s top and bottom first \u2014 the photo is filed against the interval, so there is nothing to attach it to yet'
-      : noTasks    ? 'Untick \u201cNo tasks done\u201d in \u00a79 to attach photos'
-      : strNo      ? '\u201cStratigraphy pictures\u201d is marked N in \u00a79. Change it to Y to attach photos.'
+      : noTasks    ? 'Untick \u201cNo tasks done\u201d in Instruments to attach photos'
+      : strNo      ? '\u201cStratigraphy pictures\u201d is marked N in Instruments. Change it to Y to attach photos.'
       : n>=cap     ? `This layer already has ${cap} photos`
       : `Attach photos of ${key} (${n}/${cap})`;
     btn.title=why;

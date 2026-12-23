@@ -82,7 +82,7 @@ function refreshLwc(){
       out.textContent=!shown?'':d===undefined?'—':over?'> '+most+' %':w.toFixed(1)+' %';
       out.classList.toggle('over',over);
       td.classList.toggle('has-lwc',shown);
-      td.title=!shown?'':d===undefined?'No LWC: it needs a §5 density interval with the same top'
+      td.title=!shown?'':d===undefined?'No LWC: it needs a density interval with the same top'
         :over?`Beyond the sensor's range, 0–${most} % by volume: the LWC file has -9999 (docs/LWC.md)`
         :'Liquid water content, % by volume (docs/LWC.md)';
     });

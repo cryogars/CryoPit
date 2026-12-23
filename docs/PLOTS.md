@@ -1,7 +1,7 @@
 # The profile figure
 
-CryoPit draws the snow profile in §10 as you fill in the pit, and saves it with
-the pit as a PNG (a picture) and a PDF (sharp at any size, so best for papers).
+CryoPit draws the snow profile as you fill in the pit, and saves it with the pit
+as a PNG (a picture) and a PDF (sharp at any size, so best for papers).
 
 ## How to read it
 
@@ -23,7 +23,7 @@ With more than about 115 layers the labels get small: zoom in on the PDF.
 
 You can leave out what you did not measure. The figure needs only temperature,
 density or layers. Liquid water content is not drawn. The title is the pit,
-location and date; change it or turn it off in §10.
+location and date; change it or turn it off in Profile.
 
 ## Density bars
 
