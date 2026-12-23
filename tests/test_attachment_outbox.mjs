@@ -19,6 +19,7 @@ const adapter={
   async getByContext(key){return [...rows.values()].filter(r=>r.context_key===key).map(r=>({...r}));},
   async put(record){rows.set(record.queue_id,{...record});},
   async del(id){rows.delete(id);},
+  async summarizeAll(){return{total:rows.size,contexts:0};},
   async clearContext(key){for(const [id,r] of rows)if(r.context_key===key)rows.delete(id);},
   async rebind(oldKey,newKey){for(const [id,r] of rows)if(r.context_key===oldKey)rows.set(id,{...r,context_key:newKey});},
 };
@@ -140,5 +141,23 @@ context._loaded_site_id='site-123';
 await context.discardAttachmentQueue({rotateDraft:true});
 check(rows.size===0 && context._pendingAttach.sheet.length===0 && context._pendingAttach.stratigraphy.length===0,'discard clears current durable queue');
 check(storageMap.get('cp-attachment-draft-id')!==oldDraft,'New pit rotates the draft identity');
+
+// A browser that opens the database and then refuses every photo (a private
+// Safari window; its error can be empty): the photo waits in the page, and the
+// page says so. It used to stay on "saving" for good.
+{
+  const kept=adapter.put,photo=n=>new File([new Uint8Array([n,8,7])],`p${n}.jpg`,{type:'image/jpeg'});
+  await context.queueAttachmentFiles('pitwall',[photo(1)]);
+  adapter.put=async()=>{throw null;};
+  let r=await context.queueAttachmentFiles('pitwall',[photo(2)]);
+  check(r.failed.length===1,'with a photo already stored, one refusal is that photo\u2019s');
+  check(context.attachmentOutboxIsAvailable(),'and the browser is still trusted with the others');
+  await context.discardAttachmentQueue();
+  r=await context.queueAttachmentFiles('pitwall',[photo(3)]);
+  check(r.added.length===1&&context._pendingAttach.pitwall[0].status==='volatile','a browser that keeps no photo holds it in the page');
+  context.renderAttachmentOutboxState();
+  check(/only while this page is open/.test(outboxEl.textContent),'and says it lasts only while the page is open');
+  adapter.put=kept;
+}
 
 console.log(`${passed} durable attachment-outbox tests passed`);

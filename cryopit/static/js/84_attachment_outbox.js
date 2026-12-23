@@ -70,6 +70,12 @@ function _nativeOutboxAdapter(){
     return dbp;
   }
   function reqp(req){return new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('IndexedDB request failed'));});}
+  // A refused write names its error on the request; the transaction's own is
+  // still empty then.
+  function done(tx){return new Promise((resolve,reject)=>{
+    const fail=e=>reject((e.target&&e.target.error)||tx.error||new Error('This browser did not store it'));
+    tx.oncomplete=resolve;tx.onerror=fail;tx.onabort=fail;
+  });}
   async function getByContext(contextKey){
     const db=await open();
     const tx=db.transaction(ATTACH_OUTBOX_STORE,'readonly');
@@ -97,13 +103,13 @@ function _nativeOutboxAdapter(){
     const db=await open();
     const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
     tx.objectStore(ATTACH_OUTBOX_STORE).put(record);
-    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    await done(tx);
   }
   async function del(queueId){
     const db=await open();
     const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
     tx.objectStore(ATTACH_OUTBOX_STORE).delete(queueId);
-    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    await done(tx);
   }
   async function clearContext(contextKey){
     const rows=await getByContext(contextKey);
@@ -111,7 +117,7 @@ function _nativeOutboxAdapter(){
     const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
     const store=tx.objectStore(ATTACH_OUTBOX_STORE);
     rows.forEach(r=>store.delete(r.queue_id));
-    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    await done(tx);
   }
   async function rebind(oldKey,newKey){
     const rows=await getByContext(oldKey);
@@ -119,7 +125,7 @@ function _nativeOutboxAdapter(){
     const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
     const store=tx.objectStore(ATTACH_OUTBOX_STORE);
     rows.forEach(r=>store.put({...r,context_key:newKey,updated_at:new Date().toISOString()}));
-    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+    await done(tx);
   }
   return{open,getByContext,summarizeAll,put,del,clearContext,rebind};
 }
@@ -298,6 +304,15 @@ async function confirmQueuedAttachment(item,category){
   const i=q.findIndex(x=>x===item||x.queue_id===item.queue_id);if(i>=0)q.splice(i,1);
 }
 
+// A private Safari window opens the database and then refuses every photo. It is
+// used as a browser without one: photos wait in the page, which says so. Not
+// for a full disk, nor once this browser has stored a photo.
+async function _keepsNoPhotos(e){
+  if(e&&e.name==='QuotaExceededError')return false;
+  try{if((await _attachmentOutboxAdapter.summarizeAll()).total)return false;}catch(err){}
+  _attachmentOutboxAvailable=false;_attachmentOutboxPersistence='unavailable';
+  return true;
+}
 async function _queueAttachmentFilesImpl(category,files,meta={}){
   await _attachmentOutboxReady;
   await _requestPersistentAttachmentStorage();
@@ -323,11 +338,12 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
       }
       item.status=_attachmentOutboxAvailable?'queued':'volatile';
       if(!_attachmentOutboxAvailable)item.error='IndexedDB unavailable; this file will be lost if the page closes.';
-      if(_attachmentOutboxAvailable)await _queueWrite(()=>_attachmentOutboxAdapter.put(_pendingToRecord(item,category)));
+      if(_attachmentOutboxAvailable)try{await _queueWrite(()=>_attachmentOutboxAdapter.put(_pendingToRecord(item,category)));}
+      catch(e){if(!await _keepsNoPhotos(e))throw e;item.status='volatile';}
       added.push(item);
     }catch(e){
       const q=_pendingAttach[category],i=q.indexOf(item);if(i>=0)q.splice(i,1);
-      failed.push({name:file.name,msg:e.message});
+      failed.push({name:file.name,msg:(e&&e.message)||'this browser did not store it'});
       (typeof repaintAttachmentQueue==='function'?repaintAttachmentQueue():refreshAttachUI());
     }
   }
