@@ -54,6 +54,14 @@ function repaintAttachmentQueue(){
   renderAttachList({attachments:_attachInfo.attachments||[],counts:_attachInfo.counts||{},
     limits:_attachInfo.limits||{},strat_per_layer:_attachInfo.stratPerLayer,total_limit:_attachInfo.total});
   if(typeof refreshLayerCams==='function')refreshLayerCams();
+  _showQueueState();
+}
+// A photo waiting to upload is work not archived yet, and the last one to
+// arrive ends that: the top bar and Home's card follow the queue.
+function _showQueueState(){
+  if(_openingPit)return;
+  if(typeof refreshArchiveState==='function')refreshArchiveState();
+  if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
 }
 function refreshAttachUI(){
   if(typeof refreshWorkspacePhotoQueue==='function')refreshWorkspacePhotoQueue();
@@ -391,7 +399,7 @@ async function flushPendingAttachments(){
       if(netErr||throttled)break;
     }
   }finally{_attachmentUploadBusy=false;}
-  loadAttachList();refreshAttachUI();refreshLayerCams();
+  loadAttachList();refreshAttachUI();refreshLayerCams();_showQueueState();
   const LABEL={sheet:'Pit sheet',pitwall:'Pit wall',stratigraphy:'Stratigraphy'};
   const lines=[];
   for(const c of ['sheet','pitwall','stratigraphy']){

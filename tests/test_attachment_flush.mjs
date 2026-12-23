@@ -15,7 +15,9 @@ const adapter={
 };
 const local=new Map();
 let reply={ok:false,msg:'server refused'};
+let shownWith=null;   // photos still waiting when the top bar's state was last set
 const context={
+  _openingPit:false,refreshArchiveState(){shownWith=vm.runInContext('_pendingTotal()',context);},
   console,Blob,File,FormData,crypto:webcrypto,setTimeout,clearTimeout,Date,Uint8Array,
   cryopitOutboxAdapter__test:adapter,_loaded_site_id:'site-1',API:'',
   localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k)},
@@ -45,6 +47,7 @@ context.loadAttachList=()=>{};context.refreshAttachUI=()=>{};context.refreshLaye
 await context.initAttachmentOutbox();
 await context.queueAttachmentFiles('pitwall',[new File([new Uint8Array([1,3,5])],'wall.jpg',{type:'image/jpeg'})]);
 check(rows.size===1,'setup stores one durable queued file');
+check(shownWith===1,'adding a photo updates the top bar: it is not archived yet');
 // A 429 is flow control, not rejection. Keep the bytes queued and schedule an
 // automatic retry rather than frightening the field user with a failed state.
 let automaticRetryMs=null;
@@ -68,6 +71,7 @@ context.fetch=async()=>({ok:true,status:200,headers:{get:()=>null},json:async()=
 result=await context.flushPendingAttachments();
 check(result.done===1,'retry can upload the failed item');
 check(rows.size===0 && vm.runInContext('_pendingAttach.pitwall.length',context)===0,'confirmed upload deletes local queue copies');
+check(shownWith===0,'the last photo to arrive updates the top bar: the pit is archived');
 
 await context.queueAttachmentFiles('pitwall',[new File([new Uint8Array([2,4,6])],'dup.jpg',{type:'image/jpeg'})]);
 reply={ok:true,duplicate:true,attachment_id:'att-existing'};
