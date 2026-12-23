@@ -23,7 +23,8 @@
   }
   function labelTableControls(){
     document.querySelectorAll('table').forEach(table=>{
-      const headers=[...table.querySelectorAll('thead th')].map(h=>cleanLabel(h.textContent));
+      // a hidden heading (density per layer, when it is off) has no cell under it
+      const headers=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none').map(h=>cleanLabel(h.textContent));
       table.querySelectorAll('tbody tr').forEach((row,rowIndex)=>{
         [...row.children].forEach((cell,colIndex)=>{
           const heading=headers[colIndex];if(!heading)return;

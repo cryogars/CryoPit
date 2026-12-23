@@ -2824,6 +2824,23 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(!document.querySelector("#toasts .toast-act"), "a blank row goes without a word");
 }
 
+// Each cell is named by the heading above it, hidden headings not counted:
+// Comments was called "ρA (kg/m³)" while the density columns were off.
+{
+  const was = window.eval("_layerDensityOn");
+  for (const on of [false, true, false]) {
+    if (window.eval("_layerDensityOn") !== on) window.eval("toggleLayerDensity()");
+    const tr = window.eval("addRow('s',false)");
+    await new Promise(r => setTimeout(r, 20));
+    const name = tr.querySelector(".s-note input").getAttribute("aria-label") || "";
+    const rho = tr.querySelector(".s-den input")?.getAttribute("aria-label") || "";
+    check(/^Comments, row \d+$/.test(name) && (on ? /^ρA/.test(rho) : !rho),
+          `with density per layer ${on ? "on" : "off"}, Comments is called Comments (${name}; ${rho})`);
+    tr.remove();
+  }
+  if (window.eval("_layerDensityOn") !== was) window.eval("toggleLayerDensity()");
+}
+
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

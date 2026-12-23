@@ -233,6 +233,17 @@ def test_form_select_chevrons_survive_late_visual_overrides():
     assert not re.search(r"(?:^|;)\s*background\s*:", visual_body)
 
 
+def test_table_dropdowns_show_the_focus():
+    # Safari draws its own dropdowns and gives them no focus ring, so Tab seemed
+    # to stop at Grain type. Drawn here, they take the ring the inputs have.
+    flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_BASE)
+    rule = re.search(r"\.pt td select\{(appearance:none[^}]*)\}", flat)
+    assert rule and "background-image:url(" in rule.group(1)
+    focus = re.search(r"\.pt td input:focus,\.pt td select:focus\{([^}]*)\}", flat).group(1)
+    assert "box-shadow:inset" in focus
+    assert not re.search(r"(?:^|;)\s*background\s*:", focus), "the shorthand would drop the arrow"
+
+
 def test_buttons_and_attachment_states_are_explicitly_styled():
     home = re.sub(r"/\*[\s\S]*?\*/", "", CSS_HOME)
     # Every Home button names its own background, never the browser default.
