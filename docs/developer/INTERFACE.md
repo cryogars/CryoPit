@@ -36,8 +36,9 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 - A section is called by its name in the list on the left: "chosen in LWC". No
   section signs.
 - Opening a pit says nothing: the top bar already names it.
-- CryoPit asks before anything that loses work, and for nothing else. It asks in its
-  own box, never the browser's, and Enter there never loses anything.
+- CryoPit asks before anything that loses work, and once after a pit's first
+  archive: Done, New pit or Keep editing. It asks for nothing else, in its own box,
+  never the browser's, and Enter there never loses anything.
 
 ## Fields
 
@@ -47,6 +48,7 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 - In tables, Enter and ↓ go down, ↑ goes up, and neither adds a row.
 - Pasted cells fill down and across from the cursor and add rows as needed. A
   heading row, blanks and `-9999` are skipped.
+- A photo is shown as a picture. A word goes under it only when something is up.
 - Tapping a selected pill clears it. A circle means pick one, a square pick
   several.
 - Offers (**Same as last pit**, a Location, a coordinate fix) are buttons. They fill
@@ -62,6 +64,7 @@ that too.
 ## Accessibility
 
 - Every control has a name; table cells are named by column and row.
-- Focus is always visible, and pills keep their real checkbox or radio.
+- Focus is always visible, and pills keep their real checkbox or radio. Dropdowns
+  are drawn by the page: Safari's own show no focus.
 - `prefers-contrast`, `prefers-reduced-motion`, zoom and print all work.
 - Scripts that improve the look must not read, change or send field values.

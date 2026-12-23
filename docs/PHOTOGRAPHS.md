@@ -18,12 +18,19 @@ Press the camera on a layer in Stratigraphy for that layer, or use Attachments
 for the pit wall and the paper sheet. The same photo can go on two layers. Added twice in one
 place, it is skipped, and CryoPit tells you.
 
+## Looking at them
+
+Attachments shows all the pit's photos, with the layer ones grouped by layer. The
+arrow beside a layer's camera shows that layer's own. Press a photo to see it
+full size, or × to remove it. A dashed edge means it is not saved with the pit yet.
+
 ## When they are saved
 
 Until you press **Archive**, photos wait in this browser, and nowhere else.
 Archive sends them and saves them with the pit. If sending fails, for example
 because the connection dropped, they stay in the browser and Archive tries
-again. Closing the browser does not lose them.
+again. Closing the browser does not lose them, except in a private window, where
+photos last only while the page is open. Attachments then says so.
 
 If Attachments says **in another browser**, the photo is waiting in another browser or
 device. Archive from there, choose the photo again here, or cancel

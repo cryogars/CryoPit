@@ -270,13 +270,15 @@ function refreshNewPitButtons(){
   ['tb-new','idx-new'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=off;});
 }
 // A question in the page's own box: 'archive' (its blue button), 'discard'
-// (its red one), or '' to stay (Cancel, Esc). A button without words is left out.
-function ask({title,text='',main='',lose=''}){
+// (its red one), 'other' (a plain one), or '' to stay (Cancel, Esc). A button
+// without words is left out.
+function ask({title,text='',main='',lose='',other='',stay='Cancel'}){
   const box=document.getElementById('ask-new');
   if(box.open)return Promise.resolve('');
   const put=(id,t)=>{const el=document.getElementById(id);el.textContent=t;el.hidden=!t;};
   put('ask-new-title',title);put('ask-new-text',text);put('ask-new-archive',main);put('ask-new-discard',lose);
-  box.classList.toggle('ask-two',!main||!lose);
+  put('ask-new-other',other);put('ask-new-cancel',stay);
+  box.classList.toggle('ask-two',[main,lose,other].filter(Boolean).length<2);
   return new Promise(resolve=>{
     box.returnValue='';
     box.addEventListener('close',()=>resolve(box.returnValue==='cancel'?'':box.returnValue),{once:true});
@@ -327,7 +329,7 @@ async function discardCurrent(){
 // Archives the open pit so it can be left. False when it was blocked or
 // refused, or photographs still wait: the pit stays open, and says why.
 async function archiveToLeave(){
-  await doArchive();
+  await doArchive({leaving:true});
   if(_loaded_site_id&&!hasUnarchivedWork())return true;
   if(typeof openRecord==='function')openRecord({focus:false});
   return false;
@@ -383,8 +385,9 @@ async function doDownload(){
 
 // Archive: create a new record or update the immutable site_id currently
 // loaded in edit mode. There is no overwrite prompt and no templating path.
-async function doArchive(){
+async function doArchive({leaving=false}={}){
   if(_archiveBusy)return;
+  const first=!_loaded_site_id;let done;
   _archiveBusy=true;   // from the click on: a second one, while photographs are prepared, does nothing
   _openSeq++;          // and a pit still loading does not replace the one being archived
   try{
@@ -395,8 +398,20 @@ async function doArchive(){
     if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
     if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Archive'))return;
     if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
-    return await _archive(p);
+    done=await _archive(p,undefined,first&&!leaving);
   }finally{_archiveBusy=false;}
+  if(done)await askNext(done);
+}
+// A pit archived for the first time may be finished, or not: asked once, for
+// from then on the form changes the archived pit. Later archives, and one on
+// the way to another pit, only say so.
+async function askNext({lines,folder}){
+  const text=[...lines.slice(1).filter(l=>!l.startsWith('Export: ')),shortPath(folder)].filter(Boolean).join('\n'),title=`${_loaded_pit_id} is archived`;
+  // Where archived pits cannot be reopened, leaving this one is final.
+  const next=await ask(ENABLE_EDIT?{title,text,main:'Done',other:'New pit',stay:'Keep editing'}
+    :{title,text:text+'\nOnce you leave it, it cannot be opened again here.',main:'New pit',stay:'Keep editing'});
+  if(next==='other'||(next&&!ENABLE_EDIT))await newPit();
+  else if(next&&typeof showArchivedPit==='function')showArchivedPit();
 }
 // The server left the unmeasured rows out; take them off the form too, so it
 // shows what was archived. A row typed into meanwhile is measured now, and stays.
@@ -404,7 +419,9 @@ function _dropUnmeasuredRows(rows){
   rows.forEach(({id,tr})=>{if(tr.isConnected&&rowState(id,tr)==='unmeasured')tr.remove();});
   if(rows.length){['t','d','l','sa'].forEach(k=>cnt(k));tick();}
 }
-function _archive(p,sent=_formText()){   // sent: the form p was taken from
+// sent: the form p was taken from. asking: an archive that went through whole
+// returns what it did, for askNext() to say, instead of saying it here.
+function _archive(p,sent=_formText(),asking=false){
   const unmeasured=(typeof rowsWhere==='function')
     ?['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr}))):[];
   _archiveBusy=true;
@@ -426,7 +443,7 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
           setst('● not archived — '+r.msg+' Your edits are still here.','err',{id:'archive'});
           return;
         }
-        return _archive({...p,base_revision_id:r.revision_id},sent);
+        return _archive({...p,base_revision_id:r.revision_id},sent,asking);
       }
       if(!r.ok){
         if(r.pending&&r.site_id){
@@ -471,7 +488,12 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
         if(a.queued)bits.push(a.queued+(a.throttled?' waiting for automatic retry':' still queued'));
         lines.push('Photos: '+bits.join('; '));
       }
-      toast(lines.join('\n'),(a.failed||rej)?'err':'ok',{id:'archive'});
+      const bad=a.failed||rej;
+      if(asking&&!bad&&!a.queued&&!hasUnarchivedWork()){
+        document.querySelector('#toasts [data-tid="archive"]')?.remove();
+        return {lines,folder:r.folder};
+      }
+      toast(lines.join('\n'),bad?'err':'ok',{id:'archive'});
     })
     .catch(err=>{
       setst(fetchErr(err,{write:true}),'err',{id:'archive'});

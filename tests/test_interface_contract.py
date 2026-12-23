@@ -259,9 +259,8 @@ def test_buttons_and_attachment_states_are_explicitly_styled():
         assert "background" not in hover, selector
     assert "--accent-ink:#ffffff" in CSS_BASE
     assert "--accent-ink:#08161f" in CSS_BASE
-    assert ".att-chip::before" in CSS
-    assert ".att-chip.failed::before" in CSS
-    assert ".att-chip.uploading::before" in CSS
+    for state in ("pending", "uploading", "server-pending", "failed", "missing"):
+        assert f".photo.{state} .photo-open" in CSS, state
     assert "body.record-banner-open" in CSS
 
 

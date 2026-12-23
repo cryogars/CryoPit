@@ -785,26 +785,8 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 /* ============================================================
    §11 ATTACHMENTS
    ============================================================ */
-.att-list{padding:6px 2px 12px}
-.att-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:8px 0;
-  border-bottom:1px dashed var(--rule)}
-.att-cat{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:0;
-  color:var(--ink2);min-width:158px}
-.att-n{color:var(--ink2)}
-.att-chip{font-family:var(--sans);font-size:12px;background:var(--panel2);
-  border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
-.att-chip.pending{border-style:dashed;color:var(--ink2);
-  background:color-mix(in srgb,var(--amber) 12%,transparent)}
-.att-chip.pending.uploading{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.att-chip.pending.failed,.att-chip.pending.volatile{border-color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent)}
-.att-chip.server-pending{border-style:dotted;border-color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,transparent);color:var(--ink2)}
-.att-chip.pending.saving{opacity:.75}
-.att-qstate{font-size:9px;opacity:.72;margin-left:5px}
 .att-outbox-state{font-family:var(--sans);font-size:12.5px;line-height:1.45;min-height:15px;padding:2px 2px 5px;color:var(--ink3)}
 .att-outbox-state.warn{color:var(--red)}
-.att-none{font-family:var(--sans);font-size:12.5px;color:var(--ink3)}
-.att-x{margin-left:7px;cursor:pointer;color:var(--ink3);font-weight:700}
-.att-x:hover{color:var(--red)}
 /* §11 local message line. pre-line: one line per category, so a skipped photo
    can be traced to the pile it came from */
 .attach-msg{font-family:var(--sans);font-size:13px;line-height:1.6;
@@ -824,8 +806,6 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
   background:color-mix(in srgb,var(--grn) 9%,var(--w))}
 .cam-n{font-family:var(--sans);font-size:9px;font-weight:700}
 .s-cam{text-align:center}
-/* which layer a queued photo belongs to, on its chip */
-.chip-layer{font-family:var(--sans);font-size:9px;opacity:.65;margin-left:3px}
 
 /* layer photo expander — a row under the layer, never another column */
 /* The per-layer photo expander was a 10px caret with no real target. Bigger and
@@ -838,9 +818,7 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 .lp-toggle:hover{color:var(--acc)}
 .pt tr.lp-row td{background:color-mix(in srgb,var(--acc) 6%,var(--w));
   border-top:none;padding:8px 12px 10px}
-.lp-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.lp-lbl{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-right:4px}
-.lp-empty{font-family:var(--sans);font-size:12px;color:var(--ink3);opacity:.75}
+.lp-wrap{display:flex;align-items:flex-start;gap:14px}
 
 
 /* ============================================================

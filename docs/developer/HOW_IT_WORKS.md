@@ -43,6 +43,10 @@ content, nothing is saved until the user agrees to replace it.
    next start.
 4. The browser deletes its copy once the server confirms.
 
+`/api/attachment/<site_id>/<attachment_id>` returns a stored file to its owner;
+with `?small`, a 320-pixel JPEG made on request and never stored. A browser that
+will not store photos (a private Safari window) keeps them in the page instead.
+
 The type is read from the file's first bytes, not its name. HEIC becomes JPEG at
 quality 95 with no chroma subsampling, or is stored as it is if `pillow-heif` is
 missing. A photo is a duplicate when its bytes, pit, category and layer match.

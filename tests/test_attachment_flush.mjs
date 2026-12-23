@@ -22,7 +22,7 @@ const context={
   cryopitOutboxAdapter__test:adapter,_loaded_site_id:'site-1',API:'',
   localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,String(v)),removeItem:k=>local.delete(k)},
   navigator:{storage:{async persisted(){return true;},async persist(){return true;},async estimate(){return{quota:1e9,usage:0};}}},
-  document:{getElementById(){return null;},querySelectorAll(){return[];}},
+  document:{getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return[];}},
   addEventListener(){},
   fetchErr:e=>'error: '+e.message,
   fetch:async()=>({ok:!!reply.ok,status:reply.ok?200:409,headers:{get:()=>null},json:async()=>reply}),

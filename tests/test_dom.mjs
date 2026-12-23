@@ -50,9 +50,14 @@ const { document } = window;
 window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }), blob: () => Promise.resolve(new window.Blob()) });
 // jsdom draws no dialogs: the page's question box is answered by reply(what it
 // says), true for its button (the red one when it has both) and false for Cancel.
-let reply = () => true;
+let reply = () => true, saidArchived = "";
 window.HTMLDialogElement.prototype.showModal = function () {
   const el = id => document.getElementById(id);
+  // "PIT is archived": kept open here, and what it said is kept
+  if (/ is archived$/.test(el("ask-new-title").textContent)) {
+    saidArchived = el("ask-new-title").textContent + "\n" + el("ask-new-text").textContent;
+    this.returnValue = "cancel"; this.dispatchEvent(new window.Event("close")); return;
+  }
   const yes = reply(el("ask-new-title").textContent + "\n" + el("ask-new-text").textContent);
   this.returnValue = !yes ? "cancel" : el("ask-new-discard").hidden ? "archive" : "discard";
   this.dispatchEvent(new window.Event("close"));
@@ -281,14 +286,14 @@ if (window.uploadAttachment) {
   Object.defineProperty(inp, "files", { value: [f], configurable: true });
   await window.uploadAttachment("att-sheet", "sheet");
   await new Promise(r => setTimeout(r, 50));
-  const chips = document.querySelectorAll("#attach-list .att-chip.pending");
-  check(chips.length === 1 && /wall1/.test(chips[0].textContent), "queued file shown as pending chip");
-  check(!/safely queued/.test(chips[0].textContent), "normal queued chip has no redundant success label");
+  const chips = document.querySelectorAll("#attach-list .photo.pending");
+  check(chips.length === 1 && /^wall1\.png/.test(chips[0].title), "queued file shown as a pending picture");
+  check(!/safely queued/.test(chips[0].textContent + chips[0].title), "normal queued picture has no redundant success label");
   check(!/⏳/.test(chips[0].textContent), "no hourglass on pending chips");
   check(!document.getElementById("attach-state"),
         "no banner even with a queued file — the chip and §11 counter carry it");
   // queued files are removable — the × chip control
-  const x = document.querySelector("#attach-list .att-chip.pending .att-x");
+  const x = document.querySelector("#attach-list .photo.pending .att-x");
   check(!!x, "pending chip has a remove control");
   check(/1 attached|1 to upload/.test(document.getElementById("att-cnt").textContent),
         "section meta shows the live count");
@@ -300,7 +305,7 @@ if (window.uploadAttachment) {
   await new Promise(r => setTimeout(r, 50));
   const msg = document.getElementById("attach-msg");
   check(/Error: the pit sheet is one PDF OR up to three images\./.test(msg.textContent), "sheet XOR enforced at selection, locally");
-  check(document.querySelectorAll("#attach-list .att-chip.pending").length === 1,
+  check(document.querySelectorAll("#attach-list .photo.pending").length === 1,
         "refused PDF was not queued");
 }
 
@@ -962,6 +967,35 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "and does not claim a 20-file category cap");
   P.stratigraphy.length = 0; window.eval("refreshAttachUI")();
 }
+// 20 photos on EACH layer. The page counted them for all the layers together,
+// so a second layer was refused; and it said so in Attachments, out of sight.
+{
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const P = window.eval("_pendingAttach"), sb = document.getElementById("sb"), inp = document.getElementById("att-strat");
+  let n = 0;
+  const F = () => new window.File([new Uint8Array([9, 9, ++n])], `many${n}.jpg`, { type: "image/jpeg" });
+  sb.innerHTML = "";
+  for (const [a, b] of [["90", "60"], ["60", "30"]]) { const i = window.addRow("s", false).querySelectorAll("input[type=number]"); type(i[0], a); type(i[1], b); }
+  const pick = async (row, count) => {
+    window.eval("pickLayerPhotos")(sb.rows[row].querySelector(".cam"));
+    Object.defineProperty(inp, "files", { value: Array.from({ length: count }, F), configurable: true });
+    await window.eval("uploadAttachment")("att-strat", "stratigraphy");
+  };
+  const said = () => document.querySelector('#toasts [data-tid="photos"]')?.textContent || "";
+  await pick(0, 20); await pick(1, 19);
+  check(P.stratigraphy.length === 39 && !said(), `each layer has its own 20 (${P.stratigraphy.length} of 39; ${said()})`);
+  await pick(1, 2);
+  check(P.stratigraphy.length === 39 && said() === "Not added: 2 chosen, room for 1 more (20 photos per layer).",
+        `one too many is refused where it was chosen (${said()})`);
+  document.querySelector('#toasts [data-tid="photos"]').remove();
+  const info = window.eval("_attachInfo"), total = info.total; info.total = 40;
+  await pick(1, 1); check(P.stratigraphy.length === 40, "the 20th fits");
+  type(sb.rows[1].querySelectorAll("input")[1], "31"); await pick(1, 1);
+  check(P.stratigraphy.length === 40 && /room for 0 more \(40 files per pit\)/.test(said()), `and the pit has its own limit (${said()})`);
+  info.total = total; P.stratigraphy.length = 0; sb.innerHTML = "";
+  document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
+  window.eval("refreshAttachUI")(); window.eval("tick()");
+}
 
 // ---------------------------------------------------------------------------
 // Dark mode: .tog is the only button class that declared no background, so the
@@ -1352,7 +1386,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const row = [...document.querySelectorAll(".att-row")].find(r => /Pit wall/.test(r.textContent));
   check(!!row && /3\/6/.test(row.textContent),
         `loaded pit shows its existing photo count (got ${row && row.textContent.trim()})`);
-  check(document.querySelectorAll("#attach-list .att-chip").length === 3,
+  check(document.querySelectorAll("#attach-list .photo").length === 3,
         "and lists the photos themselves");
   check(/3 attached/.test(document.getElementById("att-cnt").textContent),
         "§11 header reports them too");
@@ -1427,20 +1461,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   q.sheet.push(F("s.jpg"), F("s.jpg"), F("s.jpg"));   // the same image three times
   window.eval("doArchive()");
   await new Promise(r => setTimeout(r, 400));
-  // the ARCHIVE toast specifically — it is multi-line, so joining all toasts
-  // would destroy the structure being asserted
-  const toasts = document.querySelector('#toasts [data-tid="archive"]').textContent;
-  // "Pit archived" / "Changes archived", not a bare "Archived": the workflow made
-  // creating a record and updating one distinct acts, and the toast has to say
-  // which just happened — the whole point of that work is that you can never
-  // mistake an edit for a copy. This is a fresh archive, so it must be the
-  // former; asserting the pair would let a regression swap them unnoticed.
-  check(/^Pit archived/m.test(toasts),
-        "archive toast opens by naming the outcome (got " +
-        JSON.stringify(toasts.split("\n")[0]) + ")");
-  check(!/GM120260210/.test(toasts.split("Export:")[0]),
-        "the pit id is not repeated in the toast (the topbar chip carries it)");
-  check(/Export: /.test(toasts), "export location is labelled");
+  // A pit archived for the first time says so in the box that asks what is next.
+  const toasts = saidArchived;
+  check(toasts.split("\n")[0] === formPid + " is archived", `a first archive asks what is next, naming the pit (got ${JSON.stringify(toasts.split("\n")[0])})`);
+  // (this page is served with editing off, where leaving the pit is final)
+  check(toasts.split("\n").slice(-2).join() === `…/exports/${formPid},Once you leave it, it cannot be opened again here.`, `with the folder last (${toasts})`);
+  check(!document.querySelector('#toasts [data-tid="archive"]'), "and no message says it a second time");
   check(![...document.querySelectorAll("#toasts .toast")].some(t => /^archiving/.test(t.textContent)),
         "the outcome replaces the archiving… toast instead of joining it");
   check(/CSVs: 7 · profile figure: PNG \+ PDF/.test(toasts),
@@ -1491,12 +1517,13 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   q.sheet.push(F("s.jpg"), F("dup-s.jpg"), F("dup-s.jpg"));                  // 3 identical
   q.pitwall.push(F("w1.jpg"), F("w2.jpg"), F("w3.jpg"), F("dup-w3.jpg"));    // 4, last repeats
   q.stratigraphy.push(F("t1.jpg"), F("t2.jpg"), F("t3.jpg"), F("dup-t3.jpg"));
+  window.eval("refreshAttachUI()");   // as choosing them does: marks the picture rows in Instruments
   window.eval("doArchive()");
   await new Promise(r => setTimeout(r, 700));
 
-  const toast = document.querySelector('#toasts [data-tid="archive"]').textContent;
+  const toast = saidArchived;
   check(/Photos: 7 attached; 4 skipped \(duplicate\)/.test(toast),
-        `toast aggregates across categories (got ${JSON.stringify(toast.split("\n").pop())})`);
+        `toast aggregates across categories (got ${JSON.stringify(toast)})`);
 
   const msg = document.getElementById("attach-msg").textContent;
   check(/Pit sheet: 1 uploaded, 2 skipped \(already on/.test(msg), "§11: pit sheet line");
@@ -1511,6 +1538,35 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.fetch = realFetch;
   q.sheet.length = 0; q.pitwall.length = 0; q.stratigraphy.length = 0;
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
+}
+
+// After the first archive, with editing off: New pit is a new form, Keep editing
+// nothing (test_record_workflow_ui.mjs has it with editing on). Changes archived
+// later are only said, and so is an archive on the way to another pit.
+{
+  const realFetch = window.fetch, kept = {};
+  for (const n of ["ask", "newPit", "showArchivedPit"]) kept[n] = window.eval(n);
+  let asked = [], did = [], next = "", updated = false;
+  window.ask = async q => { asked.push(q); return next; };
+  window.newPit = async () => { did.push("new"); }; window.showArchivedPit = () => { did.push("home"); };
+  const pid = document.getElementById("pitid").textContent.trim();
+  window.fetch = (u, o) => String(u).includes("/api/archive") ? Promise.resolve({ ok: true, json: async () => ({
+    ok: true, site_id: "site-next", pit_id: pid, revision_id: "r", updated, csv_count: 7, folder: "/d/exports/" + pid }) }) : realFetch(u, o);
+  const go = async (arg = "") => { asked = []; did = []; document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
+    await window.eval(`doArchive(${arg})`); await new Promise(r => setTimeout(r, 60)); };
+  for (const [answer, does] of [["archive", "new"], ["", ""]]) {
+    window.eval("setRecordMode(null,null)"); next = answer; await go();
+    check(asked.length === 1 && asked[0].main === "New pit" && !asked[0].other && asked[0].stay === "Keep editing" && did.join() === does,
+          `first archive, "${answer || "Keep editing"}": ${did.join() || "stays"}`);
+  }
+  check(!window.eval("_archiveBusy"), "Archive is free again when it asks");
+  updated = true; await go();
+  check(!asked.length && /^Changes archived/.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""), "changes archived later are only said");
+  updated = false; window.eval("setRecordMode(null,null)"); await go("{leaving:true}");
+  check(!asked.length && /^Pit archived/.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""), "nor does an archive on the way to another pit ask");
+  for (const n in kept) window[n] = kept[n];
+  window.fetch = realFetch; document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
+  window.eval("setRecordMode(null,null)");
 }
 
 // A failed archive also turns "archiving…" into its outcome. The opening
@@ -2402,17 +2458,17 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const lp = () => document.querySelector("#sb .lp-row");
   check(!!lp(), "clicking it opens a row");
   check(lp().previousElementSibling === rows()[0], "directly beneath its own layer");
-  check(/wall-a\.jpg/.test(lp().textContent) && /crust\.jpg/.test(lp().textContent),
+  check(/wall-a\.jpg/.test(lp().innerHTML) && /crust\.jpg/.test(lp().innerHTML),
         "listing that layer's photographs");
-  check(!/hoar\.jpg/.test(lp().textContent), "and NOT another layer's");
+  check(!/hoar\.jpg/.test(lp().innerHTML), "and NOT another layer's");
   check(lp().querySelectorAll(".att-x").length === 3, "each queued photo is removable");
 
   document.querySelectorAll("#sb .lp-row .att-x")[1]
     .dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   await settle();
   check(!!lp(), "removing one leaves the list OPEN (it used to collapse)");
-  check(!/wall-b\.jpg/.test(lp().textContent), "the removed photo is gone");
-  check(/wall-a\.jpg/.test(lp().textContent) && /crust\.jpg/.test(lp().textContent),
+  check(!/wall-b\.jpg/.test(lp().innerHTML), "the removed photo is gone");
+  check(/wall-a\.jpg/.test(lp().innerHTML) && /crust\.jpg/.test(lp().innerHTML),
         "the others are untouched");
   check(rows()[0].querySelector(".cam-n").textContent === "2", "the badge follows");
   check(rows()[1].querySelector(".cam-n").textContent === "1", "the other layer is unaffected");

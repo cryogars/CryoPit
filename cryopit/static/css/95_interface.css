@@ -133,17 +133,48 @@ body{
 .pick-btn.is-off{color:var(--ink3);border-color:var(--rule);cursor:not-allowed;opacity:.65}
 .pick-btn.is-off input{cursor:not-allowed}
 #attach-box .ri > .hint{padding:2px 16px 12px}
-.att-list{display:grid;gap:8px;padding-top:10px}
-.att-row{padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--surface-raised)}
-.att-cat{min-width:120px;color:var(--ink)}
-.att-chip{display:inline-flex;align-items:center;min-height:31px;padding:5px 9px;border-radius:999px;background:var(--surface-soft)}
-.att-chip::before{content:'';width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--grn);flex:0 0 auto}
-.att-chip.pending::before{background:var(--amber)}
-.att-chip.uploading::before{background:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 15%,transparent)}
-.att-chip.failed::before,.att-chip.volatile::before{background:var(--red)}
-.att-chip.server-pending::before,.att-chip.waiting::before{background:var(--amber)}
-.att-x{display:inline-grid;place-items:center;min-width:25px;min-height:25px;border-radius:50%}
-.att-x:hover{background:color-mix(in srgb,var(--red) 12%,transparent)}
+.att-list{display:grid;gap:8px;padding:10px 0 12px}
+.att-row{display:grid;grid-template-columns:120px 1fr;gap:12px 18px;padding:14px;border:1px solid var(--rule);
+  border-radius:12px;background:var(--surface-raised)}
+.att-cat{font:600 13px/1.5 var(--sans);color:var(--ink)}
+.att-n{color:var(--ink2)}
+/* A photograph: its picture, and under it a word only when something is up. */
+.photos{display:flex;flex-wrap:wrap;gap:12px}
+.photo-layers{display:grid;gap:14px}
+.lp-lbl{display:block;margin-bottom:7px;font:12.5px/1.5 var(--sans);color:var(--ink2);white-space:nowrap}
+.photo{position:relative;width:84px}
+.photo-open{display:grid;place-items:center;width:84px;height:84px;padding:0;overflow:hidden;cursor:zoom-in;
+  border:1px solid var(--rule2);border-radius:12px;background:var(--surface-soft)}
+.photo-open:disabled{cursor:default}
+.photo-open>*{grid-area:1/1}
+.photo-open img{width:100%;height:100%;object-fit:cover}
+.photo-kind{font:600 12px var(--sans);color:var(--ink2)}
+.photo-state{display:block;margin-top:5px;font:12px/1.35 var(--sans);color:var(--ink2);text-align:center}
+.photo.pending .photo-open{border:2px dashed var(--amber)}
+.photo.uploading .photo-open{border-color:var(--acc)}
+.photo.server-pending .photo-open{border:2px dotted var(--amber)}
+.photo.failed .photo-open,.photo.volatile .photo-open,.photo.missing .photo-open{border:2px solid var(--red)}
+.photo.failed .photo-state,.photo.volatile .photo-state,.photo.missing .photo-state{color:var(--red)}
+.att-x{position:absolute;top:-8px;right:-8px;display:grid;place-items:center;width:24px;height:24px;
+  border:1px solid var(--rule2);border-radius:50%;background:var(--w);color:var(--ink2);
+  font:600 14px/1 var(--sans);cursor:pointer;box-shadow:var(--shadow)}
+.att-x::after{content:'';position:absolute;inset:-9px}   /* a thumb's reach */
+.att-x:hover{color:var(--on-fill);background:var(--red);border-color:var(--red)}
+@media(max-width:640px){.att-row{grid-template-columns:1fr}}
+
+.photo-view{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:56px 0 52px;border:0;
+  background:rgba(6,14,21,.94);color:#fff}
+.photo-view[open]{display:grid;place-items:center}
+.photo-view::backdrop{background:none}
+.photo-view img{max-width:100%;max-height:calc(100dvh - 108px);object-fit:contain}
+.photo-view-name{position:absolute;left:16px;right:16px;bottom:16px;font:14px/1.4 var(--sans);text-align:center}
+.photo-view-btn{position:absolute;top:calc(50% - 22px);width:44px;height:44px;border:0;border-radius:50%;
+  background:rgba(255,255,255,.16);color:#fff;font:26px/1 var(--sans);cursor:pointer}
+.photo-view-btn:hover{background:rgba(255,255,255,.3)}
+.photo-view-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#photo-view-prev{left:14px}
+#photo-view-next{right:14px}
+#photo-view-close{top:10px;right:14px}
 .att-outbox-state{padding:8px 12px;border-radius:10px;background:var(--surface-soft);min-height:35px}
 .att-outbox-state:empty{display:none}
 
@@ -401,7 +432,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 @media (pointer:coarse){
   .tog,.fill-btn,.tbl-act{min-height:44px}
   .place-fix button{min-height:40px;padding-inline:16px}
-  .del,.cam,.lp-toggle,.att-x{min-width:40px;min-height:40px}
+  .del,.cam,.lp-toggle{min-width:40px;min-height:40px}
   .fill-every select{min-height:40px}
   .yn button,.yn label,.yn span{min-width:44px;min-height:40px}
   .nav-toggle,.tb-progress,.tb-save{min-height:44px;min-width:44px}

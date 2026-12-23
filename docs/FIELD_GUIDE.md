@@ -50,6 +50,10 @@ this browser**.
 CryoPit-data folder. The top of the page says whether the pit is archived. If
 Archive does not get through, nothing is lost: press it again.
 
+The first time you archive a pit, CryoPit asks what is next. **Done** takes you
+Home, where the pit now is. **New pit** starts another. **Keep editing** stays on
+this one.
+
 ## Afterwards
 
 - **Change a pit:** open it from Home, edit it, and press **Archive Changes**.

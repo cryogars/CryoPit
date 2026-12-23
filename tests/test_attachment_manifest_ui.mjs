@@ -111,7 +111,7 @@ const uiContext={
   async fetch(url,opts){(uiContext.deleteCalls=uiContext.deleteCalls||[]).push({url,opts});return{ok:true,status:200,async json(){return{ok:true,deleted:true};}};},
   document:{
     getElementById(id){return id==='attach-list'?listEl:id==='att-cnt'?countEl:id==='p11'?pipEl:null;},
-    querySelectorAll(){return[];},createElement(){return{};}
+    querySelector(){return null;},querySelectorAll(){return[];},createElement(){return{};}
   },window:{addEventListener(){}},
 };
 vm.createContext(uiContext);
@@ -133,10 +133,23 @@ uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,s
 check(listEl.innerHTML.includes('keep this page open'),'non-durable queue state remains explicit');
 vm.runInContext(`_pendingAttach.pitwall=[];`,uiContext);
 
-uiContext.renderAttachList({attachments:[{attachment_id:7,category:'pitwall',filename:'stored.jpg',storage_status:'stored'}],counts:{pitwall:1},limits:{sheet:3,pitwall:6,stratigraphy:20}});
+uiContext.renderAttachList({attachments:[{attachment_id:7,category:'pitwall',filename:'stored.jpg',storage_status:'stored',v:'abc'}],counts:{pitwall:1},limits:{sheet:3,pitwall:6,stratigraphy:20}});
+check(listEl.innerHTML.includes('src="/api/attachment/site-8/7?v=abc&small"')&&listEl.innerHTML.includes('data-full="/api/attachment/site-8/7?v=abc"'),
+      'a stored photo shows its small picture and opens whole');
 check(listEl.innerHTML.includes("deleteStoredAttachment('7','stored.jpg')"),'stored attachment renders an explicit delete control');
 await uiContext.deleteStoredAttachment('7','stored.jpg');
 check(uiContext.deleteCalls.some(c=>c.url==='/api/attachment/site-8/7/delete'&&c.opts?.method==='POST'),'stored attachment deletion targets immutable site and attachment IDs');
 check(uiContext.deleteCalls.some(c=>c.url==='/api/attachments/site-8'),'successful deletion refreshes the server attachment list');
+
+// Layer photographs show in Attachments too, by layer from the surface down.
+{
+  const layer=(id,top,bottom,x={})=>({attachment_id:id,category:'stratigraphy',filename:`s${id}.jpg`,top_cm:top,bottom_cm:bottom,storage_status:'stored',v:'v',...x});
+  uiContext.renderAttachList({attachments:[layer(1,40,20),layer(2,100,60.5),layer(3,40,20,{storage_status:'missing'}),
+    {attachment_id:4,category:'sheet',filename:'sheet.pdf',storage_status:'stored',v:'v'}],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
+  const h=listEl.innerHTML,at=t=>h.indexOf(t);
+  check(at('100–60.5 cm')>0&&at('100–60.5 cm')<at('/2?v')&&at('/2?v')<at('40–20 cm')&&at('40–20 cm')<at('/1?v'),'each under its own layer, the surface first');
+  check(h.includes('missing file')&&!h.includes('/3?v'),'a file that is gone says so and asks for no picture');
+  check(h.includes('data-full="/api/attachment/site-8/4?v=v"')&&!h.includes('/4?v=v&small'),'a PDF opens but has no picture');
+}
 
 console.log(`${passed} browser manifest tests passed`);

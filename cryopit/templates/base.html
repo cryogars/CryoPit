@@ -68,17 +68,26 @@ __GRAIN_SYMBOLS__
   <strong id="record-mode-title">Editing archived pit</strong>
   <span id="record-mode-detail"></span>
 </div>
-<!-- Leaving a pit that holds work that is not archived (askLeave). -->
+<!-- The page's one question box (ask, 60_api.js). -->
 <dialog class="ask" id="ask-new" aria-labelledby="ask-new-title" aria-describedby="ask-new-text">
   <form method="dialog">
     <h2 id="ask-new-title"></h2>
     <p id="ask-new-text"></p>
     <div class="ask-actions">
       <button value="archive" class="ask-main" id="ask-new-archive" autofocus>Archive, then new pit</button>
+      <button value="other" id="ask-new-other" hidden></button>
       <button value="discard" class="ask-lose" id="ask-new-discard"></button>
       <button value="cancel" id="ask-new-cancel">Cancel</button>
     </div>
   </form>
+</dialog>
+<!-- A photograph, whole (showPhoto, 85_attachments.js). -->
+<dialog class="photo-view" id="photo-view" aria-labelledby="photo-view-name">
+  <img id="photo-view-img" alt="">
+  <span class="photo-view-name" id="photo-view-name" aria-live="polite"></span>
+  <button type="button" class="photo-view-btn" id="photo-view-prev" onclick="stepPhoto(-1)" aria-label="Previous photo" title="Previous (←)">‹</button>
+  <button type="button" class="photo-view-btn" id="photo-view-next" onclick="stepPhoto(1)" aria-label="Next photo" title="Next (→)">›</button>
+  <button type="button" class="photo-view-btn" id="photo-view-close" onclick="this.closest('dialog').close()" aria-label="Close" title="Close (Esc)" autofocus>×</button>
 </dialog>
 __UPDATE_NOTICE__
 

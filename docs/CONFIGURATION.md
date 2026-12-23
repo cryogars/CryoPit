@@ -92,7 +92,7 @@ sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_ENABLE_EDIT` | `true` | The pit list on Home, reopening archived pits to edit them, and deleting them (Recently Deleted). Turn OFF on a shared instance without SSO — otherwise all visitors share one owner identity and can open or update the same pits. |
+| `CRYOPIT_ENABLE_EDIT` | `true` | The pit list on Home, reopening archived pits to edit them, and deleting them (Recently Deleted). When off, a pit can be changed only until its page is left. Turn OFF on a shared instance without SSO — otherwise all visitors share one owner identity and can open or update the same pits. |
 | `CRYOPIT_TRUST_PROXY_AUTH` | `false` | Honor the SSO username header. Enable ONLY when an authenticating reverse proxy is the sole path to the app and strips client-supplied copies of the header ([DEPLOYMENT.md](DEPLOYMENT.md)). |
 | `CRYOPIT_AUTH_HEADER` | `X-Remote-User` | Header the proxy injects. Ignored unless the trust flag is on. |
 | `CRYOPIT_DEV_USER` | `local` | Identity used when proxy auth is off — everyone shares it. |

@@ -237,6 +237,55 @@ def test_cross_owner_download_and_delete_do_not_disclose_or_modify_attachment():
     assert BOB_ATTACHMENT_PATH.exists()
 
 
+def test_photos_are_shown_to_their_owner_only():
+    from PIL import Image
+    record = pit("ALICE-PHOTOS", "Alice Photos")
+    queued = {name: str(uuid.uuid4()) for name in ("a.jpg", "b.png", "s.pdf")}
+    record["attachment_manifest"] = [
+        {"queue_id": q, "category": "sheet" if name == "s.pdf" else "pitwall", "filename": name, "mime_type": "",
+         "size_bytes": None, "sha256": None, "top_cm": None, "bottom_cm": None} for name, q in queued.items()]
+    site_id = archive("alice-subject", record)
+    exif = Image.Exif(); exif[0x0112] = 6                    # taken with the phone upright
+    def picture(kind, size=(1600, 900), **how):
+        out = io.BytesIO(); Image.new("RGB", size, (200, 30, 30)).save(out, kind, **how); return out.getvalue()
+    def attach(name, data, category="pitwall"):
+        r = client.post(f"/api/attach/{site_id}", data={"category": category, "queue_id": queued[name],
+                        "file": (io.BytesIO(data), name)},
+                        headers=headers("alice-subject", csrf=True), content_type="multipart/form-data")
+        assert r.status_code == 200, r.get_data(as_text=True)
+        return r.get_json()["attachment_id"]
+    whole = picture("JPEG", exif=exif)
+    jpeg, png, pdf = attach("a.jpg", whole), attach("b.png", picture("PNG")), attach("s.pdf", b"%PDF-1.4\nx", "sheet")
+    get = lambda user, aid, q="": client.get(f"/api/attachment/{site_id}/{aid}{q}", headers=headers(user))
+
+    full = get("alice-subject", jpeg)
+    assert full.status_code == 200 and full.data == whole and full.mimetype == "image/jpeg"
+    assert "no-cache" in full.headers["Cache-Control"] and full.headers["X-Content-Type-Options"] == "nosniff"
+    for aid, upright in ((jpeg, (180, 320)), (png, (320, 180))):
+        small = get("alice-subject", aid, "?small")
+        assert small.status_code == 200 and small.mimetype == "image/jpeg"
+        assert Image.open(io.BytesIO(small.data)).size == upright
+    assert get("alice-subject", pdf).mimetype == "application/pdf"
+    assert get("alice-subject", pdf, "?small").status_code == 415
+
+    # the address in the list names these very bytes, so the browser may keep them
+    listed = client.get(f"/api/attachments/{site_id}", headers=headers("alice-subject")).get_json()["attachments"]
+    v = next(a["v"] for a in listed if a["attachment_id"] == jpeg)
+    kept = get("alice-subject", jpeg, f"?v={v}&small").headers["Cache-Control"]
+    assert "immutable" in kept and "private" in kept
+    assert "immutable" not in get("alice-subject", jpeg, "?v=000000000000").headers["Cache-Control"]
+
+    # nobody else's, whatever pit it is asked under; nor one that is not there
+    for q in ("", "?small"):
+        assert get("bob-subject", jpeg, q).status_code == 404
+        assert client.get(f"/api/attachment/{BOB_ID}/{BOB_ATTACHMENT_ID}{q}", headers=headers("alice-subject")).status_code == 404
+        assert client.get(f"/api/attachment/{site_id}/{BOB_ATTACHMENT_ID}{q}", headers=headers("alice-subject")).status_code == 404
+        assert get("alice-subject", 999999, q).status_code == 404
+    assert get("bob-subject", BOB_ATTACHMENT_ID).status_code == 404
+    # a damaged one opens as it is, and has no small picture
+    assert client.get(f"/api/attachment/{BOB_ID}/{BOB_ATTACHMENT_ID}?small", headers=headers("bob-subject")).status_code == 415
+
+
 def test_cross_owner_recovery_is_denied_without_disclosure():
     conn = sqlite3.connect(DB_FILE)
     try:

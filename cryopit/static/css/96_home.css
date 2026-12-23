@@ -165,7 +165,7 @@ body.workspace-open .tb-form-only{display:none}
 .trash-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 10px -2px;padding:4px 2px;border:0;background:none;
   font:500 15px var(--sans);color:var(--acc);cursor:pointer}
 .trash-back:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
-#trash-title:focus{outline:none}
+#trash-title:focus,#workspace:focus,#main:focus{outline:none}   /* places, not controls */
 .trash-note{margin:-6px 0 18px;max-width:560px;font:13.5px/1.5 var(--sans);color:var(--ink2)}
 .trash-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;
   column-gap:14px;min-height:60px;padding:10px 12px 10px 16px}

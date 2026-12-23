@@ -111,13 +111,14 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
 // What the dialog says, and the buttons that open it.
 {
   const box=el({showModal(){this.returnValue='discard';this.done();},addEventListener(_t,fn){this.done=fn;}});
-  for(const id of ['ask-new-title','ask-new-text','ask-new-archive','ask-new-discard','tb-new','idx-new'])els[id]=el();
+  for(const id of ['ask-new-title','ask-new-text','ask-new-archive','ask-new-discard','ask-new-other','ask-new-cancel','tb-new','idx-new'])els[id]=el();
   els['ask-new']=box;
   context.setRecordMode('site-2','PIT-2',false);
   check(await real.ask(2)==='discard'&&els['ask-new-title'].textContent==='PIT-2 has changes that are not archived','the dialog names the pit');
   check(els['ask-new-text'].textContent.includes('2 photos waiting to upload go too'),'and the photographs that would go');
   await real.ask(0,'PIT-7');
   check(els['ask-new-text'].textContent.includes('before opening PIT-7')&&els['ask-new-archive'].textContent==='Archive, then open it','and the pit about to be opened instead');
+  check(els['ask-new-other'].hidden&&els['ask-new-cancel'].textContent==='Cancel','with Cancel, and no fourth button');
   check(els['tb-new'].hidden===false&&els['idx-new'].hidden===false,'New pit is offered inside an archived pit');
   context.setRecordMode(null,null,false);
   check(els['tb-new'].hidden===true&&els['idx-new'].hidden===true,'not on a form that is still blank');
@@ -239,6 +240,22 @@ check(sent.length===2&&sent[1].base_revision_id==='rev-2',
       'OK archives again, naming the version it replaces');
 check(vm.runInContext('_loaded_revision_id',context)==='rev-3','after archiving, the form names its own revision');
 check(!vm.runInContext('_archiveBusy',context),'Archive is free again afterwards');
+
+// After the first archive: Done is Home at that pit, New pit a new form, and
+// Keep editing (or Esc) the same form.
+{
+  const kept={ask:context.ask,newPit:context.newPit};let q,did;
+  context.newPit=async()=>{did='new pit';};context.showArchivedPit=()=>{did='home';};
+  context.setRecordMode('site-n','PIT-N',false);
+  for(const [answer,does] of [['archive','home'],['other','new pit'],['','stays']]){
+    did='stays';context.ask=async x=>{q=x;return answer;};
+    await context.askNext({lines:['Pit archived','Export: …/exports/F','CSVs: 7','Photos: 2 attached'],folder:'/data/exports/F'});
+    check(did===does,`after archiving, "${answer||'Keep editing'}" goes to: ${did}`);
+  }
+  check(q.title==='PIT-N is archived'&&q.text==='CSVs: 7\nPhotos: 2 attached\n…/exports/F'
+    &&[q.main,q.other,q.stay].join()==='Done,New pit,Keep editing'&&!q.lose,'the box names the pit, what was made and the folder');
+  Object.assign(context,kept);
+}
 
 if(fail){console.error(`${fail} record-workflow UI tests failed`);process.exit(1);}
 console.log(`${pass} record-workflow UI tests passed`);

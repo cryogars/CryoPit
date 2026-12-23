@@ -23,7 +23,7 @@ from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import safe_name
 from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
-from . import trash
+from . import thumbnails, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
@@ -646,7 +646,7 @@ def api_attachments(site_id):
     try:
         rows = conn.execute(
             """SELECT a.attachment_id,a.category,a.filename,a.uploaded_at,
-                      a.top_cm,a.bottom_cm,a.storage_status,a.storage_error
+                      a.top_cm,a.bottom_cm,a.storage_status,a.storage_error,a.sha256
                FROM attachments a
                JOIN sites s ON s.site_id = a.site_id
                WHERE a.site_id = ? AND s.owner = ? AND a.pending_delete=0
@@ -656,7 +656,7 @@ def api_attachments(site_id):
         conn.close()
     counts = {}
     per_layer = {}
-    for _aid, c, _f, _u, top, bot, _status, _error in rows:
+    for _aid, c, _f, _u, top, bot, _status, _error, _sha in rows:
         counts[c] = counts.get(c, 0) + 1
         if c == "stratigraphy" and top is not None:
             # Keyed by the folder name, so the UI count and the folder on disk
@@ -667,12 +667,53 @@ def api_attachments(site_id):
     return jsonify({"attachments": [
         {"attachment_id": aid, "category": c, "filename": f, "uploaded_at": u,
          "top_cm": top, "bottom_cm": bot, "storage_status": status,
-         "storage_error": error}
-        for aid, c, f, u, top, bot, status, error in rows],
+         "storage_error": error, "v": (sha or "")[:12]}
+        for aid, c, f, u, top, bot, status, error, sha in rows],
         "counts": counts, "per_layer": per_layer,
         "uploads": uploads, "upload_summary": attachment_upload_summary(site_id),
         "recovery": recovery, "limits": _FORM_LIMITS, "strat_per_layer": STRAT_PER_LAYER,
         "total_limit": ATTACH_TOTAL})
+
+
+_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+         "webp": "image/webp", "heic": "image/heic", "pdf": "application/pdf"}
+
+
+@bp.get("/api/attachment/<site_id>/<int:attachment_id>")
+def api_attachment_file(site_id, attachment_id):
+    """One stored file of the owner's pit, as it was uploaded; with ?small, a
+    small picture of it. ?v, the start of its fingerprint, makes the address
+    that of these very bytes, so the browser may keep what it got."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """SELECT s.export_folder,s.pending_export_folder,
+                      a.category,a.filename,a.top_cm,a.bottom_cm,a.sha256
+               FROM attachments a JOIN sites s ON s.site_id=a.site_id
+               WHERE a.attachment_id=? AND a.site_id=? AND s.owner=? AND a.pending_delete=0""",
+            (attachment_id, site_id, current_user())).fetchone()
+    finally:
+        conn.close()
+    if not row or not row[0] or row[1]:
+        abort(404)
+    folder, _pending, category, filename, top_cm, bottom_cm, sha = row
+    path = os.path.join(EXPORT_DIR, folder,
+                        *target_relpath(category, top_cm, bottom_cm, filename).split("/"))
+    mime = _MIME.get(filename.rsplit(".", 1)[-1].lower())
+    if mime is None or not os.path.isfile(path):
+        abort(404)
+    if "small" in request.args:
+        picture = thumbnails.small_jpeg(path) if mime.startswith("image/") else None
+        if picture is None:
+            abort(415)
+        response = Response(picture, mimetype="image/jpeg")
+    else:
+        from flask import send_file
+        response = send_file(path, mimetype=mime, download_name=filename, conditional=True)
+    kept = sha and request.args.get("v") == sha[:12]
+    response.headers["Cache-Control"] = "private, max-age=31536000, immutable" if kept else "private, no-cache"
+    response.headers["Vary"] = AUTH_HEADER
+    return response
 
 
 @bp.post("/api/attachment-queue/<site_id>/<queue_id>/cancel")

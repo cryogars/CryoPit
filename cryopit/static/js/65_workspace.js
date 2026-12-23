@@ -73,6 +73,14 @@ function openRecord(opts={}){
   _markHome(false);
   if(opts.focus!==false){const main=_workspaceEl('main');if(main)main.focus();}
 }
+// Home, at the row of the pit just archived.
+async function showArchivedPit(){
+  const q=_workspaceEl('lib-q');if(q)q.value='';
+  openWorkspace();
+  await loadPitList();
+  const row=document.querySelector('#lib-list .lib-row.is-open');
+  if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true});}
+}
 // Home, with the cursor in the search field.
 function openPitSearch(){
   openWorkspace({focus:false});
