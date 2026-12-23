@@ -52,8 +52,8 @@ payload={temperature:[],density:[],stratigraphy:[],lwc:[{top:10,bottom:0,a:3}]};
 context.drawProfile();
 check(postCalls===0,'LWC-only/blank profile does not call the server renderer');
 check(validateCalls===0,'blank profile short-circuits before whole-form validation');
-check(wrap.innerHTML.includes('No profile data yet'),'blank profile shows the instructional empty-state message');
-check(meta.textContent==='waiting for data','blank profile metadata says it is waiting for data');
+check(wrap.innerHTML.includes('No measurements yet'),'a blank profile says so');
+check(meta.textContent==='','and says it once');
 
 // Temperature-only: render and explain that stratigraphy is absent.
 payload={temperature:[{height:100,temp:-5}],density:[],stratigraphy:[],lwc:[]};

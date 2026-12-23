@@ -683,7 +683,7 @@ try:
                     site_ids=[site_id("SMOKE20260210"), _long_id])
     _got = import_transfer(_there / "all.zip", destination_owner=DEV_USER,
                            db_path=_there / "cryopit.db", export_dir=_there / "exports")["summary"]
-    _sent = {f.relative_to(EXPORTS_DIR): f.read_bytes() for d in Path(EXPORTS_DIR).iterdir()
+    _sent = {f.relative_to(EXPORTS_DIR): f.read_bytes() for d in Path(EXPORTS_DIR).iterdir() if not d.name.startswith(".")
              for f in d.rglob("*") if f.is_file() and (_there / "exports" / d.name).is_dir()}
     _came = {f.relative_to(_there / "exports"): f.read_bytes() for d in (_there / "exports").iterdir() if not d.name.startswith(".")
              for f in d.rglob("*") if f.is_file()}

@@ -53,7 +53,7 @@ function _profileDone(){
 }
 
 
-const PROFILE_EMPTY_MESSAGE='No profile data yet. Add temperature, density, or stratigraphy observations to generate a snow profile.';
+const PROFILE_EMPTY_MESSAGE='No measurements yet';
 const PROFILE_NO_STRAT_MESSAGE='No complete stratigraphy layers yet. Profile generated without stratigraphy.';
 
 function profileDataState(p){
@@ -80,7 +80,7 @@ function drawProfile(){
     const pip=document.getElementById('p10');
     if(pip)pip.classList.remove('done');
     const pm=document.getElementById('p10-meta');
-    if(pm)pm.textContent='waiting for data';
+    if(pm)pm.textContent='';
     return;
   }
   // Keep the existing figure on screen while the new one renders. It used to be

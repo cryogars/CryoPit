@@ -552,10 +552,7 @@ def _existing_uploads(site_id):
     return out
 
 
-PROFILE_EMPTY_MESSAGE = (
-    "No profile data yet. Add temperature, density, or stratigraphy observations "
-    "to generate a snow profile."
-)
+PROFILE_EMPTY_MESSAGE = "No measurements yet"
 
 
 def _has_profile_data(payload):
