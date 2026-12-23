@@ -166,14 +166,15 @@ function settleLocation(){
   const like=gv('loc')==='__c'?locationLike(gv('loc-c')):null;
   if(like&&like.exact){document.getElementById('loc').value=like.name;document.getElementById('loc-c').value='';onLoc();}
 }
-// A new pit offers the crew and instruments of the one archived last. It is
-// asked for with a tap, fills only what is blank, and can be undone.
+// A new pit offers the crew and instruments of the one archived last, in the
+// observers' own box while it is empty. A tap fills only what is blank, and can
+// be undone.
 let _lastPit=null;
 function refreshSameCrew(){
   const b=document.getElementById('same-crew');if(!b)return;
-  const p=_lastPit,offer=!!p&&!_loaded_site_id&&!!(p.recorded_by||p.surveyors)&&!gv('recby').trim()&&!gv('surv').trim();
+  const p=_lastPit,offer=!!p&&!_loaded_site_id&&!!(p.recorded_by||p.surveyors)&&!gv('surv').trim();
   b.hidden=!offer;
-  if(offer)b.textContent=`Same crew and instruments as ${p.site||'the last pit'}${p.date?', '+_shortDate(p.date):''}`;
+  if(offer)b.title=`Crew, GPS and instruments of ${[p.site,p.date&&_shortDate(p.date)].filter(Boolean).join(', ')||'the last pit'}`;
 }
 const _shortDate=iso=>{const[,m,d]=iso.split('-').map(Number);return`${d} ${_MONTH[m-1]}`;};
 function takeSameCrew(){

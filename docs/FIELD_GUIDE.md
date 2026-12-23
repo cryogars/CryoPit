@@ -8,8 +8,8 @@ One page for the person with the pit book. To install CryoPit, see the
 Open CryoPit and press **New pit**. Do the sections in any order; the list on
 the left takes you to each one.
 
-- **Same crew as last time?** Press **Same crew and instruments as …** under the
-  names. It fills in only what is still empty.
+- **Same crew as last time?** Press **Same as last pit** in the Field observers
+  box. It fills in the names, GPS and instruments, and only what is still empty.
 - **Location.** Pick it from the list. For a new place choose **Other…** and type
   it. Once you archive the pit, that place is in the list for next time. If you
   type a place you have used before, three letters are enough for CryoPit to

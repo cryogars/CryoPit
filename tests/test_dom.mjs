@@ -2642,7 +2642,13 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
     lwc_instrument: "", lwc_device_sn: "", instruments: [{ name: "SMP", sn: "19" }, { name: "Pit pictures", sn: "" }] })};_loaded_site_id=null;tick()`);
   const smp = window.eval("_instRow('SMP')"), pics = [...document.querySelectorAll(".it tr")].find(tr => /Pit pictures/.test(tr.textContent));
   window.setyn(smp, null); window.setyn(+pics.querySelector(".y").id.slice(2), null); window.eval("tick()");
-  check(!el("same-crew").hidden && el("same-crew").textContent === "Same crew and instruments as Ridge, 19 Dec", `a new pit offers the last one's crew (got "${el("same-crew").textContent}")`);
+  check(!el("same-crew").hidden && el("same-crew").title === "Crew, GPS and instruments of Ridge, 19 Dec" && el("same-crew").parentNode.contains(el("surv")),
+        `the observers' box offers the last pit's crew (got "${el("same-crew").title}")`);
+  el("recby").value = "Cleo"; window.eval("tick()");
+  check(!el("same-crew").hidden, "still, when someone else records");
+  el("same-crew").click();
+  check(el("recby").value === "Cleo" && el("surv").value === "Ana, Ben", "whose name stays");
+  document.querySelector('[data-tid="same-crew"] .toast-act').click(); el("recby").value = ""; window.eval("tick()");
   el("same-crew").click();
   check(el("recby").value === "Ana" && el("surv").value === "Ana, Ben" && el("gps").value === "66i" && el("sn" + smp).value === "19" && el("yy" + smp).classList.contains("on"),
         "a tap fills the crew, the GPS and the instruments with their serials");

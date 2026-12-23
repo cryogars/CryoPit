@@ -46,7 +46,7 @@ hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
   heading row, blanks and `-9999` are skipped.
 - Tapping a selected pill clears it. A circle means pick one, a square pick
   several.
-- Offers (**Same crew…**, a Location, a coordinate fix) are buttons. They fill
+- Offers (**Same as last pit**, a Location, a coordinate fix) are buttons. They fill
   only what is empty or what they name, and never act by themselves.
 
 ## Drafts

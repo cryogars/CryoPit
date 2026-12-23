@@ -415,7 +415,13 @@ body.record-banner-open:not(.workspace-open) .shell{
 .offer[hidden]{display:none}
 .offer:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
 .offer:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.sec-body > .offer{margin:0 0 16px}
 .ri > .offer{align-self:flex-start;margin:0 12px 12px}
-@media (pointer:coarse){.offer{min-height:40px}.toast-x{width:40px;height:40px;top:2px;right:2px}
+/* The last pit's crew: in the observers' box, on the line the names go. */
+.ri:has(> .same-crew){position:relative}
+.same-crew{position:absolute;right:6px;bottom:8px;min-height:30px;padding:4px 8px;border:0;border-radius:8px;background:transparent;
+  color:var(--acc);font:600 13px/1.4 var(--sans);cursor:pointer}
+.same-crew[hidden]{display:none}
+.same-crew:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.same-crew:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+@media (pointer:coarse){.same-crew{min-height:44px;bottom:0}.offer{min-height:40px}.toast-x{width:40px;height:40px;top:2px;right:2px}
   .toast-x::before,.toast-x::after{top:19px;left:14px}}
