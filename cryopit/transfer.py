@@ -20,6 +20,7 @@ import contextlib
 import json
 import os
 import shutil
+import sys
 import tempfile
 import uuid
 import zipfile
@@ -147,6 +148,10 @@ def _read_marker(folder: Path):
         return None
 
 
+# Starting clears what a crash or a power cut left half done.
+_REOPEN = "Close CryoPit and open it again, then make the transfer."
+
+
 def _source_attachment_rows(conn, site_id, folder: Path):
     rows = conn.execute(
         """SELECT attachment_id,category,filename,sha256,top_cm,bottom_cm,
@@ -163,11 +168,11 @@ def _source_attachment_rows(conn, site_id, folder: Path):
          status, storage_error, pending_delete, trash_relpath) = row
         if pending_delete or trash_relpath:
             raise TransferError(
-                f"Pit {site_id} has an unfinished attachment deletion; reconcile it first."
+                f"Pit {site_id} has a photo that is still being deleted. {_REOPEN}"
             )
         if status != "stored" or storage_error:
             raise TransferError(
-                f"Pit {site_id} has an attachment that is not safely stored; reconcile it first."
+                f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
             )
         rel = target_relpath(category, top, bottom, filename)
         path = folder / rel
@@ -221,9 +226,10 @@ def _source_upload_rows(conn, site_id, attachment_by_id):
         (queue_id, category, filename, mime, size, client_sha, top, bottom,
          status, attachment_id, last_error, publication_state, staged_rel,
          target_rel, server_sha, created_at, updated_at) = row
-        if publication_state or staged_rel or target_rel or server_sha:
+        # A stored photo keeps server_sha, the fingerprint it arrived with.
+        if publication_state or staged_rel or target_rel or (server_sha and status != "stored"):
             raise TransferError(
-                f"Pit {site_id} has an unfinished upload journal; reconcile it first."
+                f"Pit {site_id} has a photo that was still arriving. {_REOPEN}"
             )
         attachment_key = None
         if status == "stored":
@@ -307,6 +313,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
     lock = storage_lock(export_dir)
     lock_entered = False
     conn = None
+    pit_ids = {}
     try:
         init_db(db_path)
         lock.__enter__()
@@ -326,6 +333,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
             params.extend(wanted)
         sql += " ORDER BY date,pit_id"
         sites = conn.execute(sql, params).fetchall()
+        pit_ids = {r[0]: r[1] for r in sites}
         if wanted and len(sites) != len(set(wanted)):
             found = {r[0] for r in sites}
             missing = sorted(set(wanted) - found)
@@ -340,7 +348,8 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                  pending_export_folder, created_at, updated_at) in sites:
                 if pending_export_folder or not export_folder:
                     raise TransferError(
-                        f"Pit {pit_id} ({site_id}) needs archive recovery before transfer."
+                        f"Pit {site_id} has an archive that was interrupted. Recover it on Home, "
+                        "under Needs attention, then make the transfer."
                     )
                 try:
                     payload = json.loads(raw_json or "{}")
@@ -447,6 +456,11 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                 except FileNotFoundError:
                     pass
             return manifest
+    except TransferError as exc:
+        text = str(exc)
+        for site_id, pit_id in pit_ids.items():     # people know a pit by its Pit ID
+            text = text.replace(f"Pit {site_id}", pit_id)
+        raise TransferError(text) from exc
     finally:
         if conn is not None:
             conn.close()
@@ -1531,7 +1545,8 @@ def main(argv=None):
         _print_report(report)
         return 1 if any(k in report["summary"] for k in ("conflict", "error")) else 0
     except TransferError as exc:
-        parser.error(str(exc))
+        print(f"NOT DONE: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

@@ -171,6 +171,42 @@ def test_stale_reservation_is_released_for_browser_retry():
     finally: conn.close()
 
 
+def test_a_start_clears_what_a_crash_left_of_an_upload():
+    """Killed while a photo was arriving, CryoPit held it as arriving for five
+    minutes more, and left its half file in the pit's folder for good, which
+    refused every transfer."""
+    reset(); data = b"\xff\xd8\xffCRASH"; site_id, item = archive_one(data)
+    half = site_folder(site_id) / storage.stage_relpath(item["queue_id"])
+    half.parent.mkdir(); half.write_bytes(data[:4])
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        conn.execute("UPDATE attachment_uploads SET publication_state='reserved',target_relpath='uploads/pitwall/x.jpg',server_sha256=?,updated_at=datetime('now') WHERE queue_id=?",
+                     (hashlib.sha256(data).hexdigest(), item["queue_id"]))
+        conn.commit()
+    finally: conn.close()
+    # while CryoPit runs, that is an upload in progress: left alone
+    storage.reconcile_all()
+    assert storage.recover_upload(item["queue_id"], "local").get("in_progress") and half.is_file()
+    storage.reconcile_all(none_arriving=True)
+    assert not half.exists()
+    response, code = call_attach(site_id, item, data)      # and the browser's copy goes in at once
+    assert code == 200 and response["ok"], response
+
+
+def test_a_start_keeps_a_photo_that_had_fully_arrived():
+    reset(); data = b"\xff\xd8\xffWHOLE"; site_id, item = archive_one(data)
+    rel = storage.stage_relpath(item["queue_id"]); whole = site_folder(site_id) / rel
+    whole.parent.mkdir(); whole.write_bytes(data)
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        conn.execute("UPDATE attachment_uploads SET publication_state='staged',staged_relpath=?,target_relpath='uploads/pitwall/whole.jpg',server_sha256=? WHERE queue_id=?",
+                     (rel, hashlib.sha256(data).hexdigest(), item["queue_id"]))
+        conn.commit()
+    finally: conn.close()
+    storage.reconcile_all(none_arriving=True)
+    assert (site_folder(site_id) / "uploads/pitwall/whole.jpg").read_bytes() == data
+
+
 def test_schema_has_recovery_journal_columns():
     reset()
     conn = sqlite3.connect(DB_FILE)

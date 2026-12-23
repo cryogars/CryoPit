@@ -189,8 +189,10 @@ def _site_row(conn, site_id, owner=None):
     return conn.execute(sql, args).fetchone()
 
 
-def recover_upload(queue_id, owner=None):
+def recover_upload(queue_id, owner=None, *, none_arriving=False):
     """Finish one journaled attachment publication if possible.
+
+    ``none_arriving``: no upload can still be under way, as when CryoPit starts.
 
     Returns a small status dict and is safe to call repeatedly.
     """
@@ -221,7 +223,7 @@ def recover_upload(queue_id, owner=None):
                 # Do not mistake an active upload for a crash merely because a
                 # list/reconcile request arrives while the browser is writing
                 # its stage file. Only old reservations are reset.
-                if publication_state == "reserved" and not reservation_stale:
+                if publication_state == "reserved" and not (reservation_stale or none_arriving):
                     return {"ok": False, "in_progress": True}
                 if publication_state == "reserved":
                     conn.execute("BEGIN IMMEDIATE")
@@ -231,8 +233,8 @@ def recover_upload(queue_id, owner=None):
                            last_error='Upload interrupted before local staging completed',
                            updated_at=datetime('now') WHERE queue_id=? AND status='pending'
                              AND publication_state='reserved'
-                             AND updated_at <= datetime('now','-5 minutes')""",
-                        (queue_id,))
+                             AND (? OR updated_at <= datetime('now','-5 minutes'))""",
+                        (queue_id, none_arriving))
                     conn.execute("COMMIT")
                 return {"ok": False, "retry": True}
             if publication_state != "staged" or not staged_rel or not target_rel or not digest:
@@ -420,15 +422,38 @@ def recover_delete(site_id, attachment_id, owner=None):
             conn.close()
 
 
-def reconcile_site(site_id, owner=None, *, full=True, stale_seconds=24 * 3600):
+def reconcile_site(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, none_arriving=False):
     """Recover journals and scan while excluding pit-folder renames."""
     with attachment_lock():
         return _reconcile_site_locked(
-            site_id, owner, full=full, stale_seconds=stale_seconds
+            site_id, owner, full=full, stale_seconds=stale_seconds, none_arriving=none_arriving
         )
 
 
-def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 * 3600):
+def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
+    """Remove half-received and already deleted photo files that no upload or
+    deletion still names. The browser keeps a photo until CryoPit says it is
+    stored, so none of these is anybody's only copy."""
+    root = _pit_root(export_folder)
+    named = {r[0] for r in conn.execute(
+        """SELECT staged_relpath FROM attachment_uploads
+            WHERE site_id=? AND staged_relpath IS NOT NULL
+           UNION SELECT trash_relpath FROM attachments
+            WHERE site_id=? AND trash_relpath IS NOT NULL""", (site_id, site_id))}
+    cutoff = time.time() - stale_seconds
+    for dirname in (".attachment-staging", ".attachment-trash"):
+        folder = root / dirname
+        if not folder.is_dir():
+            continue
+        for path in [p for p in folder.rglob("*") if p.is_file()]:
+            rel = path.relative_to(root).as_posix()
+            if rel in named or path.stat().st_mtime > cutoff:
+                continue
+            durable_unlink(path, missing_ok=True)
+            report["removed_temps"].append(rel)
+
+
+def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, none_arriving=False):
     """Implementation for ``reconcile_site``; caller holds the lifecycle lock."""
     report = {"site_id": site_id, "recovered_uploads": 0, "recovered_deletes": 0,
               "missing": [], "quarantined": [], "removed_temps": [], "errors": []}
@@ -452,7 +477,7 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
 
     for (queue_id,) in uploads:
         try:
-            result = recover_upload(queue_id, owner)
+            result = recover_upload(queue_id, owner, none_arriving=none_arriving)
             if result.get("stored"):
                 report["recovered_uploads"] += 1
         except Exception as exc:
@@ -465,6 +490,14 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
         except Exception as exc:
             report["errors"].append(f"delete {attachment_id}: {exc}")
 
+    if none_arriving:
+        conn = get_conn()
+        try:
+            _sweep_scratch(conn, site_id, export_folder, report, 0)
+        except OSError as exc:
+            report["errors"].append(f"leftover photo files: {exc}")
+        finally:
+            conn.close()
     if not full or report["errors"]:
         report["ok"] = not report["errors"]
         return report
@@ -475,12 +508,6 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
             rows = conn.execute(
                 """SELECT attachment_id,category,filename,top_cm,bottom_cm
                    FROM attachments WHERE site_id=? AND pending_delete=0""", (site_id,)).fetchall()
-            referenced_stage = {r[0] for r in conn.execute(
-                """SELECT staged_relpath FROM attachment_uploads
-                   WHERE site_id=? AND staged_relpath IS NOT NULL""", (site_id,)).fetchall()}
-            referenced_trash = {r[0] for r in conn.execute(
-                """SELECT trash_relpath FROM attachments
-                   WHERE site_id=? AND trash_relpath IS NOT NULL""", (site_id,)).fetchall()}
             expected = {}
             for att_id, category, filename, top_cm, bottom_cm in rows:
                 rel = target_relpath(category, top_cm, bottom_cm, filename)
@@ -517,18 +544,7 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
                     durable_replace(path, qpath)
                     report["quarantined"].append(rel)
 
-            cutoff = time.time() - stale_seconds
-            for dirname, referenced in ((".attachment-staging", referenced_stage),
-                                        (".attachment-trash", referenced_trash)):
-                folder = _pit_root(export_folder) / dirname
-                if not folder.is_dir():
-                    continue
-                for path in [p for p in folder.rglob("*") if p.is_file()]:
-                    rel = path.relative_to(_pit_root(export_folder)).as_posix()
-                    if rel in referenced or path.stat().st_mtime >= cutoff:
-                        continue
-                    durable_unlink(path, missing_ok=True)
-                    report["removed_temps"].append(rel)
+            _sweep_scratch(conn, site_id, export_folder, report, stale_seconds)
             conn.commit()
         finally:
             conn.close()
@@ -536,11 +552,11 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
     return report
 
 
-def reconcile_all(*, full=False):
+def reconcile_all(*, full=False, none_arriving=False):
     conn = get_conn()
     try:
         sites = [r[0] for r in conn.execute(
             "SELECT site_id FROM sites WHERE export_folder IS NOT NULL AND pending_export_folder IS NULL")]
     finally:
         conn.close()
-    return [reconcile_site(site_id, full=full) for site_id in sites]
+    return [reconcile_site(site_id, full=full, none_arriving=none_arriving) for site_id in sites]

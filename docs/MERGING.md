@@ -22,8 +22,7 @@ Archive every pit, so its photographs are included. Then:
 This puts every pit in one file on the Desktop. Copy it to the main computer, on
 a USB drive for example.
 
-If it stops and names a pit, open CryoPit, sort that pit out under **Needs
-attention** on Home, and try again.
+If it stops, it names the pit and says what to do. Do that and try again.
 
 ## 2. On the main computer
 

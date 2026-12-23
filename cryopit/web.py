@@ -398,6 +398,9 @@ def api_recover(site_id):
         return jsonify({"ok": False, "msg": "Recovery is disabled on this deployment."}), 403
     try:
         result = recover_pending(site_id, _render_figures)
+        if result.get("ok"):
+            # its folder takes no photo until it is recovered, so none is arriving
+            reconcile_site(site_id, current_user(), full=False, none_arriving=True)
         return jsonify(result)
     except Exception:
         logging.getLogger(__name__).exception("archive recovery failed")

@@ -83,7 +83,7 @@ def make_app():
     # the affected pit remains recoverable through its attachment UI/API.
     try:
         from .attachment_storage import reconcile_all
-        reconcile_all(full=False)
+        reconcile_all(none_arriving=True)
     except Exception:
         app.logger.exception("startup attachment reconciliation failed")
 

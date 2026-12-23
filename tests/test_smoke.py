@@ -643,7 +643,7 @@ _long["stratigraphy"].insert(0, {"top": float(HS_MAX_CM), "bottom": float(HS_MAX
 _long["stratigraphy"][1]["top"] = float(HS_MAX_CM - 10)
 _r = archive(_long)
 check(_r.status_code == 200, f"a pit with every name at its limit archives ({_r.get_json().get('msg', 'ok')})")
-_folder = Path(_r.get_json()["folder"]).resolve()
+_folder, _long_id = Path(_r.get_json()["folder"]).resolve(), _r.get_json()["site_id"]
 _shot = attach_layer("L" * NAME_MAX, uniq(JPEG, 777), "top.jpg", HS_MAX_CM, HS_MAX_CM - 10)
 check(_shot.get("ok"), f"and takes a photo in its top layer ({_shot.get('msg', 'ok')})")
 _data = Path(_TMP).resolve()
@@ -667,6 +667,31 @@ _paths.append(_transfer_temp(Path(_worst_photo)).as_posix())
 _worst = max(_paths, key=len)
 check(len(WINDOWS_DATA) + len(_worst) < 260,
       f"every path fits Windows: the longest is {len(WINDOWS_DATA) + len(_worst)} characters, {_worst}")
+
+# --- to another computer, photographs and all --------------------------------
+# A pit whose photos were added in the browser could not be transferred: the
+# fingerprint CryoPit keeps of a stored photo was read as an unfinished upload.
+from cryopit.config import DEV_USER                              # noqa: E402
+from cryopit.transfer import create_transfer, import_transfer    # noqa: E402
+
+_there = Path(tempfile.mkdtemp(prefix="cryopit-smoke-there-"))
+_db = sqlite3.connect(DB_FILE)
+_db.execute("UPDATE attachment_uploads SET status='cancelled' WHERE status='pending'")   # those refused above
+_db.commit(); _db.close()
+try:
+    create_transfer(_there / "all.zip", db_path=DB_FILE, export_dir=EXPORTS_DIR, owner=DEV_USER,
+                    site_ids=[site_id("SMOKE20260210"), _long_id])
+    _got = import_transfer(_there / "all.zip", destination_owner=DEV_USER,
+                           db_path=_there / "cryopit.db", export_dir=_there / "exports")["summary"]
+    _sent = {f.relative_to(EXPORTS_DIR): f.read_bytes() for d in Path(EXPORTS_DIR).iterdir()
+             for f in d.rglob("*") if f.is_file() and (_there / "exports" / d.name).is_dir()}
+    _came = {f.relative_to(_there / "exports"): f.read_bytes() for d in (_there / "exports").iterdir() if not d.name.startswith(".")
+             for f in d.rglob("*") if f.is_file()}
+    check(set(_got) == {"imported"}, f"pits with photos arrive on another computer ({_got})")
+    check(_sent == _came and sum("uploads" in f.parts for f in _came) >= 20,
+          f"with every file the same ({len(_came)}, {sum('uploads' in f.parts for f in _came)} of them photos)")
+except Exception as exc:                                         # noqa: BLE001
+    check(False, f"pits with photos arrive on another computer ({exc})")
 
 print(f"\n{_pass} passed, {_fail} failed")
 sys.exit(1 if _fail else 0)

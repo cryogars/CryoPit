@@ -5,8 +5,10 @@ storage/repository layer and CLI bundle protocol rather than HTTP routing.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib
+import io
 import json
 import os
 import shutil
@@ -553,6 +555,19 @@ def test_semantic_identity_and_provenance_tampering_is_rejected():
     else:
         raise AssertionError("malformed revision provenance was accepted")
 
+def test_a_refused_transfer_says_which_pit_and_what_to_do():
+    reset_source(); first = archive_source()
+    half = Path(first["folder"]) / "uploads/mine.jpg"
+    half.parent.mkdir(exist_ok=True); half.write_bytes(b"x")
+    said = io.StringIO()
+    with contextlib.redirect_stderr(said):
+        code = SRC.transfer.main(["--data-dir", str(Path(SRC.db.DB_PATH).parent), "export",
+                                  "--owner", "local", "--output", str(TMP / "no.zip")])
+    assert code == 2 and not (TMP / "no.zip").exists()
+    assert said.getvalue().startswith("NOT DONE: FIELD-1 "), said.getvalue()
+    assert first["site_id"] not in said.getvalue() and "usage:" not in said.getvalue()
+
+
 def test_a_folder_someone_looked_into_is_still_exportable():
     """Finder and Windows Explorer leave their own files in a folder they show;
     the transfer refused the pit for them."""
@@ -590,7 +605,7 @@ def test_source_pending_archive_is_not_exportable():
     try:
         bundle_for(TMP / "pending.zip")
     except SRC.transfer.TransferError as exc:
-        assert "recovery" in str(exc)
+        assert str(exc).startswith("PENDING has an archive that was interrupted"), exc
     else:
         raise AssertionError("pending source pit was exported")
 
