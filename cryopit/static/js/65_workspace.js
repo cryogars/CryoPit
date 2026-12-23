@@ -40,7 +40,7 @@ function refreshWorkspaceCurrent(){
   const loc=gv('loc')==='__c'?gv('loc-c').trim():gv('loc').trim(),date=dateISO();
   if(detail){
     if(loc||date)_workspaceDetail(detail,[loc],date);
-    else detail.textContent=_loaded_site_id?'Archived record loaded':'Not yet archived';
+    else detail.textContent='';   // the label above has said it
   }
 }
 // On Home the CryoPit crumb is the current page; in the form the pit crumb is.
@@ -140,6 +140,8 @@ function _renderWorkspaceRecovery(pending,missing=0){
     box.appendChild(note);
   }
 }
+// One message for Home's two requests, and none over a form being filled in.
+function _homeErr(err){if(document.body.classList.contains('workspace-open'))setst(err.message,'err',{id:'home'});}
 function loadWorkspaceSummary(){
   if(!ENABLE_EDIT){_renderWorkspaceRecovery([],0);return Promise.resolve();}
   if(_workspaceLoading){_workspaceReloadQueued=true;return Promise.resolve();}
@@ -150,7 +152,7 @@ function loadWorkspaceSummary(){
     .then(r=>{if(!r.ok)throw new Error('workspace request failed ('+r.status+')');return r.json();})
     .then(r=>{_workspaceSummary=r;_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));
       if(typeof renderTrashEntry==='function')renderTrashEntry(Number(r.deleted||0));})
-    .catch(err=>setst('Home: '+err.message,'err'))
+    .catch(err=>_homeErr(err))
     .finally(()=>{
       _workspaceLoading=false;
       if(recovery)recovery.setAttribute('aria-busy','false');
@@ -166,20 +168,18 @@ function pitsChanged(){
   if(document.body.classList.contains('workspace-open'))loadPitList();
 }
 async function _refreshWorkspacePhotoQueueNow(){
-  const count=_workspaceEl('workspace-photo-count');
   const summaryEl=_workspaceEl('workspace-photo-summary');
   const action=_workspaceEl('workspace-photo-action');
-  if(!count||!summaryEl)return;
+  if(!summaryEl)return;
   let local={total:(typeof _pendingTotal==='function'?_pendingTotal():0),contexts:0,available:true,persistence:'unknown'};
   try{
     if(typeof attachmentOutboxAllSummary==='function')local=await attachmentOutboxAllSummary();
   }catch(e){local.available=false;}
-  count.textContent=String(local.total||0);
   if(!local.available){
     summaryEl.textContent='Photos last only while this page is open.';
   }else if(local.total){
     const contexts=local.contexts||1;
-    summaryEl.textContent=`${local.total} photo${local.total===1?'':'s'} in ${contexts} pit${contexts===1?'':'s'}`;
+    summaryEl.textContent=`${local.total} photo${local.total===1?'':'s'}`+(contexts>1?` in ${contexts} pits`:'');
   }else{
     summaryEl.textContent='';
   }
@@ -333,7 +333,7 @@ function loadPitList(opts={}){
       if(!append)_libStale=false;
       _libRender(pits,append);
     })
-    .catch(err=>{if(seq===_libSeq)setst('Pits: '+err.message,'err');})
+    .catch(err=>{if(seq===_libSeq)_homeErr(err);})
     .finally(()=>{
       if(seq!==_libSeq)return;
       _libLoading=false;list.setAttribute('aria-busy','false');

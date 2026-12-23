@@ -39,7 +39,7 @@ const ids=[
   'workspace','app-shell','main','workspace-current','workspace-current-title',
   'workspace-current-pit','workspace-current-detail','workspace-current-continue',
   'workspace-attention-card','workspace-recovery','workspace-recovery-count','workspace-photo-card',
-  'workspace-photo-count','workspace-photo-summary','workspace-photo-action',
+  'workspace-photo-summary','workspace-photo-action',
   'lib-q','loc','loc-c','site','campaign','date','pitid','s11'
 ];
 const els=Object.fromEntries(ids.map(id=>[id,new El(id==='lib-q'?'input':'div')]));
@@ -93,7 +93,7 @@ check(allText(els['workspace-recovery'].children[0]).includes('Swamp Angel')&&
 check(els['workspace-recovery'].children[1].tagName==='DIV'&&allText(els['workspace-recovery']).includes('Missing files'),
       'missing stored files are a note under Needs attention');
 await new Promise(resolve=>setTimeout(resolve,5));
-check(els['workspace-photo-card'].hidden===false&&els['workspace-photo-count'].textContent==='3',
+check(els['workspace-photo-card'].hidden===false,
       'the photo card appears with the photos queued in this browser');
 check(els['workspace-photo-summary'].textContent==='3 photos in 2 pits','photo summary reports queue isolation by context');
 check(!els['workspace-photo-summary'].textContent.includes('server expects'),'photos the server expects show on their pit rows, not here');

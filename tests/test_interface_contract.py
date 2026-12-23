@@ -19,6 +19,15 @@ UI_JS = (ROOT / "cryopit/static/js/40_ui.js").read_text(encoding="utf-8")
 SECTIONS = list((ROOT / "cryopit/templates/sections").glob("*.html"))
 
 
+def test_no_two_scripts_define_the_same_function():
+    """The scripts are served as one, so a second function of the same name
+    replaces the first without a word."""
+    names = [n for f in sorted((ROOT / "cryopit/static/js").glob("*.js"))
+             for n in re.findall(r"^(?:async )?function\*? *([\w$]+)", f.read_text(encoding="utf-8"), re.M)]
+    assert len(names) > 300, len(names)
+    assert not (twice := sorted({n for n in names if names.count(n) > 1})), twice
+
+
 def test_no_remote_font_dependency():
     assert "fonts.googleapis.com" not in BASE
     assert "fonts.gstatic.com" not in BASE

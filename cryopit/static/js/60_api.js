@@ -84,6 +84,7 @@ function post(path,payload,timeoutMs){
   }).finally(()=>clearTimeout(tid));
 }
 function fetchErr(err,opts={}){
+  if(err.offline)return err.message+(opts.write?'. Nothing typed is lost.':'');
   if(err.name!=='AbortError')return 'error: '+err.message;
   // An abort means WE stopped waiting — not that the server stopped working.
   // For a write endpoint that distinction decides whether re-clicking Archive
@@ -275,6 +276,7 @@ function ask({title,text='',main='',lose=''}){
   if(box.open)return Promise.resolve('');
   const put=(id,t)=>{const el=document.getElementById(id);el.textContent=t;el.hidden=!t;};
   put('ask-new-title',title);put('ask-new-text',text);put('ask-new-archive',main);put('ask-new-discard',lose);
+  box.classList.toggle('ask-two',!main||!lose);
   return new Promise(resolve=>{
     box.returnValue='';
     box.addEventListener('close',()=>resolve(box.returnValue==='cancel'?'':box.returnValue),{once:true});
@@ -357,8 +359,8 @@ async function doDownload(){
   if(_downloadBusy)return;
   const{p,e}=validate();
   if(e.length){showNeeds('Not downloaded');return;}
-  if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download'))return;
-  _downloadBusy=true;
+  _downloadBusy=true;   // from the click on, as for Archive
+  if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download')){_downloadBusy=false;return;}
   setst('exporting…','',{id:'download',stay:true});
   return post('/api/download',p)
     .then(async r=>{
@@ -458,7 +460,7 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
       const registered=(r.photo_uploads&&r.photo_uploads.pending)||0;
       const localManifest=(p.attachment_manifest||[]).length;
       const unavailable=Math.max(0,registered-localManifest);
-      if(unavailable)lines.push(`Photos: ${unavailable} expected on the server but unavailable in this browser`);
+      if(unavailable)lines.push(`Photos: ${unavailable} in another browser`);
       const a=await flushPendingAttachments();
       const dup=(a.duplicates||[]).length, rej=(a.rejected||[]).length;
       if(a.done||dup||rej||a.failed||a.queued){

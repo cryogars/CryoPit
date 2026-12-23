@@ -9,7 +9,8 @@
 **Photos are kept at full size.** CryoPit does not shrink or change them.
 
 **iPhone photos work.** iPhones save photos as HEIC, which many programs cannot
-open, so CryoPit turns them into JPEGs with every pixel kept.
+open, so CryoPit turns them into JPEGs. Every pixel is kept, and so are the time
+and place the phone recorded.
 
 ## Where to add them
 
@@ -24,8 +25,8 @@ Archive sends them and saves them with the pit. If sending fails, for example
 because the connection dropped, they stay in the browser and Archive tries
 again. Closing the browser does not lose them.
 
-If §11 says **expected · unavailable here**, the photo is waiting in another
-browser or device. Archive from there, choose the photo again here, or cancel
+If §11 says **in another browser**, the photo is waiting in another browser or
+device. Archive from there, choose the photo again here, or cancel
 it.
 
 ## Where they end up

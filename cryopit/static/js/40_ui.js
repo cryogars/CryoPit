@@ -288,6 +288,20 @@ function syncTitle(){
 }
 
 let _pe=false;
+// The Pit ID is an editable box, not a text field, so the browser would let it
+// hold bold text, line breaks and whatever formatting a paste brings.
+function initPitId(){
+  const box=document.getElementById('pitid');if(!box)return;
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();box.blur();}});
+  box.addEventListener('beforeinput',e=>{if(/^(format|insertParagraph|insertLineBreak)/.test(e.inputType))e.preventDefault();});
+  const plain=(e,from)=>{
+    e.preventDefault();
+    const text=(from?from.getData('text/plain'):'').replace(/\s+/g,' ').trim();
+    if(text)document.execCommand('insertText',false,text);
+  };
+  box.addEventListener('paste',e=>plain(e,e.clipboardData));
+  box.addEventListener('drop',e=>e.preventDefault());
+}
 function onPitEdit(){
   _pe=true;
   const v=document.getElementById('pitid').textContent.trim();

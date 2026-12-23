@@ -281,10 +281,8 @@ body.workspace-open .tb-home-link{cursor:default}
    pixel of width. Depth comes from the cards inside instead. */
 .sec{border-bottom:1px solid var(--rule)}
 .sec-hd{display:flex;align-items:center;gap:15px;padding:15px 34px;
-  border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:20;
-  background:color-mix(in srgb,var(--w) 88%,var(--bg));
-  backdrop-filter:saturate(1.6) blur(10px);
-  -webkit-backdrop-filter:saturate(1.6) blur(10px)}
+  border-bottom:1px solid var(--rule);position:sticky;top:-1px;z-index:20;
+  background:var(--w)}
 .sec-num{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink3);
   letter-spacing:0;min-width:20px;line-height:1}
 .sec-title{font-size:19px;font-weight:650;letter-spacing:-.01em;
@@ -865,14 +863,13 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
    aim at. It is now a 32px round button sitting at the end of the header row.
    The header itself still toggles on click, so this is an affordance rather
    than the only target: it shows that the section folds, and where. */
-.sec-hd.collapsible::after{content:'▾';margin-left:12px;flex-shrink:0;
-  width:32px;height:32px;display:flex;align-items:center;justify-content:center;
-  font-size:15px;line-height:1;color:var(--ink2);
+.sec-hd.collapsible::after{content:'';margin-left:12px;flex-shrink:0;
+  width:32px;height:32px;
   border:1px solid var(--rule2);border-radius:50%;
-  background:color-mix(in srgb,var(--bg) 50%,var(--w));
-  transition:transform .18s ease,background .12s,color .12s,border-color .12s}
-.sec-hd.collapsible:hover::after{background:color-mix(in srgb,var(--acc) 12%,var(--w));
-  border-color:var(--acc);color:var(--acc)}
+  background:color-mix(in srgb,var(--bg) 50%,var(--w)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.25l4 4 4-4' fill='none' stroke='%237088a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+  transition:transform .18s ease,background-color .12s,border-color .12s}
+.sec-hd.collapsible:hover::after{background-color:color-mix(in srgb,var(--acc) 12%,var(--w));
+  border-color:var(--acc)}
 .sec.collapsed .sec-hd.collapsible::after{transform:rotate(-90deg)}
 .sec.collapsed .sec-body{display:none}
 /* headers without a right-side counter still anchor the chevron right */

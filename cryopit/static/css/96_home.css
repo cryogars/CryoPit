@@ -59,6 +59,12 @@ body.workspace-open .tb-form-only{display:none}
   background:var(--acc);color:var(--accent-ink);font:600 13.5px var(--sans);cursor:pointer}
 .workspace-continue:hover{filter:brightness(1.07)}
 .workspace-continue:focus-visible{outline:none;box-shadow:var(--ring)}
+/* On a phone the pit's name gets the whole width, and the buttons a row. */
+@media(max-width:560px){
+  .workspace-current{flex-wrap:wrap;justify-content:flex-end;gap:10px 14px}
+  .workspace-current-copy{flex:1 0 100%}
+}
+@media(pointer:coarse){.workspace-discard,.workspace-continue{min-height:44px;padding-inline:20px}.workspace-discard{padding-inline:14px}}
 
 /* Groups: a sticky heading over a card of rows split by inset hairlines. */
 .lib-section{margin:0 0 22px}

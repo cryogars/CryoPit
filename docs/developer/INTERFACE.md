@@ -25,16 +25,17 @@ with gloves: clear labels, units on every number, large targets, few words.
 ## Home
 
 One search over one list, grouped by campaign, newest first. A row has the site,
-location, observers, date, depth and SWE. Only problems get a label. **Continue**,
-**Needs attention**, **Photo queue** and **Recently Deleted** show only when they
-hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
+location, observers, date, depth and SWE. Only problems get a label. **Not archived
+yet** (Continue or Discard), **Needs attention**, **Photos to upload** and **Recently
+Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
 
 ## Messages
 
 - Every message has a ×. On its own it goes after 6 seconds, or 12 for an error or
   an Undo. The clock stops while the pointer is on it.
 - Opening a pit says nothing: the top bar already names it.
-- CryoPit asks before anything that loses work, and for nothing else.
+- CryoPit asks before anything that loses work, and for nothing else. It asks in its
+  own box, never the browser's, and Enter there never loses anything.
 
 ## Fields
 
@@ -53,7 +54,8 @@ hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
 
 Every edit is saved in the browser half a second after typing stops, and restored
 at the next visit. Archive and New pit clear it. If the browser cannot save, the
-page says so.
+page says so. The browser keeps one draft, so a second tab with work of its own says
+that too.
 
 ## Accessibility
 

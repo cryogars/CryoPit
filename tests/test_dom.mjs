@@ -1522,7 +1522,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   for (const [name, reply, said] of [
     ["refused", () => answer({ ok: false, msg: "synthetic refusal" }), /^● error: synthetic refusal/],
     ["already exists", () => answer({ ok: false, exists: true }), /^● not archived — that Pit ID already exists/],
-    ["unreachable", () => Promise.reject(new TypeError("Failed to fetch")), /^error: Failed to fetch/],
+    ["unreachable", () => Promise.reject(new TypeError("Failed to fetch")), /^CryoPit is not answering\. Nothing typed is lost\./],
   ]) {
     document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
     window.fetch = (u, o) => String(u).includes("/api/archive") ? reply() : realFetch(u, o);
@@ -1533,6 +1533,34 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
           said.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""),
           `${name}: the outcome replaces "archiving…" (shown: ${JSON.stringify(shown)})`);
   }
+  window.fetch = realFetch;
+}
+
+// The Pit ID is an editable box, so Enter, bold and pasted formatting reached
+// it, and from there the record's name.
+{
+  const box = document.getElementById("pitid"), was = box.textContent;
+  const sends = (type, init) => { const e = new window.Event(type, { bubbles: true, cancelable: true }); Object.assign(e, init); box.dispatchEvent(e); return e.defaultPrevented; };
+  check(sends("keydown", { key: "Enter" }) && !sends("keydown", { key: "a" }), "Enter adds no line to the Pit ID");
+  check(sends("beforeinput", { inputType: "formatBold" }) && sends("beforeinput", { inputType: "insertParagraph" }) &&
+        !sends("beforeinput", { inputType: "insertText" }), "the Pit ID holds plain text on one line");
+  let put = "";
+  document.execCommand = (_c, _u, text) => { put = text; return true; };
+  check(sends("paste", { clipboardData: { getData: t => t === "text/plain" ? " MY\nPIT  1 " : "<b>MY</b>" } }) && put === "MY PIT 1",
+        `a paste brings its words only (${put})`);
+  delete document.execCommand;
+  box.textContent = was;
+}
+
+// Two clicks on Download made two downloads; two on Archive sent it twice.
+{
+  const realFetch = window.fetch; let sent = 0;
+  window.fetch = (u, o) => /api\/(download|archive)/.test(String(u)) ? (sent++, new Promise(r => setTimeout(() => r({
+    ok: false, status: 400, headers: { get: () => "application/json" }, json: async () => ({ ok: false, msg: "no" }) }), 30))) : realFetch(u, o);
+  window.eval("doDownload();doDownload();doDownload()"); await new Promise(r => setTimeout(r, 120));
+  check(sent === 1, `three clicks on Download ask once (${sent})`);
+  sent = 0; window.eval("doArchive();doArchive();doArchive()"); await new Promise(r => setTimeout(r, 120));
+  check(sent === 1, `three clicks on Archive send once (${sent})`);
   window.fetch = realFetch;
 }
 

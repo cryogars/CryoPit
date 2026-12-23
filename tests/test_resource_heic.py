@@ -88,7 +88,11 @@ def test_converter_writes_and_hashes_disk_backed_output_without_bytesio():
     previous = sys.modules.get("pillow_heif")
     sys.modules["pillow_heif"] = fake
     source = TMP / "source.jpg"
-    Image.new("RGB", (128, 96), (120, 140, 200)).save(source, "JPEG")
+    from PIL import ImageCms
+    exif = Image.Exif()
+    exif[0x0132] = "2026:02:10 09:41:00"
+    colours = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    Image.new("RGB", (128, 96), (120, 140, 200)).save(source, "JPEG", exif=exif, icc_profile=colours)
     converted = None
     try:
         converted = heic._convert_heic_to_jpeg_file(source)
@@ -99,6 +103,9 @@ def test_converter_writes_and_hashes_disk_backed_output_without_bytesio():
         assert converted.size_bytes == converted.path.stat().st_size
         with Image.open(converted.path) as got:
             assert got.size == (128, 96)
+            # when it was taken, and its colours, were lost on the way
+            assert got.getexif()[0x0132] == "2026:02:10 09:41:00"
+            assert got.info["icc_profile"] == colours
         source_text = (ROOT / "cryopit" / "heic_conversion.py").read_text()
         assert "BytesIO" not in source_text
         assert ".read_bytes()" not in source_text

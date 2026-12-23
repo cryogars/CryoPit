@@ -56,19 +56,28 @@ function retryAfterSeconds(response){
   }
   return 5;
 }
+// A request that never arrived. Each browser words that its own way ("Failed to
+// fetch", "Load failed"); CryoPit says the one thing it means.
+async function _request(url,options){
+  try{return await fetch(url,options);}
+  catch(e){
+    if(e&&e.name==='TypeError')throw Object.assign(new Error('CryoPit is not answering'),{offline:true});
+    throw e;
+  }
+}
 async function apiFetch(path,options={}){
   const method=String(options.method||'GET').toUpperCase();
-  if(['GET','HEAD','OPTIONS'].includes(method))return fetch(API+path,options);
+  if(['GET','HEAD','OPTIONS'].includes(method))return _request(API+path,options);
   if(Date.now()-_csrfAt>CSRF_REFRESH_MS)await refreshCsrfToken();
   const sent=_csrfToken;
-  const response=await fetch(API+path,_withCsrf(options));
+  const response=await _request(API+path,_withCsrf(options));
   if(!response||response.status!==403)return response;
   let expired=false;
   try{expired=(await response.clone().json()).error==='csrf_invalid';}catch(e){}
   if(!expired)return response;
   // another write may already have renewed it while this one was in flight
   if(_csrfToken===sent&&!(await refreshCsrfToken()))return response;
-  return fetch(API+path,_withCsrf(options));
+  return _request(API+path,_withCsrf(options));
 }
 /* Whether archived pits can be listed and reopened (injected from config).
    Draft autosave/restore is INDEPENDENT of this — it uses localStorage, not the

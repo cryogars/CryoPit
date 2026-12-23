@@ -314,7 +314,9 @@ def _render_profile(payload, dpi, fmt):
         # In inches from the top, not a share of the page: at 0.97 a 16-inch
         # page put the title level with the temperature axis's own label, and
         # a title of ordinary length ran into it.
-        fig.suptitle(title, fontsize=13, y=1 - 0.05 / fig_h, va="top")
+        # parse_math off: a title is somebody's words. Two $ in a place name set
+        # what stood between them as a formula, or stopped the archive.
+        fig.suptitle(title, fontsize=13, y=1 - 0.05 / fig_h, va="top", parse_math=False)
 
     # ---- stratigraphy panel -------------------------------------------------
     # A layer with no hardness recorded claims no width, so the panel spans the

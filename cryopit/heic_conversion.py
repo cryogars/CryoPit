@@ -34,6 +34,7 @@ _REGISTER_LOCK = threading.Lock()
 _HEIF_REGISTERED = False
 _STAGE_SUFFIX = ".upload.part"
 _HASH_CHUNK_BYTES = 1024 * 1024
+_JPEG_EXIF_MAX = 65533      # one JPEG segment; a longer one cannot be written
 
 
 @dataclass(frozen=True)
@@ -102,10 +103,14 @@ def _convert_heic_to_jpeg_file(source_path: str | os.PathLike[str], *,
                     converted = image.convert("RGB")
                     target = converted
                 # Write directly to the securely-created scratch descriptor.
-                # quality/subsampling intentionally match the converter this
-                # replaced, so scientific/photo behavior is unchanged.
+                # The camera's own record goes with it: when and where the photo
+                # was taken, and the colours it was taken in. (The picture is
+                # already upright; the decoder says so in the EXIF it returns.)
+                keep = {k: image.info[k] for k in ("exif", "icc_profile") if image.info.get(k)}
+                if len(keep.get("exif", b"")) > _JPEG_EXIF_MAX:
+                    del keep["exif"]
                 target.save(handle, format="JPEG", quality=95, subsampling=0,
-                            optimize=True)
+                            optimize=True, **keep)
                 handle.flush()
                 fsync_handle(handle)
         digest, size_bytes = _hash_file(output)

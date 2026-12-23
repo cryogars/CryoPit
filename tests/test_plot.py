@@ -123,6 +123,17 @@ def test_custom_title_used():
     assert render_profile(p).startswith(b"\x89PNG")
 
 
+def test_a_title_is_words_not_a_formula():
+    """What stood between two $ in a place name was set as a formula; one the
+    drawing library could not read stopped the archive."""
+    for words in (r"Plot $x_{$ north", r"$\frac$", "$5 to $10"):
+        for key in ("figure_title", "location"):
+            png, pdf = render_profile({**DRY, "meta": {**DRY["meta"], key: words}}, fmt="both")
+            assert png.startswith(b"\x89PNG") and pdf.startswith(b"%PDF"), (key, words)
+        fig, _ax, _r = _drawn({**DRY, "meta": {**DRY["meta"], "figure_title": words}})
+        assert fig._suptitle.get_text() == words and not fig._suptitle.get_parse_math()
+
+
 def test_inverted_interval_raises():
     p = {**DRY, "density": [{"top": 10, "bottom": 20, "a": 300}]}
     try:
