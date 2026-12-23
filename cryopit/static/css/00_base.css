@@ -953,9 +953,9 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
 @media(max-width:900px){
   .shell{position:relative}
   .index{position:absolute;left:0;top:0;bottom:0;z-index:150;width:196px;
-    transform:translateX(-100%);transition:transform .2s ease;
-    box-shadow:6px 0 24px rgba(0,0,0,.34)}
-  body.nav-open .index{transform:none}
+    transform:translateX(-100%);transition:transform .2s ease}
+  /* only while open: closed, its shadow fell on the form's left edge */
+  body.nav-open .index{transform:none;box-shadow:6px 0 24px rgba(0,0,0,.34)}
   .sec-hd{padding:13px 16px;gap:11px}
   .sec-num{min-width:18px}
   .sec-body{padding:18px 16px 22px}

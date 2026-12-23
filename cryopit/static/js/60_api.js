@@ -116,7 +116,7 @@ function writeDraft(){
   refreshNewPitButtons();
   refreshArchiveState();
   // An archived pit with nothing changed is no draft: a reload has nothing to
-  // restore, and said "draft restored — not saved" of a pit safely archived.
+  // restore, and said "draft restored" of a pit safely archived.
   // Nor is a blank form, whose draft would replace another tab's.
   if(!hasUnarchivedWork()){clearDraft();return;}
   try{
@@ -211,7 +211,7 @@ function restoreDraft(){
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
     refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
-    setst('● draft restored — not saved','unsaved');
+    setst('● draft restored — not archived','unsaved');
   }catch(e){}
 }
 let _archiveBusy=false;
