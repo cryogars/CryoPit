@@ -72,7 +72,7 @@ const real={ask:context.askLeave,archive:context.doArchive,draftOf:context.draft
 context.openFormAfterReload=()=>{askedForForm++;};
 context.startBlankForm=()=>{opened++;};
 context.openRecord=()=>{};
-context.sessionStorage={setItem:(k,v)=>{flash=v;}};
+context.sessionStorage={setItem:(k,v)=>{if(k==='flash')flash=v;}};
 vm.runInContext("var _FLASH_KEY='flash';",context);
 context.askLeave=async()=>{asked++;return choice;};
 context.draftOf=()=>({site_id:'x',base_revision_id:'y',meta:{comments:form}});
@@ -115,7 +115,7 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
   els['ask-new']=box;
   context.setRecordMode('site-2','PIT-2',false);
   check(await real.ask(2)==='discard'&&els['ask-new-title'].textContent==='PIT-2 has changes that are not archived','the dialog names the pit');
-  check(els['ask-new-text'].textContent.includes('2 photographs waiting to upload'),'and the photographs that would go');
+  check(els['ask-new-text'].textContent.includes('2 photos waiting to upload go too'),'and the photographs that would go');
   await real.ask(0,'PIT-7');
   check(els['ask-new-text'].textContent.includes('before opening PIT-7')&&els['ask-new-archive'].textContent==='Archive, then open it','and the pit about to be opened instead');
   check(els['tb-new'].hidden===false&&els['idx-new'].hidden===false,'New pit is offered inside an archived pit');
@@ -123,6 +123,30 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
   check(els['tb-new'].hidden===true&&els['idx-new'].hidden===true,'not on a form that is still blank');
   context.formDirty=()=>true;context.refreshNewPitButtons();
   check(els['tb-new'].hidden===false,'and again once something is entered');
+}
+// Home's Discard: asks, then clears the form and stays on Home; two clicks on
+// Archive send one archive; a message that is fading can still take the outcome.
+{
+  let cleared=0,left=0,question=null;
+  els['workspace-current-pit']=el({textContent:'Bogus Upper'});
+  const realAsk=context.askFirst,realReload=context.location.reload,realDiscard=context.discardAttachmentQueue;
+  context.location.reload=()=>{left++;};
+  context.discardAttachmentQueue=async()=>{cleared++;};
+  context.setRecordMode(null,null,false);context._pendingTotal=()=>3;askedForForm=0;
+  context.askFirst=async q=>{question=q;return false;};
+  await context.discardCurrent();
+  check(question.title==='Discard Bogus Upper?'&&question.text.includes('3 photos')&&!cleared&&!left,'Discard names the pit and its photos, and Cancel keeps both');
+  context.askFirst=async q=>{question=q;return true;};
+  await context.discardCurrent();
+  check(cleared===1&&left===1&&askedForForm===0,'then clears the pit and stays on Home');
+  context.setRecordMode('site-2','PIT-2',false);context._pendingTotal=()=>0;
+  await context.discardCurrent();
+  check(question.title==='Discard the changes to Bogus Upper?'&&question.text.includes('as it was last archived'),'for an archived pit it is the changes that go');
+  vm.runInContext('_archiveBusy=true',context);question=null;
+  await context.discardCurrent();
+  check(question===null,'and nothing is discarded while an archive runs');
+  vm.runInContext('_archiveBusy=false',context);
+  context.askFirst=realAsk;context.location.reload=realReload;context.discardAttachmentQueue=realDiscard;context.setRecordMode(null,null,false);
 }
 // The top bar says where the open pit stands.
 {
@@ -199,9 +223,9 @@ context.setst=m=>shown.push(m); context.toast=m=>shown.push(m);
 const changed={ok:false,changed:true,site_id:'site-r',pit_id:'PIT-R',revision_id:'rev-2',
                msg:'PIT-R was archived from another window or device at 10:42, after this form opened it.'};
 answers=[changed];
-context.confirm=msg=>{confirmText=msg;return false;};
+context.askFirst=async q=>{confirmText=q.title+' '+q.text;return false;};
 await context._archive({site_id:'site-r',base_revision_id:'rev-1',meta:{pit_id:'PIT-R'}});
-check(sent.length===1&&confirmText.includes('at 10:42')&&confirmText.includes('Replace that version'),
+check(sent.length===1&&confirmText.includes('at 10:42')&&confirmText.includes('Replace the newer version?'),
       'a pit archived elsewhere since asks before replacing that version');
 check(shown.some(m=>/not archived/.test(m)&&/edits are still here/.test(m)),
       'Cancel archives nothing and says the edits are still here');
@@ -209,7 +233,7 @@ check(vm.runInContext('_loaded_revision_id',context)==='rev-1','and the form sti
 
 sent.length=0;
 answers=[changed,{ok:true,updated:true,site_id:'site-r',pit_id:'PIT-R',revision_id:'rev-3'}];
-context.confirm=msg=>{confirmText=msg;return true;};
+context.askFirst=async q=>{confirmText=q.title+' '+q.text;return true;};
 await context._archive({site_id:'site-r',base_revision_id:'rev-1',meta:{pit_id:'PIT-R'}});
 check(sent.length===2&&sent[1].base_revision_id==='rev-2',
       'OK archives again, naming the version it replaces');

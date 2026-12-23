@@ -48,6 +48,7 @@ function toast(msg,kind,opts={}){
   if(!t){t=document.createElement('div');if(opts.id)t.dataset.tid=opts.id;wrap.appendChild(t);}
   t.className='toast '+(kind==='ok'?'ok':kind==='err'?'err':'info');
   t.textContent=msg;
+  t.classList.remove('bye');
   if(opts.act){
     const b=document.createElement('button');b.type='button';b.className='toast-act';b.textContent=opts.act;
     b.onclick=()=>{clearTimeout(t._tm);t.remove();opts.run();};
@@ -56,8 +57,9 @@ function toast(msg,kind,opts={}){
   const x=document.createElement('button');x.type='button';x.className='toast-x';x.setAttribute('aria-label','Close');
   x.onclick=()=>{clearTimeout(t._tm);t.remove();};
   t.appendChild(x);
+  // opts.stay: work in progress, there until its outcome takes its place
   const ms=kind==='err'||opts.act?12000:6000;
-  const arm=()=>{t._tm=setTimeout(()=>{t.classList.add('bye');setTimeout(()=>t.remove(),350);},ms);};
+  const arm=()=>{if(!opts.stay)t._tm=setTimeout(()=>{t.classList.add('bye');t._tm=setTimeout(()=>t.remove(),350);},ms);};
   clearTimeout(t._tm);arm();
   t.onmouseenter=()=>clearTimeout(t._tm);
   t.onmouseleave=arm;
@@ -114,9 +116,11 @@ function writeDraft(){
   refreshArchiveState();
   // An archived pit with nothing changed is no draft: a reload has nothing to
   // restore, and said "draft restored — not saved" of a pit safely archived.
-  if(_loaded_site_id&&!hasUnarchivedWork()){clearDraft();return;}
+  // Nor is a blank form, whose draft would replace another tab's.
+  if(!hasUnarchivedWork()){clearDraft();return;}
   try{
-    localStorage.setItem('cp-draft',JSON.stringify(draftOf()));
+    const text=JSON.stringify(draftOf());
+    localStorage.setItem('cp-draft',text);_myDraft=text;
     if(_draftFailing){
       _draftFailing=false;
       toast('Draft saving works again.','ok',{id:'draft-store'});
@@ -149,9 +153,21 @@ function initFormAutosave(){
       if(typeof densityWarnings==='function')densityWarnings();},0);
   },true);
 }
+// One draft is kept for the whole browser. A tab clears only the one it saved
+// or restored: looking up an old pit in a second tab used to remove the draft
+// of the pit being typed in the first.
+let _myDraft=null;
 function clearDraft(){
   clearTimeout(_draftT);   // cancel any pending write so it can't resurrect the draft
-  try{localStorage.removeItem('cp-draft');}catch(e){}
+  try{if(_myDraft!==null&&localStorage.getItem('cp-draft')===_myDraft)localStorage.removeItem('cp-draft');}catch(e){}
+  _myDraft=null;
+}
+// Two tabs typed in: the last one's draft replaces the other's, which is told.
+function initDraftWatch(){
+  window.addEventListener('storage',e=>{
+    if(e.key!=='cp-draft'||!e.newValue||e.newValue===_myDraft||!hasUnarchivedWork(false))return;
+    toast('CryoPit is open in another tab too. Only the pit typed in last is kept if the browser closes.','err',{id:'two-tabs',stay:true});
+  });
 }
 // A draft is worth restoring when ANY field differs from a blank form. This
 // used to be a hand-kept list (Pit ID, Recorded by, temperature, stratigraphy),
@@ -175,11 +191,13 @@ function _draftDiffersFromBlank(draft,blank){
 // The form as it starts, before a draft is restored: what formDirty() and
 // restoreDraft() compare against.
 let _blankForm=null;
+const _FRESH_KEY='cryopit-fresh';   // set by clearForm(): this load starts blank
 function restoreDraft(){
   try{
     _blankForm=collect();
+    const fresh=sessionStorage.getItem(_FRESH_KEY)==='1';sessionStorage.removeItem(_FRESH_KEY);
     const d=localStorage.getItem('cp-draft');
-    if(!d)return;
+    if(!d||fresh)return;
     const p=JSON.parse(d);
     if(!p||!p.meta)return;
     // A campaign the form filled in by itself is not user data either: a
@@ -188,7 +206,7 @@ function restoreDraft(){
     const blank=JSON.parse(JSON.stringify(_blankForm));
     if(isAutoCampaign(p.meta))blank.meta.campaign=p.meta.campaign;
     if(!_draftDiffersFromBlank(p,blank))return;
-    populate(p);
+    populate(p);_myDraft=d;
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
     refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
@@ -250,27 +268,59 @@ function refreshNewPitButtons(){
   const off=!_loaded_site_id&&!formDirty();
   ['tb-new','idx-new'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=off;});
 }
-// Leaving a pit whose work is not archived, for a new pit or for another one
-// (`to`, its Pit ID): 'archive', 'discard', or anything else to stay.
-function askLeave(queued,to=''){
-  const box=document.getElementById('ask-new'),put=(id,t)=>{document.getElementById(id).textContent=t;};
-  const photos=queued?` ${queued} photograph${queued===1?'':'s'} waiting to upload would go too.`:'';
-  put('ask-new-archive',to?'Archive, then open it':'Archive, then new pit');
-  const then=to?`opening ${to}`:'starting a new pit';
-  if(_loaded_site_id){
-    put('ask-new-title',`${_loaded_pit_id} has changes that are not archived`);
-    put('ask-new-text',`Archive them before ${then}? If you discard them, the pit stays as it was last archived.${photos}`);
-    put('ask-new-discard','Discard changes');
-  }else{
-    put('ask-new-title','This pit is not archived');
-    put('ask-new-text',`Archive it before ${to?then:'starting a new one'}? If you discard it, everything entered here is cleared.${photos}`);
-    put('ask-new-discard','Discard this pit');
-  }
+// A question in the page's own box: 'archive' (its blue button), 'discard'
+// (its red one), or '' to stay (Cancel, Esc). A button without words is left out.
+function ask({title,text='',main='',lose=''}){
+  const box=document.getElementById('ask-new');
+  if(box.open)return Promise.resolve('');
+  const put=(id,t)=>{const el=document.getElementById(id);el.textContent=t;el.hidden=!t;};
+  put('ask-new-title',title);put('ask-new-text',text);put('ask-new-archive',main);put('ask-new-discard',lose);
   return new Promise(resolve=>{
     box.returnValue='';
-    box.addEventListener('close',()=>resolve(box.returnValue),{once:true});
+    box.addEventListener('close',()=>resolve(box.returnValue==='cancel'?'':box.returnValue),{once:true});
     box.showModal();
+    // Enter never loses anything: only a blue button takes it.
+    if(!main)document.getElementById('ask-new-cancel')?.focus();
   });
+}
+async function askFirst(question){return !!await ask(question);}
+const _photosToo=queued=>queued?` ${queued} photo${queued===1?'':'s'} waiting to upload ${queued===1?'goes':'go'} too.`:'';
+// Leaving a pit whose work is not archived, for a new pit or for another one
+// (`to`, its Pit ID).
+function askLeave(queued,to=''){
+  const main=to?'Archive, then open it':'Archive, then new pit',then=to?`opening ${to}`:'starting a new pit';
+  return ask(_loaded_site_id?{title:`${_loaded_pit_id} has changes that are not archived`,
+    text:`Archive them before ${then}? If you discard them, the pit stays as it was last archived.${_photosToo(queued)}`,
+    main,lose:'Discard changes'}
+  :{title:'This pit is not archived',
+    text:`Archive it before ${to?then:'starting a new one'}? If you discard it, everything entered here is cleared.${_photosToo(queued)}`,
+    main,lose:'Discard this pit'});
+}
+// True, said, while an archive or a photo upload runs: the form stays until it ends.
+function stillWorking(){
+  if(!_archiveBusy&&!((typeof attachmentQueueIsBusy==='function')&&attachmentQueueIsBusy()))return false;
+  setst('Please wait for the current archive or photo upload to finish.','err');return true;
+}
+// Clears the form, its draft and its queued photographs. Reloading is what
+// makes the form clean; it opens on Home, or on the new form when `toForm`.
+async function clearForm(toForm,note=''){
+  try{
+    if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
+    clearDraft();
+    if(toForm&&typeof openFormAfterReload==='function')openFormAfterReload();
+    try{sessionStorage.setItem(_FRESH_KEY,'1');if(note)sessionStorage.setItem(_FLASH_KEY,note);}catch(e){}
+    location.reload();
+  }catch(e){setst('Could not clear the local photo queue: '+e.message,'err');}
+}
+// Home's Discard, beside Continue: the unarchived pit, or an archived one's changes.
+async function discardCurrent(){
+  if(stillWorking())return;
+  const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
+  const name=document.getElementById('workspace-current-pit').textContent;
+  if(await askFirst(_loaded_site_id
+    ?{title:`Discard the changes to ${name}?`,text:`The pit stays as it was last archived.${_photosToo(queued)}`,lose:'Discard changes'}
+    :{title:name==='New pit'?'Discard this pit?':`Discard ${name}?`,text:`Everything entered is cleared.${_photosToo(queued)}`,lose:'Discard'}))
+    await clearForm(false);
 }
 // Archives the open pit so it can be left. False when it was blocked or
 // refused, or photographs still wait: the pit stays open, and says why.
@@ -281,9 +331,7 @@ async function archiveToLeave(){
   return false;
 }
 async function newPit(){
-  if(_archiveBusy||((typeof attachmentQueueIsBusy==='function')&&attachmentQueueIsBusy())){
-    setst('Please wait for the current archive or photo upload to finish.','err');return;
-  }
+  if(stillWorking())return;
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
   const work=hasUnarchivedWork();
   // Nothing to lose: the form is already blank, so just open it.
@@ -298,26 +346,21 @@ async function newPit(){
       archived=_loaded_pit_id;
     }else if(choice!=='discard')return;
   }
-  try{
-    if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
-    clearDraft();
-    // Reloading is what makes the form clean, and a reload opens on Home: ask
-    // it for the new form, so "Start new" does not need a second click.
-    if(typeof openFormAfterReload==='function')openFormAfterReload();
-    if(archived)try{sessionStorage.setItem(_FLASH_KEY,`${archived} archived. This is a new pit.`);}catch(e){}
-    location.reload();
-  }catch(e){setst('Could not clear the local photo queue: '+e.message,'err');}
+  await clearForm(true,archived?`${archived} archived. This is a new pit.`:'');
 }
 
 // Download: pure file delivery. Exports the CSVs to the user's browser and
 // touches nothing server-side — no database write. A team that only wants CSVs
 // is never forced into the database.
-function doDownload(){
+let _downloadBusy=false;
+async function doDownload(){
+  if(_downloadBusy)return;
   const{p,e}=validate();
   if(e.length){showNeeds('Not downloaded');return;}
-  if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Download'))return;
-  setst('exporting…','',{id:'download'});
-  post('/api/download',p)
+  if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download'))return;
+  _downloadBusy=true;
+  setst('exporting…','',{id:'download',stay:true});
+  return post('/api/download',p)
     .then(async r=>{
       // Success is a zip; failure is JSON. Distinguish by Content-Type rather
       // than by trying to parse a body that may be hundreds of megabytes.
@@ -332,21 +375,26 @@ function doDownload(){
       // NOTE: downloading does NOT change archived state — files ≠ recorded.
       setst((hasUnarchivedWork()||!_loaded_site_id?'● downloaded (not archived) · ':'● downloaded · ')+zipname,'ok-dl',{id:'download'});
     })
-    .catch(err=>setst(fetchErr(err),'err'));
+    .catch(err=>setst(fetchErr(err),'err',{id:'download'}))
+    .finally(()=>{_downloadBusy=false;});
 }
 
 // Archive: create a new record or update the immutable site_id currently
 // loaded in edit mode. There is no overwrite prompt and no templating path.
 async function doArchive(){
   if(_archiveBusy)return;
+  _archiveBusy=true;   // from the click on: a second one, while photographs are prepared, does nothing
+  _openSeq++;          // and a pit still loading does not replace the one being archived
   try{
-    if(typeof awaitAttachmentQueueReady==='function')await awaitAttachmentQueueReady();
-  }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
-  const{p,e}=validate();
-  if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
-  if(typeof confirmUnmeasured==='function'&&!confirmUnmeasured('Archive'))return;
-  if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
-  return _archive(p);
+    try{
+      if(typeof awaitAttachmentQueueReady==='function')await awaitAttachmentQueueReady();
+    }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
+    const{p,e}=validate();
+    if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
+    if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Archive'))return;
+    if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
+    return await _archive(p);
+  }finally{_archiveBusy=false;}
 }
 // The server left the unmeasured rows out; take them off the form too, so it
 // shows what was archived. A row typed into meanwhile is measured now, and stays.
@@ -360,7 +408,7 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
   // One toast for the whole archive: "archiving…" turns into the outcome.
-  setst(_loaded_site_id?'archiving changes…':'archiving…','',{id:'archive'});
+  setst(_loaded_site_id?'archiving changes…':'archiving…','',{id:'archive',stay:true});
   return post('/api/archive',p)
     .then(async response=>{
       const r=await response.json().catch(()=>({ok:false,msg:'archive failed ('+response.status+')'}));
@@ -371,7 +419,8 @@ function _archive(p,sent=_formText()){   // sent: the form p was taken from
       // Archived elsewhere since this form opened it: replace that version
       // only when asked to.
       if(r.changed){
-        if(!confirm(r.msg+'\n\nReplace that version with this form?\n\nCancel archives nothing; your edits stay here.')){
+        if(!await askFirst({title:'Replace the newer version?',lose:'Replace it',
+          text:r.msg+' Cancel archives nothing; your edits stay here.'})){
           setst('● not archived — '+r.msg+' Your edits are still here.','err',{id:'archive'});
           return;
         }
@@ -438,7 +487,7 @@ function downloadZip(zipname,blob){
   a.href=url;a.download=zipname;
   document.body.appendChild(a);a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(()=>URL.revokeObjectURL(url),60000);   // Safari may still be reading it
 }
 
 function shortPath(pth){
@@ -472,7 +521,9 @@ function formDirty(){
     document.getElementById('tb').children.length>0||
     document.getElementById('sb').children.length>0);
 }
+let _openSeq=0;   // the last pit asked for: an earlier one still loading is dropped
 async function loadPit(siteId,pitId){
+  if(stillWorking())return;
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
   const switching=_loaded_site_id!==siteId;
   if(switching&&queued&&_loaded_site_id&&typeof attachmentOutboxIsAvailable==='function'&&!attachmentOutboxIsAvailable()){
@@ -492,8 +543,10 @@ async function loadPit(siteId,pitId){
       catch(e){setst('Could not clear the current local photo queue: '+e.message,'err');return;}
     }
   }
+  const seq=++_openSeq;
   return apiFetch('/api/load/'+encodeURIComponent(siteId))
     .then(r=>r.json()).then(async r=>{
+      if(seq!==_openSeq)return;
       if(!r.ok){setst('load error: '+r.msg,'err');return;}
       // The last pit's photographs stay out of this one's §9: their counts go
       // now, their queue is swapped below, and refreshAttachUI() locks §9's
@@ -506,7 +559,8 @@ async function loadPit(siteId,pitId){
         setRecordMode(r.site_id,r.pit_id,false,false);
         _loaded_revision_id=r.revision_id||null;
         if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);
-      }finally{_openingPit=false;}
+      }finally{if(seq===_openSeq)_openingPit=false;}
+      if(seq!==_openSeq)return;
       if(typeof refreshAttachUI==='function')refreshAttachUI();
       _archivedForm=_formText();
       scheduleDraft();

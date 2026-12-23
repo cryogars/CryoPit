@@ -293,6 +293,7 @@ def recover_pending(site_id, render_figures):
 def archive_payload(payload, site_id, render_figures):
     """Create/update the DB pending state, publish it, and return API data."""
     with archive_lock():
+        interrupted = False   # this pit's last archive, finished here first
         if site_id:
             prior = get_site_state(site_id, include_raw=True)
             if not prior:
@@ -305,6 +306,7 @@ def archive_payload(payload, site_id, render_figures):
                 try:
                     recover_payload = json.loads(prior["raw_json"] or "{}")
                     publish_pending(site_id, recover_payload, render_figures)
+                    interrupted = True
                 except (ArchiveConflict, ArchiveIntegrityError) as exc:
                     return {"ok": False, "pending": True, "site_id": site_id,
                             "pit_id": prior["pit_id"], "msg": str(exc)}
@@ -353,5 +355,7 @@ def archive_payload(payload, site_id, render_figures):
             return {"ok": False, "pending": True, "site_id": site_id,
                     "pit_id": info["pit_id"], "revision_id": info["revision_id"],
                     "msg": "Archive publication failed. Retry or review the server log."}
-        return {"ok": True, **info, **result,
+        # An archive with nothing changed (only photographs added, say) finds its
+        # files in place, as a recovery does; only a recovery is called one.
+        return {"ok": True, **info, **result, "recovered": interrupted,
                 "photo_uploads": attachment_upload_summary(site_id)}

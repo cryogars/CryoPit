@@ -76,6 +76,7 @@ tap(r2);
 check(w.collect().ground.roughness === r2.value, "a selection reaches collect()");
 tap(r2);
 check(w.collect().ground.roughness === "", "an unselected group reaches collect() as unanswered");
+doc.getElementById("site").value = "Ridge"; w.tick();   // a blank form saves no draft
 await wait(700);
 const saved = JSON.parse(w.localStorage.getItem("cp-draft") || "null");
 check(saved && saved.ground.roughness === "", "the saved draft records the group as unanswered");

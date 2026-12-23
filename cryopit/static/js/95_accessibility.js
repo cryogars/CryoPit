@@ -28,9 +28,10 @@
         [...row.children].forEach((cell,colIndex)=>{
           const heading=headers[colIndex];if(!heading)return;
           cell.querySelectorAll('input,select,textarea,button').forEach(control=>{
-            if(!control.getAttribute('aria-label')&&!control.getAttribute('aria-labelledby')){
-              control.setAttribute('aria-label',`${heading}, row ${rowIndex+1}`);
-            }
+            // its own row's number still, after rows are removed or sorted
+            const name=`${heading}, row ${rowIndex+1}`,had=control.getAttribute('aria-label');
+            if(had===name||had&&control.dataset.rowName!==had||control.getAttribute('aria-labelledby'))return;
+            control.setAttribute('aria-label',name);control.dataset.rowName=name;
           });
         });
       });

@@ -50,7 +50,7 @@ function collect(){
     lwc.push(r);
   });
   const stratigraphy=[];
-  document.querySelectorAll('#sb tr').forEach(tr=>{
+  document.querySelectorAll('#sb tr:not(.lp-row)').forEach(tr=>{   // .lp-row: a layer's open photo list
     const ins=tr.querySelectorAll('input');const sels=tr.querySelectorAll('select');
     const r={top:num(ins[0].value),bottom:num(ins[1].value),
       gmin:num(ins[2].value),gmax:num(ins[3].value),gavg:num(ins[4].value),
@@ -62,7 +62,7 @@ function collect(){
       layer_density_b:_layerDensityOn?num(ins[6]?.value):null,
       layer_density:_layerDensityOn?(num(ins[7]?.value)??num(ins[5]?.value)??num(ins[6]?.value)):null,
       comments:ins[_layerDensityOn?8:5]?.value||''};
-    if(r.top===null&&r.bottom===null&&r.gmin===null&&r.gmax===null&&r.gavg===null&&r.layer_density===null&&r.layer_density_a===null&&r.layer_density_b===null&&!r.comments)return;
+    if(r.top===null&&r.bottom===null&&r.gmin===null&&r.gmax===null&&r.gavg===null&&r.layer_density===null&&r.layer_density_a===null&&r.layer_density_b===null&&!r.gtype&&!r.hardness&&!r.wetness&&!r.comments)return;
     stratigraphy.push(r);
   });
   const ssa=[];
@@ -169,7 +169,7 @@ function clearTables(){['tb','db','lb','sb','ssab'].forEach(id=>document.getElem
 function populate(p){
   if(!p||!p.meta)return;
   _restoring=true;
-  try{
+  try{withoutTicks(()=>{
     const m=p.meta||{},wx=p.weather||{},g=p.ground||{};
     const locSel=document.getElementById('loc');
     const opts=[...locSel.options].map(o=>o.value||o.textContent);
@@ -228,6 +228,9 @@ function populate(p){
     document.getElementById('vd').checked=veg.includes('deadfall');
     sv('vh',g.veg_height);
     setRadio('melt',g.melt_evidence);
+    // empty first: a sample the pit does not have would keep the last pit's
+    ['a','b','c'].forEach(k=>['d','s','r'].forEach(f=>{
+      sv(`ib-${f}-${k}`,'');document.getElementById(`ib-${f}-${k}`)?.classList.remove('is-derived');}));
     (g.swe_samples||[]).forEach(r=>{
       const k=(r.sample||'').toLowerCase();
       if(!'abc'.includes(k)||!k)return;
@@ -324,7 +327,7 @@ function populate(p){
     refreshTogs();
     ['t','d','l','s','sa'].forEach(cnt);
     if(typeof refreshAttachUI==='function')refreshAttachUI();
-  }finally{
+  });}finally{
     _restoring=false;
   }
   tick();

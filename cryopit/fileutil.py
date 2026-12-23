@@ -17,6 +17,14 @@ def safe_name(value, fallback="unnamed"):
     return value or fallback
 
 
+def is_desktop_file(name):
+    """A file a desktop leaves in any folder it shows: Finder's .DS_Store and
+    ._name, Windows' Thumbs.db and desktop.ini. Nobody's data, so a pit folder
+    someone looked into still counts as CryoPit's own."""
+    return name.startswith("._") or name.lower() in {
+        ".ds_store", "thumbs.db", "ehthumbs.db", "desktop.ini"}
+
+
 def sha256_file(path):
     """Hex SHA-256 of a file, read in bounded chunks."""
     h = hashlib.sha256()

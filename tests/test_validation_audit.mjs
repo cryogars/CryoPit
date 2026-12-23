@@ -228,8 +228,13 @@ const CASES = [
     h.row("sa", [30, 1.1, 20.5, 25]); h.click("#none-inst"); }],
 ];
 
-const results = [];
-for (const [id, sec, kind, desc, act, text] of CASES) {
+// Six pages at a time: each case mostly waits for its own page's timers.
+const results = new Array(CASES.length);
+let next = 0;
+async function worker() {
+  while (next < CASES.length) { const i = next++; results[i] = await runCase(CASES[i]); }
+}
+async function runCase([id, sec, kind, desc, act, text]) {
   const h = await open();
   baseline(h);
   await sleep(100);
@@ -239,14 +244,15 @@ for (const [id, sec, kind, desc, act, text] of CASES) {
   const v = h.w.validate();
   const others = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"]
     .filter(s => s !== sec && state(h, s).box === "block");
-  results.push({ id, sec, kind, desc, text, st, gate: v.e, payload: JSON.parse(JSON.stringify(v.p)), others, errors: h.errors,
-                 noInst: h.d.getElementById("none-inst") });
+  const result = { id, sec, kind, desc, text, st, gate: v.e, payload: JSON.parse(JSON.stringify(v.p)), others, errors: h.errors };
   if (id.startsWith("s9")) {
-    results.at(-1).noInstChecked = h.d.getElementById("none-inst").checked;
-    results.at(-1).noInstDisabled = h.d.getElementById("none-inst").disabled;
+    result.noInstChecked = h.d.getElementById("none-inst").checked;
+    result.noInstDisabled = h.d.getElementById("none-inst").disabled;
   }
   h.close();
+  return result;
 }
+await Promise.all(Array.from({ length: 6 }, worker));
 
 // server verdicts in one batch, on the payloads the form produced
 const server = JSON.parse(execFileSync("python3", ["-c", `

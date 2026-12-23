@@ -107,9 +107,8 @@ const uiContext={
   }],stratPerLayer:20,total:150},
   INST:[],esc:s=>String(s),syncChecklistFromEvidence(){},renderAttachmentOutboxState(){},
   refreshLayerCams(){},loadAttachList(){uiContext.loaded=(uiContext.loaded||0)+1;},setst(){},attachMsg(msg,kind){uiContext.lastMsg={msg,kind};},num:v=>Number(v),
-  confirm(){return true;},
+  async askFirst(){return true;},
   async fetch(url,opts){(uiContext.deleteCalls=uiContext.deleteCalls||[]).push({url,opts});return{ok:true,status:200,async json(){return{ok:true,deleted:true};}};},
-  confirm(){return true;},
   document:{
     getElementById(id){return id==='attach-list'?listEl:id==='att-cnt'?countEl:id==='p11'?pipEl:null;},
     querySelectorAll(){return[];},createElement(){return{};}
@@ -122,8 +121,8 @@ vm.runInContext(`_attachInfo={counts:{},limits:{sheet:3,pitwall:6,stratigraphy:2
   queue_id:'11111111-1111-4111-8111-111111111111',category:'pitwall',filename:'lost.jpg',status:'pending'
 }],stratPerLayer:20,total:150};`,uiContext);
 uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
-check(listEl.innerHTML.includes('expected · unavailable here'),'server-only expected photo is visible in the attachment UI');
-check(countEl.textContent.includes('1 expected on server'),'attachment summary reports server-only expectations');
+check(listEl.innerHTML.includes('in another browser'),'server-only expected photo is visible in the attachment UI');
+check(countEl.textContent.includes('1 in another browser'),'attachment summary reports server-only expectations');
 
 vm.runInContext(`_pendingAttach.pitwall=[{file:{name:'queued.jpg'},status:'queued',key:''}];`,uiContext);
 uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
@@ -131,7 +130,7 @@ check(listEl.innerHTML.includes('queued.jpg'),'durably queued photo remains visi
 check(!listEl.innerHTML.includes('safely queued'),'normal queued chip has no redundant success label');
 vm.runInContext(`_pendingAttach.pitwall=[{file:{name:'memory.jpg'},status:'volatile',key:''}];`,uiContext);
 uiContext.renderAttachList({attachments:[],counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20}});
-check(listEl.innerHTML.includes('queued in memory only'),'non-durable queue state remains explicit');
+check(listEl.innerHTML.includes('keep this page open'),'non-durable queue state remains explicit');
 vm.runInContext(`_pendingAttach.pitwall=[];`,uiContext);
 
 uiContext.renderAttachList({attachments:[{attachment_id:7,category:'pitwall',filename:'stored.jpg',storage_status:'stored'}],counts:{pitwall:1},limits:{sheet:3,pitwall:6,stratigraphy:20}});

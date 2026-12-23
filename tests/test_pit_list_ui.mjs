@@ -185,7 +185,7 @@ check(recovery.children[1].tagName === "DIV" && text(recovery.children[1]).inclu
 // jsdom has no IndexedDB, so the browser cannot keep queued photos: the one
 // case where the photo card shows with nothing queued.
 check(!document.getElementById("workspace-photo-card").hidden &&
-  text(document.getElementById("workspace-photo-summary")).includes("storage is unavailable"),
+  text(document.getElementById("workspace-photo-summary")).includes("Photos last only while this page is open"),
   "without durable photo storage, Home warns before anything is queued");
 
 // ---------- paging ----------

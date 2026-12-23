@@ -32,7 +32,7 @@ from pathlib import Path, PurePosixPath
 from . import __version__
 from .config import BACKUP_DIR, DATA_DIR, DB_PATH, EXPORT_DIR
 from .db import open_readonly
-from .fileutil import sha256_file, zip_member_digest
+from .fileutil import is_desktop_file, sha256_file, zip_member_digest
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
 from .storage_lifecycle import (cryopit_is_open, durable_replace, durable_unlink, fsync_file,
@@ -289,7 +289,8 @@ def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=Fals
     manifest = verify_backup(bundle)
     db_path = Path(db_path).resolve()
     export_dir = Path(export_dir).resolve()
-    if not force and (db_path.exists() or (export_dir.exists() and any(export_dir.iterdir()))):
+    if not force and (db_path.exists() or (export_dir.exists() and any(
+            not is_desktop_file(p.name) for p in export_dir.iterdir()))):
         raise BackupError("Restore targets are not empty; pass --force after taking a current backup.")
 
     parent = export_dir.parent

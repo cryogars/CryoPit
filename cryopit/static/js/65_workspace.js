@@ -32,6 +32,8 @@ function refreshWorkspaceCurrent(){
     continueButton.textContent='Continue';
     continueButton.setAttribute('aria-label',_loaded_site_id?'Continue record':'Continue draft');
   }
+  const discard=_workspaceEl('workspace-current-discard');
+  if(discard)discard.setAttribute('aria-label',_loaded_site_id?'Discard changes':'Discard draft');
   // Named as the list names it: site, then location and date.
   const visible=document.getElementById('pitid')?.textContent?.trim();
   if(pit)pit.textContent=gv('site').trim()||visible||_loaded_pit_id||'New pit';
@@ -174,11 +176,10 @@ async function _refreshWorkspacePhotoQueueNow(){
   }catch(e){local.available=false;}
   count.textContent=String(local.total||0);
   if(!local.available){
-    summaryEl.textContent='Durable browser photo storage is unavailable. Files selected now survive only while this page remains open.';
+    summaryEl.textContent='Photos last only while this page is open.';
   }else if(local.total){
     const contexts=local.contexts||1;
-    const storage=local.persistence==='persistent'?'persistent storage':'browser storage';
-    summaryEl.textContent=`${local.total} photograph${local.total===1?'':'s'} queued across ${contexts} pit or draft context${contexts===1?'':'s'} in ${storage}.`;
+    summaryEl.textContent=`${local.total} photo${local.total===1?'':'s'} in ${contexts} pit${contexts===1?'':'s'}`;
   }else{
     summaryEl.textContent='';
   }

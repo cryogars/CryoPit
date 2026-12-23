@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .config import EXPORT_DIR
 from .db import get_conn
-from .fileutil import sha256_file
+from .fileutil import is_desktop_file, sha256_file
 from .storage_lifecycle import (durable_replace, durable_unlink, ensure_directory,
                                 fsync_handle, storage_lock)
 
@@ -506,7 +506,8 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
             uploads_dir = _pit_root(export_folder) / "uploads"
             if uploads_dir.is_dir():
                 stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-                for path in [p for p in uploads_dir.rglob("*") if p.is_file()]:
+                for path in [p for p in uploads_dir.rglob("*")
+                             if p.is_file() and not is_desktop_file(p.name)]:
                     rel = path.relative_to(_pit_root(export_folder)).as_posix()
                     if rel in expected:
                         continue

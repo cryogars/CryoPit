@@ -21,7 +21,7 @@ function handleTableEnter(e){
   e.preventDefault();
   const row=input.closest('tr'),cell=input.closest('td');
   if(!row||!cell)return;
-  const rows=[...(body.rows||[])];
+  const rows=[...(body.rows||[])].filter(tr=>!tr.classList||!tr.classList.contains('lp-row'));   // past an open photo list
   const next=rows[rows.indexOf(row)+(e.key==='ArrowUp'?-1:1)];
   if(!next)return;  // first or final existing row: stay put
   const nextCell=next.cells&&next.cells[cell.cellIndex];
@@ -95,13 +95,15 @@ function _pasteValue(el,text){
   return !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(n)?null:+n===-9999?'':String(+n);
 }
 function pasteTable(body,input,text){
-  const grid=text.replace(/[\r\n]+$/,'').split(/\r\n|\r|\n/).map(l=>l.split('\t')).slice(0,PASTE_ROWS+1);
+  const all=text.replace(/[\r\n]+$/,'').split(/\r\n|\r|\n/).map(l=>l.split('\t'));
+  closeLayerPhotos();
   const start=input.closest('tr'),at=_pasteCells(start).indexOf(input),cells=_pasteCells(start).slice(at);
   const read=line=>cells.map((el,c)=>line[c]===undefined?'':_pasteValue(el,line[c]));
-  const first=read(grid[0]);   // headings: nothing in it can go where it would land
-  if(grid.length>1&&first.includes(null)&&first.every(v=>v===null||v===''))grid.shift();
+  const first=read(all[0]);   // headings: nothing in it can go where it would land
+  if(all.length>1&&first.includes(null)&&first.every(v=>v===null||v===''))all.shift();
+  const grid=all.slice(0,PASTE_ROWS),left=all.length-grid.length;
   const before=[],added=[],rows=[...body.rows];let from=rows.indexOf(start),odd=0,done=0;
-  grid.slice(0,PASTE_ROWS).forEach((line,r)=>{
+  withoutTicks(()=>grid.forEach((line,r)=>{
     if(!line.some(c=>c.trim()))return;
     let tr=rows[from+r];
     if(!tr){tr=addRow(_ADD_ROW[body.id],false);added.push(tr);}
@@ -112,9 +114,9 @@ function pasteTable(body,input,text){
       before.push([el,el.value]);el.value=v;
     });
     done++;_afterPaste(body.id,tr);
-  });
+  }));
   input.dispatchEvent(new Event('input',{bubbles:true}));
-  toast(`${done} row${done===1?'':'s'} pasted.${odd?` ${odd} cell${odd===1?' was':'s were'} not understood and left as ${odd===1?'it was':'they were'}.`:''}`,'',
+  toast(`${done} row${done===1?'':'s'} pasted.${odd?` ${odd} cell${odd===1?' was':'s were'} not understood and left as ${odd===1?'it was':'they were'}.`:''}${left?` ${left} more did not fit: ${PASTE_ROWS} at a time.`:''}`,'',
     {id:'pasted',act:'Undo',run:()=>{
       before.reverse().forEach(([el,v])=>{el.value=v;});added.forEach(tr=>tr.remove());
       [...body.rows].forEach(tr=>_afterPaste(body.id,tr));
@@ -198,7 +200,7 @@ function addRow(t,focus){
       <td><button class="del" onclick="delRow(this)">×</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);
-  cnt(t); tick();
+  tick();
   if(focus!==false)tr.querySelector('input,select').focus();
   return tr;
 }
@@ -297,32 +299,39 @@ function unmeasuredSummary(){
     return rows.length?`${ROW_PARTS[id].label}: ${placeList(rows.map(tr=>rowPlace(id,tr)))}`:'';
   }).filter(Boolean);
 }
-function confirmUnmeasured(action){
+async function confirmUnmeasured(action){
   const lines=unmeasuredSummary(),lone=typeof loneSwe==='function'?loneSwe():[];
   if(!lines.length&&!lone.length)return true;
-  const where=action==='Archive'?'archived':'in the download',say=[];
-  if(lines.length)say.push(`These have no reading, so they will not be ${where}:\n\n${lines.join('\n')}`);
+  const say=[];
+  if(lines.length)say.push(`No reading, so left out:\n${lines.join('\n')}`);
   if(lone.length)say.push(lone.map(l=>`Interval board sample ${l.k} has ${l.has} but no ${l.needs}.`).join('\n'));
-  return confirm(`${say.join('\n\n')}\n\n${lone.length?`${action} anyway?`:`${action} without them?`}`);
+  return askFirst({title:lone.length?`${action} anyway?`:`${action} without the empty rows?`,text:say.join('\n\n'),main:action});
 }
 
 // Fill helpers ("↧ Fill every N cm" under the table) ----------------
-function _hs(){ return num(gv('depth'))||0; }   // total snow height (HS)
+// Total snow height (HS), or 0, said, when there is none to fill down from.
+function _hs(){
+  const hs=num(gv('depth'))||0;
+  if(hs>0&&hs<=HS_MAX_CM)return hs;
+  setst(hs?`Total depth (§1) is ${hs} cm: check it first`:'set Total depth (§1) first','err');
+  return 0;
+}
+const _cm=v=>Math.round(v*100)/100;   // 87.3 − 60 is 27.299999999999997 to a computer
 // Filling replaces the table. Heights are cheap to lose; readings are not, so
 // ask before clearing a row that holds one. `skip` is the depth columns.
-function _okToReplace(tbodyId,skip,noun){
+async function _okToReplace(tbodyId,skip,noun){
   const rows=[...document.querySelectorAll(`#${tbodyId} tr`)];
   const held=rows.filter(tr=>[...tr.querySelectorAll('input:not([readonly])')]
     .slice(skip).some(i=>String(i.value).trim()!=='')).length;
-  return !held||confirm(`Replace all ${rows.length} rows? ${held} ${noun}${held===1?' has':'s have'} readings that will be cleared.`);
+  return !held||askFirst({title:`Replace all ${rows.length} rows?`,
+    text:`${held} ${noun}${held===1?' has':'s have'} readings that will be cleared.`,lose:'Replace'});
 }
 
 // Temperature: start at HS, snap to nearest interval boundary below, step to 0.
 // e.g. HS=83, step=10 -> 83,80,70,...,0 ; step=5 -> 83,80,75,...,0
-function autofillTemp(){
+async function autofillTemp(){
   const hs=_hs(), step=parseInt(gv('t-interval'))||10;
-  if(!hs){setst('set Total depth (§1) first','err');return;}
-  if(!_okToReplace('tb',1,'row'))return;
+  if(!hs||!await _okToReplace('tb',1,'row'))return;
   const depths=[hs];
   let d=Math.floor(hs/step)*step;          // snap down to interval boundary
   if(d===hs) d-=step;                       // if HS already on boundary, next one down
@@ -340,12 +349,11 @@ function autofillTemp(){
 }
 
 // Density: fixed intervals from HS downward. e.g. HS=87,step=10 -> 87-77,77-67,...
-function autofillDensity(){
+async function autofillDensity(){
   const hs=_hs(), step=parseInt(gv('d-interval'))||10;
-  if(!hs){setst('set Total depth (§1) first','err');return;}
-  if(!_okToReplace('db',2,'interval'))return;
+  if(!hs||!await _okToReplace('db',2,'interval'))return;
   const rows=[];
-  for(let top=hs; top>0; top-=step) rows.push([top, Math.max(top-step,0)]);
+  for(let top=hs; top>0; top=_cm(top-step)) rows.push([top, Math.max(_cm(top-step),0)]);
   document.getElementById('db').innerHTML='';
   rows.forEach(([top,bot])=>{
     const tr=document.createElement('tr');
@@ -362,9 +370,10 @@ function autofillDensity(){
 }
 
 // LWC: copy the top/bottom interval pairs from density, leaving permittivity blank.
-function copyDensityIntervals(){
+async function copyDensityIntervals(){
   const drows=document.querySelectorAll('#db tr');
   if(!drows.length){setst('add density intervals first','err');return;}
+  if(!await _okToReplace('lb',2,'interval'))return;
   document.getElementById('lb').innerHTML='';
   drows.forEach(dtr=>{
     const di=dtr.querySelectorAll('input');
@@ -403,7 +412,8 @@ function refreshCounts(){
 function cnt(){tick();}
 // × removes a row at once. One that held anything can be put back.
 function delRow(btn){
-  const tr=btn.closest('tr'),body=tr.parentNode,next=tr.nextSibling,held=rowState(body.id,tr)!=='blank';
+  const tr=btn.closest('tr'),body=tr.parentNode;closeLayerPhotos();
+  const next=tr.nextSibling,held=rowState(body.id,tr)!=='blank';
   const place=rowPlace(body.id,tr);
   tr.remove();cnt();
   if(!held)return;
@@ -505,6 +515,7 @@ function sortRows(t){
   const bid={t:'tb',d:'db',l:'lb',s:'sb',sa:'ssab'}[t];   // 'sa' was missing: sortRows('sa') threw
   const body=document.getElementById(bid);
   if(!body)return;
+  closeLayerPhotos();
   [...body.children]
     .sort((a,b)=>(num(b.querySelector('input')?.value)??-1e9)-(num(a.querySelector('input')?.value)??-1e9))
     .forEach(tr=>body.appendChild(tr));
@@ -515,25 +526,22 @@ function sortRows(t){
 // (kg m-3) x depth (cm) / 100, from water density 1000 kg m-3. Enter any two
 // and the third follows, so nobody works it out on a wet notebook.
 //
-// The computed cell is marked .is-derived and can still be typed over — a crew
-// may have a reading that disagrees slightly with the arithmetic, and the app
-// should record what was measured rather than overwrite it. Typing into a
-// derived cell simply makes it the source.
+// The computed cell is marked .is-derived, and is the one worked out again when
+// either of the others is corrected: a depth typed wrong and put right must not
+// change the SWE that was weighed. It can still be typed over, which makes it a
+// reading like the others. Clearing a reading clears what was worked out from it.
 function ibSolve(row, edited){
-  const el = k => document.getElementById('ib-'+k+'-'+row);
-  const d=el('d'), sw=el('s'), rho=el('r');
-  if(!d||!sw||!rho)return;
-  // whichever field was just edited is authoritative
-  [sw,rho,d].forEach(x=>{ if(x.dataset.derived==='1' && x!==el(edited)) {} });
-  el(edited).dataset.derived='';
-  const D=num(d.value), S=num(sw.value), R=num(rho.value);
-  const set=(x,v)=>{ x.value=(v===null?'':Math.round(v*10)/10); x.dataset.derived=v===null?'':'1';
-                     x.classList.toggle('is-derived',v!==null); };
-  if(D!==null&&D>0){
-    if(edited!=='s'&&R!==null&&R>0){ set(sw, R*D/100); }
-    else if(edited!=='r'&&S!==null&&S>0){ set(rho, S*100/D); }
-  }else if(S!==null&&S>0&&R!==null&&R>0&&edited!=='d'){
-    set(d, S*100/R);
-  }
+  const cell={}; for(const k of 'dsr')cell[k]=document.getElementById('ib-'+k+'-'+row);
+  if(!cell.d||!cell.s||!cell.r)return;
+  const derived=k=>cell[k].classList.contains('is-derived'), v=k=>num(cell[k].value);
+  const set=(k,x)=>{ cell[k].value=x===null?'':Math.round(x*10)/10; cell[k].classList.toggle('is-derived',x!==null); };
+  cell[edited].classList.remove('is-derived');
+  const rest=['r','s','d'].filter(k=>k!==edited);
+  // the one worked out before, else the empty one; with three readings, the
+  // density follows depth and SWE, and the SWE follows a density
+  const out=rest.find(derived)||rest.find(k=>v(k)===null)||rest[0];
+  const [a,b]=['d','s','r'].filter(k=>k!==out).map(v);
+  if(a>0&&b>0)set(out,out==='s'?a*b/100:out==='r'?b*100/a:a*100/b);   // s: d,r · r: d,s · d: s,r
+  else if(derived(out))set(out,null);
   tick();
 }

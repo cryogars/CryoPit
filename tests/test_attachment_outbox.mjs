@@ -63,7 +63,7 @@ context.renderAttachmentOutboxState();
 check(outboxEl.textContent==='','normal durable queue state is quiet');
 context._pendingAttach.pitwall[0].status='waiting';
 context.renderAttachmentOutboxState();
-check(/1 waiting to retry/.test(outboxEl.textContent),'retry wait remains visible in the outbox summary');
+check(/1 waiting/.test(outboxEl.textContent),'retry wait remains visible in the outbox summary');
 context._pendingAttach.pitwall[0].status='queued';
 context.renderAttachmentOutboxState();
 check(context._pendingAttach.pitwall[0].checksum?.length===64,'SHA-256 is recorded');

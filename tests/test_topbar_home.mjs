@@ -112,9 +112,9 @@ check(!(await photoState({ total: 0, contexts: 0, available: true })) &&
   !photos.textContent.includes("No photographs are waiting"),
   "Photo queue is hidden when no photos are waiting");
 check(await photoState({ total: 3, contexts: 1, available: true, persistence: "persistent" }) &&
-  photos.textContent.includes("3 photographs queued"), "Photo queue appears when photos are queued");
+  photos.textContent.includes("3 photos in 1 pit"), "Photo queue appears when photos are queued");
 check(await photoState({ total: 0, contexts: 0, available: false }) &&
-  photos.textContent.includes("storage is unavailable"),
+  photos.textContent.includes("Photos last only while this page is open"),
   "Photo queue appears when the browser cannot keep photos safe");
 
 check(errors.length === 0, `no page errors (${errors.join(" | ") || "none"})`);

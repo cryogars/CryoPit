@@ -48,9 +48,15 @@ const dom = new JSDOM(html, {
 const { window } = dom;
 const { document } = window;
 window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }), blob: () => Promise.resolve(new window.Blob()) });
-window.confirm = () => true;
-// jsdom draws no dialogs: the one asked before leaving a pit answers Discard
-window.HTMLDialogElement.prototype.showModal = function () { this.returnValue = "discard"; this.dispatchEvent(new window.Event("close")); };
+// jsdom draws no dialogs: the page's question box is answered by reply(what it
+// says), true for its button (the red one when it has both) and false for Cancel.
+let reply = () => true;
+window.HTMLDialogElement.prototype.showModal = function () {
+  const el = id => document.getElementById(id);
+  const yes = reply(el("ask-new-title").textContent + "\n" + el("ask-new-text").textContent);
+  this.returnValue = !yes ? "cancel" : el("ask-new-discard").hidden ? "archive" : "discard";
+  this.dispatchEvent(new window.Event("close"));
+};
 window.addEventListener("error", e => errors.push("window.onerror: " + e.message + " @ line " + e.lineno));
 
 // let scripts finish (they run synchronously on parse; timers may follow)
@@ -284,7 +290,7 @@ if (window.uploadAttachment) {
   // queued files are removable — the × chip control
   const x = document.querySelector("#attach-list .att-chip.pending .att-x");
   check(!!x, "pending chip has a remove control");
-  check(/1 attached|1 queued/.test(document.getElementById("att-cnt").textContent),
+  check(/1 attached|1 to upload/.test(document.getElementById("att-cnt").textContent),
         "section meta shows the live count");
 
   // sheet XOR at selection: a PDF after a queued image is refused locally
@@ -585,14 +591,14 @@ if (window.collect) {
   check(del.hidden, "nor has an archived pit on a server without edits");
   check(window.eval("TRASH_DAYS") === 30, "the page has the server's 30 days");
   let asked = "", posted = false;
-  const realConfirm = window.confirm, realPost = window.post;
-  window.confirm = m => { asked = m; return false; };
+  const realPost = window.post;
+  reply = m => { asked = m; return false; };
   window.post = () => { posted = true; return Promise.resolve({ json: () => ({ ok: true }) }); };
   await window.deleteThisPit();
-  check(asked.startsWith("Delete SKYWAY20261002?") && asked.includes("restored there for 30 days"),
+  check(asked.startsWith("Delete SKYWAY20261002?") && asked.includes("Recently Deleted, with its photos and files, for 30 days"),
         `Delete Pit asks first: "${asked.split("\n")[0]}"`);
   check(!posted, "and Cancel deletes nothing");
-  window.confirm = realConfirm; window.post = realPost;
+  reply = () => true; window.post = realPost;
   window.setRecordMode(was[0], was[1]);
 
   const entry = document.getElementById("lib-trash");
@@ -1341,7 +1347,6 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
           filename: `WY2026_LOADTEST_20260210_pitwall_0${n}.jpg` })) }) });
     return realFetch(u);
   };
-  const realConfirm = window.confirm; window.confirm = () => true;
   window.eval("loadPit")("site-load","LOADTEST");
   await new Promise(r => setTimeout(r, 150));
   const row = [...document.querySelectorAll(".att-row")].find(r => /Pit wall/.test(r.textContent));
@@ -1351,7 +1356,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "and lists the photos themselves");
   check(/3 attached/.test(document.getElementById("att-cnt").textContent),
         "§11 header reports them too");
-  window.fetch = realFetch; window.confirm = realConfirm;
+  window.fetch = realFetch;
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
 }
 
@@ -1386,8 +1391,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // so three identical images read as "1 photo attached" with no account of the
 // other two — and the only way to find out was to open the folder.
 {
-  const realFetch = window.fetch, realConfirm = window.confirm;
-  window.confirm = () => true;
+  const realFetch = window.fetch;
   let nth = 0;
   // The archive response must echo the pit id the FORM generated: after
   // archiving binds the form to the returned immutable site_id before photos flush.
@@ -1446,15 +1450,14 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const msg = document.getElementById("attach-msg").textContent;
   check(/Pit sheet: 1 uploaded, 2 skipped \(already on/.test(msg),
         `§11 attributes skipped files to their category (got ${JSON.stringify(msg.trim())})`);
-  window.fetch = realFetch; window.confirm = realConfirm;
+  window.fetch = realFetch;
   q.sheet.length = 0; window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
 }
 
 // Aggregate in the toast, per-category in §11. A bare "4 skipped" across three
 // categories does not tell you which pile to look at.
 {
-  const realFetch = window.fetch, realConfirm = window.confirm;
-  window.confirm = () => true;
+  const realFetch = window.fetch;
   const seen = new Set();
   const loc = document.getElementById("loc");
   loc.value = [...loc.options].map(o => o.value).find(v => v && v !== "__c");
@@ -1505,7 +1508,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(per === 7 && skip === 4, `§11 lines sum to the toast totals (${per}/${skip})`);
   check(per + skip === 11, "every queued file is accounted for");
 
-  window.fetch = realFetch; window.confirm = realConfirm;
+  window.fetch = realFetch;
   q.sheet.length = 0; q.pitwall.length = 0; q.stratigraphy.length = 0;
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("refreshAttachUI()");
 }
@@ -1514,8 +1517,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // line had no toast id, so it stayed up beside the error for six seconds,
 // saying both at once.
 {
-  const realFetch = window.fetch, realConfirm = window.confirm;
-  window.confirm = () => true;
+  const realFetch = window.fetch;
   const answer = body => Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve(body) });
   for (const [name, reply, said] of [
     ["refused", () => answer({ ok: false, msg: "synthetic refusal" }), /^● error: synthetic refusal/],
@@ -1531,7 +1533,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
           said.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""),
           `${name}: the outcome replaces "archiving…" (shown: ${JSON.stringify(shown)})`);
   }
-  window.fetch = realFetch; window.confirm = realConfirm;
+  window.fetch = realFetch;
 }
 
 // Blocking errors and soft warnings must not look alike: one stops Archive,
@@ -1999,12 +2001,68 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("setyn")(2, "N");
 }
 
+// What a pit holds is all that shows: nothing of the last one is left behind.
+{
+  const el = id => document.getElementById(id), was = window.eval("JSON.stringify(collect())");
+  const blank = JSON.parse(window.eval("JSON.stringify(_blankForm)"));
+  window.populate({ ...blank, ground: { ...blank.ground, swe_samples: [{ sample: "A", depth: 12, swe: 18, density: 150 }, { sample: "C", depth: 9, swe: 20, density: 222 }] } });
+  check(window.collect().ground.swe_samples.length === 2, "a pit's interval board samples are filled in");
+  window.populate(blank);
+  check(window.collect().ground.swe_samples.length === 0, "and are gone in the next pit, which has none");
+
+  // the board's worked-out cell is the one that follows a correction
+  const type = (k, v) => { el(`ib-${k}-a`).value = v; window.eval(`ibSolve('a','${k}')`); };
+  const board = () => ["d", "s", "r"].map(k => el(`ib-${k}-a`).value).join("/");
+  type("d", "12"); type("s", "18"); type("d", "10");
+  check(board() === "10/18/180", `a corrected depth keeps the SWE that was weighed (got ${board()})`);
+  type("s", "");
+  check(board() === "10//", `clearing a reading clears what came from it (got ${board()})`);
+  window.populate({ ...blank, ground: { ...blank.ground, swe_samples: [{ sample: "A", depth: 12, swe: 18, density: 150 }] } });
+  type("d", "10");
+  check(board() === "10/18/180", `the same in a reopened pit (got ${board()})`);
+  window.populate(blank);
+
+  // a layer's open photo list is a row of the table, and no layer
+  const tr = window.addRow("s", false), ins = tr.querySelectorAll("input");
+  ins[0].value = 40; ins[1].value = 30; tr.querySelector("select").value = "DH";
+  const only = window.addRow("s", false); only.querySelector("select").value = "FC";
+  const list = document.createElement("tr"); list.className = "lp-row"; list.innerHTML = "<td colspan='12'>photo</td>"; tr.after(list);
+  const got = window.collect().stratigraphy;
+  check(got.length === 2 && got[0].gtype === "DH", "an open photo list does not stop the form being read");
+  check(got[1].gtype === "FC", "a layer with only its grain type chosen is kept");
+  window.sortRows("s");
+  check(!document.querySelector("#sb .lp-row") && document.querySelectorAll("#sb tr").length === 2, "sorting closes the list");
+
+  // an outcome that arrives while "archiving…" fades stays
+  const fade = window.setTimeout, timers = [];
+  window.setTimeout = (f, ms) => { timers.push({ f, ms }); return timers.length; };
+  const clear = window.clearTimeout; window.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].f = () => {}; };
+  window.toast("working", "", { id: "z" }); timers[0].f();                       // starts to fade
+  window.toast("done", "ok", { id: "z" }); timers.filter(t => t.ms === 350).forEach(t => t.f());
+  check(/done/.test(el("toasts").textContent), "a message replaced while it fades is not taken away");
+  timers.length = 0; window.toast("still working", "", { id: "y", stay: true });
+  check(!timers.length, "and work in progress stays until its outcome");
+  window.setTimeout = fade; window.clearTimeout = clear; el("toasts").innerHTML = "";
+
+  // pasting says what did not fit
+  el("tb").innerHTML = ""; const cell = window.addRow("t", false).querySelector("input");
+  window.pasteTable(el("tb"), cell, Array.from({ length: 503 }, (_, i) => `${600 - i}\t-2`).join("\n"));
+  check(document.querySelectorAll("#tb tr").length === 500 && /3 more did not fit/.test(el("toasts").textContent), "a paste over 500 rows says how many were left out");
+  el("toasts").innerHTML = "";
+
+  // a tab clears only its own draft
+  window.localStorage.setItem("cp-draft", '{"meta":{"site":"other tab"}}');
+  window.eval("_myDraft=null;clearDraft()");
+  check(window.localStorage.getItem("cp-draft"), "another tab's draft is left alone");
+  window.localStorage.removeItem("cp-draft");
+  window.populate(JSON.parse(was));
+}
+
 // Layer density is all-or-nothing: rhoA, rhoB and a computed mean appear
 // together. It is a genuinely separate measurement from the §5 interval
 // profile — which is why it lives behind a toggle — so it gets the same
 // duplicate-reading treatment, or none at all.
 {
-  window.confirm = () => true;
   document.getElementById("sb").innerHTML = "";
   window.eval("setLayerDensity")(false);
   window.addRow("s");
@@ -2400,7 +2458,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const t = () => document.getElementById("t-warn").textContent;
   document.getElementById("depth").value = "100";
   document.getElementById("tb").innerHTML = "";
-  window.autofillTemp();
+  await window.autofillTemp();
   check(document.getElementById("t-warn").style.display === "none" && !document.querySelector("#tb tr.row-warn"),
         "filled heights with no temperatures raise nothing");
   check(document.getElementById("tc-cnt").textContent === "0 measurements",
@@ -2460,37 +2518,58 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // rows, so it asks first when any row holds a reading, and only then.
 {
   const asked = [];
-  const realConfirm = window.confirm;
   let answer = false;
-  window.confirm = m => { asked.push(m); return answer; };
+  reply = m => { asked.push(m); return answer; };
   const foot = document.querySelector("#s4 .table-actions");
   check(foot && foot.querySelector(".add") && foot.querySelector(".fill-btn") && foot.contains(document.getElementById("t-interval")),
         "temperature's fill control sits beside + add measurement");
   check(!!document.querySelector("#s5 .table-actions #d-interval"), "and density's beside + add interval");
   document.getElementById("depth").value = "30";
   document.getElementById("tb").innerHTML = "";
-  window.autofillTemp();
+  await window.autofillTemp();
   const heights = () => [...document.querySelectorAll("#tb tr")].map(r => r.querySelector("input").value).join(",");
   check(heights() === "30,20,10,0" && asked.length === 0, `an empty table fills without asking (got ${heights()})`);
   document.getElementById("t-interval").value = "5";
-  window.autofillTemp();
+  await window.autofillTemp();
   check(asked.length === 0 && heights() === "30,25,20,15,10,5,0", "heights alone are replaced without asking");
   document.querySelectorAll("#tb tr")[1].querySelectorAll("input")[1].value = "-3.5";
   document.getElementById("t-interval").value = "10";
-  window.autofillTemp();
-  check(asked.length === 1 && /Replace all 7 rows\? 1 row has readings/.test(asked[0]) && heights().split(",").length === 7,
+  await window.autofillTemp();
+  check(asked.length === 1 && /Replace all 7 rows\?\n1 row has readings/.test(asked[0]) && heights().split(",").length === 7,
         `a row with a reading: asks, and Cancel keeps the rows (asked ${JSON.stringify(asked[0] || "")})`);
-  answer = true; window.autofillTemp();
+  answer = true; await window.autofillTemp();
   check(heights() === "30,20,10,0", "OK replaces them");
 
   document.getElementById("db").innerHTML = "";
-  window.autofillDensity();
+  await window.autofillDensity();
   document.querySelectorAll("#db tr")[0].querySelectorAll("input")[2].value = "250";
-  asked.length = 0; answer = false; window.autofillDensity();
+  asked.length = 0; answer = false; await window.autofillDensity();
   check(asked.length === 1 && /1 interval has readings/.test(asked[0]) && document.querySelectorAll("#db tr")[0].querySelectorAll("input")[2].value === "250",
         "density asks too, counting intervals with a reading");
-  window.confirm = realConfirm;
-  document.getElementById("tb").innerHTML = ""; document.getElementById("db").innerHTML = "";
+
+  // §6's copy of the intervals replaces that table, so it asks as well
+  document.getElementById("lb").innerHTML = "";
+  await window.copyDensityIntervals();
+  const perm = () => [...document.querySelectorAll("#lb tr")].map(r => r.querySelectorAll("input")[2].value).join(",");
+  document.querySelector("#lb tr").querySelectorAll("input")[2].value = "1.45";
+  asked.length = 0; await window.copyDensityIntervals();
+  check(asked.length === 1 && /1 interval has readings/.test(asked[0]) && perm().startsWith("1.45"),
+        "Copy intervals asks before clearing permittivity readings");
+
+  // a depth that is no whole number, and one that is no depth
+  document.getElementById("depth").value = "87.3";
+  ["tb", "db", "lb"].forEach(id => { document.getElementById(id).innerHTML = ""; });
+  await window.autofillDensity(); await window.autofillTemp();
+  const tops = [...document.querySelectorAll("#db input[type=number]")].map(i => i.value).filter(Boolean);
+  check(tops.includes("27.3") && tops.every(v => v.length <= 4), `Fill writes 27.3, not 27.299999999999997 (got ${tops.slice(0, 14).join(",")})`);
+  for (const bad of ["100000", "-20"]) {
+    document.getElementById("tb").innerHTML = ""; document.getElementById("depth").value = bad;
+    await window.autofillTemp();
+    check(!document.querySelector("#tb tr"), `Fill makes no rows for a total depth of ${bad} cm`);
+  }
+  document.getElementById("toasts").innerHTML = "";
+  reply = () => true;
+  ["tb", "db", "lb"].forEach(id => { document.getElementById(id).innerHTML = ""; });
   document.getElementById("depth").value = "";
   window.eval("tick()");
 }
@@ -2514,10 +2593,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // ask, and leave them out; after Archive the form drops them too, so it shows
 // what was archived.
 {
-  const realFetch = window.fetch, realConfirm = window.confirm, realValidate = window.validate;
+  const realFetch = window.fetch, realValidate = window.validate;
   const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
   let asked = [], answer = false, sent = [];
-  window.confirm = m => { asked.push(m); return answer; };
+  reply = m => { asked.push(m); return answer; };
   window.validate = () => ({ p: { meta: { pit_id: "UNMEAS" } }, e: [] });
   window.fetch = (u, o) => {
     const s = String(u);
@@ -2530,20 +2609,20 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   };
   document.getElementById("depth").value = "30";
   ["tb", "db", "lb", "ssab"].forEach(id => { document.getElementById(id).innerHTML = ""; });
-  window.autofillTemp();
+  await window.autofillTemp();
   type(document.querySelectorAll("#tb tr")[0].querySelectorAll("input")[1], "-6");   // 30 cm is measured
-  window.autofillDensity();
+  await window.autofillDensity();
 
-  window.eval("doDownload()");
-  check(asked.length === 1 && /will not be in the download/.test(asked[0])
+  await window.eval("doDownload()");
+  check(asked.length === 1 && /No reading, so left out/.test(asked[0])
         && /Temperature: 20, 10, 0 cm/.test(asked[0]) && /Density: 30–20, 20–10, 10–0 cm/.test(asked[0])
-        && /Download without them\?/.test(asked[0]),
+        && /^Download without the empty rows\?/.test(asked[0]),
         `Download names what it leaves out (asked ${JSON.stringify(asked[0] || "")})`);
   check(sent.length === 0, "and Cancel sends nothing");
 
   asked = [];
   await window.eval("doArchive()");
-  check(asked.length === 1 && /will not be archived/.test(asked[0]) && /Archive without them\?/.test(asked[0]),
+  check(asked.length === 1 && /^Archive without the empty rows\?/.test(asked[0]),
         "Archive asks the same");
   check(sent.length === 0 && document.querySelectorAll("#tb tr").length === 4, "Cancel archives nothing and keeps the rows");
 
@@ -2556,7 +2635,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         `and the form drops the empty rows, keeping the measured one (got ${heights.join(",")})`);
   check(document.getElementById("tc-cnt").textContent === "1 measurement", "the count follows, in the singular");
 
-  window.fetch = realFetch; window.confirm = realConfirm; window.validate = realValidate;
+  window.fetch = realFetch; reply = () => true; window.validate = realValidate;
   ["tb", "db"].forEach(id => { document.getElementById(id).innerHTML = ""; });
   document.getElementById("depth").value = "";
   window.eval("_loaded_site_id=null;_loaded_pit_id=null"); window.eval("tick()");
@@ -2660,9 +2739,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   for (const f of ["d", "s", "r"]) el(`ib-${f}-a`).value = "";
   el("ib-d-a").value = "40"; window.densityWarnings();
   check(/Interval board sample A has a depth but no SWE or density/.test(el("g-warn").textContent), "an interval board sample with one value warns");
-  let asked = ""; const confirmWas = window.confirm; window.confirm = m => { asked = m; return false; };
-  check(window.confirmUnmeasured("Archive") === false && /sample A has a depth but no SWE or density\.[\s\S]*Archive anyway\?/.test(asked), "and Archive asks about it");
-  window.confirm = confirmWas;
+  let asked = ""; reply = m => { asked = m; return false; };
+  check(await window.confirmUnmeasured("Archive") === false && /^Archive anyway\?[\s\S]*sample A has a depth but no SWE or density\./.test(asked), "and Archive asks about it");
+  reply = () => true;
   for (const id in was) el(id).value = was[id];
   window.eval("onLoc();updateId();tick()"); window.densityWarnings();
   el("toasts").innerHTML = "";

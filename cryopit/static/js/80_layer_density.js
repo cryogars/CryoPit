@@ -9,7 +9,7 @@
 let _layerDensityOn=false;
 function setLayerDensity(on){
   if(on===_layerDensityOn){_syncLayerDensityUI();return;}
-  _layerDensityOn=!!on;
+  _layerDensityOn=!!on;closeLayerPhotos();
   const body=document.getElementById('sb');
   const rows=[...body.querySelectorAll('tr')];
   rows.forEach(tr=>{
@@ -41,10 +41,10 @@ function _syncLayerDensityUI(){
   if(btn){btn.classList.toggle('on',_layerDensityOn);
     btn.textContent=_layerDensityOn?'− ρ per layer':'+ ρ per layer';}
 }
-function toggleLayerDensity(){
+async function toggleLayerDensity(){
   if(_layerDensityOn){
     const any=[...document.querySelectorAll('#sb .s-den input')].some(i=>i.value.trim());
-    if(any&&!confirm('Hide per-layer density? Entered layer densities will be cleared.'))return;
+    if(any&&!await askFirst({title:'Remove layer densities?',text:'The densities entered for layers are cleared.',lose:'Remove'}))return;
   }
   setLayerDensity(!_layerDensityOn);
 }

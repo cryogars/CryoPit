@@ -33,7 +33,7 @@ from .attachment_storage import target_relpath
 from .auth import normalize_identity
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
-from .fileutil import safe_name, sha256_file, zip_member_digest
+from .fileutil import is_desktop_file, safe_name, sha256_file, zip_member_digest
 from .repository import NOT_RECORD, _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
@@ -191,7 +191,7 @@ def _source_attachment_rows(conn, site_id, folder: Path):
         for path in uploads_root.rglob("*"):
             if path.is_symlink():
                 raise TransferError(f"Symlinks are not supported in pit folders: {path}")
-            if path.is_file():
+            if path.is_file() and not is_desktop_file(path.name):
                 actual_files.add(path.relative_to(folder).as_posix())
     if actual_files != referenced:
         extra = sorted(actual_files - referenced)
@@ -366,7 +366,8 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                     if hidden.is_symlink():
                         raise TransferError(f"Symlinks are not supported in pit folders: {hidden}")
                     if hidden.is_file() and any(part.startswith(".") for part in rel.parts) \
-                            and rel.as_posix() != ".cryopit-archive.json":
+                            and rel.as_posix() != ".cryopit-archive.json" \
+                            and not is_desktop_file(hidden.name):
                         raise TransferError(
                             f"Pit {site_id} contains unfinished hidden storage state: {rel.as_posix()}"
                         )
@@ -381,7 +382,8 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
 
                 prefix = f"pits/{site_id}/folder"
                 target_folder = stage / prefix
-                shutil.copytree(folder, target_folder)
+                shutil.copytree(folder, target_folder, ignore=lambda _dir, names: [
+                    n for n in names if is_desktop_file(n)])
                 record = {
                     "format": "cryopit-pit-transfer-v1",
                     "site_id": site_id, "pit_id": pit_id,

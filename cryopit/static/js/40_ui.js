@@ -461,7 +461,11 @@ function coordsComplete(){
   const latlon=count(['lat','lon']), utm=count(['utme','utmn'])+(parseZone(gv('utmz'))?1:0);
   return (latlon===2||utm===3)&&latlon!==1&&(utm===0||utm===3);
 }
+// Many rows at once (a paste, an opened pit): tick() once, after the last.
+let _ticksOff=0;
+function withoutTicks(work){_ticksOff++;try{return work();}finally{_ticksOff--;}}
 function tick(){
+  if(_ticksOff)return;
   syncCampaign();
   if(typeof syncFigTitlePlaceholder==='function')syncFigTitlePlaceholder();
   refreshCounts();

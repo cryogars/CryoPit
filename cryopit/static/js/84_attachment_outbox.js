@@ -229,7 +229,8 @@ async function restoreAttachmentQueue(siteId=_loaded_site_id,{announce=true}={})
   if(!_attachmentOutboxAvailable){(typeof repaintAttachmentQueue==='function'?repaintAttachmentQueue():refreshAttachUI());return 0;}
   _attachmentRestoring=true;
   try{
-    const rows=await _attachmentOutboxAdapter.getByContext(_attachmentContextKey);
+    const key=_attachmentContextKey,rows=await _attachmentOutboxAdapter.getByContext(key);
+    if(key!==_attachmentContextKey)return 0;   // another pit was opened meanwhile
     _replacePendingFromRecords(rows||[]);
     if(announce&&rows&&rows.length)attachMsg(`${rows.length} photograph${rows.length===1?'':'s'} restored from this browser.`,'ok');
     (typeof repaintAttachmentQueue==='function'?repaintAttachmentQueue():refreshAttachUI());
@@ -392,17 +393,15 @@ async function attachmentOutboxAllSummary(){
 function renderAttachmentOutboxState(){
   const el=document.getElementById('attach-outbox-state');if(!el)return;
   const s=attachmentOutboxSummary();
-  if(!s.available){el.textContent='Local recovery storage unavailable · queued photos survive only while this page stays open';el.className='att-outbox-state warn';return;}
+  if(!s.available){el.textContent='Photos last only while this page is open.';el.className='att-outbox-state warn';return;}
   const bits=[];
-  if(s.saving)bits.push(`${s.saving} saving locally`);
+  if(s.saving)bits.push(`${s.saving} saving`);
   if(s.uploading)bits.push(`${s.uploading} uploading`);
-  if(s.waiting)bits.push(`${s.waiting} waiting to retry`);
-  if(s.failed)bits.push(`${s.failed} failed — retry on Archive`);
-  if(s.volatile)bits.push(`${s.volatile} not durably queued`);
+  if(s.waiting)bits.push(`${s.waiting} waiting`);
+  if(s.failed)bits.push(`${s.failed} not uploaded: Archive tries again`);
+  if(s.volatile)bits.push(`${s.volatile} kept only while this page is open`);
   if(!bits.length){el.textContent='';el.className='att-outbox-state';return;}
-  const storage=s.persistence==='persistent'?'persistent browser storage':
-    s.persistence==='best-effort'?'browser storage (best effort)':'browser storage';
-  el.textContent=bits.join(' · ')+' · '+storage;
+  el.textContent=bits.join(' · ');
   el.className='att-outbox-state'+((s.failed||s.volatile)?' warn':'');
 }
 
@@ -420,7 +419,7 @@ function initAttachmentOutbox(){
     }catch(e){
       _attachmentOutboxAvailable=false;_attachmentOutboxPersistence='unavailable';
       renderAttachmentOutboxState();
-      attachMsg('Durable browser photo queue is unavailable. Selected photos will not survive a page close.','err');
+      attachMsg('Photos last only while this page is open.','err');
     }
   })().finally(()=>{if(typeof refreshWorkspacePhotoQueue==='function')refreshWorkspacePhotoQueue();});
   return _attachmentOutboxReady;

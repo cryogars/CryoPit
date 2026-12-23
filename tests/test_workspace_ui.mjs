@@ -95,7 +95,7 @@ check(els['workspace-recovery'].children[1].tagName==='DIV'&&allText(els['worksp
 await new Promise(resolve=>setTimeout(resolve,5));
 check(els['workspace-photo-card'].hidden===false&&els['workspace-photo-count'].textContent==='3',
       'the photo card appears with the photos queued in this browser');
-check(els['workspace-photo-summary'].textContent.includes('2 pit or draft contexts'),'photo summary reports queue isolation by context');
+check(els['workspace-photo-summary'].textContent==='3 photos in 2 pits','photo summary reports queue isolation by context');
 check(!els['workspace-photo-summary'].textContent.includes('server expects'),'photos the server expects show on their pit rows, not here');
 
 // Finding a pit happens on Home, never in the form.

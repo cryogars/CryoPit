@@ -130,6 +130,7 @@ function loadAttachList(){
 }
 // Photo counts belong to one pit: loadPit() drops them before filling in another.
 function forgetAttachInfo(){
+  clearTimeout(_attachmentRetryTimer);   // its uploads go on when it is next archived
   _attachInfo={counts:{},limits:_attachInfo.limits,total:_attachInfo.total,
     stratPerLayer:_attachInfo.stratPerLayer,maxBytes:_attachInfo.maxBytes};
 }
@@ -173,6 +174,11 @@ function _syncAttachPip(){
   if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
 }
 
+// How a photograph that is not uploaded yet is marked; one simply waiting for
+// Archive is not.
+const _QUEUE_STATE={saving:'saving',uploading:'uploading',waiting:'waiting',
+  failed:'not uploaded',volatile:'keep this page open'};
+// What the pit holds, a row a category; one with nothing in it has no row.
 function renderAttachList(r){
   const el=document.getElementById('attach-list');
   if(!el)return;
@@ -181,7 +187,7 @@ function renderAttachList(r){
   const by={};(r.attachments||[]).forEach(a=>{(by[a.category]=by[a.category]||[]).push(a);});
   const meta=document.getElementById('att-cnt');
   const at=(r.attachments||[]).length,pd=_pendingTotal(),sp=_serverPending().length;
-  if(meta)meta.textContent=(at||pd||sp)?`${at} attached${pd?` · ${pd} queued locally`:''}${sp?` · ${sp} expected on server`:''}`:'';
+  if(meta)meta.textContent=[at&&`${at} attached`,pd&&`${pd} to upload`,sp&&`${sp} in another browser`].filter(Boolean).join(' · ');
   const pip=document.getElementById('p11');
   if(pip)pip.classList.toggle('done',at+pd+sp>0);
   el.innerHTML=cats.map(([c,label])=>{
@@ -204,19 +210,19 @@ function renderAttachList(r){
     // would have read as full at the 20th photo of a pit allowed 150.
     if(c==='stratigraphy'){
       const n=files.length+pend.length+serverPend.length;
+      if(!n)return '';
       const note=`${_attachInfo.stratPerLayer||20} per layer · counts toward the `
                 +`${_attachInfo.total||150}-file pit total`;
       return `<div class="att-row"><span class="att-cat">${label} `
         +`<span class="att-n" title="${esc(note)}">${n}</span></span>`
-        +`<span class="att-none">${n?'shown per layer in §7':'none'}</span></div>`;
+        +`<span class="att-none">by layer in §7</span></div>`;
     }
     let chips=files.map(a=>{const f=a.filename||'';const missing=a.storage_status==='missing';
         return `<span class="att-chip${missing?' missing':''}" title="${esc(missing?(a.storage_error||'file missing'):f)}">${esc(f.replace(/^.*_(\w+_\d+\.\w+)$/,'$1'))}`
           +` <span class="att-qstate">${missing?'missing file':'stored'}</span>`
           +`<span class="att-x" role="button" tabindex="0" aria-label="Delete ${esc(f)}" title="delete attachment" onclick="deleteStoredAttachment('${esc(String(a.attachment_id))}','${esc(f)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();deleteStoredAttachment('${esc(String(a.attachment_id))}','${esc(f)}')}">×</span></span>`;}).join('')
       +pend.map((it,i)=>{const f=it.file||it,status=it.status||'queued';
-        const label=status==='saving'?'saving locally':status==='uploading'?'uploading':
-          status==='failed'?'failed — retries on Archive':status==='waiting'?'waiting to retry':status==='volatile'?'queued in memory only':'';
+        const label=_QUEUE_STATE[status]||'';
         const err=it.error?` · ${it.error}`:'';
         const title=label||err?` title="${esc(label+err)}"`:'';
         const state=label?` <span class="att-qstate">${esc(label)}</span>`:'';
@@ -224,10 +230,10 @@ function renderAttachList(r){
           +`${it.key?' <span class="chip-layer">'+esc(it.key)+'</span>':''}`
           +state
           +`<span class="att-x" role="button" tabindex="0" aria-label="Remove ${esc(f.name)} from the queue" title="remove from queue" onclick="removePending('${c}',${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removePending('${c}',${i})}">×</span></span>`;}).join('')
-      +serverPend.map(it=>`<span class="att-chip server-pending" title="The server expects this photograph, but it is not queued in this browser.">${esc(it.filename)}`
-        +` <span class="att-qstate">expected · unavailable here</span>`
+      +serverPend.map(it=>`<span class="att-chip server-pending" title="Added in another browser and not uploaded yet: archive the pit there.">${esc(it.filename)}`
+        +` <span class="att-qstate">in another browser</span>`
         +`<span class="att-x" role="button" tabindex="0" aria-label="Cancel expected photograph ${esc(it.filename)}" title="cancel expectation" onclick="cancelServerExpected('${esc(it.queue_id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cancelServerExpected('${esc(it.queue_id)}')}">×</span></span>`).join('');
-    if(!chips)chips='<span class="att-none">none</span>';
+    if(!chips)return '';
     return `<div class="att-row"><span class="att-cat">${label} <span class="att-n">${files.length+pend.length+serverPend.length}/${lim}</span></span>${chips}</div>`;
   }).join('');
 }
@@ -244,7 +250,7 @@ async function cancelServerExpected(queueId){
 
 async function deleteStoredAttachment(attachmentId,filename){
   if(!_loaded_site_id)return;
-  if(!confirm(`Delete ${filename}? This removes the stored file and its attachment record.`))return;
+  if(!await askFirst({title:'Delete this photo?',text:`${filename} is removed from the pit for good.`,lose:'Delete'}))return;
   try{
     const response=await apiFetch('/api/attachment/'+encodeURIComponent(_loaded_site_id)
       +'/'+encodeURIComponent(attachmentId)+'/delete',{method:'POST'});
@@ -332,6 +338,7 @@ async function flushPendingAttachments(){
   // confirmations are removed from both IndexedDB and the visible queue.
   await awaitAttachmentQueueReady();
   if(!attachmentsEnabled())return{done:0,failed:0,queued:_pendingTotal(),rejected:[],duplicates:[],deferred:[],by:{}};
+  const sid=_loaded_site_id;   // every photograph goes to the pit it was taken at
   let done=0,netErr=null,throttled=null;
   const rejected=[],duplicates=[],deferred=[],by={};
   const bucket=c=>(by[c]=by[c]||{done:0,dups:0,rejected:0});
@@ -355,7 +362,7 @@ async function flushPendingAttachments(){
         if(item.bottom!=null)fd.append('bottom_cm',item.bottom);
         fd.append('file',blob,file.name);
         try{
-          const response=await apiFetch('/api/attach/'+encodeURIComponent(_loaded_site_id),{method:'POST',body:fd});
+          const response=await apiFetch('/api/attach/'+encodeURIComponent(sid),{method:'POST',body:fd});
           const r=await response.json().catch(()=>({ok:false,msg:`upload failed (${response.status})`}));
           if(response.status===429){
             const retryAfter=retryAfterSeconds(response);
@@ -508,10 +515,13 @@ function pickLayerPhotos(btn){
 // Filenames, not thumbnails — decoding twenty full-resolution JPEGs is real
 // work on a field laptop, and this is a form about numbers.
 // ---------------------------------------------------------------------------
+// The open list is a row of §7's table too: what goes through that table's
+// layers (collect(), a sort, a paste) skips it or closes it first.
+function closeLayerPhotos(){document.querySelectorAll('#sb .lp-row').forEach(r=>r.remove());}
 function toggleLayerPhotos(btn){
   const tr=btn.closest('tr'); if(!tr)return;
   const open=tr.nextElementSibling&&tr.nextElementSibling.classList.contains('lp-row');
-  document.querySelectorAll('#sb .lp-row').forEach(r=>r.remove());
+  closeLayerPhotos();
   if(open){refreshLayerCams();return;}          // clicking again closes it
   const b=_layerBounds(tr); if(!b)return;
   const key=_layerKey(b);
@@ -527,10 +537,10 @@ function toggleLayerPhotos(btn){
     ...stored.map(a=>{const f=a.filename||'';const missing=a.storage_status==='missing';return `<span class="att-chip${missing?' missing':''}" title="${esc(missing?(a.storage_error||'file missing'):f)}">${esc(f.replace(/^.*_(\w+_\d+\.\w+)$/,'$1'))}`
       +` <span class="att-qstate">${missing?'missing file':'stored'}</span>`
       +`<span class="att-x" role="button" tabindex="0" aria-label="Delete ${esc(f)}" onclick="deleteStoredAttachment('${esc(String(a.attachment_id))}','${esc(f)}')">×</span></span>`;}),
-    ...expected.map(it=>`<span class="att-chip server-pending" title="Expected on the server but unavailable in this browser">${esc(it.filename)} <span class="att-qstate">expected · unavailable here</span>`
+    ...expected.map(it=>`<span class="att-chip server-pending" title="Added in another browser and not uploaded yet: archive the pit there.">${esc(it.filename)} <span class="att-qstate">in another browser</span>`
       +`<span class="att-x" role="button" tabindex="0" aria-label="Cancel expected photograph ${esc(it.filename)}" onclick="cancelServerExpected('${esc(it.queue_id)}')">×</span></span>`),
     ...queued.map(({it,i})=>{const status=it.status||'queued';
-      const label=status==='saving'?'saving locally':status==='uploading'?'uploading':status==='failed'?'failed — retry on Archive':status==='waiting'?'waiting to retry':status==='volatile'?'queued in memory only':'';
+      const label=_QUEUE_STATE[status]||'';
       const err=it.error?' · '+it.error:'';
       const title=label||err?` title="${esc(label+err)}"`:'';
       const state=label?` <span class="att-qstate">${esc(label)}</span>`:'';
@@ -555,7 +565,7 @@ function removeLayerPhoto(i){
   const host=openRow&&openRow.previousElementSibling;
   const item=_pendingAttach.stratigraphy[i];
   if(item)removeQueuedAttachment(item,'stratigraphy').then(()=>{
-    document.querySelectorAll('#sb .lp-row').forEach(r=>r.remove());
+    closeLayerPhotos();
     const btn=host&&host.querySelector('.lp-toggle');
     if(btn&&btn.style.display!=='none')toggleLayerPhotos(btn);
   });

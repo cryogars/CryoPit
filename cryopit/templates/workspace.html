@@ -21,6 +21,7 @@
         <strong id="workspace-current-pit">—</strong>
         <span id="workspace-current-detail"></span>
       </div>
+      <button type="button" class="workspace-discard" id="workspace-current-discard" onclick="discardCurrent()">Discard</button>
       <button type="button" class="workspace-continue" id="workspace-current-continue" onclick="openRecord()">Continue</button>
     </section>
 
@@ -30,7 +31,7 @@
     </section>
 
     <section class="lib-section" id="workspace-photo-card" hidden aria-labelledby="workspace-photo-title">
-      <h2 class="lib-group" id="workspace-photo-title">Photo queue <span class="lib-group-count" id="workspace-photo-count">0</span></h2>
+      <h2 class="lib-group" id="workspace-photo-title">Photos to upload <span class="lib-group-count" id="workspace-photo-count">0</span></h2>
       <div class="lib-card lib-photos">
         <p id="workspace-photo-summary" class="lib-photos-summary"></p>
         <button type="button" class="lib-photos-action" id="workspace-photo-action"

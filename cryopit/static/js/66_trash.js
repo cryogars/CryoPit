@@ -14,23 +14,15 @@ async function _trashPost(path){
 
 async function deleteThisPit(){
   const sid=_loaded_site_id;if(!sid)return;
-  if(_archiveBusy||((typeof attachmentQueueIsBusy==='function')&&attachmentQueueIsBusy())){
-    setst('Please wait for the current archive or photo upload to finish.','err');return;
-  }
+  if(stillWorking())return;
   const pid=_loaded_pit_id||'this pit';
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
-  const lines=[`It moves to Recently Deleted with its photos and files, and can be restored there for ${TRASH_DAYS} days.`];
-  if(queued)lines.push(`${queued} photograph${queued===1?'':'s'} waiting to upload ${queued===1?'is':'are'} discarded.`);
-  if(!confirm(`Delete ${pid}?\n\n${lines.join('\n')}`))return;
+  if(!await askFirst({title:`Delete ${pid}?`,lose:'Delete',
+    text:`It stays in Recently Deleted, with its photos and files, for ${TRASH_DAYS} days.${_photosToo(queued)}`}))return;
   const r=await _trashPost(`/api/pit/${encodeURIComponent(sid)}/delete`);
   if(!r.ok){toast(r.msg||`${pid} was not deleted.`,'err');return;}
   // The form held the deleted pit: reload clean, on Home, and say so there.
-  try{
-    if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
-    clearDraft();
-    sessionStorage.setItem(_FLASH_KEY,`${r.pit_id} moved to Recently Deleted.`);
-  }catch(e){}
-  location.reload();
+  await clearForm(false,`${r.pit_id} moved to Recently Deleted.`);
 }
 function showFlash(){
   try{
@@ -104,7 +96,7 @@ async function restoreTrashed(p,btn){
   loadTrash();
 }
 async function deleteTrashedNow(p,btn){
-  if(!confirm(`Delete ${p.pit_id} now?\n\nIts data, photos and files are removed for good. This cannot be undone.`))return;
+  if(!await askFirst({title:`Delete ${p.pit_id} for good?`,text:'Its data, photos and files cannot be restored.',lose:'Delete'}))return;
   btn.disabled=true;
   const r=await _trashPost(`/api/deleted/${encodeURIComponent(p.site_id)}/delete`);
   btn.disabled=false;

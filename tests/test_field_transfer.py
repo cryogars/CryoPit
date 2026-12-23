@@ -553,6 +553,31 @@ def test_semantic_identity_and_provenance_tampering_is_rejected():
     else:
         raise AssertionError("malformed revision provenance was accepted")
 
+def test_a_folder_someone_looked_into_is_still_exportable():
+    """Finder and Windows Explorer leave their own files in a folder they show;
+    the transfer refused the pit for them."""
+    reset_source(); first = archive_source()
+    folder = Path(first["folder"])
+    for rel in (".DS_Store", "csv/._data.csv", "uploads/.DS_Store", "uploads/Thumbs.db", "figures/desktop.ini"):
+        (folder / rel).parent.mkdir(exist_ok=True)
+        (folder / rel).write_bytes(b"desktop")
+    bundle = TMP / "looked-into.zip"
+    bundle_for(bundle)
+    with zipfile.ZipFile(bundle) as zf:
+        assert not [n for n in zf.namelist() if n.rsplit("/", 1)[-1] in (".DS_Store", "._data.csv", "Thumbs.db", "desktop.ini")]
+    # but not what CryoPit left unfinished, or a file nobody recorded
+    for rel, says in ((".attachment-staging/x", "unfinished"), ("uploads/mine.jpg", "untracked")):
+        (folder / rel).parent.mkdir(exist_ok=True)
+        (folder / rel).write_bytes(b"x")
+        try:
+            bundle_for(TMP / "refused.zip")
+        except SRC.transfer.TransferError as exc:
+            assert says in str(exc), exc
+        else:
+            raise AssertionError(f"{rel} was let through")
+        (folder / rel).unlink()
+
+
 def test_source_pending_archive_is_not_exportable():
     reset_source()
     with patch.object(__import__("logging").getLogger(SRC.archive_lifecycle.__name__), "exception") as expected_log:

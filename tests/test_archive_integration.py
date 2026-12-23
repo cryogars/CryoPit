@@ -303,6 +303,24 @@ def test_first_archive_recovers_after_publish_before_sqlite_finalize():
     assert one_site()[2:] == (pending, None)
 
 
+def test_only_a_recovery_is_called_one():
+    """Archiving with nothing changed (photographs alone, say) said "recovered
+    interrupted operation", though nothing had been interrupted."""
+    reset()
+    first = lifecycle.archive_payload(payload("SAME"), None, render_ok)
+    again = lifecycle.archive_payload(payload("SAME"), first["site_id"], render_ok)
+    assert again["ok"] and again["updated"] and not again["recovered"], again
+
+    original = lifecycle.finalize_export
+    lifecycle.finalize_export = lambda _sid, _folder: False
+    try:
+        assert lifecycle.archive_payload(payload("SAME", date="2026-02-12"), first["site_id"], render_ok)["pending"]
+    finally:
+        lifecycle.finalize_export = original
+    after = lifecycle.archive_payload(payload("SAME", date="2026-02-12"), first["site_id"], render_ok)
+    assert after["ok"] and after["recovered"], after
+
+
 def test_rearchive_recovers_when_directory_rename_already_happened():
     reset()
     first = lifecycle.archive_payload(payload("MOVED"), None, render_ok)
