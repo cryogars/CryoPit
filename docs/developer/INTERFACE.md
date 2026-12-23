@@ -53,6 +53,12 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
   several.
 - Offers (**Same as last pit**, a Location, a coordinate fix) are buttons. They fill
   only what is empty or what they name, and never act by themselves.
+- A row that needs something has an amber bar at its left edge and no symbol; the
+  message above the table names it.
+- The form's fields never carry `autocomplete="off"`: Safari empties those, without
+  telling the page, when someone comes Back to it.
+- Safari's Tab passes over buttons. A table's **+ Add** and 📷 have `tabindex="0"`, so
+  Tab stops there.
 
 ## Drafts
 

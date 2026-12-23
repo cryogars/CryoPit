@@ -376,6 +376,14 @@ def test_field_accessibility_enhancer_is_presentation_only():
         assert forbidden not in JS
 
 
+def test_safari_keeps_the_form_on_the_way_back_and_tab_reaches_add():
+    pages = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "cryopit/templates").rglob("*.html"))
+    assert 'autocomplete="off"' not in pages, "Safari empties such a field when someone comes Back to the page"
+    adds = re.findall(r'<button class="add"[^>]*addRow[^>]*>', pages)
+    assert len(adds) == 5 and all('tabindex="0"' in b for b in adds), adds
+    assert "row-warn td:first-child::before" not in CSS_BASE, "no symbol beside a row's number"
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

@@ -18,7 +18,7 @@ from pathlib import Path
 from .config import EXPORT_DIR, campaign_for
 from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import safe_name
-from .repository import (NOT_RECORD, _validate_payload, attachment_upload_summary,
+from .repository import (NOT_RECORD, validate_new_pit, attachment_upload_summary,
                          changed_since, finalize_export, folder_holder, get_site_state,
                          save_pit)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
@@ -319,7 +319,7 @@ def archive_payload(payload, site_id, render_figures):
         # Validate before the folder name is derived from meta: a malformed
         # payload (e.g. a numeric date) must be a 400, not a crash here.
         # save_pit() validates again, which also covers transfer imports.
-        err = _validate_payload(payload)
+        err = validate_new_pit(payload)
         if err:
             return {"ok": False, "msg": err}
         # Archived elsewhere since this form opened the pit (another tab, a

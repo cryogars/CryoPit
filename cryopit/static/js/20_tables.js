@@ -185,7 +185,7 @@ function addRow(t,focus){
       <td><select style="min-width:50px">${so(W)}</select></td>
       ${dcell}
       <td class="s-note"><input type="text" placeholder="Notes…"></td>
-      <td class="s-cam"><button class="cam" type="button" onclick="pickLayerPhotos(this)"
+      <td class="s-cam"><button class="cam" type="button" tabindex="0" onclick="pickLayerPhotos(this)"
         title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled>📷<span class="cam-n"></span></button>
         <button class="lp-toggle" type="button" onclick="toggleLayerPhotos(this)" title="Show this layer's photographs"
         aria-label="Show this layer's photographs" style="display:none">▾</button></td>

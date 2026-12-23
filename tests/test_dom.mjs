@@ -2800,8 +2800,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   guess("grand"); el("loc-guess").click();
   check(el("loc").value === "Grand Mesa, CO" && el("loc-guess").hidden, "a tap takes the one offered");
 
-  for (const id of ["recby", "surv", "gps"]) el(id).value = "";
-  window.eval(`_lastPit=${JSON.stringify({ site: "Ridge", date: "2026-12-19", recorded_by: "Ana", surveyors: "Ana, Ben", gps_device: "66i",
+  for (const id of ["recby", "surv", "gps", "gps-unc"]) el(id).value = "";
+  window.eval(`_lastPit=${JSON.stringify({ site: "Ridge", date: "2026-12-19", recorded_by: "Ana", surveyors: "Ana, Ben", gps_device: "66i", gps_uncertainty: 5, gps_uncertainty_unit: "ft",
     lwc_instrument: "", lwc_device_sn: "", instruments: [{ name: "SMP", sn: "19" }, { name: "Pit pictures", sn: "" }] })};_loaded_site_id=null;tick()`);
   const smp = window.eval("_instRow('SMP')"), pics = [...document.querySelectorAll(".it tr")].find(tr => /Pit pictures/.test(tr.textContent));
   window.setyn(smp, null); window.setyn(+pics.querySelector(".y").id.slice(2), null); window.eval("tick()");
@@ -2815,8 +2815,23 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   el("same-crew").click();
   check(el("recby").value === "Ana" && el("surv").value === "Ana, Ben" && el("gps").value === "66i" && el("sn" + smp).value === "19" && el("yy" + smp).classList.contains("on"),
         "a tap fills the crew, the GPS and the instruments with their serials");
+  check(el("gps-unc").value === "5" && el("gps-unc-unit").value === "ft", "and the GPS uncertainty with its unit");
   check(!pics.querySelector(".on") && el("same-crew").hidden, "not the tasks, and the offer goes");
   document.querySelector('[data-tid="same-crew"] .toast-act').click();
+  check(!el("gps-unc").value && el("gps-unc-unit").value === "m", "Undo clears the uncertainty too");
+  el("gps").value = "Phone"; window.eval("tick()"); el("same-crew").click();
+  check(el("gps").value === "Phone" && !el("gps-unc").value, "another GPS does not get the last one's uncertainty");
+  document.querySelector('[data-tid="same-crew"] .toast-act').click(); el("gps").value = "";
+
+  // a date after today is refused, and both places say so
+  const dateWas = el("date").value;
+  el("date").value = "30361216"; window.eval("onDate();tick()");
+  check(/3036, after today$/.test(el("date-hint").textContent) && el("date-hint").classList.contains("bad"),
+        `the line under the date says it is after today (got "${el("date-hint").textContent}")`);
+  check(window.eval("siteChecks().hard").some(x => /^Date \(30361216\) is after today, 20\d{6}$/.test(x)), "and Archive is blocked");
+  el("date").value = window.eval("todayISO().replace(/-/g,'')"); window.eval("onDate();tick()");
+  check(!window.eval("siteChecks().hard").some(x => /^Date/.test(x)) && el("date-hint").classList.contains("read"), "today is fine");
+  el("date").value = dateWas; window.eval("onDate();tick()");
   check(!el("recby").value && !el("surv").value && !el("sn" + smp).value && !el("yy" + smp).classList.contains("on"), "Undo clears them");
   window.eval("_lastPit=null");
 

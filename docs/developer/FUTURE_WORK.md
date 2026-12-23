@@ -15,6 +15,23 @@ To settle:
   let CryoPit refuse other devices on the network, which today can reach
   every pit.
 
+## Filling in the location
+
+Latitude and longitude are typed by hand today. In the order worth trying:
+
+- **Paste both at once.** `39.0317, -108.0629`, as CalTopo and other map apps
+  copy it, pasted in Latitude fills both fields.
+- **From a photo.** A phone can store where a photo was taken inside the photo.
+  CryoPit could offer that place when one is attached. It needs no signal. To
+  settle: which phones and browsers pass the place on.
+- **A Use my location button.** The phone's own GPS, averaged for about half a
+  minute, would fill in the coordinates and the GPS uncertainty. Browsers allow
+  it only on a secure page (HTTPS) or on the computer that runs CryoPit, so a
+  phone on the laptop's Wi-Fi needs a certificate or the phone app first. A
+  laptop without a GPS guesses from Wi-Fi, which can be far off, so CryoPit must
+  show the uncertainty and refuse a poor one.
+- **From a GPS receiver**, by GPX file or plugged into the laptop.
+
 ## Roles and shared access
 
 Each signed-in person sees only their own pits. Supervisors who need every

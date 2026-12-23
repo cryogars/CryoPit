@@ -180,6 +180,10 @@ const _shortDate=iso=>{const[,m,d]=iso.split('-').map(Number);return`${d} ${_MON
 function takeSameCrew(){
   const p=_lastPit;if(!p)return;
   const fields=[['recby',p.recorded_by],['surv',p.surveyors],['gps',p.gps_device]].filter(([id,v])=>v&&!gv(id).trim());
+  // The uncertainty is the GPS's: not taken for another device than the last pit's.
+  const unit=document.getElementById('gps-unc-unit'),unitWas=unit.value,
+    unc=(p.gps_uncertainty??null)!==null&&!gv('gps-unc').trim()&&['',p.gps_device||''].includes(gv('gps').trim());
+  if(unc)fields.push(['gps-unc',String(p.gps_uncertainty)]);
   const sensor=p.lwc_instrument&&!gv('lwc-inst');
   if(sensor)fields.push(['lwc-inst',p.lwc_instrument],['lwc-sn',p.lwc_device_sn]);
   const rows=[];
@@ -189,6 +193,7 @@ function takeSameCrew(){
     rows.push([i,name,sn]);
   });
   fields.forEach(([id,v])=>{document.getElementById(id).value=v;});
+  if(unc)unit.value=p.gps_uncertainty_unit||'m';
   if(sensor)_syncLwcRows();
   rows.forEach(([i,name,sn])=>{
     setyn(i,'Y');
@@ -198,6 +203,7 @@ function takeSameCrew(){
   _crewChanged();
   toast(`Crew and instruments filled in from ${p.site||'the last pit'}.`,'ok',{id:'same-crew',act:'Undo',run:()=>{
     fields.forEach(([id,v])=>{const el=document.getElementById(id);if(el.value===v)el.value='';});
+    if(unc&&!gv('gps-unc'))unit.value=unitWas;
     if(sensor)_syncLwcRows();
     rows.forEach(([i])=>{const other=document.getElementById('on'+i);if(other)other.value='';setyn(i,null);});
     _crewChanged();

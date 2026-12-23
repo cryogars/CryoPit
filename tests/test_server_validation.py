@@ -202,6 +202,10 @@ def test_date_must_be_a_real_iso_date():
                        "must be a real date in YYYY-MM-DD form")
 
 
+def test_a_date_after_today_is_refused():
+    assert_refused(lambda p: p["meta"].__setitem__("date", "3036-12-16"), "Date (3036-12-16) is after today, 20")
+
+
 def test_times_must_be_valid_hhmm():
     for key, label in (("pit_open_time", "Pit open"), ("temp_time_start", "Profile start"),
                        ("temp_time_end", "Profile end")):

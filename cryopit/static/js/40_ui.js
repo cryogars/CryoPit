@@ -329,18 +329,26 @@ function dateISO(v){
   const t=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
   return +m[1]>=1900&&t.getUTCMonth()===+m[2]-1&&t.getUTCDate()===+m[3]?`${m[1]}-${m[2]}-${m[3]}`:'';
 }
+// Today on this device, as YYYY-MM-DD: no pit was dug after it.
+function todayISO(){
+  const n=new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+const dateAhead=iso=>!!iso&&iso>todayISO();
 const _WEEKDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
       _MONTH=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-// Under the field: what it takes, the date it reads ("Tue 10 Feb 2026"), or
-// that eight digits are not a date.
+// Under the field: what it takes, the date it reads ("Tue 10 Feb 2026"), that
+// it is after today, or that eight digits are not a date.
+// The field has no autocomplete="off": Safari empties such a field, and only
+// it, on the way Back to the page, and tells the page nothing.
 function dateHint(){
   const h=document.getElementById('date-hint');if(!h)return;
-  const iso=dateISO(),full=gv('date').replace(/\D/g,'').length>=8;
+  const iso=dateISO(),full=gv('date').replace(/\D/g,'').length>=8,ahead=dateAhead(iso);
   const t=iso&&new Date(iso+'T00:00:00Z');
-  h.textContent=t?`${_WEEKDAY[t.getUTCDay()]} ${t.getUTCDate()} ${_MONTH[t.getUTCMonth()]} ${t.getUTCFullYear()}`
+  h.textContent=t?`${_WEEKDAY[t.getUTCDay()]} ${t.getUTCDate()} ${_MONTH[t.getUTCMonth()]} ${t.getUTCFullYear()}${ahead?', after today':''}`
     :full?'not a date: YYYYMMDD':'YYYYMMDD';
-  h.classList.toggle('read',!!iso);
-  h.classList.toggle('bad',!iso&&full);
+  h.classList.toggle('read',!!iso&&!ahead);
+  h.classList.toggle('bad',ahead||(!iso&&full));
 }
 function onDate(){
   const el=document.getElementById('date'),digits=el.value.replace(/[-/.\s]/g,'');

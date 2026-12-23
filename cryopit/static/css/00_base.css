@@ -528,16 +528,11 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
    cursor was inside the very row you were being asked to fix, and a run of
    warned rows read as a solid amber block rather than as several separate
    things. A marker in the left gutter says the same thing without repainting
-   anything: the bar catches the eye down the edge of the table, the glyph names
-   the severity, and the row keeps its own colours. The message above the table
-   still names the row numbers. */
+   anything: the amber bar catches the eye down the edge of the table, and the
+   row keeps its own colours. No ⚠ beside the number: the message above the
+   table carries it, and names the row. */
 .pt tbody tr.row-warn td:first-child{position:relative;
   box-shadow:inset 4px 0 0 var(--amber)}
-.pt tbody tr.row-warn td:first-child::before{content:'\26A0';position:absolute;
-  left:11px;top:50%;transform:translateY(-50%);font-size:11px;line-height:1;
-  color:var(--amber);pointer-events:none}
-/* make room for the glyph so it never sits under the value */
-.pt tbody tr.row-warn td:first-child input{padding-left:30px}
 /* A cell that is merely questionable, not invalid: an extreme-but-possible
    temperature, a reading above freezing. Amber ring rather than red fill, so it
    reads as "look at this" and not "this is wrong". Declared BEFORE .inp-bad so
