@@ -14,7 +14,7 @@ import re
 import statistics
 import unicodedata
 import uuid
-from datetime import date as _date, datetime as _datetime, timedelta as _timedelta, timezone as _timezone
+from datetime import date as _date
 
 from .text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
@@ -802,20 +802,6 @@ def drop_unmeasured_rows(payload):
         payload[section] = [r for r in rows
                             if not isinstance(r, dict) or _records_something(section, r)]
     return payload
-
-
-def validate_new_pit(payload):
-    """What stops a pit typed in the form: _validate_payload(), and a date that
-    has not come yet anywhere on Earth (the crew's day may be ahead of the
-    server's). Transfers use _validate_payload(): a pit already kept is taken."""
-    err = _validate_payload(payload)
-    if err:
-        return err
-    today = _datetime.now(_timezone.utc).date()
-    date_text = payload["meta"]["date"].strip()
-    if _date.fromisoformat(date_text) > today + _timedelta(days=1):
-        return f"Date ({date_text}) is after today, {today.isoformat()}."
-    return None
 
 
 def _validate_payload(payload):

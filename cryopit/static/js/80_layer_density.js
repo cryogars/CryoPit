@@ -70,9 +70,10 @@ function siteChecks(){
   const dv=gv('date').trim();
   if(dv&&!dateISO()&&(dv.replace(/\D/g,'').length>=8||document.activeElement!==document.getElementById('date')))
     hard.push(`Date (${dv}) must be a real date, typed YYYYMMDD such as 20260210`);
-  // It names today, so a computer whose clock is wrong shows itself.
+  // A question at Archive (confirmDate), not a refusal: it may be the clock that
+  // is wrong, on a laptop its user may not set. It names today, to show that.
   else if(dateAhead(dateISO()))
-    hard.push(`Date (${dv}) is after today, ${todayISO().replace(/-/g,'')}`);
+    soft.push(`Date (${dv}) is after today, ${todayISO().replace(/-/g,'')}`);
   const hs=num(gv('depth'));
   if(hs!==null&&hs<0)hard.push(`Total depth (${hs} cm) cannot be negative`);
   else if(hs!==null&&hs>HS_MAX_CM)

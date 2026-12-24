@@ -278,7 +278,7 @@ function ask({title,text='',main='',lose='',other='',stay='Cancel'}){
   const put=(id,t)=>{const el=document.getElementById(id);el.textContent=t;el.hidden=!t;};
   put('ask-new-title',title);put('ask-new-text',text);put('ask-new-archive',main);put('ask-new-discard',lose);
   put('ask-new-other',other);put('ask-new-cancel',stay);
-  box.classList.toggle('ask-two',[main,lose,other].filter(Boolean).length<2);
+  box.classList.toggle('ask-two',[main,lose,other,stay].filter(Boolean).length<3);
   return new Promise(resolve=>{
     box.returnValue='';
     box.addEventListener('close',()=>resolve(box.returnValue==='cancel'?'':box.returnValue),{once:true});
@@ -288,6 +288,19 @@ function ask({title,text='',main='',lose='',other='',stay='Cancel'}){
   });
 }
 async function askFirst(question){return !!await ask(question);}
+// A date after today is a slip of the finger, or a wrong clock: asked every
+// time, and never refused. True to go on.
+async function confirmDate(){
+  const iso=dateISO(),day=d=>`${_shortDate(d)} ${d.slice(0,4)}`;
+  if(!dateAhead(iso))return true;
+  const say=await ask({title:'Is the date right?',text:`${day(iso)} is after today, ${day(todayISO())}.`,
+    main:'Change date',other:'Use this date',stay:''});
+  if(say==='archive'){
+    if(typeof openRecord==='function')openRecord({focus:false});
+    goToField('s1','date');document.getElementById('date').select();
+  }
+  return say==='other';
+}
 const _photosToo=queued=>queued?` ${queued} photo${queued===1?'':'s'} waiting to upload ${queued===1?'goes':'go'} too.`:'';
 // Leaving a pit whose work is not archived, for a new pit or for another one
 // (`to`, its Pit ID).
@@ -362,6 +375,7 @@ async function doDownload(){
   const{p,e}=validate();
   if(e.length){showNeeds('Not downloaded');return;}
   _downloadBusy=true;   // from the click on, as for Archive
+  if(!await confirmDate()){_downloadBusy=false;return;}
   if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download')){_downloadBusy=false;return;}
   setst('exporting…','',{id:'download',stay:true});
   return post('/api/download',p)
@@ -396,6 +410,7 @@ async function doArchive({leaving=false}={}){
     }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
     const{p,e}=validate();
     if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
+    if(!await confirmDate())return;
     if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Archive'))return;
     if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
     done=await _archive(p,undefined,first&&!leaving);

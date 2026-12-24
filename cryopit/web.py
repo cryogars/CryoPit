@@ -33,7 +33,7 @@ from .security import issue_csrf_token
 from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
-from .repository import (PIT_PAGE, validate_new_pit, attachment_upload_summary,
+from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
                          drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, load_pit, normalize_queue_id,
@@ -425,7 +425,7 @@ def api_download():
     # The browser blocks Download on the same rules as Archive ("Download
     # blocked: ..."). Hold any other client to them too: the ZIP is a science
     # product, and unchecked input used to crash the exporter with a 500.
-    err = validate_new_pit(payload)
+    err = _validate_payload(payload)
     if err:
         return jsonify({"ok": False, "msg": err}), 400
     drop_unmeasured_rows(payload)

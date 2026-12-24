@@ -202,8 +202,9 @@ def test_date_must_be_a_real_iso_date():
                        "must be a real date in YYYY-MM-DD form")
 
 
-def test_a_date_after_today_is_refused():
-    assert_refused(lambda p: p["meta"].__setitem__("date", "3036-12-16"), "Date (3036-12-16) is after today, 20")
+def test_a_date_after_today_is_the_forms_question_not_a_refusal():
+    # the server's own clock may be the wrong one
+    assert_archives(lambda p: p["meta"].update(date="3036-12-16", pit_id="AHEAD30361216"))
 
 
 def test_times_must_be_valid_hhmm():

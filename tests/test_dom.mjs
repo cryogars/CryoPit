@@ -2828,9 +2828,20 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   el("date").value = "30361216"; window.eval("onDate();tick()");
   check(/3036, after today$/.test(el("date-hint").textContent) && el("date-hint").classList.contains("bad"),
         `the line under the date says it is after today (got "${el("date-hint").textContent}")`);
-  check(window.eval("siteChecks().hard").some(x => /^Date \(30361216\) is after today, 20\d{6}$/.test(x)), "and Archive is blocked");
+  check(window.eval("siteChecks().soft").some(x => /^Date \(30361216\) is after today, 20\d{6}$/.test(x))
+        && !window.eval("siteChecks().hard").some(x => /^Date/.test(x)), "and Identity says so, without blocking");
+  // Archive and Download ask about it: Change date goes to the box, Use this date goes on, Esc stays
+  window.eval("window.__ask=ask;ask=async q=>{window.__asked=q;return window.__say;}");
+  const going = async say => { window.__say = say; window.__asked = null; return window.eval("confirmDate()"); };
+  check(await going("other") === true && /^16 Dec 3036 is after today, \d+ \w{3} 20\d\d\.$/.test(window.__asked.text) && window.__asked.main === "Change date",
+        `asked, naming both days, and it goes on when told to (got "${window.__asked && window.__asked.text}")`);
+  check(await going("") === false, "Esc stays");
+  el("site").focus();
+  check(await going("archive") === false && document.activeElement === el("date"), "Change date goes to the date");
   el("date").value = window.eval("todayISO().replace(/-/g,'')"); window.eval("onDate();tick()");
-  check(!window.eval("siteChecks().hard").some(x => /^Date/.test(x)) && el("date-hint").classList.contains("read"), "today is fine");
+  check(await going("") === true && window.__asked === null, "no question about today");
+  window.eval("ask=window.__ask");
+  check(!window.eval("siteChecks().soft").some(x => /^Date/.test(x)) && el("date-hint").classList.contains("read"), "today is fine");
   el("date").value = dateWas; window.eval("onDate();tick()");
   check(!el("recby").value && !el("surv").value && !el("sn" + smp).value && !el("yy" + smp).classList.contains("on"), "Undo clears them");
   window.eval("_lastPit=null");
