@@ -51,8 +51,17 @@
     };
     if(typeof requestAnimationFrame==='function')requestAnimationFrame(measure);else measure();
   }
+  // Safari's Tab stops only at fields unless a control has a tabindex: it went
+  // past every button, link and choice, on Home as in the form. With one, Tab
+  // stops where it does in other browsers. What has its own is left alone.
+  const page=document;
+  function reachByTab(){
+    page.querySelectorAll('button:not([tabindex]),a[href]:not([tabindex]),summary:not([tabindex]),'
+      +'input[type=checkbox]:not([tabindex]),input[type=radio]:not([tabindex]),input[type=file]:not([tabindex])')
+      .forEach(el=>el.setAttribute('tabindex','0'));
+  }
   function enhanceCryoPitUI(){
-    labelFieldCards();labelTableControls();syncLifecycleBanners();
+    reachByTab();labelFieldCards();labelTableControls();syncLifecycleBanners();
     document.body.classList.add('ui-ready');
     // Dynamic table rows are added after startup; refresh their accessible
     // names when the DOM changes, but batch work into one microtask.
@@ -62,6 +71,7 @@
       queueMicrotask(()=>{queued=false;labelFieldCards();labelTableControls();});
     });
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
+    new MutationObserver(reachByTab).observe(page.body,{childList:true,subtree:true});   // rows, pits and photos come later
     const bannerObserver=new MutationObserver(syncLifecycleBanners);
     const record=document.getElementById('record-mode');if(record)bannerObserver.observe(record,{attributes:true,attributeFilter:['hidden']});
   }

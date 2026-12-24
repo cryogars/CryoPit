@@ -2840,7 +2840,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval(`populate(${JSON.stringify(oldPit)})`);
   check(chosen("pt") === "Snow" && !chip("pt", "Snow").disabled && chip("pt", "Rain").disabled, "a pit archived otherwise opens as it was, and can be put right");
   chip("pt", "Snow").click(); chip("pr", "None").click();
-  check([...document.querySelectorAll(".toggles input,.yn button,.ig-none input")].every(e => e.getAttribute("tabindex") === "0"), "Safari's Tab stops at every choice");
+  window.addRow("s"); document.body.insertAdjacentHTML("beforeend", '<button id="later">x</button>'); await new Promise(r => setTimeout(r, 0));
+  const skipped = [...document.querySelectorAll("button,a[href],input[type=checkbox],input[type=radio],input[type=file]")].filter(e => !e.hasAttribute("tabindex"));
+  check(!skipped.length && el("later").tabIndex === 0, `Safari's Tab stops at every button, link and choice, also at new ones (skipped: ${skipped.map(e => e.id || e.className).slice(0, 5)})`);
+  el("later").remove(); [...document.querySelectorAll("#sb tr")].pop().remove(); window.eval("tick()");
 
   // a date after today is refused, and both places say so
   const dateWas = el("date").value;

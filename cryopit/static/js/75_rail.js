@@ -200,7 +200,6 @@ function syncPrecipType(picked){
   });
 }
 document.querySelectorAll('.toggles input').forEach(inp=>{
-  inp.tabIndex=0;   // Safari's Tab passes over a checkbox or radio without it
   inp.addEventListener('change',()=>{
     // Weather is multi-select, except that “None” remains exclusive. Selecting
     // None clears specific precipitation observations; selecting a specific

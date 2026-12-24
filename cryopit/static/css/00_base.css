@@ -455,7 +455,7 @@ body.workspace-open .tb-home-link{cursor:default}
   font-size:15px;font-family:var(--sans);color:var(--ink);width:100%;outline:none;}
 .pt td select{cursor:pointer}
 /* Drawn here, as .ri select is: Safari gives its own dropdowns no focus ring. */
-.pt td select{appearance:none;
+.pt td select,.fill-every select{appearance:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M1 3l4 4 4-4' stroke='%238299ae' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 9px center}
 
@@ -520,7 +520,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
    in a field card, so they need their own quiet control styling to match the
    pill button beside them */
 #t-interval,#d-interval{font-family:var(--sans);font-size:12px;color:var(--ink2);
-  background:var(--w);cursor:pointer;outline:none;line-height:1.5}
+  background-color:var(--w);cursor:pointer;outline:none;line-height:1.5}
 #t-interval:focus,#d-interval:focus{
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
 
@@ -583,6 +583,9 @@ table.it.group-none tbody{opacity:.42}
   cursor:not-allowed;opacity:.65;border-style:dashed}
 .sn:enabled:focus{border-color:var(--acc);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+/* an instrument written in */
+.on-name{outline:none;border-radius:var(--r-sm)}
+.on-name:focus{box-shadow:0 0 0 1px var(--acc),0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
 
 .yn{display:flex;border:1px solid var(--rule2);border-radius:999px;overflow:hidden;
   width:max-content}

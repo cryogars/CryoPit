@@ -237,7 +237,7 @@ def test_table_dropdowns_show_the_focus():
     # Safari draws its own dropdowns and gives them no focus ring, so Tab seemed
     # to stop at Grain type. Drawn here, they take the ring the inputs have.
     flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_BASE)
-    rule = re.search(r"\.pt td select\{(appearance:none[^}]*)\}", flat)
+    rule = re.search(r"\.pt td select,\.fill-every select\{(appearance:none[^}]*)\}", flat)
     assert rule and "background-image:url(" in rule.group(1)
     focus = re.search(r"\.pt td input:focus,\.pt td select:focus\{([^}]*)\}", flat).group(1)
     assert "box-shadow:inset" in focus
@@ -376,11 +376,10 @@ def test_field_accessibility_enhancer_is_presentation_only():
         assert forbidden not in JS
 
 
-def test_safari_keeps_the_form_on_the_way_back_and_tab_reaches_add():
+def test_safari_keeps_the_form_on_the_way_back_and_tab_reaches_buttons():
     pages = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "cryopit/templates").rglob("*.html"))
     assert 'autocomplete="off"' not in pages, "Safari empties such a field when someone comes Back to the page"
-    adds = re.findall(r'<button class="add"[^>]*addRow[^>]*>', pages)
-    assert len(adds) == 5 and all('tabindex="0"' in b for b in adds), adds
+    assert "reachByTab();" in JS and "new MutationObserver(reachByTab).observe(page.body" in JS
     assert "row-warn td:first-child::before" not in CSS_BASE, "no symbol beside a row's number"
 
 

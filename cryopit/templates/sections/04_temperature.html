@@ -11,7 +11,7 @@
     <div class="pw"><div class="pw-scroll"><table class="pt">
       <thead><tr><th title="Measured up from the ground. A soil reading is a negative height, down to -10 cm.">Height above ground (cm)</th><th>Temperature (°C)</th><th style="width:36px"></th></tr></thead>
       <tbody id="tb"></tbody>
-    </table></div><div class="table-actions"><button class="add" tabindex="0" onclick="addRow('t')">+ Add measurement</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillTemp()" title="Replace the rows with heights from Total depth down to the ground">↧ Fill every</button><select id="t-interval" aria-label="Spacing in cm">
+    </table></div><div class="table-actions"><button class="add" onclick="addRow('t')">+ Add measurement</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillTemp()" title="Replace the rows with heights from Total depth down to the ground">↧ Fill every</button><select id="t-interval" aria-label="Spacing in cm">
           <option value="10">10</option>
           <option value="5">5</option>
         </select><span class="fill-unit">cm</span></span><button type="button" class="tbl-act" onclick="sortRows('t')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)">⇅ Sort</button></div></div>
