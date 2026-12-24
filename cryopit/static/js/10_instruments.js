@@ -19,7 +19,7 @@ function buildInst(){
       const gid=it.g.toLowerCase().startsWith('instrument')?'inst':'task';
       const gLabel=gid==='inst'?'No instruments used':'No tasks done';
       h+=`<div class="ig-lbl">${it.g}`
-       + `<label class="ig-none"><input type="checkbox" id="none-${gid}" onchange="onNoneGroup('${gid}',!this.checked)">`
+       + `<label class="ig-none"><input type="checkbox" tabindex="0" id="none-${gid}" onchange="onNoneGroup('${gid}',!this.checked)">`
        + `<span>${gLabel}</span></label></div>`
        + `<table class="it" data-group="${gid}"><thead><tr>${head}</tr></thead><tbody>`;
       open=true;
@@ -36,8 +36,8 @@ function buildInst(){
         : `<td>${it.n}</td>`;
       h+=`<tr>${nameCell}${snCell}
           <td><div class="yn" role="group" aria-label="${it.n||'Other'} used">
-          <button type="button" class="y" id="yy${i}" aria-pressed="false" onclick="pickyn(${i},'Y')">Y</button>
-          <button type="button" class="n" id="yn${i}" aria-pressed="false" onclick="pickyn(${i},'N')">N</button></div></td></tr>`;
+          <button type="button" tabindex="0" class="y" id="yy${i}" aria-pressed="false" onclick="pickyn(${i},'Y')">Y</button>
+          <button type="button" tabindex="0" class="n" id="yn${i}" aria-pressed="false" onclick="pickyn(${i},'N')">N</button></div></td></tr>`;
     }
   });
   if(open)h+='</tbody></table>';

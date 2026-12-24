@@ -57,8 +57,10 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
   message above the table names it.
 - The form's fields never carry `autocomplete="off"`: Safari empties those, without
   telling the page, when someone comes Back to it.
-- Safari's Tab passes over buttons. A table's **+ Add** and 📷 have `tabindex="0"`, so
-  Tab stops there.
+- Safari's Tab passes over buttons, checkboxes and radios. Every answer (the choices,
+  Y and N), a table's **+ Add** and 📷 have `tabindex="0"`, so Tab stops there.
+- A choice that cannot be right is dimmed, not refused later: no type of
+  precipitation when its rate is None.
 
 ## Drafts
 

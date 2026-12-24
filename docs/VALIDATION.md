@@ -42,7 +42,8 @@ sign, a button under them makes it.
 ## Weather
 
 Choose everything you saw, since weather changes while a pit is open. For
-precipitation, **None** cannot go with another choice.
+precipitation, **None** cannot go with another choice. When the rate is None, the
+type is None too; with any other rate, it cannot be.
 
 ## Ground
 

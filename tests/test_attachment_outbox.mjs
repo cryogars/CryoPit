@@ -112,6 +112,7 @@ const sameB=new File([new Uint8Array([9,8,7])],'b.jpg',{type:'image/jpeg'});
 result=await context.queueAttachmentFiles('sheet',[sameA]);
 const duplicate=await context.queueAttachmentFiles('pitwall',[sameB]);
 check(result.added.length===1 && duplicate.duplicates.length===1,'byte-identical duplicate selection is skipped');
+check(['sheet','pitwall','stratigraphy'].includes(duplicate.duplicates[0].as),'and it is said where the first one is');
 check(rows.size===1,'duplicate selection does not consume a durable row');
 
 // Archive waits for a selection that is still hashing/persisting.

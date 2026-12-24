@@ -390,6 +390,9 @@ body.workspace-open .tb-home-link{cursor:default}
 .tog.on{background:var(--acc);color:var(--accent-ink);border-color:var(--acc);font-weight:600;
   box-shadow:0 2px 8px -2px color-mix(in srgb,var(--acc) 70%,transparent)}
 .tog.on:hover{background:var(--acc);color:var(--accent-ink)}
+/* not to be picked now: a type of precipitation when there is none */
+.tog:has(input:disabled){pointer-events:none}
+.tog:has(input:disabled):not(.on){opacity:.4}
 
 /* The native radio/checkbox stays in the tab order and accessibility tree,
    but its invisible focus/hit target fills the entire pill. A former 1 × 1 px

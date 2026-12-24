@@ -32,8 +32,9 @@ WY2026_GM120260210_20260210/
 | `SSA` | Specific surface area and its calibration |
 
 The files follow SnowEx's layout and open in Excel, Numbers and LibreOffice.
-Lines that start with `#` describe the pit; the table comes after them. `-9999`
-means there is no value.
+Lines that start with `#` describe the pit, and the last of them names the
+columns, as in SnowEx's own files. The table comes after them. `-9999` means
+there is no value.
 
 ## Good to know
 

@@ -413,7 +413,8 @@ async function uploadAttachment(inputId,category){
   attachMsg(`saving ${files.length} photograph${files.length===1?'':'s'} locally…`,'');
   const result=await queueAttachmentFiles(category,files,meta);
   const bits=[];
-  if(result.duplicates.length)bits.push(`${result.duplicates.length} duplicate selection${result.duplicates.length===1?'':'s'} skipped`);
+  const _KIND={sheet:'the pit sheet',pitwall:'pit wall photos',stratigraphy:'layer photos'};
+  if(result.duplicates.length)bits.push('Already added: '+result.duplicates.map(d=>`${d.name}, in ${_KIND[d.as]}`).join('; '));
   if(result.failed.length)bits.push(`${result.failed.length} could not be queued`);
   const detail=result.failed.length?'\n'+result.failed.map(x=>`· ${x.name}: ${x.msg}`).join('\n'):'';
   attachMsg('','');

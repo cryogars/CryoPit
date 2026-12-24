@@ -20,7 +20,7 @@ function _workspaceDetail(el,parts,date){
 function refreshWorkspaceCurrent(){
   const card=_workspaceEl('workspace-current');if(!card)return;
   const dirty=(typeof formDirty==='function')&&formDirty();
-  // An archived pit with nothing changed is only a row in the list, marked open.
+  // An archived pit with nothing changed is only a row in the list.
   if(_loaded_site_id?!hasUnarchivedWork():!dirty){card.hidden=true;return;}
   card.hidden=false;
   const label=_workspaceEl('workspace-current-title');
@@ -283,7 +283,8 @@ function _libRow(p,q){
   row.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
   return row;
 }
-// The row of the pit the form holds is marked, so the way back to it shows.
+// The row of the pit the form holds: where Done lands, and the current one to a
+// screen reader. Nothing is shown: "open" beside a name read as a button.
 function _libMarkOpen(){
   document.querySelectorAll('#lib-list .lib-row').forEach(row=>{
     const open=!!_loaded_site_id&&row.dataset.site===_loaded_site_id;

@@ -163,6 +163,7 @@ function refreshTogs(){
   document.querySelectorAll('.toggles input').forEach(inp=>{
     inp.closest('.tog').classList.toggle('on',inp.checked);
   });
+  syncPrecipType(false);
 }
 function clearTables(){['tb','db','lb','sb','ssab'].forEach(id=>document.getElementById(id).innerHTML='');}
 

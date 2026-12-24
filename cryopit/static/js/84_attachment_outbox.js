@@ -330,11 +330,12 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
       }
       await _checkAttachmentQuota(file.size||0);
       item.checksum=await _attachmentSha256(file);
-      const duplicate=[..._pendingAttach.sheet,..._pendingAttach.pitwall,..._pendingAttach.stratigraphy]
-        .find(x=>x!==item&&item.checksum&&x.checksum===item.checksum);
-      if(duplicate){
+      // the very same file, wherever it waits in this pit
+      const as=item.checksum&&Object.keys(_pendingAttach)
+        .find(c=>_pendingAttach[c].some(x=>x!==item&&x.checksum===item.checksum));
+      if(as){
         const q=_pendingAttach[category],i=q.indexOf(item);if(i>=0)q.splice(i,1);
-        duplicates.push(file.name);(typeof repaintAttachmentQueue==='function'?repaintAttachmentQueue():refreshAttachUI());continue;
+        duplicates.push({name:file.name,as});(typeof repaintAttachmentQueue==='function'?repaintAttachmentQueue():refreshAttachUI());continue;
       }
       item.status=_attachmentOutboxAvailable?'queued':'volatile';
       if(!_attachmentOutboxAvailable)item.error='IndexedDB unavailable; this file will be lost if the page closes.';

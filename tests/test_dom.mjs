@@ -2823,6 +2823,25 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(el("gps").value === "Phone" && !el("gps-unc").value, "another GPS does not get the last one's uncertainty");
   document.querySelector('[data-tid="same-crew"] .toast-act').click(); el("gps").value = "";
 
+  // the rate of precipitation decides which types there are
+  const chip = (n, v) => [...document.querySelectorAll(`input[name="${n}"]`)].find(i => i.value.startsWith(v)), chosen = n => window.eval(`gcs('${n}').join()`);
+  for (const i of document.querySelectorAll('input[name="pr"]:checked,input[name="pt"]:checked')) i.click();
+  chip("pt", "Snow").click(); chip("pr", "None").click();
+  check(chosen("pt") === "None" && chip("pt", "Snow").disabled && chip("pt", "None").disabled, "no precipitation is of no type, and no other can be picked");
+  chip("pr", "Light").click();
+  check(chosen("pr").startsWith("Light") && chosen("pt") === "" && !chip("pt", "Snow").disabled && chip("pt", "None").disabled, "with a rate, any type but None can be");
+  chip("pt", "Snow").click(); chip("pr", "Moderate").click();
+  check(chosen("pt") === "Snow", "and stays when a second rate is added");
+  chip("pr", "Light").click(); chip("pr", "Moderate").click();
+  check(!chip("pt", "None").disabled && chosen("pt") === "Snow", "without a rate, all can");
+  chip("pr", "None").click(); chip("pr", "None").click();
+  check(chosen("pt") === "" && !chip("pt", "Rain").disabled, "taking None back takes the type's None with it");
+  const oldPit = window.eval("collect()"); oldPit.weather = { precip_rate: ["None"], precip_type: ["Snow"], sky: [], wind: [] };
+  window.eval(`populate(${JSON.stringify(oldPit)})`);
+  check(chosen("pt") === "Snow" && !chip("pt", "Snow").disabled && chip("pt", "Rain").disabled, "a pit archived otherwise opens as it was, and can be put right");
+  chip("pt", "Snow").click(); chip("pr", "None").click();
+  check([...document.querySelectorAll(".toggles input,.yn button,.ig-none input")].every(e => e.getAttribute("tabindex") === "0"), "Safari's Tab stops at every choice");
+
   // a date after today is refused, and both places say so
   const dateWas = el("date").value;
   el("date").value = "30361216"; window.eval("onDate();tick()");

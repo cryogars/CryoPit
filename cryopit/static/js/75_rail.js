@@ -186,7 +186,21 @@ function drawMini(){
   el.innerHTML=s2;
 }
 
+// No precipitation is of no type, and precipitation is of some type: the rate
+// decides which types can be picked. `picked` when the rate was just changed,
+// and the type follows it; a pit being opened keeps what it was archived with.
+function syncPrecipType(picked){
+  const rate=gcs('pr'),dry=rate.includes('None'),types=[...document.querySelectorAll('input[name="pt"]')];
+  const none=types.find(t=>t.value==='None');if(!none)return;
+  if(picked&&dry)types.forEach(t=>{t.checked=t===none;});
+  else if(picked&&(rate.length||none.disabled))none.checked=false;   // a None the rate put there goes with it
+  types.forEach(t=>{
+    t.disabled=dry?(t===none)===t.checked:!!rate.length&&t===none&&!t.checked;
+    t.closest('.tog').classList.toggle('on',t.checked);
+  });
+}
 document.querySelectorAll('.toggles input').forEach(inp=>{
+  inp.tabIndex=0;   // Safari's Tab passes over a checkbox or radio without it
   inp.addEventListener('change',()=>{
     // Weather is multi-select, except that “None” remains exclusive. Selecting
     // None clears specific precipitation observations; selecting a specific
@@ -203,6 +217,7 @@ document.querySelectorAll('.toggles input').forEach(inp=>{
     }
     if(inp.name){document.querySelectorAll(`input[name="${inp.name}"]`).forEach(r=>r.closest('.tog').classList.toggle('on',r.checked));}
     else{inp.closest('.tog').classList.toggle('on',inp.checked);}
+    if(inp.name==='pr')syncPrecipType(true);
     tick();
   });
 });
