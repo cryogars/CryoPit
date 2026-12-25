@@ -37,6 +37,8 @@ with gloves: clear labels, units on every number, large targets, few words.
   cells draw closer, then each layer or SSA reading becomes a small form. A cell's label there
   is its heading, or the heading's `data-short`. Columns of numbers take what they need, and
   Comments (`th.rest`) the rest. A typed number is never cut.
+- **The checklist** in Instruments is the same list on every screen: the name, its serial
+  number once it is used, and Y/N at the right edge. No headings.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.
 
 ## Home

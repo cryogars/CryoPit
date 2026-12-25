@@ -1764,6 +1764,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 
   // the affirmation and a Yes must not be able to contradict each other
   const btn = document.querySelector('table.it[data-group="inst"] .yn button');
+  const row = btn.closest("tr"), said = el => el.getAttribute("aria-label");
+  check(!document.querySelector(".it thead") && said(btn) === "Yes" && said(btn.nextElementSibling) === "No"
+        && said(btn.parentElement) === "Digital LWC used" && said(row.querySelector(".sn")) === "Digital LWC serial number",
+        "the checklist needs no headings: each answer and serial number says what it is");
   check(btn.disabled, "ticking 'none' locks that group's rows");
   const p = window.collect();
   check(p.meta.no_instruments === true && p.meta.no_tasks === true,

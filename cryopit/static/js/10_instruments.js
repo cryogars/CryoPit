@@ -1,7 +1,8 @@
 function buildInst(){
   let h='',ii=0,open=false,groupHasSN=false;
   // Look ahead from a group header to see if any of its rows take a serial.
-  // Instruments do (3-column table); Surveys & documentation don't (2-column).
+  // Instruments do (3 columns); Surveys & documentation don't (2). No headings:
+  // a name, its serial number and Y/N need none.
   const groupTakesSN=(startIdx)=>{
     for(let k=startIdx+1;k<INST.length && !INST[k].g;k++) if(INST[k].sn) return true;
     return false;
@@ -10,9 +11,6 @@ function buildInst(){
     if(it.g){
       if(open)h+='</tbody></table>';
       groupHasSN=groupTakesSN(idx);
-      const head = groupHasSN
-        ? `<th style="width:46%">Instrument</th><th>Serial no.</th><th>Used (Y/N)</th>`
-        : `<th style="width:70%">Survey / documentation</th><th>Used (Y/N)</th>`;
       // Each group carries its own "none of these" affirmation. Rows begin
       // unanswered (neither button lit); ticking this states the negative
       // explicitly by setting every row in the group to N and locking it.
@@ -21,7 +19,7 @@ function buildInst(){
       h+=`<div class="ig-lbl">${it.g}`
        + `<label class="ig-none"><input type="checkbox" id="none-${gid}" onchange="onNoneGroup('${gid}',!this.checked)">`
        + `<span>${gLabel}</span></label></div>`
-       + `<table class="it" data-group="${gid}"><thead><tr>${head}</tr></thead><tbody>`;
+       + `<table class="it" data-group="${gid}"><tbody>`;
       open=true;
     } else {
       const i=ii++;
@@ -29,15 +27,15 @@ function buildInst(){
       // the row is unanswered; a serial can be entered only after an explicit Y.
       // Survey/documentation rows have no SN cell at all.
       const snCell = groupHasSN
-        ? `<td>${it.sn ? `<input class="sn" id="sn${i}" placeholder=" " aria-label="${it.n||'Other'} serial number" disabled>` : '—'}</td>`
+        ? `<td>${it.sn ? `<input class="sn" id="sn${i}" placeholder=" " aria-label="${it.n||'Other'} serial number" disabled>` : ''}</td>`
         : '';
       const nameCell = it.w
         ? `<td><input class="on-name" id="on${i}" placeholder="Other instrument…" aria-label="Other instrument name" oninput="tick()"></td>`
         : `<td>${it.n}</td>`;
       h+=`<tr>${nameCell}${snCell}
           <td><div class="yn" role="group" aria-label="${it.n||'Other'} used">
-          <button type="button" class="y" id="yy${i}" aria-pressed="false" onclick="pickyn(${i},'Y')">Y</button>
-          <button type="button" class="n" id="yn${i}" aria-pressed="false" onclick="pickyn(${i},'N')">N</button></div></td></tr>`;
+          <button type="button" class="y" id="yy${i}" aria-label="Yes" aria-pressed="false" onclick="pickyn(${i},'Y')">Y</button>
+          <button type="button" class="n" id="yn${i}" aria-label="No" aria-pressed="false" onclick="pickyn(${i},'N')">N</button></div></td></tr>`;
     }
   });
   if(open)h+='</tbody></table>';

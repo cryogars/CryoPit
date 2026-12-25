@@ -590,20 +590,27 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
    ============================================================ */
 .ig-lbl{font-family:var(--sans);font-size:15px;font-weight:650;color:var(--ink);padding:22px 0 10px;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ig-lbl:first-child{padding-top:0}
 .it{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--rule);
   border-radius:var(--r);overflow:hidden;margin-bottom:8px;background:var(--w)}
-.it th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
-  color:var(--ink2);font-weight:600;
-  border-bottom:1px solid var(--rule)}
 .it td{padding:9px 13px;border-bottom:1px solid var(--rule);font-size:14px;
   vertical-align:middle}
 .it tr:last-child td{border-bottom:none}
+/* The name takes the row; its serial number and the answer stand at the right. */
+.it td:is(:last-child,:has(.sn)){width:1px;white-space:nowrap}
+.it td:has(.sn)::before{content:'Serial no.';margin-right:12px;font-size:13px;color:var(--ink2)}
+.it td:has(.sn:disabled:placeholder-shown)::before,.sn:disabled:placeholder-shown{visibility:hidden}   /* no instrument, no serial number */
 
 /* per-group "none used" affirmation, sitting on the group header */
 .ig-none{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
   font-family:var(--sans);font-size:13px;color:var(--ink3);
   font-weight:400;text-transform:none;user-select:none;transition:color .12s}
-.ig-none input{width:14px;height:14px;accent-color:var(--acc);cursor:pointer;margin:0}
+/* the pills' square, and their tick */
+.ig-none input{appearance:none;display:inline-grid;place-items:center;flex:none;width:15px;height:15px;margin:0;cursor:pointer;
+  border:1.5px solid var(--ink3);border-radius:4px}
+.ig-none input:checked{background:var(--acc);border-color:var(--acc)}
+.ig-none input:checked::before{content:'✓';font-size:11px;font-weight:800;line-height:1;color:var(--accent-ink)}
+.ig-none input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .ig-none:hover{color:var(--acc)}
 /* a group declared empty is dimmed, so the affirmation is visible at a glance */
 table.it.group-none tbody{opacity:.42}
@@ -613,7 +620,6 @@ table.it.group-none tbody{opacity:.42}
   border-radius:var(--r-sm);padding:5px 10px;background:var(--w);color:var(--ink);
   width:118px;outline:none;transition:border-color .12s,box-shadow .12s}
 .sn:disabled{background:var(--surface-soft);color:var(--ink2);cursor:not-allowed;border-color:transparent}
-.sn:disabled:placeholder-shown{visibility:hidden}   /* no instrument, no serial number to ask for */
 .sn:enabled:focus{border-color:var(--acc);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 /* an instrument written in */
@@ -639,7 +645,7 @@ table.it.group-none tbody{opacity:.42}
 
 /* a locked checklist row explains itself on screen, not only on hover */
 .lock-note{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-top:4px;
-  line-height:1.45;max-width:280px}
+  line-height:1.45}
 .it tr.is-locked{background:color-mix(in srgb,var(--grn) 7%,transparent)}
 
 
