@@ -51,8 +51,10 @@ __GRAIN_SYMBOLS__
       <span class="tb-prog" id="tb-prog" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="tb-fill" id="tb-fill"></span></span>
     </button>
     <button type="button" class="tb-csv tb-download tb-form-only" onclick="doDownload()" title="Download the CSVs to your computer (does not save to the database)"><i class="ic ic-down" aria-hidden="true"></i>Download</button>
-    <button type="button" class="tb-save tb-form-only" id="archive-btn" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder">Archive</button>
-    <span class="tb-status unsaved tb-form-only" id="tb-st" role="status" aria-live="polite" title="not archived">● not archived</span>
+    <!-- Blue while there is something to archive; "Archived" when there is not
+         (refreshArchiveState, 60_api.js). #tb-st says the same to a screen reader. -->
+    <button type="button" class="tb-save tb-form-only" id="archive-btn" data-state="blank" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder"><span id="archive-do">Archive</span><span class="tb-done"><i class="ic ic-check" aria-hidden="true"></i>Archived</span></button>
+    <span class="sr-only tb-form-only" id="tb-st" role="status" aria-live="polite">not archived</span>
     <button type="button" class="tb-theme" onclick="toggleTheme()" title="Toggle light and dark theme" aria-label="Toggle light and dark theme"><i class="ic ic-theme" aria-hidden="true"></i></button>
   </div>
 </div>

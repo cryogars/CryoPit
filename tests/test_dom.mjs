@@ -322,13 +322,13 @@ if (window.uploadAttachment) {
   }
 }
 
-// toasts replace topbar messages; the chip keeps only pit state
+// messages are toasts; the top bar says only how the pit stands
 window.setst("test message", "ok");
 await new Promise(r => setTimeout(r, 30));
 const toastEl = document.querySelector("#toasts .toast.ok");
 check(!!toastEl && /test message/.test(toastEl.textContent), "setst produces a toast");
 check(!/test message/.test(document.getElementById("tb-st").textContent),
-      "topbar chip untouched by transient messages");
+      "what the top bar says is untouched by messages");
 
 // collapsible sections: header click folds, nav click unfolds
 // section order: profile §10, attachments §11 and last. The checklist is no
@@ -1600,8 +1600,14 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
           `first archive, "${answer || "Keep editing"}": ${did.join() || "stays"}`);
   }
   check(!window.eval("_archiveBusy"), "Archive is free again when it asks");
+  const note = document.getElementById("comments"), was = note.value; note.value = was + " more";
   updated = true; await go();
   check(!asked.length && /^Changes archived/.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""), "changes archived later are only said");
+  const btn = document.getElementById("archive-btn");
+  check(btn.dataset.state === "done" && /Archived$/.test(btn.textContent), "and the button says Archived");
+  await go();
+  check(/^Archived again/.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""), "pressed again with nothing changed, it does not speak of changes");
+  note.value = was;
   updated = false; window.eval("setRecordMode(null,null)"); await go("{leaving:true}");
   check(!asked.length && /^Pit archived/.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""), "nor does an archive on the way to another pit ask");
   for (const n in kept) window[n] = kept[n];

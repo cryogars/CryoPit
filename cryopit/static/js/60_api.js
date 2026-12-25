@@ -25,11 +25,9 @@ function validate(){
 }
 
 // Transient messages are TOASTS (bottom-right, self-dismissing: 6 s for
-// info/success, 12 s for errors and Undo, hover pauses, × closes). The topbar chip (#tb-st)
-// keeps only the pit's persistent STATE — see setchip().
+// info/success, 12 s for errors and Undo, hover pauses, × closes). Whether the
+// pit is archived is said by the Archive button: refreshArchiveState().
 function setst(msg,cls,opts){toast(msg,cls,opts);}
-// tb-form-only keeps the chip off Home, as the page first renders it.
-function setchip(msg,cls){const el=document.getElementById('tb-st');el.textContent=msg;el.title=msg.replace(/^●\s*/,'');el.className='tb-status tb-form-only'+(cls?' '+cls:' unsaved');}
 function toast(msg,kind,opts={}){
   let wrap=document.getElementById('toasts');
   if(!wrap){
@@ -222,20 +220,20 @@ function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   const banner=document.getElementById('record-mode');
   const title=document.getElementById('record-mode-title');
   const detail=document.getElementById('record-mode-detail');
-  const btn=document.getElementById('archive-btn');
+  const act=document.getElementById('archive-do');
   if(_loaded_site_id){
     // The banner is for a problem. An ordinary reopened pit says so in the top
-    // bar already: its name, whether it has changes, and Archive Changes.
+    // bar already: its name, and whether it is archived.
     if(banner)banner.hidden=!pending;
     if(title)title.textContent='Archive needs recovery';
     if(detail)detail.textContent=(pitId||'')+' · retry Archive to recover';
-    if(btn){
-      if(pending)btn.textContent='Retry Archive';
-      else btn.innerHTML='<span>Archive<span class="tb-save-more"> Changes</span></span>';   // phones show "Archive"
+    if(act){
+      if(pending)act.textContent='Retry Archive';
+      else act.innerHTML='Archive<span class="tb-save-more"> Changes</span>';   // phones show "Archive"
     }
   }else{
     if(banner)banner.hidden=true;
-    if(btn)btn.textContent='Archive';
+    if(act)act.textContent='Archive';
   }
   // Delete Pit: for an archived pit, not one whose archive needs recovery
   const del=document.getElementById('pit-delete');
@@ -255,14 +253,18 @@ function hasUnarchivedWork(photos=true){
   if(photos&&(typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
   return _loaded_site_id?_formText()!==_archivedForm:formDirty();
 }
-// The top bar's state: archived, or not, or changed since it was. An archive
-// that needs recovery keeps saying so until it is recovered.
+// How the open pit stands, on the Archive button: 'work', there is something to
+// archive (blue); 'done', there is not ("Archived"; pressing it writes the files
+// again); 'blank', a new pit nobody has typed into. An archive that needs
+// recovery is work until it is recovered.
 function refreshArchiveState(){
-  const banner=document.getElementById('record-mode');
-  if(_loaded_site_id&&banner&&!banner.hidden)return;
-  if(!_loaded_site_id)setchip('● not archived');
-  else if(hasUnarchivedWork())setchip('● changes not archived');
-  else setchip('● archived','ok');
+  const banner=document.getElementById('record-mode'),btn=document.getElementById('archive-btn');
+  const recover=!!_loaded_site_id&&!!banner&&!banner.hidden,work=recover||hasUnarchivedWork();
+  if(btn)btn.dataset.state=work?'work':_loaded_site_id?'done':'blank';
+  // The same in words, for a screen reader; said once, not at every edit.
+  const say=recover?'archive needs recovery':!_loaded_site_id?'not archived':work?'changes not archived':'archived';
+  const el=document.getElementById('tb-st');
+  if(el&&el.textContent!==say)el.textContent=say;
 }
 // New pit, in the top bar and the phone's drawer: there once there is a pit to leave.
 function refreshNewPitButtons(){
@@ -439,6 +441,7 @@ function _dropUnmeasuredRows(rows){
 function _archive(p,sent=_formText(),asking=false){
   const unmeasured=(typeof rowsWhere==='function')
     ?['tb','db','lb','ssab'].flatMap(id=>rowsWhere(id,'unmeasured').map(tr=>({id,tr}))):[];
+  const again=!!_loaded_site_id&&!hasUnarchivedWork();   // "Archived" pressed: its files are written anew
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
   // One toast for the whole archive: "archiving…" turns into the outcome.
@@ -467,7 +470,7 @@ function _archive(p,sent=_formText(),asking=false){
           if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
           scheduleDraft();
           if(typeof pitsChanged==='function')pitsChanged();
-          setchip('● archive needs recovery','err');
+          refreshArchiveState();
           setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err',{id:'archive'});
         }else setst('● error: '+r.msg,'err',{id:'archive'});
         return;
@@ -482,7 +485,7 @@ function _archive(p,sent=_formText(),asking=false){
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
       refreshArchiveState();   // archived, unless typed into meanwhile
-      const lines=[r.updated?'Changes archived':'Pit archived'];
+      const lines=[again?'Archived again':r.updated?'Changes archived':'Pit archived'];
       if(r.recovered)lines[0]+=' (recovered interrupted operation)';
       if(r.folder)lines.push('Export: '+shortPath(r.folder));
       if(r.csv_count!=null){

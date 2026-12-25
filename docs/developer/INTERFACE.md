@@ -18,8 +18,10 @@ with gloves: clear labels, units on every number, large targets, few words.
 
 ## Layout
 
-- **Top bar:** CryoPit › pit, New pit, the percentage, Download, Archive, status,
-  theme. **CryoPit** is the one way Home.
+- **Top bar:** CryoPit › pit, New pit, the percentage, Download, Archive, theme.
+  **CryoPit** is the one way Home. **Archive** also says how the pit stands: blue while
+  there is something to archive, "Archived" when there is not, grey on a blank new pit
+  (`refreshArchiveState()`). Both words hold one place, so nothing in the bar moves.
 - **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖.
 - **Right:** the live profile. Under 1240 px it is hidden, and what the densities come to
   stands under their table (`.live`, filled by `drawMini()`).

@@ -74,10 +74,8 @@
   --chrome-over:color-mix(in srgb,var(--ink) 5%,transparent);   /* a control's fill */
   --chrome-over2:color-mix(in srgb,var(--ink) 9%,transparent);  /* ...and its hover */
   --chrome-pit-ink:var(--ink);
-  --chrome-ok:var(--grn);                                       /* the status lamps */
+  --chrome-ok:var(--grn);
   --chrome-dl:var(--acc);
-  --chrome-warn:var(--amber);
-  --chrome-err:var(--red);
 
   --shadow:0 1px 2px rgba(10,26,41,.08);
   --shadow-lg:0 18px 44px -12px rgba(10,26,41,.34);
@@ -181,19 +179,20 @@ body.workspace-open .tb-home-link{cursor:default}
   border:0;border-radius:999px;font-size:13px;cursor:pointer;line-height:1.2;transition:background .12s}
 .tb-csv:hover{background:var(--chrome-over2)}
 
-/* Archive is the consequential action — the only filled control up here */
+/* Archive is the consequential action, and the only filled control up here: blue
+   while there is something to archive. Then it says "Archived", in the same place
+   and as wide, so nothing in the bar moves. A blank new pit has nothing yet. */
 .tb-save{padding:8px 20px;background:var(--acc);color:var(--accent-ink);border:none;border-radius:999px;
-  font-size:13px;font-weight:600;cursor:pointer;margin-left:6px;line-height:1.2;transition:filter .12s}
+  font-size:13px;font-weight:600;cursor:pointer;margin-left:6px;line-height:1.2;transition:background .2s,color .2s,filter .12s}
 .tb-save:hover{filter:brightness(1.08)}
 .tb-save:disabled{opacity:.55;cursor:default}
-
-/* the pit's state, as a lamp on the panel */
-.tb-status{font-family:var(--sans);font-size:12.5px;color:var(--chrome-ink2);
-  margin-left:2px;min-width:92px;letter-spacing:0;line-height:1.2}
-.tb-status.ok{color:var(--chrome-ok)}
-.tb-status.ok-dl{color:var(--chrome-dl)}
-.tb-status.unsaved{color:var(--chrome-warn)}
-.tb-status.err{color:var(--chrome-err)}
+.tb-save>span{grid-area:1/1;white-space:nowrap}
+.tb-done{display:inline-flex;align-items:center;gap:5px}
+.tb-done .ic{color:var(--chrome-ok)}
+.tb-save[data-state=done]{background:none;color:var(--chrome-ink2)}
+.tb-save[data-state=blank]{background:var(--chrome-over);color:var(--chrome-ink)}
+.tb-save[data-state=done]:hover,.tb-save[data-state=blank]:hover{background:var(--chrome-over2);filter:none}
+.tb-save[data-state=done]>#archive-do,.tb-save:not([data-state=done])>.tb-done{visibility:hidden}
 
 .tb-theme,.nav-toggle{background:none;border:0;border-radius:var(--r-sm);color:var(--chrome-ink2);cursor:pointer;
   line-height:1;transition:background .12s,color .12s}
@@ -964,7 +963,6 @@ body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:tran
   .tb-wordmark{display:none}
   .tb-save{padding:8px 14px}
   .tb-csv{padding:7px 11px}
-  .tb-status{min-width:0;font-size:9.5px}
   .coord-or{width:100%}
 }
 

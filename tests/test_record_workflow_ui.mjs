@@ -17,7 +17,7 @@ function el(extra={}){
 }
 const els={
   'record-mode':el({hidden:true}), 'record-mode-title':el(),
-  'record-mode-detail':el(), 'archive-btn':el({textContent:'Archive'}),
+  'record-mode-detail':el(), 'archive-btn':el(), 'archive-do':el({textContent:'Archive'}),
   'tb-st':el(),
   pitid:el({textContent:''}), tb:el({children:[]}), sb:el({children:[]}),
 };
@@ -36,7 +36,7 @@ const context={
   gv:()=>'', collect:()=>({meta:{pit_id:'P'}}), populate:p=>{populated=p;},
   refreshAttachUI(){}, _pendingTotal:()=>0, clearDraft(){}, scheduleDraft(){},
   async discardAttachmentQueue(){discarded++;}, async switchAttachmentQueueContext(id){switched=id;},
-  setchip(){}, setst(){}, shortPath:x=>x, flushPendingAttachments:async()=>({done:0,failed:0,rejected:[],duplicates:[]}),
+  setst(){}, shortPath:x=>x, flushPendingAttachments:async()=>({done:0,failed:0,rejected:[],duplicates:[]}),
   downloadZip(){}, URL:{createObjectURL(){return'x';},revokeObjectURL(){}},
   fetch:async url=>{fetched=url;return {json:async()=>({ok:true,site_id:'site-9',pit_id:'PIT-9',pit:{meta:{pit_id:'PIT-9'}}})};},
 };
@@ -49,21 +49,21 @@ vm.runInContext(source,context,{filename:'60_api.js'});
 
 context.setRecordMode('site-1','PIT-1',false);
 check(vm.runInContext('_loaded_site_id',context)==='site-1','edit mode binds immutable site_id');
-// An ordinary reopened pit gets no banner: the top bar already names the pit,
-// says whether it has changes, and offers Archive Changes.
+// An ordinary reopened pit gets no banner: the top bar already names the pit
+// and says whether it is archived.
 check(els['record-mode'].hidden===true,'an ordinary reopened pit shows no banner');
-check(els['archive-btn'].textContent==='Archive Changes','primary action becomes Archive Changes');
-check(els['archive-btn'].innerHTML.includes('tb-save-more'),'a phone can shorten it to Archive');
+check(els['archive-do'].textContent==='Archive Changes','primary action becomes Archive Changes');
+check(els['archive-do'].innerHTML.includes('tb-save-more'),'a phone can shorten it to Archive');
 
 context.setRecordMode('site-1','PIT-1',true);
 check(els['record-mode'].hidden===false,'a pit whose archive needs recovery shows the banner');
 check(els['record-mode-title'].textContent==='Archive needs recovery','pending pit is labeled for recovery');
 check(els['record-mode-detail'].textContent.includes('retry Archive'),'the banner says how to recover');
-check(els['archive-btn'].textContent==='Retry Archive','pending pit changes the primary action to retry');
+check(els['archive-do'].textContent==='Retry Archive','pending pit changes the primary action to retry');
 
 context.setRecordMode(null,null,false);
 check(vm.runInContext('_loaded_site_id',context)===null,'new mode clears archived identity');
-check(els['record-mode'].hidden===true && els['archive-btn'].textContent==='Archive','new mode restores the first-archive UI');
+check(els['record-mode'].hidden===true && els['archive-do'].textContent==='Archive','new mode restores the first-archive UI');
 
 // New pit asks only when something would be lost, and then offers to archive
 // first. askLeave() is the dialog; `choice` is the button pressed.
@@ -149,15 +149,20 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
   vm.runInContext('_archiveBusy=false',context);
   context.askFirst=realAsk;context.location.reload=realReload;context.discardAttachmentQueue=realDiscard;context.setRecordMode(null,null,false);
 }
-// The top bar says where the open pit stands.
+// The Archive button says where the open pit stands, and a screen reader hears it.
 {
-  const state=()=>{context.refreshArchiveState();return els['tb-st'].textContent;};
-  context.setRecordMode(null,null,false);check(state()==='● not archived','a new pit is not archived');
+  const state=()=>{context.refreshArchiveState();return els['archive-btn'].dataset.state+', '+els['tb-st'].textContent;};
+  context.formDirty=()=>false;
+  context.setRecordMode(null,null,false);check(state()==='blank, not archived','a blank new pit: nothing to archive yet');
+  context.formDirty=()=>true;check(state()==='work, not archived','typed into, it can be archived');
   context.setRecordMode('site-2','PIT-2',false);archivedAs('as archived');
-  check(state()==='● archived','an archived pit says so');
-  form='edited';check(state()==='● changes not archived','and says when it has changes that are not');
-  context.setRecordMode('site-2','PIT-2',true);els['tb-st'].textContent='● archive needs recovery';
-  check(state()==='● archive needs recovery','an archive that needs recovery keeps saying so');
+  check(state()==='done, archived','an archived pit says so');
+  form='edited';check(state()==='work, changes not archived','and says when it has changes that are not');
+  archivedAs('edited');context._pendingTotal=()=>1;
+  check(state()==='work, changes not archived','a photo still waiting to upload is one');
+  context._pendingTotal=()=>0;
+  context.setRecordMode('site-2','PIT-2',true);
+  check(state()==='work, archive needs recovery','an archive that needs recovery can be tried again');
 }
 Object.assign(context,{askLeave:real.ask,doArchive:real.archive,formDirty:real.dirty});
 delete context.startBlankForm; delete context.openFormAfterReload; delete context.openRecord;

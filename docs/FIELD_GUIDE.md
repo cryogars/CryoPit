@@ -48,8 +48,9 @@ this browser**, and Safari clears it after seven days without use. Archive the
 same day if you can.
 
 **Archive** saves the pit, its photographs, its data files and its figure in the
-CryoPit-data folder. The top of the page says whether the pit is archived. If
-Archive does not get through, nothing is lost: press it again.
+CryoPit-data folder. The button is blue while there is something to archive, and
+says **Archived** when there is not. If Archive does not get through, nothing is
+lost: press it again.
 
 The first time you archive a pit, CryoPit asks what is next. **Done** takes you
 Home, where the pit now is. **New pit** starts another. **Keep editing** stays on

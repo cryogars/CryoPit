@@ -283,10 +283,10 @@ window.openWorkspace({ focus: false });
 await settle();
 check(calls.slice(before).some(c => c.startsWith("/api/pits")), "and the list refreshes when Home opens");
 
-// ---------- the top-bar status stays off Home ----------
-window.setchip("● archived", "ok");
-check(document.getElementById("tb-st").classList.contains("tb-form-only"),
-  "the form's status chip keeps its form-only class, so Home never shows it");
+// ---------- the pit's state stays off Home ----------
+window.refreshArchiveState();
+check(["tb-st", "archive-btn"].every(id => document.getElementById(id).classList.contains("tb-form-only")),
+  "how the open pit stands is for the form only, so Home never says it");
 
 // ---------- Recently Deleted ----------
 {

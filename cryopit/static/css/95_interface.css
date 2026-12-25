@@ -40,7 +40,8 @@ html[data-theme="dark"]{
 .tb-brand .cryopit-logo{width:27px;height:27px}
 .tb-pitid{max-width:min(26vw,300px)}
 .tb-right{flex-shrink:0;gap:7px}   /* the pit crumb shrinks (…) before any action does */
-.tb-csv,.tb-theme,.tb-save{min-height:36px;display:inline-flex;align-items:center;justify-content:center}
+.tb-csv,.tb-theme{min-height:36px;display:inline-flex;align-items:center;justify-content:center}
+.tb-save{min-height:36px;display:inline-grid;place-items:center}
 .tb-csv{gap:6px;font-weight:600;white-space:nowrap}
 .tb-theme{width:36px;padding:0}
 .tb-new[hidden]{display:none}
@@ -60,7 +61,6 @@ html[data-theme="dark"]{
 .ask-actions button:hover{filter:brightness(1.07)}
 .ask-actions button:focus-visible{outline:none;box-shadow:var(--ring)}
 .tb-save{min-width:88px}
-.tb-status{padding-left:2px;white-space:nowrap}
 
 /* ---------- section index ---------- */
 .idx-num{font-size:11px}
@@ -180,7 +180,7 @@ html[data-theme="dark"]{
   .topbar{padding-inline:max(10px,var(--safe-l)) max(10px,var(--safe-r))}
   .tb-brand{margin-right:0;gap:7px}
   .tb-pitid{max-width:none}
-  .tb-prog,.tb-status{display:none}
+  .tb-prog{display:none}
   .tb-csv{padding-inline:10px;font-size:11.5px}
 }
 @media(max-width:520px){
@@ -204,21 +204,12 @@ body.record-banner-open:not(.workspace-open) .shell{
   margin-top:calc(var(--nav) + var(--lifecycle-banner-h));
   height:calc(100dvh - var(--nav) - var(--lifecycle-banner-h))}
 
-/* Tablet command bar: preserve every consequential action without allowing the
-   owner/status text to run under the theme control. The full state remains in
-   the accessible live region and the edit banner; the bar shows its lamp. */
 @media(max-width:960px){
   .tb-prog{display:none}
 }
 /* In a pit its name comes before CryoPit's: the snowflake alone leads Home. */
 @media(max-width:860px){
   body:not(.workspace-open) .tb-wordmark,.tb-save-more{display:none}
-}
-/* Below 1100 px the state is a lamp (its words in the tooltip and the live
-   region), so the pit's name is not cut short. */
-@media(max-width:1100px){
-  .tb-status{font-size:0;min-width:13px;width:13px;padding:0;overflow:visible}
-  .tb-status::before{content:'●';font-size:11px;line-height:1}
 }
 
 .sec-status:empty{display:none}
@@ -336,9 +327,11 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   .idx-act:hover{color:var(--acc)}
   .tb-crumb-sep{display:none}
   .tb-save-more{display:none}
-  .tb-save{min-width:0;padding-inline:16px}
+  .tb-save{min-width:0;padding-inline:14px}
   .tb-pitid{max-width:none;font-size:13px}
 }
+
+@media(max-width:350px){.tb-save{padding-inline:11px}.tb-done .ic{display:none}}
 
 /* §3's box sits inside the interval board's card, in line with its hint */
 #g-warn{margin:0 13px 12px}
