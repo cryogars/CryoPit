@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .config import EXPORT_DIR, campaign_for
 from .export import _fname, export_from_payload, save_csvs_at_folder
-from .fileutil import safe_name
+from .fileutil import disk_problem, safe_name
 from .repository import (NOT_RECORD, _validate_payload, attachment_upload_summary,
                          changed_since, finalize_export, folder_holder, get_site_state,
                          save_pit)
@@ -350,11 +350,12 @@ def archive_payload(payload, site_id, render_figures):
             return {"ok": False, "pending": True, "site_id": site_id,
                     "pit_id": info["pit_id"], "revision_id": info["revision_id"],
                     "msg": str(exc)}
-        except Exception:
+        except Exception as exc:
             logging.getLogger(__name__).exception("archive publication failed")
             return {"ok": False, "pending": True, "site_id": site_id,
                     "pit_id": info["pit_id"], "revision_id": info["revision_id"],
-                    "msg": "Archive publication failed. Retry or review the server log."}
+                    "msg": disk_problem(exc, EXPORT_DIR)
+                    or "Archive publication failed. Retry or review the server log."}
         # An archive with nothing changed (only photographs added, say) finds its
         # files in place, as a recovery does; only a recovery is called one.
         return {"ok": True, **info, **result, "recovered": interrupted,

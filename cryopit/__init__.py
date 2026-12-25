@@ -24,7 +24,7 @@ def make_app():
     from werkzeug.exceptions import HTTPException
 
     from .auth import current_user
-    from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
+    from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, DATA_DIR, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
                          LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_EXPORTS_PER_MINUTE,
                          RATE_LIMIT_PREVIEWS_PER_MINUTE,
@@ -32,6 +32,7 @@ def make_app():
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
                          validate_config)
     from .db import get_conn, init_db, sqlite_problem
+    from .fileutil import disk_problem
     from .security import SlidingWindowLimiter, validate_csrf_token
     from .web import _page, bp
 
@@ -224,7 +225,8 @@ def make_app():
         if request.path.startswith("/api/"):
             return jsonify({
                 "ok": False,
-                "msg": "The request could not be completed. Use the request ID when contacting support.",
+                "msg": disk_problem(exc, DATA_DIR) or
+                       "The request could not be completed. Use the request ID when contacting support.",
                 "request_id": getattr(g, "request_id", None),
             }), 500
         return Response("500 Internal Server Error\n", status=500, mimetype="text/plain")

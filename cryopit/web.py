@@ -20,7 +20,7 @@ from .density import DensityValidationError
 from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
                                stream_staged_zip)
 from .export import export_from_payload, write_zip_to_path, _fname
-from .fileutil import safe_name
+from .fileutil import disk_problem, safe_name
 from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
 from . import thumbnails, trash
@@ -467,11 +467,12 @@ def api_download():
         if staged_zip is not None:
             cleanup_staged_zip(staged_zip)
         return jsonify({"ok": False, "msg": str(e)}), 400
-    except Exception:
+    except Exception as e:
         if staged_zip is not None:
             cleanup_staged_zip(staged_zip)
         logging.getLogger(__name__).exception("download export failed")
-        return jsonify({"ok": False, "msg": "Download generation failed. Use the request ID when contacting support."}), 500
+        return jsonify({"ok": False, "msg": disk_problem(e, EXPORT_DIR) or
+                        "Download generation failed. Use the request ID when contacting support."}), 500
 
 
 @bp.post("/api/archive")

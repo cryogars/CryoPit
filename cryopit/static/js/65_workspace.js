@@ -333,7 +333,10 @@ function loadPitList(opts={}){
   // While searching, only the results show.
   const workspace=_workspaceEl('workspace');if(workspace)workspace.classList.toggle('lib-searching',!!q);
   return apiFetch('/api/pits?'+qs.toString())
-    .then(r=>{if(!r.ok)throw new Error('could not load pits ('+r.status+')');return r.json();})
+    .then(async r=>{
+      if(!r.ok)throw new Error((await r.json().catch(()=>({}))).msg||'could not load pits ('+r.status+')');
+      return r.json();
+    })
     .then(r=>{
       if(seq!==_libSeq)return;            // a newer search has started
       const pits=r.pits||[];

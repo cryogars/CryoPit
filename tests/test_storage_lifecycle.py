@@ -159,6 +159,36 @@ def test_durable_replace_syncs_the_published_directory_entry():
     assert root in synced
 
 
+def test_a_full_or_locked_disk_is_said_in_plain_words():
+    import errno
+    import os
+    import sqlite3
+    from cryopit.fileutil import DISK_FULL, DISK_LOCKED, disk_problem
+    here = str(TMP)
+    os.makedirs(here, exist_ok=True)
+    assert disk_problem(OSError(errno.ENOSPC, "No space left on device"), here) == DISK_FULL
+    assert disk_problem(PermissionError(errno.EACCES, "Permission denied"), here) == DISK_LOCKED
+    # the cause counts, however it was wrapped
+    try:
+        try:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        except OSError as exc:
+            raise RuntimeError("publication failed") from exc
+    except RuntimeError as exc:
+        assert disk_problem(exc, here) == DISK_FULL
+    # SQLite's "disk I/O error" says nothing: the disk is asked, and is fine here
+    assert disk_problem(sqlite3.OperationalError("disk I/O error"), here) is None
+    assert disk_problem(ValueError("something else"), here) is None
+    if os.name != "nt" and os.geteuid():
+        locked = TMP / "locked"
+        locked.mkdir(parents=True, exist_ok=True)
+        locked.chmod(0o500)
+        try:
+            assert disk_problem(sqlite3.OperationalError("disk I/O error"), str(locked)) == DISK_LOCKED
+        finally:
+            locked.chmod(0o700)
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

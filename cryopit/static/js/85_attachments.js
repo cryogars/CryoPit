@@ -371,6 +371,33 @@ async function deleteStoredAttachment(attachmentId,filename){
 // The 10 MB per-file limit still applies, and now applies to the real file — a
 // high-resolution camera can exceed it where a downscaled copy never would.
 function _downscale(file){ return Promise.resolve(file); }
+// What is wrong with a picked file, said while the camera is still at hand:
+// the server refuses what is no photo only at Archive, and one copied halfway
+// it keeps. 'none': no photo at all. 'cut': its end is missing; it is still
+// added, for half of it may be all there is.
+async function _photoFault(file){
+  const b=new Uint8Array(await file.arrayBuffer()),at=(i,s)=>[...s].every((c,k)=>b[i+k]===c.charCodeAt(0));
+  if(at(0,'\xff\xd8\xff'))return _jpegEnds(b)?'':'cut';
+  if(at(4,'ftyp')&&/^(hei[cfmsx]|hev[cms]|mif1|msf1)$/.test(String.fromCharCode(...b.slice(8,12))))return _heicEnds(b)?'':'cut';
+  return at(0,'\x89PNG')||at(0,'%PDF')||(at(0,'RIFF')&&at(8,'WEBP'))?'':'none';
+}
+// A JPEG is segments, each with its length, then the picture up to an end mark.
+function _jpegEnds(b){
+  for(let i=2;i+2<=b.length;){
+    const m=b[i+1];
+    if(b[i]!==0xff||m===0xff)i++;                       // inside the picture
+    else if(m===0xd9)return true;
+    else i+=m<2||(m>=0xd0&&m<=0xd8)?2:2+(b[i+2]<<8|b[i+3]);
+  }
+  return false;
+}
+// An iPhone's HEIC is boxes, each with its length; the last ends with the file.
+function _heicEnds(b){
+  const v=new DataView(b.buffer);let i=0;
+  while(i+8<=b.length){const n=v.getUint32(i);if(n<8)return true;i+=n;}
+  return i<=b.length;
+}
+
 async function uploadAttachment(inputId,category){
   // Selection works at any point. Files are first persisted in the browser's
   // durable outbox, then travel with Archive / Archive Changes.
@@ -411,14 +438,22 @@ async function uploadAttachment(inputId,category){
   }
   inp.value='';
   attachMsg(`saving ${files.length} photograph${files.length===1?'':'s'} locally…`,'');
-  const result=await queueAttachmentFiles(category,files,meta);
+  const none=[],cut=[],good=[];
+  for(const f of files){
+    const fault=await _photoFault(f).catch(()=>'');
+    if(fault==='none')none.push({name:f.name,msg:f.size?'not a photo':'the file is empty'});
+    else{good.push(f);if(fault)cut.push(f.name);}
+  }
+  const result=await queueAttachmentFiles(category,good,meta);
+  result.failed.push(...none);
   const bits=[];
   const _KIND={sheet:'the pit sheet',pitwall:'pit wall photos',stratigraphy:'layer photos'};
   if(result.duplicates.length)bits.push('Already added: '+result.duplicates.map(d=>`${d.name}, in ${_KIND[d.as]}`).join('; '));
-  if(result.failed.length)bits.push(`${result.failed.length} could not be queued`);
+  if(cut.length)bits.push(`${cut.join(', ')} ${cut.length===1?'is':'are'} cut short. Add ${cut.length===1?'it':'them'} again if you can`);
+  if(result.failed.length)bits.push(`${result.failed.length} could not be added`);
   const detail=result.failed.length?'\n'+result.failed.map(x=>`· ${x.name}: ${x.msg}`).join('\n'):'';
   attachMsg('','');
-  if(bits.length)say(bits.join(' · ')+detail,result.failed.length?'err':'');
+  if(bits.length)say(bits.join(' · ')+detail,result.failed.length||cut.length?'err':'');
   refreshAttachUI();
 }
 

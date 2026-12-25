@@ -1294,6 +1294,26 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("refreshAttachUI()");
 }
 
+// A picked file is looked at at once: the server would refuse what is no photo
+// only at Archive, and would keep one that was copied halfway.
+{
+  const fault = async (...parts) => {
+    const bytes = Uint8Array.from(parts.flatMap(x => typeof x === "string" ? [...x].map(c => c.charCodeAt(0)) : x));
+    return window.eval("_photoFault")({ arrayBuffer: async () => bytes.buffer });
+  };
+  // a JPEG whose Exif segment holds a small JPEG of its own, end mark and all
+  const exif = [0xff, 0xe1, 0, 8, 0xff, 0xd8, 1, 1, 0xff, 0xd9], scan = [0xff, 0xda, 0, 4, 1, 1, 7, 7, 0xff, 0, 7, 0xff, 0xd0, 7];
+  const start = [0xff, 0xd8, ...exif, ...scan], end = [0xff, 0xd9];
+  check(await fault(start, end) === "" && await fault(start, end, "more, as some cameras add") === "", "a whole JPEG is fine");
+  check(await fault(start) === "cut", "a JPEG with no end is cut short, whatever its thumbnail holds");
+  const heic = [0, 0, 0, 16, ..."ftypheic\0\0\0\0"].map(c => typeof c === "string" ? c.charCodeAt(0) : c);
+  check(await fault(heic, [0, 0, 0, 10], "mdat", [1, 2]) === "" && await fault(heic, [0, 0, 0, 99], "mdat", [1, 2]) === "cut",
+        "an iPhone's HEIC, whole and cut short");
+  check(await fault("%PDF-1.7") === "" && await fault("\x89PNG") === "" && await fault("RIFF    WEBP") === "", "PDF, PNG and WebP pass");
+  check(await fault() === "none" && await fault("this is text") === "none" && await fault([0, 0, 0, 16], "ftypqt  ") === "none",
+        "an empty file, text and a video are no photo");
+}
+
 // The §11 notice is informational only. An "upload now" link used to sit here,
 // duplicating what Archive does — a second path invites the question of which
 // button to press, when Archive is the one that saves a pit.
