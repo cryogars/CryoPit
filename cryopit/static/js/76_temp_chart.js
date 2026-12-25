@@ -31,23 +31,27 @@ function drawTempChart(){
   const svg=document.getElementById('t-chart');
   if(!svg)return;
   const hs=num(gv('depth'));
-  const pts=[...document.querySelectorAll('#tb tr')].map((tr,i)=>{
+  const rows=[...document.querySelectorAll('#tb tr')].map((tr,i)=>{
     const ins=tr.querySelectorAll('input');
     return{i,h:num(ins[0]&&ins[0].value),t:num(ins[1]&&ins[1].value)};
-  }).filter(r=>r.h!==null&&r.t!==null).sort((a,b)=>b.h-a.h);
-  const fig=svg.parentElement;                      // there from the first reading on
-  if(fig.hidden===pts.length>0)holdStill(()=>{fig.hidden=!pts.length;});
+  }).filter(r=>r.h!==null);
+  const pts=rows.filter(r=>r.t!==null).sort((a,b)=>b.h-a.h);
+  // There from the first height on: its axes, faint, wait for the readings. A
+  // phone, where it takes a screen of its own, shows it from the first reading.
+  const fig=svg.parentElement,none=!rows.length,empty=!pts.length;
+  if(fig.hidden!==none||fig.classList.contains('is-empty')!==empty)
+    holdStill(()=>{fig.hidden=none;fig.classList.toggle('is-empty',empty);});
   const box=svg.getBoundingClientRect();
-  if(!pts.length||!box.width||!box.height)return;   // collapsed or hidden: drawn when shown
+  if(none||!box.width||!box.height)return;   // collapsed or hidden: drawn when shown
   const W=Math.round(box.width),H=Math.round(box.height);
 
   const L=60,R=18,T=36,B=18,pw=W-L-R,ph=H-T-B;
   const hsVal=hs&&hs>0?hs:null;
-  const hTop=Math.max(hsVal||0,...pts.map(p=>p.h));
-  const hBot=Math.min(0,...pts.map(p=>p.h));
+  const hTop=Math.max(hsVal||0,...rows.map(p=>p.h));
+  const hBot=Math.min(0,...rows.map(p=>p.h));
   const hm=Math.max(3,0.04*(hTop-hBot));
   const y0=hBot-hm,y1=hTop+(hsVal?2*hm:hm);         // room for the surface's label under the axis
-  const tLo=Math.min(-1,...pts.map(p=>p.t)),tHi=Math.max(0,...pts.map(p=>p.t));
+  const tLo=empty?-10:Math.min(-1,...pts.map(p=>p.t)),tHi=Math.max(0,...pts.map(p=>p.t));
   const tp=Math.max(0.5,0.06*(tHi-tLo));
   const x0=tLo-tp,x1=tHi+tp;
   const X=t=>L+(t-x0)/(x1-x0)*pw,Y=h=>T+(y1-h)/(y1-y0)*ph;
@@ -70,7 +74,7 @@ function drawTempChart(){
   s+=`<line class="tc-zero" x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${T+ph}"/>`;
   s+=`<line class="tc-ground" x1="${L}" x2="${L+pw}" y1="${Y(0)}" y2="${Y(0)}"/>`;
   if(hsVal)s+=`<line class="tc-surface" x1="${L}" x2="${L+pw}" y1="${Y(hsVal)}" y2="${Y(hsVal)}"/>`;
-  s+=`<polyline class="tc-line" points="${pts.map(p=>X(p.t)+','+Y(p.h)).join(' ')}"/>`;
+  if(!empty)s+=`<polyline class="tc-line" points="${pts.map(p=>X(p.t)+','+Y(p.h)).join(' ')}"/>`;
   pts.forEach(p=>{
     const st=_tcState(p.h,p.t,hs),cur=p.i===_tcFocus?' is-current':'';
     s+=`<circle class="tc-pt${st?' '+st:''}${cur}" data-row="${p.i}" cx="${X(p.t)}" cy="${Y(p.h)}" r="${cur?6:4.5}">`
@@ -84,8 +88,9 @@ function drawTempChart(){
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=s;
   const ts=pts.map(p=>p.t),lo=Math.min(...ts),hi=Math.max(...ts);
-  svg.setAttribute('aria-label',`Temperature profile: ${pts.length} reading${pts.length===1?'':'s'}, `
-    +(lo===hi?`${_tcNum(lo)} °C`:`${_tcNum(lo)} to ${_tcNum(hi)} °C`));
+  svg.setAttribute('aria-label',empty?'Temperature profile: no readings yet'
+    :`Temperature profile: ${pts.length} reading${pts.length===1?'':'s'}, `
+      +(lo===hi?`${_tcNum(lo)} °C`:`${_tcNum(lo)} to ${_tcNum(hi)} °C`));
 }
 
 // The row being typed in is ringed on the chart; a point, clicked, opens its

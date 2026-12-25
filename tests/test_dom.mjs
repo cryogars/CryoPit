@@ -3118,7 +3118,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   type(temp, "-5"); window.eval("drawTempChart()");
   check(!fig.hidden && count.innerHTML === "1<span> measurement</span>", `the first reading brings both, and a phone shows the number alone (${count.innerHTML})`);
   type(temp, ""); window.eval("drawTempChart()");
-  check(fig.hidden && count.innerHTML === "", "and they go with the last one");
+  check(empty() && count.innerHTML === "", "and it empties with the last one");
   check(document.getElementById("mc-lay").textContent === "—", "no layers is a dash, like the numbers beside it");
   tb.innerHTML = ""; window.eval("tick()");
 }

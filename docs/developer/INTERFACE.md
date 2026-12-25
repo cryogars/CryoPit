@@ -8,8 +8,9 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Few words.** Labels and units say what a field is. No sentences that explain
   the form, no subtitles, no sample values in empty fields. A message appears
   when something needs attention, and says what and where.
-- **Only what is needed.** A count comes with the first row, the temperature chart with
-  the first reading, **Sort** when rows are out of order. No "0 layers", no empty chart.
+- **Only what is needed.** A count comes with the first row, **Sort** when rows are out of
+  order, the temperature chart with the first height: its faint axes wait for the readings
+  (on a phone it comes with the first reading). No "0 layers".
 - System font, no downloads: the page must look the same with no internet.
 - Light and dark themes, both checked for contrast. The page follows the device; the
   button overrides it, and pressing it back lets the page follow again.
