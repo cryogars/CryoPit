@@ -278,9 +278,10 @@ body.record-banner-open:not(.workspace-open) .shell{
 
 /* Numbers in the tables are typed, not spun. The spinner took ~15px of every
    number cell: enough to hide the third digit of a 168 cm top. */
-.pt input[type=number]{appearance:textfield;-moz-appearance:textfield}
-.pt input[type=number]::-webkit-inner-spin-button,
-.pt input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* No stepper arrows, anywhere: a stray press made a depth of 112 into 113. */
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
 /* Narrow command bar: the % stays (it is the way to the required items), its
    bar goes, as it did before the % became a button. */

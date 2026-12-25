@@ -54,7 +54,8 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 
 ## Fields
 
-- A number changes only when typed: scrolling and arrow keys never step it.
+- A number changes only when typed: scrolling and arrow keys never step it, and it has no
+  stepper arrows.
 - `0,5` is read as 0.5. In Elevation and UTM a comma marks thousands.
 - Dates are typed `YYYYMMDD` and times `HHMM`; both are kept as ISO in the files.
 - In tables, Enter and ↓ go down, ↑ goes up, and neither adds a row.

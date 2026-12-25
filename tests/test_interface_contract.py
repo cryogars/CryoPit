@@ -65,6 +65,13 @@ def test_mobile_and_browser_metadata_are_present():
     assert 'name="color-scheme"' in BASE
 
 
+def test_a_number_has_no_stepper_arrows():
+    # Safari shows them all the time; one press made a total depth of 112 into 113
+    assert re.search(r"^input\[type=number\]\{appearance:textfield;", CSS, re.M)
+    assert re.search(r"^input\[type=number\]::-webkit-inner-spin-button,\n"
+                     r"input\[type=number\]::-webkit-outer-spin-button\{-webkit-appearance:none;", CSS, re.M)
+
+
 def test_the_app_icons():
     static = ROOT / "cryopit/static"
     assert '<link rel="apple-touch-icon" href="/static/icon-180.png">' in BASE
