@@ -1228,16 +1228,20 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   method.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
 
-// A ring drawn OUTSIDE a control that sits flush inside a clipping container
-// gets three of its four sides clipped. `.pw` clips at every edge (it scrolls
-// sideways and hides what passes its bottom), and `.add` spans its full width
-// and touches its bottom edge, so it needs an inset ring.
+// A card clips at its edges, and its corners are round: a ring at the edge of
+// what touches them is cut there. Fields and the buttons at a table's foot have
+// theirs inside, as round as the card. The Y/N pill clips its two halves, so
+// the pill has the ring.
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
   check(/\.pw\{[^}]*overflow-x:auto;overflow-y:hidden/.test(css), ".pw still clips (the constraint this guards)");
-  check(/\.add:focus-visible\{[^}]*outline-offset:-2px/.test(css),
-        "the add-row button uses an INSET focus ring so it is not clipped");
+  check(/\.row\{[^}]*overflow:hidden/.test(css), "and so does .row");
+  check(/\.add:focus-visible,\.tbl-act:focus-visible\{outline-offset:-4px;border-radius:calc\(var\(--r\) - 1px\)\}/.test(css),
+        "a table's foot has its rings inside, and round");
+  check(/\.ri:focus-within::after\{[^}]*inset:4px;border-radius:calc\(var\(--r\) - 5px\)/.test(css), "a field too");
+  check(/\.ri:has\([^{]*\.tog,\.pick-btn,\.pt[^{]*::after\{content:none\}/.test(css), "one ring at a time: not around a pill, a button or a table's cell as well");
+  check(/\.yn:has\(button:focus-visible\)\{outline:2px/.test(css), "and the Y/N pill has it whole");
 }
 
 // A table too wide for its card scrolls by itself: its buttons used to scroll
@@ -3063,13 +3067,13 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   put("d", ["100", "50", "200"]); put("d", ["50", "10", "300", "301"]); window.eval("drawMini()");
   check(lines() === "d" && text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm gap-filled density · 10 cm"
         && rail("mc-den") === "250 kg/m³" && rail("mc-swe") === "250 mm", `under §5's table, as the rail says it (${text('.live[data-from="d"]')})`);
+  document.getElementById("depth").value = ""; window.eval("drawMini()");
+  check(text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm", `without a total depth nothing is said of gaps, not even a dot (${text('.live[data-from="d"]')})`);
+  document.getElementById("depth").value = "100";
   clear("db"); window.eval("toggleLayerDensity()");
   put("s", ["100", "0", null, null, null, "320"]); window.eval("drawMini()");
   check(lines() === "s" && text('.live[data-from="s"]') === "Density 320 kg/m³ SWE 320 mm measured layer density · full depth",
         `under §7's when the layers carry it (${text('.live[data-from="s"]')})`);
-  document.getElementById("depth").value = ""; window.eval("drawMini()");
-  check(text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm", `without a total depth nothing is said of gaps, not even a dot (${text('.live[data-from="d"]')})`);
-  document.getElementById("depth").value = "100";
   clear("sb"); if (window.eval("_layerDensityOn") !== wasOn) window.eval("toggleLayerDensity()");
   document.getElementById("depth").value = wasDepth; window.eval("drawMini()");
   const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -3116,7 +3120,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(!fig.hidden && empty() && count.innerHTML === "", "with a height the chart is there, its axes waiting for the readings");
   check(/\.t-chart\.is-empty\{display:none\}/.test([...document.querySelectorAll("style")].map(s => s.textContent).join("\n")), "but not on a phone, where it takes a screen of its own");
   type(temp, "-5"); window.eval("drawTempChart()");
-  check(!fig.hidden && count.innerHTML === "1<span> measurement</span>", `the first reading brings both, and a phone shows the number alone (${count.innerHTML})`);
+  check(!fig.hidden && !empty() && count.innerHTML === "1<span> measurement</span>", `the first reading draws it and counts, and a phone shows the number alone (${count.innerHTML})`);
   type(temp, ""); window.eval("drawTempChart()");
   check(empty() && count.innerHTML === "", "and it empties with the last one");
   check(document.getElementById("mc-lay").textContent === "—", "no layers is a dash, like the numbers beside it");

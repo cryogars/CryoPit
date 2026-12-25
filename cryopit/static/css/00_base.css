@@ -292,11 +292,7 @@ body.workspace-open .tb-home-link{cursor:default}
 
 .ri input,.ri select,.ri textarea{font-size:14px;color:var(--ink);border:none;
   background:var(--w);padding:10px 13px;outline:none;width:100%;line-height:1.4}
-.ri input:focus,.ri select:focus,.ri textarea:focus{
-  background:color-mix(in srgb,var(--acc) 5%,var(--w));
-  box-shadow:inset 3px 0 0 var(--acc)}
-.ri:focus-within{background:color-mix(in srgb,var(--acc) 4%,var(--w))}
-.ri textarea{resize:vertical;line-height:1.65;min-height:70px}
+.ri textarea{resize:vertical;line-height:1.65}
 .ri select{cursor:pointer;appearance:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M1 3l4 4 4-4' stroke='%238299ae' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 12px center;padding-right:30px}
@@ -304,8 +300,6 @@ body.workspace-open .tb-home-link{cursor:default}
 /* the Pit ID is the pit's name — set like an identifier, not like prose */
 .pitid{font-family:var(--sans);font-size:16px;color:var(--ink);padding:10px 13px;
   cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
-.pitid:focus{background:color-mix(in srgb,var(--acc) 5%,var(--w));
-  box-shadow:inset 3px 0 0 var(--acc)}
 
 .hint{font-family:var(--sans);font-size:12px;color:var(--ink3);
   padding:0 14px 10px;line-height:1.4}
@@ -633,6 +627,9 @@ table.it.group-none tbody{opacity:.42}
   background:transparent;border:none;cursor:pointer;color:var(--ink3);line-height:1.4;
   transition:background .12s,color .12s}
 .yn button:hover{color:var(--ink)}
+/* The pill has the ring, whole, and the letter in focus a line under it. */
+.yn:has(button:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.yn button:focus-visible{outline:none;text-decoration:underline;text-underline-offset:3px}
 /* --on-fill, not #fff: white on the dark theme's lighter green is 1.82:1 */
 .yn button.y.on{background:var(--grn);color:var(--on-fill);font-weight:600}
 /* A chosen N must look chosen. It used --bg — all but identical to the row
@@ -898,13 +895,10 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .idx-item:focus-visible{outline-offset:-2px}
 /* the "×" chips sit inside a bordered pill; an inset ring reads better */
 .att-x:focus-visible,.del:focus-visible{outline-offset:0}
-/* Full-bleed controls inside a clipping container need an INSET ring. `.add`
-   spans the full width and sits flush against the bottom edge of `.pw`, which
-   is overflow:hidden — so a ring drawn 2px OUTSIDE has its left, right and
-   bottom sides clipped away, leaving only the top edge visible. Drawing it 2px
-   inside puts the whole rectangle back within the clip. */
-.add:focus-visible{outline-offset:-2px}
-.pw > .add:focus-visible,.pw .tog:focus-visible{outline-offset:-2px}
+/* The buttons at a table's foot touch the card, whose round corners would cut a
+   ring at their edge: theirs is inside, as round as the card, like a field's
+   (.ri, 95_interface.css). */
+.add:focus-visible,.tbl-act:focus-visible{outline-offset:-4px;border-radius:calc(var(--r) - 1px)}
 
 /* Skip link — 11 sections of dense form means a keyboard user otherwise tabs
    through the whole spine before reaching the first field. */

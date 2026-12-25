@@ -108,7 +108,8 @@ that too.
 ## Accessibility
 
 - Every control has a name; table cells are named by column and row.
-- Focus is always visible, and pills keep their real checkbox. Dropdowns
+- Focus is always visible: one rounded ring, inside a card's edge so that its round corners
+  never cut it. Pills keep their real checkbox. Dropdowns
   are drawn by the page: Safari's own show no focus.
 - `prefers-contrast`, `prefers-reduced-motion`, zoom and print all work.
 - Scripts that improve the look must not read, change or send field values.
