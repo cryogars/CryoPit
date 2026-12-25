@@ -28,6 +28,12 @@ html[data-theme="dark"]{
   --shadow-float:0 20px 60px -26px rgba(0,0,0,.9);
 }
 
+/* A phone's camera, rounded corners and home bar: the page is drawn under them
+   (viewport-fit, base.html), and what is read or pressed keeps clear of them. */
+:root{--safe-l:env(safe-area-inset-left);--safe-r:env(safe-area-inset-right);--safe-b:env(safe-area-inset-bottom);}
+.main,.index{padding-bottom:var(--safe-b)}
+.index{box-sizing:content-box;padding-left:var(--safe-l)}
+
 body{
   background:
     radial-gradient(circle at 16% -20%,color-mix(in srgb,var(--acc2) 10%,transparent),transparent 35rem),
@@ -40,7 +46,7 @@ body{
 
 /* ---------- command bar ---------- */
 .topbar{
-  min-width:0;padding-inline:18px;gap:8px;
+  min-width:0;padding-inline:max(18px,var(--safe-l)) max(18px,var(--safe-r));gap:8px;
   box-shadow:0 10px 36px -24px rgba(0,0,0,.9);
 }
 .tb-brand{min-width:0}
@@ -80,14 +86,15 @@ body{
 .idx-lbl{font-size:13.5px}
 
 /* ---------- form frame ---------- */
-.main{background:transparent}
+.main{background:transparent;
+  --pad-l:max(clamp(18px,3vw,38px),var(--safe-l));--pad-r:max(clamp(18px,3vw,38px),var(--safe-r))}
 .sec{border-bottom:1px solid color-mix(in srgb,var(--rule) 72%,transparent)}
-.sec-hd{padding:15px clamp(18px,3vw,38px);gap:14px;background:var(--surface-raised);
+.sec-hd{padding:15px var(--pad-r) 15px var(--pad-l);gap:14px;background:var(--surface-raised);
   box-shadow:0 1px 0 var(--rule);}
 .sec-heading{display:flex;min-width:0}
 .sec-num{color:var(--ink3)}
 .sec-meta{padding:4px 10px;border-radius:999px;background:var(--surface-soft);color:var(--ink2)}
-.sec-body{width:100%;margin:0 auto;padding:26px clamp(18px,3vw,38px) 38px}
+.sec-body{width:100%;margin:0 auto;padding:26px var(--pad-r) 38px var(--pad-l)}
 
 .row,.pw,.it{border-color:color-mix(in srgb,var(--rule2) 72%,var(--rule));box-shadow:var(--shadow-card)}
 .row{margin-bottom:16px;background:var(--surface-raised)}
@@ -193,7 +200,7 @@ body{
 
 /* ---------- responsive and accessibility ---------- */
 @media(max-width:720px){
-  .topbar{padding-inline:10px}
+  .topbar{padding-inline:max(10px,var(--safe-l)) max(10px,var(--safe-r))}
   .tb-brand{margin-right:0;gap:7px}
   .tb-pitid{max-width:none}
   .tb-prog,.tb-status{display:none}
@@ -232,14 +239,14 @@ body{
 .record-mode{position:fixed;left:0;right:0;top:var(--nav);z-index:190}
 body.record-banner-open:not(.workspace-open) .shell{
   margin-top:calc(var(--nav) + var(--lifecycle-banner-h));
-  height:calc(100vh - var(--nav) - var(--lifecycle-banner-h))}
+  height:calc(100dvh - var(--nav) - var(--lifecycle-banner-h))}
 @media(max-width:720px){
 }
 
 /* Tablet command bar: preserve every consequential action without allowing the
    owner/status text to run under the theme control. The full state remains in
    the accessible live region and the edit banner; the bar shows its lamp. */
-@media(max-width:900px){
+@media(max-width:960px){
   .tb-prog{display:none}
 }
 /* Below 1100 px the state is a lamp (its words in the tooltip and the live
@@ -266,7 +273,8 @@ body.record-banner-open:not(.workspace-open) .shell{
   letter-spacing:inherit;cursor:pointer}
 .fill-btn:hover{color:var(--acc)}
 .fill-every select{width:auto;min-height:30px;padding:2px 22px 2px 8px;font:inherit;
-  border:1px solid var(--rule2);border-radius:6px}
+  border:1px solid var(--rule2);border-radius:6px;background-color:var(--w);color:var(--ink2);outline:none;cursor:pointer}
+.fill-every select:focus{box-shadow:var(--ring)}
 @media(max-width:560px){
   .table-actions{flex-direction:column}
   .fill-every{border-left:0;border-top:1px solid var(--rule);padding:0 12px 0 8px}
@@ -279,7 +287,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 .tb-progress:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .tb-progress .tb-prog,.tb-progress .tb-fill{display:block}
 .todo-panel{position:fixed;top:calc(var(--nav) + 8px);right:14px;z-index:210;
-  width:min(360px,calc(100vw - 24px));max-height:calc(100vh - var(--nav) - 24px);overflow:auto;
+  width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - var(--nav) - 24px);overflow:auto;
   padding:10px;border:1px solid var(--rule2);border-radius:var(--r);background:var(--w);   /* opaque: it floats over the form */
   box-shadow:var(--shadow-float)}
 .todo-panel[hidden],body.workspace-open .todo-panel{display:none}
@@ -310,7 +318,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 
 /* Narrow command bar: the % stays (it is the way to the required items), its
    bar goes, as it did before the % became a button. */
-@media(max-width:900px){
+@media(max-width:960px){
   .tb-progress .tb-prog{display:none}
   .tb-progress{padding:0 7px;gap:0}
   .tb-pct{min-width:0}
@@ -374,9 +382,9 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* ---------- phone command bar: room for the pit's name ---------- */
 /* The pit's name was squeezed to nothing here, and only the edit banner said
    which pit was open. The theme switch stays on Home; "Archive Changes" says
-   "Archive"; the › goes. */
+   "Archive"; the › goes. A phone on its side has the same short bar. */
 .idx-actions{display:none}
-@media(max-width:520px){
+@media(max-width:520px),(max-width:960px) and (max-height:480px){
   body:not(.workspace-open) .tb-theme,.tb-download,.tb-new{display:none}
   .idx-actions{display:flex;flex-direction:column;margin-top:auto;padding:8px 0 12px;border-top:1px solid var(--rule)}
   .idx-act{min-height:44px;padding:0 16px;border:0;background:none;text-align:left;
@@ -425,8 +433,25 @@ body.record-banner-open:not(.workspace-open) .shell{
 #s4 .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule);border-left:0}
 #s4 .table-actions > .tbl-act{border-top:1px solid var(--rule)}
 
-/* Gloves and thumbs: nothing to press is smaller than 40 px on a touch screen. */
+/* §9 on a phone: the serial number goes under the instrument, once it is used. */
+@media(max-width:560px){
+  .it thead{display:none}
+  .it tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid var(--rule)}
+  .it tr:last-child{border-bottom:none}
+  .it td{border:0}
+  .it td:last-child{grid-area:1/2}
+  .it td:has(.sn){grid-row:2;grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-top:0}
+  .it td:has(.sn)::before{content:'Serial no.';font-size:13px;color:var(--ink2);white-space:nowrap}
+  .it td:has(.sn:disabled:placeholder-shown){display:none}
+  .sn{width:100%}
+}
+
+/* Gloves and thumbs: nothing to press is smaller than 40 px on a touch screen.
+   What is typed is 16 px, or an iPhone zooms the page in at every tap. */
 @media (pointer:coarse){
+  .pt td input,.pt td select,.sn,.on-name,.fill-every select{font-size:16px}
+  .sn,.on-name,.ig-none,.pit-delete-btn,.tb-csv,.tb-theme{min-height:44px}
+  .tb-theme{width:44px}
   .tog,.fill-btn,.tbl-act{min-height:44px}
   .place-fix button{min-height:40px;padding-inline:16px}
   .del,.cam,.lp-toggle{min-width:40px;min-height:40px}

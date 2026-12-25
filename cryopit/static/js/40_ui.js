@@ -141,7 +141,7 @@ function setSecStatus(secId,state){
 }
 
 // Collapse the section index on wide screens. Distinct from toggleNav(), which
-// is the <900px drawer: this narrows the column in place so the form gets the
+// is the <960px drawer: this narrows the column in place so the form gets the
 // width back without the index disappearing entirely — the numbers stay
 // visible as a spine you can still click.
 function toggleIndex(force){
@@ -151,9 +151,9 @@ function toggleIndex(force){
   _syncSectionsButton();
 }
 // One button (☰, in the top bar) for the section list at every width: wide
-// screens shrink the list to its numbers and back; below 900px the list is a
+// screens shrink the list to its numbers and back; below 960px the list is a
 // drawer, and the button opens and closes it.
-const _narrowScreen=()=>!!(window.matchMedia&&window.matchMedia('(max-width:900px)').matches);
+const _narrowScreen=()=>!!(window.matchMedia&&window.matchMedia('(max-width:960px)').matches);
 function toggleSections(){if(_narrowScreen())toggleNav();else toggleIndex();}
 function _syncSectionsButton(){
   const b=document.getElementById('nav-toggle');
@@ -167,13 +167,13 @@ function _syncSectionsButton(){
   b.setAttribute('aria-label',label);
   b.title=label+' (⌘/Ctrl + \\)';
 }
-if(window.matchMedia)window.matchMedia('(max-width:900px)').addEventListener?.('change',_syncSectionsButton);
+if(window.matchMedia)window.matchMedia('(max-width:960px)').addEventListener?.('change',_syncSectionsButton);
 document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();toggleSections();}
 });
 
 // Nav ----------------------------------------------------------------
-// Below 900px the index is a drawer rather than a permanent column.
+// Below 960px the index is a drawer rather than a permanent column.
 function toggleNav(force){
   const open=(force!==undefined)?force:!document.body.classList.contains('nav-open');
   document.body.classList.toggle('nav-open',open);
@@ -230,7 +230,7 @@ function nav(el){expandSection(el.dataset.t);
             -main.getBoundingClientRect().top
             +main.scrollTop;
   main.scrollTo({top,behavior:'smooth'});
-  if(window.matchMedia('(max-width:900px)').matches)toggleNav(false);
+  if(window.matchMedia('(max-width:960px)').matches)toggleNav(false);
 }
 
 // The section list follows the form: the current section is the one at the

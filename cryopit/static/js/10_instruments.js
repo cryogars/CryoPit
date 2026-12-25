@@ -29,10 +29,10 @@ function buildInst(){
       // the row is unanswered; a serial can be entered only after an explicit Y.
       // Survey/documentation rows have no SN cell at all.
       const snCell = groupHasSN
-        ? `<td>${it.sn ? `<input class="sn" id="sn${i}" placeholder="" aria-label="${it.n||'Other'} serial number" disabled>` : '—'}</td>`
+        ? `<td>${it.sn ? `<input class="sn" id="sn${i}" placeholder=" " aria-label="${it.n||'Other'} serial number" disabled>` : '—'}</td>`
         : '';
       const nameCell = it.w
-        ? `<td><input class="on-name" id="on${i}" placeholder="Other instrument…" aria-label="Other instrument name" oninput="tick()" style="border:none;background:transparent;font-family:var(--sans);font-size:12px;color:var(--ink);width:100%"></td>`
+        ? `<td><input class="on-name" id="on${i}" placeholder="Other instrument…" aria-label="Other instrument name" oninput="tick()"></td>`
         : `<td>${it.n}</td>`;
       h+=`<tr>${nameCell}${snCell}
           <td><div class="yn" role="group" aria-label="${it.n||'Other'} used">

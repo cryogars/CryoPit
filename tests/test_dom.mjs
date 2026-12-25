@@ -1294,6 +1294,18 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("refreshAttachUI()");
 }
 
+// A phone's number pad has big keys and no minus sign: every number gets it but
+// the ones that go below zero.
+{
+  window.eval("addRow")("t"); window.eval("addRow")("d"); window.eval("addRow")("s");
+  await new Promise(r => setTimeout(r, 0));
+  const pad = q => [...document.querySelectorAll(q)].map(e => e.getAttribute("inputmode"));
+  check(["#db", "#sb"].every(b => { const c = pad(b + " tr:last-child input[type=number]"); return c.length > 3 && c.every(x => x === "decimal"); })
+        && pad("#depth, #slope, #vh, #ib-d-a").every(x => x === "decimal"), "densities, layers and depths get the number pad");
+  check(pad("#tb input, #elev, #lat, #lon").every(x => x === null), "temperatures, soil heights, elevation and coordinates keep the minus");
+  for (const b of ["tb", "db", "sb"]) document.querySelector("#" + b + " tr:last-child").remove();
+}
+
 // A picked file is looked at at once: the server would refuse what is no photo
 // only at Archive, and would keep one that was copied halfway.
 {
@@ -1664,7 +1676,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 }
 
 // One button for the section list, at every width: the top bar's ☰. On a wide
-// screen it shrinks the list to its numbers; below 900px it opens the drawer.
+// screen it shrinks the list to its numbers; below 960px it opens the drawer.
 // The sidebar has no control of its own (the « row is gone).
 {
   const btn = document.getElementById("nav-toggle");
@@ -1688,10 +1700,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(!document.body.classList.contains("index-collapsed"), "expands again");
 
   const realMM = window.matchMedia;
-  window.matchMedia = q => ({ matches: /max-width:900px/.test(q), addEventListener() {} });
+  window.matchMedia = q => ({ matches: /max-width:960px/.test(q), addEventListener() {} });
   window.eval("_syncSectionsButton()");
   check(btn.getAttribute("aria-expanded") === "false" && /Show the section list/.test(btn.getAttribute("aria-label")),
-        "below 900px the list is a closed drawer");
+        "below 960px the list is a closed drawer");
   btn.click();
   check(document.body.classList.contains("nav-open") && !document.body.classList.contains("index-collapsed")
         && btn.getAttribute("aria-expanded") === "true", "and ☰ opens the drawer instead of collapsing");

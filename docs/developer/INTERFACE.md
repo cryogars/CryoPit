@@ -18,7 +18,7 @@ with gloves: clear labels, units on every number, large targets, few words.
   theme. **CryoPit** is the one way Home.
 - **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖.
 - **Right:** the live profile.
-- **Under 900 px** the sections become a drawer behind ☰. On a phone, Download
+- **Under 960 px** the sections become a drawer behind ☰. On a phone, Download
   and the theme are at its foot. Nothing scrolls sideways.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.
 

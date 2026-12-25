@@ -228,7 +228,9 @@ body.workspace-open .tb-home-link{cursor:default}
 /* ============================================================
    SHELL — chrome | sheet | chrome
    ============================================================ */
-.shell{display:flex;height:calc(100vh - var(--nav));margin-top:var(--nav);
+/* dvh, not vh: on an iPhone vh is the page without Safari's toolbar, and the end
+   of the form lay behind it. */
+.shell{display:flex;height:calc(100dvh - var(--nav));margin-top:var(--nav);
   overflow:hidden;background:var(--bg)}
 
 
@@ -381,8 +383,9 @@ body.workspace-open .tb-home-link{cursor:default}
   background:var(--w);border:1px solid var(--rule2);border-radius:999px;
   font-size:14px;color:var(--ink2);cursor:pointer;user-select:none;line-height:1.35;
   transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
-.tog:hover{border-color:var(--acc);color:var(--acc);
-  background:color-mix(in srgb,var(--acc) 6%,var(--w))}
+/* a finger leaves its hover behind: a pill just cleared still looked blue */
+@media(hover:hover){.tog:hover{border-color:var(--acc);color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 6%,var(--w))}}
 /* --accent-ink, not #fff. --acc is a DARK blue in light mode (#1b6fd4) but a
    LIGHT blue in dark mode (#57a8f0), where white text on it is 2.54:1 — under
    half the AA floor, on the pill that says which condition was recorded.
@@ -512,14 +515,6 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   transition:background .12s,color .12s}
 .add:hover{background:color-mix(in srgb,var(--acc) 9%,var(--w));color:var(--acc)}
 
-/* the two "auto-fill intervals" selects sit loose in a section body rather than
-   in a field card, so they need their own quiet control styling to match the
-   pill button beside them */
-#t-interval,#d-interval{font-family:var(--sans);font-size:12px;color:var(--ink2);
-  background-color:var(--w);cursor:pointer;outline:none;line-height:1.5}
-#t-interval:focus,#d-interval:focus{
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 20%,transparent)}
-
 /* A HALF-FINISHED ROW — one you started and left with a gap.
    This used to wash the whole row amber. Three problems with that: the tint sat
    on top of the zebra striping so the table lost its stripes wherever a warning
@@ -580,7 +575,8 @@ table.it.group-none tbody{opacity:.42}
 .sn:enabled:focus{border-color:var(--acc);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 /* an instrument written in */
-.on-name{outline:none;border-radius:var(--r-sm)}
+.on-name{width:100%;border:none;outline:none;border-radius:var(--r-sm);background:transparent;font-family:var(--sans);
+  font-size:14px;color:var(--ink)}
 .on-name:focus{box-shadow:0 0 0 1px var(--acc),0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
 
 .yn{display:flex;border:1px solid var(--rule2);border-radius:999px;overflow:hidden;
@@ -602,7 +598,7 @@ table.it.group-none tbody{opacity:.42}
 /* a locked checklist row explains itself on screen, not only on hover */
 .lock-note{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-top:4px;
   line-height:1.45;max-width:280px}
-.it tr.is-locked td{background:color-mix(in srgb,var(--grn) 7%,transparent)}
+.it tr.is-locked{background:color-mix(in srgb,var(--grn) 7%,transparent)}
 
 
 /* ============================================================
@@ -743,7 +739,7 @@ table.it.group-none tbody{opacity:.42}
    fact per line) breaks where the message says to. textContent is used rather
    than innerHTML, so \n is the only break available — and that is the right
    trade: an export path must never be parsed as markup. */
-#toasts{position:fixed;right:20px;bottom:20px;z-index:400;display:flex;
+#toasts{position:fixed;right:calc(20px + var(--safe-r));bottom:calc(20px + var(--safe-b));z-index:400;display:flex;
   flex-direction:column;gap:9px;max-width:min(480px,80vw);
   max-height:70vh;overflow:hidden auto;scrollbar-width:none}
 #toasts::-webkit-scrollbar{display:none}
@@ -770,7 +766,7 @@ table.it.group-none tbody{opacity:.42}
 /* CryoPit's code changed under the running CryoPit (web.py, _page): one calm
    line at the bottom centre until a restart. Above the page, beneath the
    phone's section drawer, the pickers and panels, and the toasts. */
-.update-notice{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:100;
+.update-notice{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);z-index:100;
   width:max-content;max-width:calc(100vw - 40px);padding:10px 16px;border-radius:var(--r);
   background:var(--panel);color:var(--ink);border:1px solid var(--rule);
   border-left:3px solid var(--amber);box-shadow:var(--shadow-lg);
@@ -922,14 +918,14 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
 
 
 /* ============================================================
-   RESPONSIVE — the app is used on field tablets. Below ~900px the spine
+   RESPONSIVE — the app is used on field tablets. Below 960px the spine
    becomes a drawer, because a 206px column plus 34px section padding left
    almost nothing for the data tables, and overflow:hidden on body meant the
    page could not be scrolled out of that state.
    ============================================================ */
 @media(max-width:1240px){.rail{display:none}}
 
-@media(max-width:900px){
+@media(max-width:960px){
   .shell{position:relative}
   .index{position:absolute;left:0;top:0;bottom:0;z-index:150;width:196px;
     transform:translateX(-100%);transition:transform .2s ease}

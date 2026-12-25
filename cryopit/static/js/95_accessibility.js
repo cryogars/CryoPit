@@ -38,6 +38,12 @@
       });
     });
   }
+  // A phone's number pad has far larger keys than its keyboard, but no minus:
+  // for every number except §4's (soil heights, temperatures) and an elevation.
+  function numberPad(){
+    document.querySelectorAll('.pt input[type=number]:not([inputmode]),input[type=number][min="0"]:not([inputmode])')
+      .forEach(el=>{if(!el.closest('#tb'))el.setAttribute('inputmode','decimal');});
+  }
   function syncLifecycleBanners(){
     const record=document.getElementById('record-mode');
     const recordOpen=!!record&&!record.hidden;
@@ -61,14 +67,14 @@
       .forEach(el=>el.setAttribute('tabindex','0'));
   }
   function enhanceCryoPitUI(){
-    reachByTab();labelFieldCards();labelTableControls();syncLifecycleBanners();
+    reachByTab();labelFieldCards();labelTableControls();numberPad();syncLifecycleBanners();
     document.body.classList.add('ui-ready');
     // Dynamic table rows are added after startup; refresh their accessible
     // names when the DOM changes, but batch work into one microtask.
     let queued=false;
     const observer=new MutationObserver(()=>{
       if(queued)return;queued=true;
-      queueMicrotask(()=>{queued=false;labelFieldCards();labelTableControls();});
+      queueMicrotask(()=>{queued=false;labelFieldCards();labelTableControls();numberPad();});
     });
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
     new MutationObserver(reachByTab).observe(page.body,{childList:true,subtree:true});   // rows, pits and photos come later

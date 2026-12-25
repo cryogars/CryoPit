@@ -6,8 +6,8 @@
    form share one page, so moving between them keeps the open record, the
    search and the browser's photo outbox.
    ============================================================ */
-.workspace{height:calc(100vh - var(--nav));margin-top:var(--nav);overflow-y:auto;
-  background:var(--bg);padding:0 24px 40px}
+.workspace{height:calc(100dvh - var(--nav));margin-top:var(--nav);overflow-y:auto;background:var(--bg);
+  padding:0 max(24px,var(--safe-r)) calc(40px + var(--safe-b)) max(24px,var(--safe-l))}
 .workspace[hidden],.shell[hidden]{display:none}
 /* Top padding sits inside the scroller, so the sticky group headings pin
    flush under the top bar. At least the window's height, so the credit
@@ -23,6 +23,7 @@ body.workspace-open .tb-form-only{display:none}
   background:var(--acc);color:var(--accent-ink);font:600 14.5px var(--sans);cursor:pointer;
   box-shadow:0 1px 2px rgba(10,26,41,.18);transition:filter .12s}
 .lib-new:hover{filter:brightness(1.07)}
+@media(pointer:coarse){.lib-new{height:44px;padding-inline:18px 20px}.lib-photos-action,.trash-restore,.trash-delete{min-height:44px}}
 .lib-new:focus-visible{outline:none;box-shadow:var(--ring)}
 
 .lib-search{position:relative;margin:0 0 26px}
@@ -140,7 +141,7 @@ body.workspace-open .tb-form-only{display:none}
 .workspace-credit a:hover,.workspace-credit a:focus-visible{color:var(--acc)}
 
 @media(max-width:760px){
-  .workspace{padding:0 16px 32px}
+  .workspace{padding-inline:max(16px,var(--safe-l)) max(16px,var(--safe-r))}
   .workspace-inner{padding-top:22px}
   .lib-head h1{font-size:30px}
   .lib-row{min-height:64px;grid-template-areas:"title date chev" "sub sub chev" "depth depth chev" "flag flag chev" "why why chev"}
