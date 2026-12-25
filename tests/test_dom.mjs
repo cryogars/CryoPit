@@ -2990,6 +2990,16 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   if (window.eval("_layerDensityOn") !== was) window.eval("toggleLayerDensity()");
 }
 
+// A choice is heard with what it answers: "Standing water, Yes", not "Yes".
+{
+  const loose = [...document.querySelectorAll("#app-shell .toggles")].filter(set => {
+    const label = document.getElementById(set.getAttribute("aria-labelledby"));
+    return set.getAttribute("role") !== "group" || !label || !label.textContent.trim();
+  });
+  check(!loose.length && document.querySelectorAll("#app-shell .toggles").length > 10,
+        `every set of choices has a name (${loose.length} without)`);
+}
+
 // §10's figure opens in the photo viewer; a press on it, or on a photograph,
 // shows it close up and the next one shows it whole.
 {

@@ -12,6 +12,8 @@
       if(!label)return;
       if(!label.id)label.id='field-label-'+(index+1);
       const name=cleanLabel(label.textContent);
+      // so that "Yes" is heard as Standing water's
+      card.querySelectorAll('.toggles').forEach(set=>{set.setAttribute('role','group');set.setAttribute('aria-labelledby',label.id);});
       card.querySelectorAll('input,select,textarea,[contenteditable="true"]').forEach(control=>{
         const wrapped=control.closest&&control.closest('label');
         if(!wrapped&&!control.getAttribute('aria-label')&&!control.getAttribute('aria-labelledby')){
