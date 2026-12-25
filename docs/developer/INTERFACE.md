@@ -12,6 +12,7 @@ with gloves: clear labels, units on every number, large targets, few words.
 - Light and dark themes, both checked for contrast. The page follows the device; the
   button overrides it, and pressing it back lets the page follow again.
 - Color is never the only sign. Marks have a shape or a word too.
+- The app icons are drawn from `static/logo.svg`: run `python tools/build_icons.py` when it changes.
 - One set of icons, in `98_icons.css`: `<i class="ic ic-camera"></i>`. Not typed characters:
   a phone turns 📷 or ⚠ into a color emoji.
 

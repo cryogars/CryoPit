@@ -39,7 +39,7 @@ html[data-theme="dark"]{
 .topbar{
   min-width:0;padding-inline:max(18px,var(--safe-l)) max(18px,var(--safe-r));gap:8px}
 .tb-brand{min-width:0}
-.tb-brand .cryopit-logo{width:25px;height:25px}
+.tb-brand .cryopit-logo{width:27px;height:27px}
 .tb-pitid{max-width:min(26vw,300px)}
 .tb-right{flex-shrink:0;gap:7px}   /* the pit crumb shrinks (…) before any action does */
 .tb-csv,.tb-theme,.tb-save{min-height:36px;display:inline-flex;align-items:center;justify-content:center}

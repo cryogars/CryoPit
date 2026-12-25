@@ -12,6 +12,9 @@
   if(t?t==='dark':window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.dataset.theme='dark';})();
 </script>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<!-- On a phone's Home Screen (tools/build_icons.py). Sign-in needs the cookies. -->
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="manifest" href="/static/app.webmanifest" crossorigin="use-credentials">
 <style>
 __CSS__
 </style>

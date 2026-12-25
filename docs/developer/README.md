@@ -50,3 +50,4 @@ Windows, macOS and a clean Ubuntu. `requirements.lock` pins every package;
 `requirements.txt` holds the ranges to update it from.
 
 `python tools/build_places.py` rebuilds the outlines that Identity names a place from.
+`python tools/build_icons.py` redraws the app icons from the logo.

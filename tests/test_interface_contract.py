@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +63,26 @@ def test_mobile_and_browser_metadata_are_present():
     assert 'name="viewport"' in BASE
     assert 'name="theme-color"' in BASE
     assert 'name="color-scheme"' in BASE
+
+
+def test_the_app_icons():
+    static = ROOT / "cryopit/static"
+    assert '<link rel="apple-touch-icon" href="/static/icon-180.png">' in BASE
+    assert '<link rel="manifest" href="/static/app.webmanifest"' in BASE
+    app = json.loads((static / "app.webmanifest").read_text(encoding="utf-8"))
+    assert app["name"] == "CryoPit" and app["start_url"] == app["scope"] == "/"
+    for name in ["icon-180.png", *(i["src"] for i in app["icons"])]:
+        png = (static / name).read_bytes()
+        width, height, _, colour = struct.unpack(">IIBB", png[16:26])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and f"{width}x{height}" == "x".join([name[5:8]] * 2), name
+        assert colour != 6, f"{name}: an iPhone paints a see-through icon black"
+    # the drawing area once ended inside the logo's outer dots, which were cut flat
+    logo = (static / "logo.svg").read_text(encoding="utf-8")
+    left, top, width, height = map(float, re.search(r'viewBox="([^"]+)"', logo)[1].split())
+    dots = re.findall(r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"', logo)
+    assert len(dots) == 9
+    for x, y, r in (map(float, dot) for dot in dots):
+        assert left <= x - r and x + r <= left + width and top <= y - r and y + r <= top + height, (x, y)
 
 
 def test_home_has_clear_actions_and_no_badges():

@@ -44,7 +44,8 @@ and who observed. Everything else can wait.
 
 Your work is kept in this browser as you type. You can close the page or run out
 of battery and carry on later. But until you press **Archive**, it is **only in
-this browser**.
+this browser**, and Safari clears it after seven days without use. Archive the
+same day if you can.
 
 **Archive** saves the pit, its photographs, its data files and its figure in the
 CryoPit-data folder. The top of the page says whether the pit is archived. If

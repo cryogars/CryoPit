@@ -73,6 +73,10 @@ CryoPit runs on a computer, and a phone on the same Wi-Fi can use it.
    Shift-Command-Period to see them.)
 2. Open `.env` in a text editor, add the line `CRYOPIT_HOST=0.0.0.0`, and save.
 3. Start CryoPit. Its window shows the address to type on the phone.
+4. On an iPhone or iPad, press **Share**, then **Add to Home Screen**, and open
+   CryoPit from its icon from then on. Safari clears what a page has kept after
+   seven days without use; CryoPit opened from the icon keeps it. The two do not
+   share unfinished pits, so do not switch between them.
 
 Anyone on that Wi-Fi can then see and change every pit, so use a network you
 trust, such as your team's own hotspot.

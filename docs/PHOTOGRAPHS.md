@@ -30,7 +30,8 @@ Until you press **Archive**, photos wait in this browser, and nowhere else.
 Archive sends them and saves them with the pit. If sending fails, for example
 because the connection dropped, they stay in the browser and Archive tries
 again. Closing the browser does not lose them, except in a private window, where
-photos last only while the page is open. Attachments then says so.
+photos last only while the page is open. Attachments then says so. Safari clears
+them after seven days without use, so do not leave them waiting.
 
 If Attachments says **in another browser**, the photo is waiting in another browser or
 device. Archive from there, choose the photo again here, or cancel
