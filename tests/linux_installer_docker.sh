@@ -6,7 +6,7 @@
 #
 # It walks the path a new Linux user takes: no Python (clear stop), Python
 # without python3-venv (stop naming the package), the rerun after installing
-# it, then Start (twice: the second finds it running) and Back up. The data
+# it, then Start (twice: the second finds it running) and a backup. The data
 # folder is CryoPit's default, ~/CryoPit-data; nothing configures it. Last,
 # CRYOPIT_PYTHON in .env: a wrong one stops the install, a right one is used.
 set -euo pipefail
@@ -50,8 +50,7 @@ out="$(run "bash CryoPit/install/Linux/install.sh")"
 expect "$out" "CryoPit is installed." "rerun did not install"
 expect "$out" "Python: 3.12" "installer did not show the Python it uses"
 expect "$out" "Your data is kept in $DATA" "installer did not name the data folder"
-[ -x "$APP/start-cryopit.sh" ] && [ -x "$APP/backup-cryopit.sh" ] || fail "Start/Back up missing"
-expect "$(run "$APP/backup-cryopit.sh </dev/null")" "nothing to back up" "Back up before any data"
+[ -x "$APP/start-cryopit.sh" ] || fail "Start missing"
 
 echo "4. start-cryopit.sh"
 as_field "$APP/start-cryopit.sh </dev/null > /tmp/start.log 2>&1 &"
@@ -64,8 +63,8 @@ http://localhost:8502" "Start did not open CryoPit's address each time"
 [ -f "$DATA/cryopit.db" ] || fail "no database in $DATA"
 pkill -f "python -m cryopit"; sleep 1
 
-echo "5. backup-cryopit.sh"
-expect "$(run "$APP/backup-cryopit.sh </dev/null")" "Backup created and verified: $DATA/backups/cryopit-" "backup failed"
+echo "5. a ZIP of everything, as BACKUP_RESTORE.md says"
+expect "$(run "cd $APP && .venv/bin/python -m cryopit.ops backup")" "Backup created and verified: $DATA/backups/cryopit-" "backup failed"
 ls "$DATA/backups"/cryopit-*.zip >/dev/null || fail "no backup ZIP"
 
 echo "6. CRYOPIT_PYTHON in .env"

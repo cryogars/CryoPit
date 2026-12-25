@@ -155,7 +155,7 @@ jobs:
     # The Linux side of Install and run. The other Linux jobs install the
     # packages with pip and the Docker build is the server image; neither runs
     # install/Linux/install.sh. This one does, on an Ubuntu with no Python, as
-    # a new user has it: the stops and hints, the install, Start and Back up.
+    # a new user has it: the stops and hints, the install, Start and a backup.
     name: Install and run on a clean Ubuntu
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,6 @@
 """One-click installers: the files a user double-clicks stay runnable.
 
-The macOS and Linux Start and Back up files, and the installers' choice of
+The macOS and Linux Start files, and the installers' choice of
 Python and environment, are run for real here. The full Linux installer runs
 in a clean container in linux_installer_docker.sh; the Windows files cannot
 run here, so their structure is checked instead.
@@ -22,7 +22,7 @@ STEP1 = "# 1. The Python to build"   # where each POSIX installer's step 1 start
 
 
 def test_install_folder_holds_only_the_three_os_folders_each_with_only_its_installer():
-    # The Start/Back up templates used to sit beside each installer. Named
+    # The Start templates used to sit beside each installer. Named
     # "Start CryoPit.command.template", it was the file a user double-clicked
     # after installing, and macOS opened it as a document in Pages. Their
     # sources now live in cryopit/launchers/, where nobody browses.
@@ -38,18 +38,12 @@ def test_each_template_is_written_by_its_own_installer():
     # <launcher name> in the CryoPit folder, so a renamed launcher must keep
     # its template in step.
     templates = sorted(p.name for p in LAUNCHERS.glob("*.template"))
-    assert len(templates) == 6, templates
-    for installer, ext, names in (
-            (MAC_INSTALLER, ".command", ("Start CryoPit.command", "Back up CryoPit.command")),
-            (LINUX_INSTALLER, ".sh", ("start-cryopit.sh", "backup-cryopit.sh")),
-            (WIN_INSTALLER, ".bat", ("Start CryoPit", "Back up CryoPit"))):
+    assert len(templates) == 3, templates
+    for installer, name in ((MAC_INSTALLER, "Start CryoPit.command"), (LINUX_INSTALLER, "start-cryopit.sh"),
+                            (WIN_INSTALLER, "Start CryoPit.bat")):
         text = installer.read_text()
         assert "cryopit/launchers/" in text or "cryopit\\launchers\\" in text, installer.name
-        mine = [t for t in templates if t.endswith(ext + ".template")]
-        assert len(mine) == 2, (installer.name, mine)
-        for name in names:
-            assert name in text, (installer.name, name)
-            assert any(t.startswith(name) for t in mine), (installer.name, name)
+        assert name in text and f"{name}.template" in templates, (installer.name, name)
 
 
 def test_posix_installers_are_executable_lf_scripts():
@@ -247,16 +241,14 @@ def test_windows_installer_uses_cryopit_python_as_given_or_stops():
     assert "!" not in same.pop()   # delayed expansion would eat it in the .bat
 
 
-def test_launchers_only_run_cryopit_from_their_own_folder():
-    # Start and Back up hold no paths, port or browser logic: they run CryoPit
-    # from the folder they sit in, and CryoPit reads its settings (.env) for
-    # the port and data folder. When the launchers worked the port out for
-    # themselves they ignored one set in .env and opened the wrong address.
+def test_start_only_runs_cryopit_from_its_own_folder():
+    # Start holds no paths, port or browser logic: it runs CryoPit from the
+    # folder it sits in, and CryoPit reads its settings (.env) for the port and
+    # data folder. When Start worked the port out for itself it ignored one set
+    # in .env and opened the wrong address.
     templates = {f.name: f.read_text() for f in LAUNCHERS.glob("*.template")}
-    assert len(templates) == 6, sorted(templates)
     for name, text in templates.items():
-        command = "-m cryopit --open" if name.lower().startswith("start") else "-m cryopit.ops backup"
-        assert command in text, name
+        assert "-m cryopit --open" in text, name
         here = 'cd /d "%~dp0"' if name.endswith(".bat.template") else 'cd "$(dirname "$0")"'
         assert here in text, name
         for gone in ("__APP__", "CRYOPIT_", "8502", "powershell", "curl", "xdg-open", "open \"$"):
@@ -271,12 +263,12 @@ def test_launchers_are_written_as_new_files_not_copied():
     # Web), so Start would warn again on its first open (macOS) or on every
     # open (Windows). The installers write fresh files instead.
     bat = WIN_INSTALLER.read_text()
-    assert 'type "%APP%\\cryopit\\launchers\\%%~T.bat.template" > "%APP%\\%%~T.bat"' in bat
+    assert 'type "%APP%\\cryopit\\launchers\\Start CryoPit.bat.template" > "%APP%\\Start CryoPit.bat"' in bat
     assert "copy /y" not in bat.lower() and "__APP__" not in bat
     for f in (MAC_INSTALLER, LINUX_INSTALLER):
         sh = f.read_text()
         assert 'cat "$APP/cryopit/launchers/$name.template" > "$APP/$name"' in sh, f.name
-        assert "\n  cp " not in sh, f.name
+        assert "\ncp " not in sh and "\n  cp " not in sh, f.name
 
 
 def test_a_quarantined_template_gives_an_unmarked_start_on_macos():
@@ -293,15 +285,15 @@ def test_a_quarantined_template_gives_an_unmarked_start_on_macos():
         for t in (app / "cryopit/launchers").iterdir():   # as unzipped from a download
             subprocess.run(["xattr", "-w", "com.apple.quarantine", "0083;00000000;Safari;", str(t)], check=True)
         script = (app / "install/macOS" / MAC_INSTALLER.name).read_text()
-        step3 = script[:script.index(STEP1)] + script[script.index("# 3. Start and Back up"):]
+        step3 = script[:script.index(STEP1)] + script[script.index("# 3. Start, "):]
         (app / "install/macOS/step3.sh").write_text(step3)
         run = subprocess.run(["bash", str(app / "install/macOS/step3.sh")], capture_output=True, text=True,
                              env={**os.environ, "CRYOPIT_NO_PAUSE": "1", "DATA": str(tmp / "data")})
         assert run.returncode == 0, run.stdout + run.stderr
-        for name in ("Start CryoPit.command", "Back up CryoPit.command"):
-            attrs = subprocess.run(["xattr", str(app / name)], capture_output=True, text=True).stdout
-            assert "com.apple.quarantine" not in attrs, (name, attrs)
-            assert os.access(app / name, os.X_OK), name
+        start = app / "Start CryoPit.command"
+        attrs = subprocess.run(["xattr", str(start)], capture_output=True, text=True).stdout
+        assert "com.apple.quarantine" not in attrs, attrs
+        assert os.access(start, os.X_OK)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -313,9 +305,9 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _run_installed_launchers(folder, start, backup):
-    """Install the launchers into an awkward path and use them for real: the
-    port and data folder are set only in that CryoPit folder's .env."""
+def _run_installed_start(folder, start):
+    """Install Start into an awkward path and use it for real: the port and
+    data folder are set only in that CryoPit folder's .env."""
     import json
     import shutil
     import signal
@@ -346,20 +338,21 @@ def _run_installed_launchers(folder, start, backup):
         # The installer's step 3 alone: Python and packages are already here.
         installer = app / "install" / folder / (MAC_INSTALLER if folder == "macOS" else LINUX_INSTALLER).name
         script = installer.read_text()
-        step3 = script[:script.index(STEP1)] + script[script.index("# 3. Start and Back up"):]
+        step3 = script[:script.index(STEP1)] + script[script.index("# 3. Start, "):]
         (installer.parent / "step3.sh").write_text(step3)
         run = subprocess.run(["bash", str(installer.parent / "step3.sh")], env=env,
                              capture_output=True, text=True)
         assert run.returncode == 0, run.stdout + run.stderr
-        for name in (start, backup):
-            assert os.access(app / name, os.X_OK), name
+        assert os.access(app / start, os.X_OK), start
 
-        def launch(name):
-            return subprocess.run(["bash", str(app / name)], env=env, stdin=subprocess.DEVNULL,
+        def run(*command):
+            return subprocess.run(command, cwd=app, env=env, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True, timeout=120).stdout
 
-        assert "nothing to back up" in launch(backup)
+        # The command of BACKUP_RESTORE.md, with the same data folder
+        backup = (".venv/bin/python", "-m", "cryopit.ops", "backup")
+        assert "nothing to back up" in run(*backup)
 
         server = subprocess.Popen(["bash", str(app / start)], env=env, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -373,11 +366,11 @@ def _run_installed_launchers(folder, start, backup):
             assert json.load(resp)["service"] == "cryopit"
         assert (data / "cryopit.db").is_file(), "CryoPit did not use the data folder from .env"
 
-        again = launch(start)
+        again = run("bash", start)
         assert "already running" in again, again
         assert opened.read_text().split() == [f"http://localhost:{port}"] * 2
 
-        out = launch(backup)
+        out = run(*backup)
         assert "Backup created and verified" in out, out
         zips = list((data / "backups").glob("cryopit-*.zip"))
         assert len(zips) == 1 and str(zips[0]) in out, out
@@ -388,12 +381,12 @@ def _run_installed_launchers(folder, start, backup):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def test_macos_launchers_work_from_an_awkward_path():
-    _run_installed_launchers("macOS", "Start CryoPit.command", "Back up CryoPit.command")
+def test_macos_start_works_from_an_awkward_path():
+    _run_installed_start("macOS", "Start CryoPit.command")
 
 
-def test_linux_launchers_work_from_an_awkward_path():
-    _run_installed_launchers("Linux", "start-cryopit.sh", "backup-cryopit.sh")
+def test_linux_start_works_from_an_awkward_path():
+    _run_installed_start("Linux", "start-cryopit.sh")
 
 
 if __name__ == "__main__":

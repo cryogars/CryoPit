@@ -5,7 +5,7 @@ rem
 rem Safe to run again (to repair or after an update). It finds Python 3.11 to
 rem 3.14 (or uses CRYOPIT_PYTHON), creates CryoPit's own environment (.venv),
 rem installs the pinned packages (needs internet this once) and puts "Start
-rem CryoPit" and "Back up CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
+rem CryoPit" in the CryoPit folder. It never touches CryoPit's data: CryoPit
 rem keeps that in %USERPROFILE%\CryoPit-data (set CRYOPIT_DATA_DIR in .env to
 rem keep it elsewhere) and creates the folder the first time it starts.
 rem CRYOPIT_NO_PAUSE=1 runs it unattended (CI): no pauses, no folder window.
@@ -67,17 +67,13 @@ if not "!RC!"=="0" goto failed
 set /p DATA=<"%TEMP%\cryopit-data-dir.txt"
 del "%TEMP%\cryopit-data-dir.txt" >nul 2>&1
 
-rem 3. Start and Back up, each written from cryopit\launchers\<its name>.bat.template.
-rem    They run CryoPit from the folder they sit in. Written as new files with
-rem    type, not copy: a copy keeps the download's mark, and Windows would then
-rem    show a security warning each time Start is opened.
-for %%T in ("Start CryoPit" "Back up CryoPit") do (
-  type "%APP%\cryopit\launchers\%%~T.bat.template" > "%APP%\%%~T.bat" || goto failed
-)
+rem 3. Start, written from cryopit\launchers\Start CryoPit.bat.template. It runs
+rem    CryoPit from the folder it sits in. Written as a new file with type, not
+rem    copy: a copy keeps the download's mark, and Windows would then show a
+rem    security warning each time Start is opened.
+type "%APP%\cryopit\launchers\Start CryoPit.bat.template" > "%APP%\Start CryoPit.bat" || goto failed
 echo.
-echo CryoPit is installed. In the CryoPit folder:
-echo   Start CryoPit      starts CryoPit and opens it in your browser
-echo   Back up CryoPit    saves all of CryoPit's data to one verified ZIP
+echo CryoPit is installed. Start CryoPit, in the CryoPit folder, opens it in your browser.
 echo Your data is kept in !DATA!
 if not defined CRYOPIT_NO_PAUSE start "" explorer "%APP%"
 if not defined CRYOPIT_NO_PAUSE pause
