@@ -165,7 +165,7 @@ def folders(path=None):
     if not path:
         return {"path": "", "name": "", "up": None,
                 "folders": [{"path": str(Path.home()), "name": Path.home().name}]
-                + [{"path": p["path"], "name": p["name"]} for p in clouds() + drives()]}
+                + [{"path": p["path"], "name": p["name"]} for p in clouds() + drives() if p["writable"]]}
     here = Path(path)
     if not here.is_absolute():
         raise ValueError("not a whole path")

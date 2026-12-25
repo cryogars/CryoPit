@@ -165,6 +165,8 @@ def test_folders_are_shown_one_level_at_a_time():
         (home / name).mkdir(parents=True, exist_ok=True)
     (home / "a file.txt").write_text("x")
     kept, os.environ["HOME"], os.environ["USERPROFILE"] = os.environ.get("HOME"), str(home), str(home)
+    drives = backup_places.drives
+    backup_places.drives = lambda: drives() + [backup_places._place(TMP / "disc", "INSTALLER", "drive", False)]
     try:
         top = get("/api/backup/folders")[1]
         assert [f["name"] for f in top["folders"]] == ["home", "KINGSTON"] and top["path"] == ""
@@ -177,6 +179,7 @@ def test_folders_are_shown_one_level_at_a_time():
             status, body = get("/api/backup/folders", query_string={"in": wrong})
             assert status == 409 and body["msg"] == "That folder is not there any more.", (wrong, body)
     finally:
+        backup_places.drives = drives
         os.environ["HOME"] = kept or ""
         os.environ.pop("USERPROFILE")
 
