@@ -643,8 +643,7 @@ function refreshLayerCams(){
     // suppress the tooltip, so the one state that most needs explaining — a
     // greyed-out camera on a half-filled row — was the one state that could not
     // explain itself. The cell is never disabled, so it can carry the same text
-    // and the hover works. (This is also why §7's instruction line used to spell
-    // the rule out in prose.)
+    // and the hover works.
     const cell=btn.closest('td');
     if(cell)cell.title=why;
   });

@@ -49,6 +49,7 @@ db = importlib.import_module(f"{PKG}.db")
 repository = importlib.import_module(f"{PKG}.repository")
 lifecycle = importlib.import_module(f"{PKG}.archive_lifecycle")
 storage = importlib.import_module(f"{PKG}.attachment_storage")
+stage_upload_stream = importlib.import_module(f"{PKG}.upload_staging").stage_upload_stream
 web = importlib.import_module(f"{PKG}.web")
 
 
@@ -131,7 +132,8 @@ def prepare_staged(site_id, item, data, filename="reserved.jpg"):
                      (rel, digest, item["queue_id"]))
         conn.commit()
     finally: conn.close()
-    staged = storage.write_staged_file(folder, item["queue_id"], data)
+    inbound = stage_upload_stream(io.BytesIO(data), max_bytes=len(data) + 1)
+    staged = storage.adopt_staged_file(folder, item["queue_id"], inbound.path)
     conn = sqlite3.connect(DB_FILE)
     try:
         conn.execute("UPDATE attachment_uploads SET publication_state='staged',staged_relpath=? WHERE queue_id=?",

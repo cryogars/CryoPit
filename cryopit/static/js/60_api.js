@@ -518,9 +518,7 @@ function _archive(p,sent=_formText(),asking=false){
 }
 
 function downloadZip(zipname,blob){
-  // The response IS the zip. Previously this took a base64 string, ran atob()
-  // over it and copied the result one byte at a time into a Uint8Array — three
-  // full copies of the archive in memory before the download even began.
+  // The response is the ZIP itself, so nothing is copied before it is saved.
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
   a.href=url;a.download=zipname;

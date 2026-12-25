@@ -39,7 +39,7 @@ const dom = new JSDOM(html, {
 await wait(700);
 const w = dom.window, doc = w.document;
 
-const GRAINS = w.eval("GRAINS"), G = w.eval("G");
+const GRAINS = w.eval("GRAINS"), G = GRAINS.flatMap(([c, , subs]) => [c, ...subs.map(s => s[0])]);
 const NAMES = Object.fromEntries(GRAINS.flatMap(([c, n, subs]) => [[c, n], ...subs]));
 
 // A press as the browser sends it: pointerdown, then the compatibility

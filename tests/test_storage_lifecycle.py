@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import builtins
+import io
 import logging
 import os
 import sqlite3
@@ -32,6 +33,7 @@ from cryopit import archive_lifecycle as archive
 from cryopit import attachment_storage as attachments
 from cryopit import db
 from cryopit import storage_lifecycle as lifecycle
+from cryopit.upload_staging import stage_upload_stream
 
 
 def reset():
@@ -96,8 +98,9 @@ def test_stale_export_folder_is_rejected_before_any_old_path_is_created():
     (Path(EXPORTS_DIR) / "new-folder").mkdir(parents=True)
 
     try:
-        attachments.write_staged_file(
-            "old-folder", "queue-stale", b"photo",
+        attachments.adopt_staged_file(
+            "old-folder", "queue-stale",
+            stage_upload_stream(io.BytesIO(b"photo"), max_bytes=99).path,
             site_id=site_id, owner="local",
         )
     except attachments.AttachmentConflict as exc:

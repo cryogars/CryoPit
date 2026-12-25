@@ -431,8 +431,7 @@ function densityMethodChanged(){
 
 // CAMPAIGN follows the pit's date. Without CRYOPIT_CAMPAIGN the box shows the
 // water year of the pit's Date (Oct 1 - Sep 30, named for the year it ends),
-// so paper sheets typed up months later land in the right year; it used to
-// be today's water year as of the server's last restart. The box is refilled
+// so paper sheets typed up months later land in the right year. The box is refilled
 // only while it still holds the value last filled automatically (or is
 // blank), so a campaign typed by hand is never overwritten. Mirrors
 // config.campaign_for() on the server, which applies the same rule to a pit

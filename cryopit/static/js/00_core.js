@@ -113,7 +113,6 @@ const GRAINS=[
     ['MFcr','Melt-freeze crust']]],
   ['IF','Ice formations',[['IFil','Ice layer'],['IFic','Ice column'],['IFbi','Basal ice'],
     ['IFrc','Rain crust'],['IFsc','Sun crust, firnspiegel']]]];
-const G=GRAINS.flatMap(([c,,subs])=>[c,...subs.map(s=>s[0])]);
 const H=['F','4F','1F','P','K','I'];
 const W=['D','M','W','V','S'];
 // Canonical instrument checklist — derived from the field sheet. This is a

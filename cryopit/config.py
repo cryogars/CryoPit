@@ -61,8 +61,8 @@ BACKUP_DIR     = os.path.join(DATA_DIR, "backups")
 # value: a named campaign is a deliberate choice and does not follow dates.
 # Otherwise a pit's campaign is the water year of ITS OWN date, so sheets typed
 # up months later still land in the right year, and nothing is fixed at
-# startup (it used to be today's water year as of the last restart). The form
-# fills the same value live; a campaign typed into the form always wins.
+# startup. The form fills the same value live; a campaign typed into the form
+# always wins.
 # CAMPAIGN remains as the value shown at startup and for a pit with no date.
 CAMPAIGN_CONFIGURED = (os.getenv("CRYOPIT_CAMPAIGN") or "").strip()
 CAMPAIGN       = CAMPAIGN_CONFIGURED or f"WY{current_water_year()}"

@@ -63,7 +63,6 @@ CLASSES = (
 )
 
 GRAIN_TYPES = tuple(code for cls, _, subs in CLASSES for code in (cls, *(s for s, _ in subs)))
-NAMES = {code: name for cls, cname, subs in CLASSES for code, name in ((cls, cname), *subs)}
 
 STROKE = 0.24   # 12 % of the symbol's size: the classification's weight
 

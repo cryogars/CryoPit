@@ -13,7 +13,6 @@
     Menlo,Consolas,"Liberation Mono",monospace;
   --surface-raised:var(--w);
   --surface-soft:color-mix(in srgb,var(--bg) 70%,var(--w));
-  --surface-accent:color-mix(in srgb,var(--acc) 7%,var(--w));
   --ring:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);
   --shadow-float:0 18px 55px -24px rgba(6,20,32,.48);
   --r:14px;
@@ -21,7 +20,6 @@
 }
 html[data-theme="dark"]{
   --surface-soft:color-mix(in srgb,var(--bg) 54%,var(--w));
-  --surface-accent:color-mix(in srgb,var(--acc) 10%,var(--w));
   --shadow-float:0 20px 60px -26px rgba(0,0,0,.9);
 }
 
@@ -208,10 +206,8 @@ html[data-theme="dark"]{
   .sec-body{padding:14px 0 22px}
 }
 
-/* The lifecycle banners used to live in normal flow before a fixed topbar.
-   That placed their text underneath the bar while still pushing the shell
-   downward, producing a mysterious blank strip. Pin the active banner below
-   the command bar and reserve exactly one banner row for the working shell. */
+/* The banner is pinned below the command bar, and the working shell leaves
+   exactly one banner row for it. */
 :root{--lifecycle-banner-h:42px}
 .record-mode{position:fixed;left:0;right:0;top:var(--nav);z-index:190}
 body.record-banner-open:not(.workspace-open) .shell{

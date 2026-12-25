@@ -23,9 +23,8 @@ function collect(){
   [{id:'vb',n:'bare'},{id:'vg',n:'grass'},{id:'vs',n:'shrub'},{id:'vd',n:'deadfall'}]
     .forEach(({id,n})=>{if(document.getElementById(id)?.checked)veg.push(n)});
   const zone=parseZone(gv('utmz'));
-  /* Tables: num() everywhere, and rows whose cells are ALL empty are skipped —
-
-     an abandoned "+ add" row no longer fabricates a 0 cm / 0.0 degC reading. */
+  /* Tables: num() everywhere, and a row whose cells are all empty is skipped:
+     one added and left alone is no 0 cm / 0.0 °C reading. */
   const temperature=[];
   document.querySelectorAll('#tb tr').forEach(tr=>{
     const ins=tr.querySelectorAll('input');

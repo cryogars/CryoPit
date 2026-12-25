@@ -140,7 +140,6 @@ def test_web_converts_before_storage_lock_and_adopts_prepared_file():
     prepared_end = source.index("\ndef ", prepared_start + 5) if "\ndef " in source[prepared_start + 5:] else len(source)
     prepared = source[prepared_start:prepared_end]
     assert "adopt_staged_file(" in prepared
-    assert "write_staged_file(" not in prepared
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]

@@ -214,7 +214,7 @@ def test_cryopit_python_is_used_as_given_or_the_install_stops():
             assert mark.exists(), out
 
             if other is None:
-                print(f"  (only one supported Python here: not checking a changed CRYOPIT_PYTHON)")
+                print("  (only one supported Python here: not checking a changed CRYOPIT_PYTHON)")
                 continue
             rc, out = _python_choice(here, app, dotenv=f"CRYOPIT_PYTHON={other}\n")
             assert rc == 0 and "Rebuilding CryoPit's environment" in out and not mark.exists(), out

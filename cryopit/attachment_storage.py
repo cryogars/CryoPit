@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import contextlib
 import time
-import uuid
 from pathlib import Path
 
 from .config import DB_PATH, EXPORT_DIR
 from .db import get_conn
 from .fileutil import is_desktop_file, sha256_file
 from .storage_lifecycle import (durable_copy, durable_replace, durable_rmtree, durable_unlink,
-                                ensure_directory, fsync_handle, storage_lock)
+                                ensure_directory, storage_lock)
 
 
 class AttachmentConflict(RuntimeError):
@@ -94,7 +93,8 @@ def adopt_staged_file(export_folder, queue_id, source_path, *, site_id=None, own
     The source must live beneath the configured export filesystem so the move
     into the pit-local attachment journal is same-filesystem and atomic.  The
     authoritative pit folder is re-read inside the lifecycle lock immediately
-    before publication, matching ``write_staged_file`` recovery semantics.
+    before publication, so a photo that waited behind a re-archive cannot bring
+    the old folder back.
     """
     source = Path(source_path).resolve()
     root = _root().resolve()
@@ -125,50 +125,6 @@ def adopt_staged_file(export_folder, queue_id, source_path, *, site_id=None, own
         ensure_directory(final.parent)
         durable_replace(source, final)
         return rel
-
-
-def write_staged_file(export_folder, queue_id, data, *, site_id=None, owner=None):
-    """Write bytes once to a hidden same-filesystem staging path.
-
-    Archive and attachment work share the same lifecycle lock. When a site ID
-    is supplied, the authoritative export folder is re-read *inside* that lock
-    immediately before writing, so a request that waited behind a re-archive
-    cannot recreate the old pit directory from stale state.
-    """
-    with attachment_lock():
-        if site_id is not None:
-            conn = get_conn()
-            try:
-                row = _site_row(conn, site_id, owner)
-            finally:
-                conn.close()
-            if row is None:
-                raise AttachmentIntegrityError("Pit no longer exists or is not owned by this account.")
-            current_folder, pending_folder = row
-            if pending_folder or not current_folder:
-                raise AttachmentConflict("Finish archive recovery before attaching files.")
-            if current_folder != export_folder:
-                raise AttachmentConflict(
-                    "Pit folder moved while the upload was waiting; retry from the browser outbox."
-                )
-
-        rel = stage_relpath(queue_id)
-        final = _resolve(export_folder, rel)
-        ensure_directory(final.parent)
-        temp = final.with_name(f".{final.name}.{uuid.uuid4().hex}.tmp")
-        try:
-            with open(temp, "xb") as fh:
-                fh.write(data)
-                fh.flush()
-                fsync_handle(fh)
-            durable_replace(temp, final)
-            return rel
-        except Exception:
-            try:
-                durable_unlink(temp, missing_ok=True)
-            except OSError:
-                pass
-            raise
 
 
 def remove_relpath(export_folder, relpath):

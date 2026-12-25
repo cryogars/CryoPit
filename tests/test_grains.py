@@ -44,7 +44,6 @@ def test_the_form_lists_exactly_the_classification():
         assert re.fullmatch(r"[A-Z]{2}", cls), cls
         for code, _ in subs:
             assert re.fullmatch(cls + r"[a-z]{2}", code), f"{code} is not a {cls} subclass code"
-    assert set(grains.NAMES) == set(grains.GRAIN_TYPES)
 
 
 def test_every_code_has_a_symbol():
