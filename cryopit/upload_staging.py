@@ -58,17 +58,13 @@ def staging_dir(export_dir: str | os.PathLike[str] | None = None) -> Path:
 
 
 def cleanup_staged_upload(path: str | os.PathLike[str]) -> None:
-    """Best-effort deletion of one inbound scratch file."""
+    """Best-effort deletion of one inbound scratch file. Its folder stays:
+    another request may be about to write its own file there."""
     p = Path(path)
     try:
         p.unlink(missing_ok=True)
     except OSError:
         _LOG.exception("could not remove staged upload %s", p)
-        return
-    try:
-        p.parent.rmdir()
-    except OSError:
-        pass
 
 
 def stage_upload_stream(stream: BinaryIO, *, max_bytes: int,

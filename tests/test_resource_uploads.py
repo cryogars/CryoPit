@@ -85,6 +85,20 @@ def test_startup_sweep_removes_only_cryopit_upload_parts():
     assert unrelated.read_bytes() == b"keep"
 
 
+def test_photos_can_arrive_at_the_same_moment():
+    """The first to finish removed the scratch folder, and another photo that
+    was about to be written there failed."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(n):
+        for _ in range(60):
+            cleanup_staged_upload(stage_upload_stream(io.BytesIO(b"x" * n), max_bytes=99).path)
+
+    with ThreadPoolExecutor(6) as crews:
+        list(crews.map(one, range(1, 7)))
+    assert not _parts()
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

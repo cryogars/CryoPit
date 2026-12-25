@@ -42,22 +42,14 @@ def cleanup_staged_zip(path: str | os.PathLike[str]) -> None:
     """Best-effort removal of one scratch ZIP.
 
     Cleanup must never turn an otherwise successful request into an error.
-    Startup reconciliation is the backstop if deletion itself fails.
+    Startup reconciliation is the backstop if deletion itself fails. The folder
+    stays: another request may be about to write its own file there.
     """
     p = Path(path)
     try:
         p.unlink(missing_ok=True)
     except OSError:
         _LOG.exception("could not remove staged download %s", p)
-        return
-    # Keep the export root free of empty scratch directories. This also means a
-    # stopped CryoPit instance does not make an otherwise-empty restore target
-    # look populated merely because a download happened earlier. Concurrent
-    # downloads make rmdir fail harmlessly until the last file is removed.
-    try:
-        p.parent.rmdir()
-    except OSError:
-        pass
 
 
 def stream_staged_zip(path: str | os.PathLike[str], *,
