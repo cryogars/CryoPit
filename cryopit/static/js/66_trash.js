@@ -40,19 +40,9 @@ function renderTrashEntry(n){
   const count=document.getElementById('lib-trash-count');if(count)count.textContent=String(n||'');
 }
 
-function openTrash(){
-  const ws=document.getElementById('workspace');if(!ws)return;
-  ws.classList.add('in-trash');
-  document.getElementById('trash-view').hidden=false;
-  ws.scrollTop=0;
-  loadTrash();
-  const h=document.getElementById('trash-title');if(h)h.focus();
-}
+function openTrash(){openHomePage('trash-view','in-trash');loadTrash();}
 function closeTrash(){
-  const ws=document.getElementById('workspace');if(!ws)return;
-  ws.classList.remove('in-trash');
-  document.getElementById('trash-view').hidden=true;
-  loadWorkspaceSummary();
+  closeHomePage();
   const entry=document.querySelector('#lib-trash .lib-row');if(entry&&!entry.closest('[hidden]'))entry.focus();
 }
 function loadTrash(){
@@ -102,5 +92,5 @@ async function deleteTrashedNow(p,btn){
   const r=await _trashPost(`/api/deleted/${encodeURIComponent(p.site_id)}/delete`);
   btn.disabled=false;
   if(!r.ok){toast(r.msg||`${p.pit_id} was not deleted.`,'err');return;}
-  loadTrash();
+  loadTrash();loadWorkspaceSummary();
 }

@@ -38,6 +38,11 @@
       </div>
     </section>
 
+    <!-- Pits of other computers that are not here yet (67_backup.js) -->
+    <section class="lib-section" id="lib-offers" hidden aria-label="Pits to add">
+      <div class="lib-card" id="lib-offers-list"></div>
+    </section>
+
     <div id="lib-list" class="lib-list" aria-busy="true"></div>
     <!-- Before the first pit is archived, in place of an empty list -->
     <section class="lib-first" id="lib-first" hidden aria-labelledby="lib-first-title">
@@ -48,6 +53,7 @@
         <li><strong>Archive</strong> saves the pit, its photos and a folder of CSV files. It then appears here, and you can open and change it.</li>
       </ol>
       <button type="button" class="lib-new" onclick="workspaceStartNewPit()">New pit</button>
+      <button type="button" class="lib-restore" id="lib-restore" onclick="openBackup()" hidden>Restore from a backup</button>
     </section>
     <p id="lib-status" class="lib-status" role="status" aria-live="polite"></p>
     <div id="lib-more" aria-hidden="true"></div>
@@ -63,12 +69,29 @@
       </div>
     </section>
 
-    <section class="trash-view" id="trash-view" hidden aria-labelledby="trash-title">
+    <section class="home-page" id="trash-view" hidden aria-labelledby="trash-title">
       <button type="button" class="trash-back" onclick="closeTrash()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
       <header class="lib-head"><h1 id="trash-title" tabindex="-1">Recently Deleted</h1></header>
       <p class="trash-note">Pits are deleted for good __TRASH_DAYS__ days after you delete them. Until then, Restore puts one back as it was, with its photos and files.</p>
       <div class="lib-card" id="trash-list"></div>
       <p class="lib-status" id="trash-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="home-page" id="backup-view" hidden aria-labelledby="backup-title">
+      <button type="button" class="trash-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
+      <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1></header>
+      <p class="trash-note" id="backup-note">Choose a place once. CryoPit keeps a copy of every pit there, and any computer with CryoPit can add them.</p>
+      <p class="trash-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
+      <div class="lib-card" id="backup-places" role="group" aria-label="Where to keep the copies" hidden></div>
+      <div class="lib-card" id="backup-picker" role="group" aria-label="Choose a folder" hidden></div>
+      <section class="lib-section" id="backup-left" hidden aria-labelledby="backup-left-title">
+        <h2 class="lib-group" id="backup-left-title">Not copied</h2>
+        <div class="lib-card" id="backup-left-list"></div>
+      </section>
+      <section class="lib-section" id="backup-others" hidden aria-labelledby="backup-others-title">
+        <h2 class="lib-group" id="backup-others-title">Add pits from</h2>
+        <div class="lib-card" id="backup-others-list"></div>
+      </section>
     </section>
 
 __SSO_SCOPE_NOTE__

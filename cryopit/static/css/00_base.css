@@ -194,6 +194,17 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-save[data-state=done]:hover,.tb-save[data-state=wait]:hover{background:var(--chrome-over2);filter:none}
 .tb-save[data-state=done]>#archive-do,.tb-save:not([data-state=done])>.tb-done{visibility:hidden}
 
+/* On Home the same place says whether the pits are backed up. */
+.tb-backup{display:inline-flex;align-items:center;gap:6px;padding:0 14px;border:0;border-radius:999px;
+  background:var(--chrome-over);color:var(--chrome-ink);font:600 13px/1.2 var(--sans);font-variant-numeric:tabular-nums;
+  white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
+.tb-backup:hover{background:var(--chrome-over2)}
+.tb-backup[data-state=done],.tb-backup[data-state=busy]{background:none;color:var(--chrome-ink2)}
+.tb-backup:is([data-state=done],[data-state=busy]):hover{background:var(--chrome-over2)}
+.tb-backup .ic{color:var(--chrome-ok)}
+.tb-backup:not([data-state=done]) .ic,.tb-backup[hidden],body:not(.workspace-open) .tb-backup{display:none}
+.tb-backup[data-state=stuck]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--amber)}
+
 .tb-theme,.nav-toggle{background:none;border:0;border-radius:var(--r-sm);color:var(--chrome-ink2);cursor:pointer;
   line-height:1;transition:background .12s,color .12s}
 .tb-theme .ic,.nav-toggle .ic{width:20px;height:20px}

@@ -62,11 +62,31 @@ function openWorkspace(opts={}){
   if(!_workspaceSummary||opts.reload)loadWorkspaceSummary();
   if(_libStale)loadPitList();
   refreshWorkspacePhotoQueue();
+  if(typeof refreshBackup==='function')refreshBackup();
   if(opts.focus!==false){try{workspace.focus({preventScroll:true});}catch(e){workspace.focus();}}
+}
+// CryoPit in the top bar: Home, and its list.
+function goHome(){closeHomePage();openWorkspace();}
+// A page of its own within Home, in place of the list: Recently Deleted, Backup.
+function openHomePage(id,name){
+  const ws=_workspaceEl('workspace');if(!ws)return;
+  closeHomePage();
+  _libScroll=ws.scrollTop;
+  ws.classList.add('in-page',name);
+  const page=_workspaceEl(id);page.hidden=false;
+  ws.scrollTop=0;
+  page.querySelector('h1').focus();
+}
+function closeHomePage(){
+  const ws=_workspaceEl('workspace');if(!ws||!ws.classList.contains('in-page'))return;
+  ws.classList.remove('in-page','in-trash','in-backup');
+  ws.querySelectorAll('.home-page').forEach(page=>{page.hidden=true;});
+  ws.scrollTop=_libScroll;
 }
 function openRecord(opts={}){
   const workspace=_workspaceEl('workspace'),shell=_workspaceEl('app-shell');
   if(!workspace||!shell)return;
+  closeHomePage();
   if(!workspace.hidden)_libScroll=workspace.scrollTop;
   workspace.hidden=true;shell.hidden=false;
   document.body.classList.remove('workspace-open');
@@ -208,6 +228,7 @@ function initWorkspace(){
   loadWorkspaceSummary();
   refreshWorkspacePhotoQueue();
   initPitList();
+  if(typeof refreshBackup==='function')refreshBackup();
   if(_newFormRequested())startBlankForm();
   if(typeof showFlash==='function')showFlash();
 }

@@ -33,7 +33,7 @@ __GRAIN_SYMBOLS__
   <!-- Where you are: CryoPit › the open pit. CryoPit is the one way Home;
        the pit crumb shows only in the pit form. -->
   <nav class="tb-brand" aria-label="Breadcrumb">
-    <button type="button" class="tb-home-link" id="tb-home" onclick="openWorkspace()" title="Home" aria-label="CryoPit home">
+    <button type="button" class="tb-home-link" id="tb-home" onclick="goHome()" title="Home" aria-label="CryoPit home">
       __LOGO_SVG__
       <span class="tb-wordmark">Cryo<strong>Pit</strong></span>
     </button>
@@ -55,6 +55,8 @@ __GRAIN_SYMBOLS__
          (refreshArchiveState, 60_api.js). #tb-st says the same to a screen reader. -->
     <button type="button" class="tb-save tb-form-only" id="archive-btn" data-state="wait" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder"><span id="archive-do">Archive</span><span class="tb-done"><i class="ic ic-check" aria-hidden="true"></i>Archived</span></button>
     <span class="sr-only tb-form-only" id="tb-st" role="status" aria-live="polite">not archived</span>
+    <!-- Home's counterpart of Archived: are the pits safe elsewhere (67_backup.js). -->
+    <button type="button" class="tb-backup" id="backup-btn" onclick="openBackup()" hidden><i class="ic ic-check" aria-hidden="true"></i><span id="backup-say"></span></button>
     <button type="button" class="tb-theme" onclick="toggleTheme()" title="Toggle light and dark theme" aria-label="Toggle light and dark theme"><i class="ic ic-theme" aria-hidden="true"></i></button>
   </div>
 </div>

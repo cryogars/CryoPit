@@ -41,6 +41,7 @@ html[data-theme="dark"]{
 .tb-pitid{max-width:min(26vw,300px)}
 .tb-right{flex-shrink:0;gap:7px}   /* the pit crumb shrinks (…) before any action does */
 .tb-csv,.tb-theme{min-height:36px;display:inline-flex;align-items:center;justify-content:center}
+.tb-backup{min-height:36px}
 .tb-save{min-height:36px;display:inline-grid;place-items:center}
 .tb-csv{gap:6px;font-weight:600;white-space:nowrap}
 .tb-theme{width:36px;padding:0}
@@ -390,7 +391,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
    What is typed is 16 px, or an iPhone zooms the page in at every tap. */
 @media (pointer:coarse){
   .pt td input,.pt td select,.sn,.on-name,.fill-every select{font-size:16px}
-  .sn,.on-name,.ig-none,.pit-delete-btn,.tb-csv,.tb-theme{min-height:44px}
+  .sn,.on-name,.ig-none,.pit-delete-btn,.tb-csv,.tb-theme,.tb-backup{min-height:44px}
   .tb-theme{width:44px}
   .idx-item{min-height:44px}
   .tog,.fill-btn,.tbl-act{min-height:44px}
