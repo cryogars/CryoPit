@@ -67,7 +67,8 @@ pit list and stops anyone reopening, changing or deleting an archived pit.
   `'unsafe-inline'`, because the page uses inline handlers and styles.
 - **Errors.** An unexpected one returns a generic message and a request ID.
 - **Files.** Names, paths, ZIP members, contents (by signature) and ownership
-  are checked, and writes are refused during maintenance.
+  are checked, and changes wait while a backup or an import needs the data to
+  stand still.
 
 ## Storage
 

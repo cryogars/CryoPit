@@ -63,17 +63,25 @@ crash between the two is finished at the next start.
 ## Locks
 
 Archiving, photos, backups and transfers share `exports/.locks/storage.lock`.
-Backups and imports also create `exports/.cryopit-maintenance`, which makes the
-server refuse writes. A running CryoPit holds `.cryopit-running` in the data
-folder, so a restore can tell that it is open.
+Backups, transfers and restores also lock `.cryopit-maintenance` in the data
+folder while the data must stand still. The server then keeps changes waiting,
+and refuses them after 15 seconds. The lock counts, not the file: the system
+releases a lock when its program ends, so a killed backup blocks nothing. A
+running CryoPit holds `.cryopit-running` in the same way, so a restore can tell
+that it is open.
+
+They copy into `.cryopit-copy-…` beside the data, then rename. A restore moves
+everything or, when one move fails, nothing.
 
 ## Transfers
 
 An import takes a laptop's revision only when it continues the central one. If
 both were edited since they parted, it is a conflict, whatever the timestamps
 say. Rows are rebuilt from the revision and checked again, never copied: row
-numbers mean nothing in another database. Work in progress is in
-`exports/.transfer-staging/`, conflicts in `.transfer-conflicts/`, and the record
+numbers mean nothing in another database. When only the central pit changed, just
+the laptop's new photographs are taken. Work in progress is in
+`exports/.transfer-staging/`, where **Recover** on Home finds the photographs of an
+import that was cut off, conflicts in `.transfer-conflicts/`, and the record
 of each import in `transfer_imports` and `transfer_import_items`.
 
 ## Density

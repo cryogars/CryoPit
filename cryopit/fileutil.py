@@ -5,8 +5,12 @@ Standard library only, so any module can import it without an import cycle.
 import errno
 import hashlib
 import re
+import shutil
 import sqlite3
+import struct
 import tempfile
+import zipfile
+import zlib
 
 _CHUNK_BYTES = 1024 * 1024
 _UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
@@ -25,6 +29,17 @@ DISK_LOCKED = ("CryoPit could not write to the pits' folder. Close any of its fi
                "open, check that it is not locked, then try again.")
 _FULL = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
 _LOCKED = {errno.EACCES, errno.EPERM, errno.EROFS}
+# The same three on Windows: disk full, access denied, open in another program.
+_WINDOWS = {112: errno.ENOSPC, 5: errno.EACCES, 32: errno.EACCES}
+
+
+def _errnos(exc):
+    """The error numbers in an OSError. shutil.copytree tries every file, and
+    then raises what went wrong as text."""
+    if not isinstance(exc, shutil.Error):
+        return {exc.errno}
+    return {_WINDOWS.get(int(n)) if kind == "WinError" else int(n)
+            for kind, n in re.findall(r"\[(Errno|WinError) (\d+)\]", str(exc))}
 
 
 def disk_problem(exc, folder):
@@ -33,9 +48,9 @@ def disk_problem(exc, folder):
     it are vague ("disk I/O error"), so then a small write asks the disk."""
     while exc is not None:
         if isinstance(exc, OSError):
-            if exc.errno in _FULL:
+            if _errnos(exc) & _FULL:
                 return DISK_FULL
-            if exc.errno in _LOCKED:
+            if _errnos(exc) & _LOCKED:
                 return DISK_LOCKED
         elif isinstance(exc, sqlite3.OperationalError):
             try:
@@ -46,6 +61,43 @@ def disk_problem(exc, folder):
                 continue
         exc = exc.__cause__ or exc.__context__
     return None
+
+
+# What zipfile raises when a ZIP was cut short or a byte of it changed.
+_DAMAGED = (zipfile.BadZipFile, zlib.error, struct.error, EOFError, NotImplementedError,
+            UnicodeError)
+
+
+def stop_reason(exc, folder):
+    """One sentence for whoever ran a command that this error stopped, or None
+    when it is about nothing a person can put right. The disk can be another
+    one than the pits': a USB drive, say."""
+    if isinstance(exc, _DAMAGED) or (isinstance(exc, OSError) and exc.errno == errno.EINVAL
+                                     and not exc.filename):   # sent outside the file
+        return "This ZIP is damaged or not complete. Copy it again from where it was made."
+    known = disk_problem(exc, folder)
+    if known == DISK_FULL:
+        return "The disk is full. Make room, then try again."
+    if known and getattr(exc, "filename", None):
+        return (f"CryoPit may not use {exc.filename}. Close what is open in other programs, "
+                "check that it is not locked, then try again.")
+    if known:
+        return known
+    if isinstance(exc, OSError) and exc.strerror:
+        return f"{exc.strerror}: {exc.filename}" if exc.filename else exc.strerror
+    if isinstance(exc, sqlite3.Error):
+        return f"The database cannot be read ({exc})."
+    return None
+
+
+# Photos and PDFs do not get smaller in a ZIP, and trying takes most of the time.
+_PACKED = (".jpg", ".jpeg", ".png", ".webp", ".heic", ".pdf")
+
+
+def add_to_zip(zf, path, name):
+    """Add a file to an open ZIP, compressed when that makes it smaller."""
+    zf.write(path, name, zipfile.ZIP_STORED if name.lower().endswith(_PACKED)
+             else zipfile.ZIP_DEFLATED)
 
 
 def is_desktop_file(name):

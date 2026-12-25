@@ -17,6 +17,7 @@ def make_app():
     import logging
     import os
     import re
+    import time
     import uuid
     from pathlib import Path
 
@@ -34,6 +35,7 @@ def make_app():
     from .db import get_conn, init_db, sqlite_problem
     from .fileutil import disk_problem
     from .security import SlidingWindowLimiter, validate_csrf_token
+    from .storage_lifecycle import in_maintenance
     from .web import _page, bp
 
     validate_config()
@@ -50,6 +52,7 @@ def make_app():
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=ENABLE_HSTS,
+        MAINTENANCE_WAIT_SECONDS=15,
     )
     app.logger.setLevel(getattr(logging, LOG_LEVEL))
     app.register_blueprint(bp)
@@ -137,9 +140,15 @@ def make_app():
         g.cryopit_user = user
 
         if request.path.startswith("/api/"):
-            if request.method not in safe_methods and (Path(EXPORT_DIR) / ".cryopit-maintenance").exists():
-                from flask import abort
-                abort(503, description="CryoPit is temporarily in maintenance mode; retry shortly.")
+            if request.method not in safe_methods:
+                # A backup keeps changes out for a few seconds: wait for it.
+                give_up = time.monotonic() + app.config["MAINTENANCE_WAIT_SECONDS"]
+                while in_maintenance(EXPORT_DIR):
+                    if time.monotonic() > give_up:
+                        from flask import abort
+                        abort(503, description="CryoPit is being backed up or combined with "
+                                               "another one. Try again in a moment.")
+                    time.sleep(0.1)
             fetch_site = request.headers.get("Sec-Fetch-Site")
             if fetch_site and fetch_site not in {"same-origin", "none"}:
                 from flask import abort
@@ -245,7 +254,7 @@ def make_app():
                 conn.close()
             export = Path(EXPORT_DIR)
             export.mkdir(parents=True, exist_ok=True)
-            if (export / ".cryopit-maintenance").exists():
+            if in_maintenance(export):
                 return jsonify({"ok": False, "service": "cryopit", "maintenance": True}), 503
             if not os.access(export, os.R_OK | os.W_OK | os.X_OK):
                 raise PermissionError("export directory is not readable and writable")

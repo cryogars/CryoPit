@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from cryopit.ops import (BackupError, MAINTENANCE_FILENAME, create_backup,
-                         restore_backup, verify_backup)
+from cryopit.ops import BackupError, create_backup, restore_backup, verify_backup
+from cryopit.storage_lifecycle import in_maintenance
 
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-ops-"))
 
@@ -42,7 +42,7 @@ def test_backup_verify_and_restore_round_trip():
     bundle = TMP / "roundtrip.zip"
     manifest = create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
     assert bundle.is_file()
-    assert not (exports / MAINTENANCE_FILENAME).exists()
+    assert not in_maintenance(exports)
     assert manifest["format"] == "cryopit-backup-v1"
     verified = verify_backup(bundle)
     assert verified["files"] == manifest["files"]
@@ -181,7 +181,7 @@ def test_restore_refuses_nonempty_targets_without_force_and_keeps_rollback():
     try:
         restore_backup(bundle, db_path=target_db, export_dir=target_exports)
     except BackupError as exc:
-        assert "not empty" in str(exc)
+        assert "There are pits here already" in str(exc)
     else:
         raise AssertionError("nonempty restore target was overwritten without --force")
 
@@ -393,6 +393,148 @@ def test_restore_waits_until_cryopit_is_closed():
     mark.close()
     assert not cryopit_is_open(data)
     assert "Restore complete" in _cryopit(data, *restore)
+
+
+def _files(folder):
+    return {f.relative_to(folder).as_posix(): f.read_bytes() for f in folder.rglob("*")
+            if f.is_file() and not f.name.startswith(".cryopit-")}
+
+
+def test_a_restore_that_fails_gives_everything_back():
+    """On Windows a folder cannot be moved while a CSV of it is open in Excel.
+    The undo then deleted the pits that had not been moved yet."""
+    from unittest.mock import patch
+    db, exports = source_dataset("excel-source")
+    bundle = TMP / "excel.zip"
+    create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+    db, exports = source_dataset("excel-target")
+    (exports / "WY2026_PIT-001" / "note.txt").write_text("mine")
+    before = _files(db.parent)
+    really = os.replace
+    for stuck in (exports, db):
+        def replace(source, target, stuck=stuck):
+            if Path(source) == stuck.resolve():
+                raise PermissionError(13, "in use by another program", str(source))
+            return really(source, target)
+        with patch("os.replace", replace):
+            try:
+                restore_backup(bundle, db_path=db, export_dir=exports, force=True)
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("the restore went on")
+        assert _files(db.parent) == before, sorted(_files(db.parent))
+    restore_backup(bundle, db_path=db, export_dir=exports, force=True)
+    assert not (exports / "WY2026_PIT-001" / "note.txt").exists()
+
+
+def test_a_restore_keeps_the_pits_still_in_the_log():
+    """After a crash the newest pits can be in the database's -wal only. The
+    restore deleted it, so the copy it keeps lacked them."""
+    import shutil
+    db, exports = source_dataset("crash-source")
+    bundle = TMP / "crash.zip"
+    create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+    conn = sqlite3.connect(db)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("INSERT INTO sites VALUES('site-2','JUST-ARCHIVED')")
+    conn.commit()
+    crashed = TMP / "crashed"
+    shutil.copytree(exports, crashed / "exports")
+    for name in ("cryopit.db", "cryopit.db-wal"):     # as the disk is when the power goes
+        shutil.copy(db.with_name(name), crashed)
+    conn.close()
+    assert (crashed / "cryopit.db-wal").stat().st_size
+    kept = restore_backup(bundle, db_path=crashed / "cryopit.db", export_dir=crashed / "exports",
+                          force=True)["previous_database"]
+    conn = sqlite3.connect(kept)
+    try:
+        assert ("JUST-ARCHIVED",) in conn.execute("SELECT pit_id FROM sites").fetchall()
+    finally:
+        conn.close()
+
+
+def test_a_killed_backup_does_not_stop_cryopit():
+    """It used to leave a file behind, and CryoPit then took no pits, also
+    after a restart."""
+    from cryopit.storage_lifecycle import MaintenanceBusy, maintenance
+    data = TMP / "killed"
+    (data / "exports").mkdir(parents=True)
+    at_work = subprocess.Popen(
+        [sys.executable, "-c", "import sys,time\nfrom cryopit.storage_lifecycle import maintenance\n"
+         "with maintenance(sys.argv[1]):\n print('on', flush=True)\n time.sleep(60)", str(data / "exports")],
+        cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    assert at_work.stdout.readline().strip() == "on"
+    assert in_maintenance(data / "exports")
+    try:
+        with maintenance(data / "exports"):
+            raise AssertionError("two at once")
+    except MaintenanceBusy:
+        pass
+    at_work.kill()
+    at_work.wait()
+    at_work.stdout.close()
+    for _ in range(50):      # Windows may take a moment to let go
+        if not in_maintenance(data / "exports"):
+            break
+        time.sleep(0.1)
+    assert not in_maintenance(data / "exports")
+    (data / ".cryopit-maintenance").chmod(0o444)     # another account's, say
+    with maintenance(data / "exports"):
+        assert in_maintenance(data / "exports")
+
+
+def test_a_damaged_zip_is_refused_in_one_sentence():
+    db, exports = source_dataset("damaged")
+    bundle = TMP / "damaged.zip"
+    create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+    good = bundle.read_bytes()
+    flipped = bytearray(good)
+    flipped[good.index(b"field-photo")] ^= 1
+    for name, data in (("cut off", good[:len(good) // 2]), ("changed", bytes(flipped)),
+                       ("empty", b""), ("a photo", b"\xff\xd8\xff" + bytes(500))):
+        bundle.write_bytes(data)
+        try:
+            _cryopit(db.parent, "-m", "cryopit.ops", "restore", str(bundle), "--force")
+        except AssertionError as said:
+            assert str(said).startswith("NOT DONE: This ZIP is damaged or not complete."), (name, said)
+        else:
+            raise AssertionError(f"restored from a ZIP that is {name}")
+    assert not list(db.parent.glob("*.pre-restore-*"))
+
+
+def test_a_new_computer_needs_no_force():
+    """CryoPit was started once there: it has a database and folders, no pits."""
+    data = TMP / "field-laptop-2"
+    _cryopit(data, "-c", _SESSION, "TO-RESTORE")
+    bundle = TMP / "new-computer.zip"
+    _cryopit(data, "-m", "cryopit.ops", "backup", "--output", str(bundle), "--quiesce-seconds", "0")
+    new = TMP / "new-computer"
+    _cryopit(new, "-c", _SESSION)
+    restore = ("-m", "cryopit.ops", "restore", str(bundle))
+    assert "Restore complete" in _cryopit(new, *restore)
+    try:
+        _cryopit(new, *restore)
+    except AssertionError as said:
+        assert "There are pits here already" in str(said), said
+    else:
+        raise AssertionError("replaced pits without being told to")
+
+
+def test_unfinished_copies_are_removed_a_day_later():
+    db, exports = source_dataset("leftovers")
+    today, old = db.parent / ".cryopit-copy-today", db.parent / ".cryopit-copy-old"
+    for folder in (today, old):
+        folder.mkdir()
+        (folder / "photo.jpg").write_bytes(b"x")
+    os.utime(old, (time.time() - 2 * 86400,) * 2)
+    old_zip = TMP / "to" / ".cryopit-copy-old.zip"
+    old_zip.parent.mkdir()
+    old_zip.write_bytes(b"x")
+    os.utime(old_zip, (time.time() - 2 * 86400,) * 2)
+    create_backup(TMP / "to" / "leftovers.zip", db_path=db, export_dir=exports, quiesce_seconds=0)
+    assert today.is_dir() and not old.exists() and not old_zip.exists()
+    assert [p.name for p in (TMP / "to").iterdir()] == ["leftovers.zip"]
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]

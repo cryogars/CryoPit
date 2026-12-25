@@ -112,7 +112,7 @@ sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 
 ## Health and maintenance
 
-`/healthz` is a minimal liveness check. `/readyz` validates SQLite access, export-directory permissions, and the absence of the maintenance marker. `python -m cryopit.ops backup` creates that marker while taking a consistent database-plus-files bundle.
+`/healthz` is a minimal liveness check. `/readyz` validates SQLite access and export-directory permissions, and answers `503` while a backup, transfer or restore keeps changes waiting: a few seconds for a backup.
 
 ## Field-transfer commands
 

@@ -1,9 +1,9 @@
 """Backup, verification, and restore tools for CryoPit's logical dataset.
 
-The SQLite database and export tree are one dataset. The backup command places
-the application in maintenance mode, waits for in-flight work to settle, takes
-a SQLite online backup, copies the complete export tree, verifies that sources
-did not change during the copy, and writes a checksummed ZIP bundle.
+The SQLite database and export tree are one dataset. The backup command keeps
+changes out for as long as it takes to copy both (storage_lifecycle.maintenance),
+checks that nothing changed during the copy, and then writes the copy to a
+checksummed ZIP while CryoPit goes on.
 
 Usage:
     python -m cryopit.ops backup        # into backups/ in the data folder
@@ -32,13 +32,14 @@ from pathlib import Path, PurePosixPath
 from . import __version__
 from .config import BACKUP_DIR, DATA_DIR, DB_PATH, EXPORT_DIR
 from .db import open_readonly
-from .fileutil import is_desktop_file, sha256_file, zip_member_digest
+from .fileutil import (add_to_zip, is_desktop_file, sha256_file, stop_reason,
+                       zip_member_digest)
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
-from .storage_lifecycle import (cryopit_is_open, durable_replace, durable_unlink, fsync_file,
-                                storage_lock)
+from .storage_lifecycle import (MaintenanceBusy, cryopit_is_open, durable_replace,
+                                durable_unlink, fsync_directory, fsync_file, maintenance,
+                                scratch, scratch_file, storage_lock, sync_tree)
 
-MAINTENANCE_FILENAME = ".cryopit-maintenance"
 MANIFEST_NAME = "cryopit-backup-manifest.json"
 DB_ARCHIVE_NAME = "database/cryopit.db"
 EXPORT_PREFIX = "exports/"
@@ -83,13 +84,12 @@ def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int,
                 continue
             if path.is_symlink():
                 raise BackupError(f"Symlinks are not supported in the export tree: {path}")
-            if not path.is_file() or path.name == MAINTENANCE_FILENAME:
+            if not path.is_file():
                 continue
             stat = path.stat()
             result[f"exports/{rel.as_posix()}"] = (
                 stat.st_size, stat.st_mtime_ns)
     return result
-
 
 
 def _unique_sibling(path: Path) -> Path:
@@ -139,14 +139,13 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
         "files": files,
         **metadata,
     }
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temp_output = output.with_name(f".{output.name}.tmp-{os.getpid()}")
+    temp_output = scratch_file(output.parent, ".zip")
     try:
         with zipfile.ZipFile(temp_output, "w", compression=zipfile.ZIP_DEFLATED,
                              compresslevel=6, allowZip64=True) as zf:
             zf.write(db_copy, DB_ARCHIVE_NAME)
             for item in files[1:]:
-                zf.write(export_copy / item["path"][len(EXPORT_PREFIX):], item["path"])
+                add_to_zip(zf, export_copy / item["path"][len(EXPORT_PREFIX):], item["path"])
             zf.writestr(MANIFEST_NAME,
                         json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         fsync_file(temp_output)
@@ -172,65 +171,49 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
         raise BackupError(f"Write backups outside {export_dir} to avoid recursive backups.")
     if output == db_path:
         raise BackupError("Backup output cannot overwrite the active SQLite database.")
-    marker = export_dir / MAINTENANCE_FILENAME
+    with scratch(export_dir.parent) as temp:
+        stage = Path(temp)
+        # maintenance() turns new changes away; the storage lock waits for an
+        # archive or a photo that is being saved already. Where there is no such
+        # lock (Windows), comparing before and after finds the change.
+        with maintenance(export_dir), storage_lock(export_dir):
+            time.sleep(max(0.0, quiesce_seconds))
+            _copy_dataset(db_path, export_dir, stage)
+        return _write_zip(stage, output, {
+            "source_database_name": db_path.name,
+            "source_export_name": export_dir.name,
+            "quiesce_seconds": quiesce_seconds,
+        })
+
+
+def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
+    """Copy the database and every pit folder to stage, or raise when they
+    changed meanwhile."""
+    (stage / "database").mkdir()
+    db_copy = stage / DB_ARCHIVE_NAME
+    # Open the source BEFORE fingerprinting and keep it open through the
+    # after-check. On an idle WAL database this connection may create
+    # -wal/-shm sidecars; measuring only after it opens makes those transient
+    # files part of a stable baseline rather than a false "data changed"
+    # signal. Keeping them in the fingerprint still detects a genuine
+    # concurrent WAL write.
+    src = open_readonly(db_path)
     try:
-        fd = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError as exc:
-        raise BackupError(f"Maintenance mode is already active: {marker}") from exc
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps({"operation": "backup", "pid": os.getpid(),
-                                 "started_at": datetime.now(timezone.utc).isoformat()}))
-        # The maintenance marker rejects new state-changing HTTP requests. The
-        # shared storage lock then waits for an archive/attachment operation
-        # that was already in flight and excludes folder publication while the
-        # snapshot is copied. On platforms without process locking, the source
-        # fingerprint remains the final consistency backstop.
-        with storage_lock(export_dir):
-            if quiesce_seconds:
-                time.sleep(max(0.0, quiesce_seconds))
-            with tempfile.TemporaryDirectory(prefix="cryopit-backup-") as temp:
-                stage = Path(temp)
-                (stage / "database").mkdir()
-                db_copy = stage / DB_ARCHIVE_NAME
-                # Open the source BEFORE fingerprinting and keep it open through
-                # the after-check. On an idle WAL database this connection may
-                # create -wal/-shm sidecars; measuring only after it opens makes
-                # those transient files part of a stable baseline rather than a
-                # false "data changed" signal. Keeping them in the fingerprint
-                # still detects a genuine concurrent WAL write.
-                src = open_readonly(db_path)
-                try:
-                    before = _source_fingerprint(db_path, export_dir)
-                    dst = sqlite3.connect(db_copy)
-                    try:
-                        src.backup(dst)
-                    finally:
-                        dst.close()
-                    _validate_db(db_copy)
-                    shutil.copytree(
-                        export_dir, stage / "exports", dirs_exist_ok=True,
-                        symlinks=True,
-                        ignore=shutil.ignore_patterns(
-                            MAINTENANCE_FILENAME, DOWNLOAD_STAGING_DIRNAME,
-                            UPLOAD_STAGING_DIRNAME
-                        ),
-                    )
-                    after = _source_fingerprint(db_path, export_dir)
-                    if before != after:
-                        raise BackupError(
-                            "CryoPit data changed while the backup was being copied. "
-                            "No backup was published; retry after active requests finish."
-                        )
-                finally:
-                    src.close()
-                return _write_zip(stage, output, {
-                    "source_database_name": db_path.name,
-                    "source_export_name": export_dir.name,
-                    "quiesce_seconds": quiesce_seconds,
-                })
+        before = _source_fingerprint(db_path, export_dir)
+        dst = sqlite3.connect(db_copy)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+        _validate_db(db_copy)
+        shutil.copytree(
+            export_dir, stage / "exports", dirs_exist_ok=True, symlinks=True,
+            ignore=shutil.ignore_patterns(DOWNLOAD_STAGING_DIRNAME, UPLOAD_STAGING_DIRNAME))
+        if before != _source_fingerprint(db_path, export_dir):
+            raise BackupError("CryoPit data changed while the backup was being copied. "
+                              "No backup was made; run it again.")
     finally:
-        durable_unlink(marker, missing_ok=True)
+        src.close()
 
 
 def _extract_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path):
@@ -248,9 +231,11 @@ def verify_backup(bundle) -> dict:
         try:
             manifest = json.loads(zf.read(MANIFEST_NAME))
         except KeyError as exc:
-            raise BackupError("Backup manifest is missing") from exc
-        if manifest.get("format") != "cryopit-backup-v1":
-            raise BackupError("Unsupported CryoPit backup format")
+            raise BackupError("This ZIP is not a CryoPit backup.") from exc
+        except ValueError as exc:
+            raise BackupError("The backup's list of files cannot be read.") from exc
+        if not isinstance(manifest, dict) or manifest.get("format") != "cryopit-backup-v1":
+            raise BackupError("This ZIP is not a CryoPit backup, or a newer CryoPit made it.")
         files = manifest.get("files")
         if not isinstance(files, list) or not all(isinstance(item, dict) for item in files):
             raise BackupError("Backup manifest files must be a list of objects")
@@ -284,71 +269,103 @@ def verify_backup(bundle) -> dict:
     return manifest
 
 
+CRYOPIT_OPEN = ("CryoPit is open, so nothing was restored. Close its window "
+                "(or stop its service), then run this again.")
+
+
+def _pits_here(db_path: Path, export_dir: Path) -> bool:
+    """Whether a restore would replace anything: a CryoPit that was only
+    started has a database and an exports folder too, but no pits."""
+    if export_dir.is_dir() and any(
+            not p.name.startswith(".") and not is_desktop_file(p.name)
+            for p in export_dir.iterdir()):
+        return True
+    if not db_path.exists():
+        return False
+    try:
+        conn = open_readonly(db_path)
+        try:
+            return any(conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                       for table in ("sites", "deleted_pits"))
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return True   # somebody's, though not readable: not ours to replace unasked
+
+
+def _fold_in_log(db_path: Path):
+    """After a crash the newest pits can still be in the log beside the database
+    (-wal). Put them in, so the copy that is kept has them too."""
+    if db_path.exists():
+        try:
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            pass   # a damaged database: its log is kept beside it
+
+
+def _move_all(moves):
+    """Rename every pair, or none. On Windows a folder with a file open in Excel
+    cannot be moved: then what was moved already goes back."""
+    done = []
+    try:
+        for source, target in moves:
+            if source.exists():
+                os.replace(source, target)
+                done.append((source, target))
+    except BaseException:
+        for source, target in reversed(done):
+            os.replace(target, source)
+        raise
+
+
 def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=False):
     bundle = Path(bundle).resolve()
-    manifest = verify_backup(bundle)
     db_path = Path(db_path).resolve()
     export_dir = Path(export_dir).resolve()
-    if not force and (db_path.exists() or (export_dir.exists() and any(
-            not is_desktop_file(p.name) for p in export_dir.iterdir()))):
-        raise BackupError("Restore targets are not empty; pass --force after taking a current backup.")
-
-    parent = export_dir.parent
-    parent.mkdir(parents=True, exist_ok=True)
+    if cryopit_is_open(db_path.parent):
+        raise BackupError(CRYOPIT_OPEN)
+    if not force and _pits_here(db_path, export_dir):
+        raise BackupError("There are pits here already. To replace them, add --force: "
+                          "they are kept beside the restored ones.")
+    manifest = verify_backup(bundle)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    rollback_db = _unique_sibling(db_path.with_name(f"{db_path.name}.pre-restore-{stamp}"))
-    rollback_exports = _unique_sibling(export_dir.with_name(f"{export_dir.name}.pre-restore-{stamp}"))
+    kept_db = _unique_sibling(db_path.with_name(f"{db_path.name}.pre-restore-{stamp}"))
+    kept_exports = _unique_sibling(export_dir.with_name(f"{export_dir.name}.pre-restore-{stamp}"))
 
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    same_fs_db = db_path.with_name(f".{db_path.name}.restore-{os.getpid()}")
-    same_fs_db.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".cryopit-restore-", dir=parent) as temp:
-        stage = Path(temp)
-        staged_db = stage / "cryopit.db"
-        staged_exports = stage / "exports"
+    # Each beside where it goes, so moving it there is only a rename.
+    with scratch(export_dir.parent) as folder, scratch(db_path.parent) as db_folder:
+        staged_exports = Path(folder) / "exports"
+        staged_db = Path(db_folder) / "cryopit.db"
         staged_exports.mkdir()
-        allowed = {item["path"] for item in manifest["files"]}
         with zipfile.ZipFile(bundle) as zf:
-            for info in _safe_members(zf):
-                if info.is_dir() or info.filename == MANIFEST_NAME:
-                    continue
-                if info.filename not in allowed:
-                    raise BackupError(f"Undeclared restore member: {info.filename}")
-                if info.filename == DB_ARCHIVE_NAME:
-                    _extract_member(zf, info, staged_db)
-                elif info.filename.startswith(EXPORT_PREFIX) and not info.is_dir():
-                    rel = PurePosixPath(info.filename).relative_to(PurePosixPath(EXPORT_PREFIX))
-                    target = staged_exports.joinpath(*rel.parts)
-                    _extract_member(zf, info, target)
+            for item in manifest["files"]:
+                name = item["path"]
+                target = (staged_db if name == DB_ARCHIVE_NAME
+                          else staged_exports / name[len(EXPORT_PREFIX):])
+                if name != DB_ARCHIVE_NAME and not target.resolve().is_relative_to(
+                        staged_exports.resolve()):   # "exports/C:/…" on Windows
+                    raise BackupError(f"Unsafe path in backup: {name!r}")
+                _extract_member(zf, zf.getinfo(name), target)
         _validate_db(staged_db)
-        shutil.copy2(staged_db, same_fs_db)
-
-        moved_db = moved_exports = False
-        try:
-            for suffix in ("-wal", "-shm"):
-                Path(str(db_path) + suffix).unlink(missing_ok=True)
-            if db_path.exists():
-                os.replace(db_path, rollback_db)
-                moved_db = True
-            if export_dir.exists():
-                os.replace(export_dir, rollback_exports)
-                moved_exports = True
-            os.replace(same_fs_db, db_path)
-            os.replace(staged_exports, export_dir)
-        except Exception:
-            db_path.unlink(missing_ok=True)
-            if export_dir.exists():
-                shutil.rmtree(export_dir, ignore_errors=True)
-            if moved_db and rollback_db.exists():
-                os.replace(rollback_db, db_path)
-            if moved_exports and rollback_exports.exists():
-                os.replace(rollback_exports, export_dir)
-            raise
-        finally:
-            same_fs_db.unlink(missing_ok=True)
+        sync_tree(folder)
+        sync_tree(db_folder)
+        with maintenance(export_dir):
+            if cryopit_is_open(db_path.parent):   # opened while the ZIP was read
+                raise BackupError(CRYOPIT_OPEN)
+            _fold_in_log(db_path)
+            _move_all([(Path(f"{db_path}{end}"), Path(f"{kept_db}{end}"))
+                       for end in ("-wal", "-shm", "")]
+                      + [(export_dir, kept_exports),
+                         (staged_db, db_path), (staged_exports, export_dir)])
+            for parent in {db_path.parent, export_dir.parent}:
+                fsync_directory(parent)
     return {"ok": True, "manifest": manifest,
-            "previous_database": str(rollback_db) if rollback_db.exists() else None,
-            "previous_exports": str(rollback_exports) if rollback_exports.exists() else None}
+            "previous_database": str(kept_db) if kept_db.exists() else None,
+            "previous_exports": str(kept_exports) if kept_exports.exists() else None}
 
 
 def _parser():
@@ -378,7 +395,7 @@ def _unchanged_since(previous, manifest):
     a fresh backup is kept instead of trusting it."""
     try:
         return _contents(verify_backup(previous)) == _contents(manifest)
-    except (BackupError, OSError, zipfile.BadZipFile, KeyError, TypeError, ValueError):
+    except Exception:
         return False
 
 
@@ -405,12 +422,9 @@ def main(argv=None):
                 while output.exists():
                     n += 1
                     output = backups / f"cryopit-{stamp}-{n}.zip"
-            try:
-                manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
-                                         quiesce_seconds=args.quiesce_seconds)
-                verify_backup(output)
-            except BackupError as exc:
-                raise SystemExit(f"BACKUP FAILED: {exc}\nDo not rely on it; keep these messages.") from exc
+            manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
+                                     quiesce_seconds=args.quiesce_seconds)
+            verify_backup(output)
             if previous is not None and _unchanged_since(previous, manifest):
                 output.unlink()
                 print(f"Nothing has changed since the last backup:\n  {previous}")
@@ -424,16 +438,20 @@ def main(argv=None):
             print(f"Backup valid: {Path(args.bundle).resolve()}")
             print(f"Created: {manifest['created_at']}")
         else:
-            if cryopit_is_open(data):
-                raise SystemExit("CryoPit is open, so nothing was restored. Close its window "
-                                 "(or stop its service), then run this again.")
             result = restore_backup(args.bundle, db_path=db_path, export_dir=export_dir,
                                     force=args.force)
             print(f"Restore complete: {data}")
             if result["previous_database"] or result["previous_exports"]:
-                print("Previous data was retained with a .pre-restore timestamp.")
-    except BackupError as exc:
-        raise SystemExit(f"CryoPit operation failed: {exc}") from exc
+                print("What was there before is kept beside it, with .pre-restore- and the "
+                      "time in its name.")
+    except Exception as exc:
+        reason = (str(exc) if isinstance(exc, (BackupError, MaintenanceBusy))
+                  else stop_reason(exc, data))
+        if reason is None:
+            raise
+        failed = ("BACKUP FAILED: {}\nDo not rely on it; keep these messages."
+                  if args.command == "backup" else "NOT DONE: {}")
+        raise SystemExit(failed.format(reason)) from exc
 
 
 if __name__ == "__main__":

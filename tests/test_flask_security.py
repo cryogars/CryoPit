@@ -9,6 +9,7 @@ import hashlib
 import io
 import os
 import re
+import time
 import sqlite3
 import sys
 import tempfile
@@ -310,20 +311,35 @@ def test_page_renderer_substitutes_owner_specific_csrf_before_return():
     assert a and b and a.group(1) != b.group(1)
 
 
-def test_maintenance_mode_blocks_writes_and_readiness():
-    marker = Path(EXPORTS_DIR) / ".cryopit-maintenance"
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text("maintenance test", encoding="utf-8")
+def test_a_backup_at_work_holds_changes_and_readiness():
+    """A change waits for the few seconds a backup needs, and is refused only
+    when that takes longer. Reading goes on."""
+    import threading
+    from cryopit.storage_lifecycle import maintenance
+    app = client.application
+    archive = lambda pid: client.post("/api/archive", json=pit(pid, "Maintenance"),
+                                      headers=headers("alice-subject", csrf=True))
+    wait, app.config["MAINTENANCE_WAIT_SECONDS"] = app.config["MAINTENANCE_WAIT_SECONDS"], 0
     try:
-        assert client.get("/readyz").status_code == 503
-        response = client.post(
-            "/api/archive", json=pit("MAINT", "Maintenance"),
-            headers=headers("alice-subject", csrf=True),
-        )
-        assert response.status_code == 503
+        with maintenance(EXPORTS_DIR):
+            assert client.get("/readyz").status_code == 503
+            assert archive("MAINT").status_code == 503
+            assert client.get("/api/pits", headers=headers("alice-subject")).status_code == 200
     finally:
-        marker.unlink(missing_ok=True)
+        app.config["MAINTENANCE_WAIT_SECONDS"] = wait
     assert client.get("/readyz").status_code == 200
+
+    started, done = threading.Event(), []
+    def backup():
+        with maintenance(EXPORTS_DIR):
+            started.set()
+            time.sleep(0.5)
+            done.append(True)
+    at_work = threading.Thread(target=backup)
+    at_work.start()
+    started.wait()
+    assert archive("WAITED").status_code == 200 and done
+    at_work.join()
 
 
 def test_malformed_identity_fails_closed():

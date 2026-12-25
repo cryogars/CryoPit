@@ -41,6 +41,8 @@ nothing is lost.
 
 4. **Start CryoPit** and open a few pits to check them.
 
+If it says `NOT DONE`, nothing has changed. Do what it says and try again.
+
 What you had before is still in CryoPit-data, with `.pre-restore-` and the time
 in its name. Delete it once you are sure.
 
@@ -59,7 +61,8 @@ python -m cryopit.ops restore /backups/cryopit-2026-08-05.zip
 
 - A backup holds the database and the pit folders together. Never copy the
   database file by itself while CryoPit runs.
-- While a backup runs, CryoPit accepts no changes and `/readyz` answers `503`.
+- A backup keeps changes waiting for a few seconds. `/readyz` answers `503`
+  meanwhile.
 - Do not put backups inside `exports/`.
 - `verify` checks every file in the ZIP against its checksum. Run it again on the
   copy you moved elsewhere.

@@ -15,6 +15,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .attachment_storage import clear_import_staging, finish_imported_photos
 from .config import EXPORT_DIR, campaign_for
 from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import disk_problem, safe_name
@@ -228,6 +229,15 @@ def _resolve_rearchive_folder(site_id, old_name, desired):
         f"Neither recorded nor desired pit folder exists: {old.name}, {new.name}")
 
 
+def _finish(site_id, desired, final):
+    """The pit's own files are in place: what an interrupted import still owes
+    it, and then the database says it is complete."""
+    finish_imported_photos(site_id, final)
+    if not finalize_export(site_id, desired):
+        raise ArchiveIntegrityError("Filesystem published, but SQLite finalization failed.")
+    clear_import_staging(_root())
+
+
 def publish_pending(site_id, payload, render_figures):
     """Publish one already-pending DB state. Safe to call repeatedly."""
     state = get_site_state(site_id, include_raw=False)
@@ -243,8 +253,7 @@ def publish_pending(site_id, payload, render_figures):
     # A completed final marker means the filesystem side already finished; only
     # SQLite finalization remains.
     if final.is_dir() and _marker_matches(final, site_id, desired, payload):
-        if not finalize_export(site_id, desired):
-            raise ArchiveIntegrityError("Could not finalize the recovered archive in SQLite.")
+        _finish(site_id, desired, final)
         return {"folder": str(final), "recovered": True}
 
     stage, counts = _build_stage(site_id, desired, payload, render_figures, first)
@@ -266,8 +275,7 @@ def publish_pending(site_id, payload, render_figures):
         if stage.exists():
             durable_rmtree(stage)
 
-    if not finalize_export(site_id, desired):
-        raise ArchiveIntegrityError("Filesystem published, but SQLite finalization failed.")
+    _finish(site_id, desired, final)
     counts.update({"folder": str(final), "recovered": False})
     return counts
 

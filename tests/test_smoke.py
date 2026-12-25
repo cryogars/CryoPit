@@ -638,7 +638,7 @@ from pathlib import Path                                         # noqa: E402
 from cryopit.text_limits import NAME_MAX                       # noqa: E402
 from cryopit.attachment_storage import target_relpath           # noqa: E402
 from cryopit.repository import HS_MAX_CM                        # noqa: E402
-from cryopit.transfer import _transfer_temp                     # noqa: E402
+from cryopit.storage_lifecycle import copy_name                # noqa: E402
 WINDOWS_DATA = "C:\\Users\\" + "u" * 20 + "\\CryoPit-data\\"
 _long = pit("L" * NAME_MAX)
 _long["meta"]["campaign"] = "C" * NAME_MAX
@@ -663,12 +663,13 @@ _worst_photo = ((_folder / target_relpath("stratigraphy", HS_MAX_CM, HS_MAX_CM -
 _id = "i" * 36                       # a uuid
 _here, _staged = f"exports/{_folder.name}/", f"exports/.transfer-staging/{_id}/{_id}/"
 _paths = _files + [_worst_photo]
-_paths += [x.replace("/csv/", f"/.cryopit-{k}-csv/").replace("/figures/", f"/.cryopit-{k}-figures/")
-           for x in _files for k in ("prev", "transfer-prev")]
+_paths += [x.replace("/csv/", "/.cryopit-prev-csv/").replace("/figures/", "/.cryopit-prev-figures/")
+           for x in _files]
 _paths += [x.replace(_here, _staged) for x in _files + [_worst_photo]]
-_paths += ["." + "cryopit-restore-xxxxxxxx/" + x for x in _files + [_worst_photo]]
+_paths += [".cryopit-copy-xxxxxxxx/" + x for x in _files + [_worst_photo]]
+_paths += [x.replace(_here, f".cryopit-copy-xxxxxxxx/pits/{_id}/folder/") for x in _files + [_worst_photo]]
 _paths += [x.replace(_here, f"exports/.deleted/{_id}/") for x in _files + [_worst_photo]]
-_paths.append(_transfer_temp(Path(_worst_photo)).as_posix())
+_paths.append(copy_name(Path(_worst_photo)).as_posix())
 _worst = max(_paths, key=len)
 check(len(WINDOWS_DATA) + len(_worst) < 260,
       f"every path fits Windows: the longest is {len(WINDOWS_DATA) + len(_worst)} characters, {_worst}")

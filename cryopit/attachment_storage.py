@@ -11,11 +11,11 @@ import time
 import uuid
 from pathlib import Path
 
-from .config import EXPORT_DIR
+from .config import DB_PATH, EXPORT_DIR
 from .db import get_conn
 from .fileutil import is_desktop_file, sha256_file
-from .storage_lifecycle import (durable_replace, durable_unlink, ensure_directory,
-                                fsync_handle, storage_lock)
+from .storage_lifecycle import (durable_copy, durable_replace, durable_rmtree, durable_unlink,
+                                ensure_directory, fsync_handle, storage_lock)
 
 
 class AttachmentConflict(RuntimeError):
@@ -560,3 +560,50 @@ def reconcile_all(*, full=False, none_arriving=False):
     finally:
         conn.close()
     return [reconcile_site(site_id, full=full, none_arriving=none_arriving) for site_id in sites]
+
+
+IMPORT_STAGING = ".transfer-staging"
+
+
+def finish_imported_photos(site_id, folder):
+    """Put the photographs of an import that was cut off where they belong.
+
+    An import (transfer.py) names them in the database, then copies them from
+    its staging folder. When it stops between the two, the pit waits on Home
+    under Needs attention, and recovering it there has to bring them too.
+    """
+    staged = {sha256_file(path): path
+              for uploads in (_root() / IMPORT_STAGING).glob(f"*/{site_id}/uploads")
+              for path in uploads.rglob("*") if path.is_file()}
+    if not staged:
+        return
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """SELECT category,top_cm,bottom_cm,filename,sha256 FROM attachments
+                WHERE site_id=? AND pending_delete=0""", (site_id,)).fetchall()
+    finally:
+        conn.close()
+    for category, top_cm, bottom_cm, filename, digest in rows:
+        target = Path(folder) / target_relpath(category, top_cm, bottom_cm, filename)
+        if digest in staged and not target.exists():
+            durable_copy(staged[digest], target)
+
+
+def clear_import_staging(export_root, db_path=DB_PATH):
+    """Remove what imports left in staging, except for pits still waiting for it."""
+    root = Path(export_root) / IMPORT_STAGING
+    if not root.is_dir():
+        return
+    conn = get_conn(db_path)
+    try:
+        waiting = {r[0] for r in conn.execute(
+            "SELECT site_id FROM sites WHERE pending_export_folder IS NOT NULL")}
+    finally:
+        conn.close()
+    for stage in list(root.glob("*/*")):
+        if stage.name not in waiting:
+            durable_rmtree(stage)
+    for folder in [*root.iterdir(), root]:
+        with contextlib.suppress(OSError):   # another pit's is still in it
+            folder.rmdir()

@@ -22,7 +22,8 @@ Archive every pit, so its photographs are included. Then:
 This puts every pit in one file on the Desktop. Copy it to the main computer, on
 a USB drive for example.
 
-If it stops, it names the pit and says what to do. Do that and try again.
+If it stops, or names a pit whose photographs are not all in CryoPit yet, do what
+it says and try again.
 
 ## 2. On the main computer
 
@@ -45,7 +46,7 @@ It lists each pit with one of these words:
 | `new` | Not here yet. It is added. |
 | `fast_forward` | Here, but changed on the laptop since. It is updated. |
 | `attachments` | Here, and the laptop has more photographs. They are added. |
-| `already` | Here already. Nothing to do. |
+| `already` | Here already, perhaps with later changes. Nothing to do. |
 | `resume` | An earlier import was interrupted. It is finished. |
 | `imported` | Done. |
 | `conflict` | Left as it is. See below. |
@@ -60,10 +61,11 @@ computer stays as it is.
 
 | Message | What to do |
 |---|---|
-| Pit changed independently on the field and central installations | Someone edited it in both places. Compare them, and make the changes on the main computer. |
-| Pit ID '…' is already used | Two different pits have the same Pit ID. Change one, then import again. |
+| Changed both here and on the laptop | Compare them, and make the changes on the main computer. |
+| Pit ID … is already used here | Two different pits have the same Pit ID. Change one, then import again. |
 | … is in Recently Deleted here | Restore it, or delete it for good, then import again. |
-| Destination folder '…' is already occupied | Move that folder out of `exports`, then import again. |
+| The folder … is already in exports here | Move that folder out of `exports`, then import again. |
+| This pit is not finished here | Open CryoPit, choose **Recover** under Needs attention on Home, then import again. |
 
 The laptop's version is kept in `exports/.transfer-conflicts/` for you to look at.
 

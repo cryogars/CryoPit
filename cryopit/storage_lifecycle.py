@@ -14,7 +14,11 @@ import contextlib
 import errno
 import logging
 import os
+import shutil
+import tempfile
 import threading
+import time
+import uuid
 from pathlib import Path
 
 _LOG = logging.getLogger(__name__)
@@ -151,6 +155,20 @@ def _try_lock(fh, *, shared: bool) -> bool | None:
         return None
 
 
+def _unlock(fh) -> None:
+    """Let go of an open file at once. Closing it does that elsewhere; Windows
+    may take its time."""
+    try:
+        import msvcrt
+    except ImportError:
+        return
+    try:
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+
+
 def hold_running_mark(data_dir):
     """Mark the data folder as open in CryoPit for as long as the returned file
     stays open, so a restore does not replace the data under it."""
@@ -169,6 +187,96 @@ def cryopit_is_open(data_dir) -> bool:
         return False
     with open(mark, "a+b") as fh:
         return _try_lock(fh, shared=False) is False
+
+
+MAINTENANCE_NAME = ".cryopit-maintenance"
+
+
+class MaintenanceBusy(RuntimeError):
+    """A backup, a transfer or a restore is at work on this data already."""
+
+
+def _maintenance_mark(export_root) -> Path:
+    # Beside the export folder, not in it: a restore moves that folder.
+    return Path(export_root).resolve().with_name(MAINTENANCE_NAME)
+
+
+def _open_mark(mark: Path):
+    # Another account may have made it (a backup run as root): reading is
+    # enough for a lock.
+    try:
+        return open(mark, "a+b")
+    except PermissionError:
+        return open(mark, "rb")
+
+
+@contextlib.contextmanager
+def maintenance(export_root):
+    """Keep changes out while a backup, a transfer or a restore needs the data
+    to stand still.
+
+    The lock on the file counts, not the file: the system lets go of a lock
+    when its program ends, however it ends. So a closed window or a power cut
+    in the middle of a backup never leaves CryoPit refusing pits.
+    """
+    mark = _maintenance_mark(export_root)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    with _open_mark(mark) as fh:
+        for _ in range(40):   # a request that is asking holds it for an instant
+            if _try_lock(fh, shared=False) is not False:
+                break
+            time.sleep(0.05)
+        else:
+            raise MaintenanceBusy("Another backup, transfer or restore is running. "
+                                  "Wait until it is done, then try again.")
+        try:
+            yield
+        finally:
+            _unlock(fh)
+
+
+_ASKING = threading.Lock()
+
+
+def in_maintenance(export_root) -> bool:
+    """True while a backup, a transfer or a restore keeps changes out."""
+    mark = _maintenance_mark(export_root)
+    if not mark.exists():
+        return False
+    # One question at a time: Windows has no shared locks, so two at once
+    # would take each other for a backup.
+    with _ASKING, _open_mark(mark) as fh:
+        got = _try_lock(fh, shared=True)
+        if got:
+            _unlock(fh)
+        return got is False
+
+
+_SCRATCH = ".cryopit-copy-"
+_SCRATCH_SECONDS = 24 * 3600
+
+
+def scratch_file(folder: str | os.PathLike[str], suffix: str) -> Path:
+    """The name for a file about to be written in folder and then renamed.
+
+    Unfinished copies that a closed window or a power cut left there go first,
+    a day later at the earliest: until then one could be another command's.
+    """
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob(_SCRATCH + "*"):
+        if time.time() - old.stat().st_mtime > _SCRATCH_SECONDS:
+            shutil.rmtree(old, ignore_errors=True)
+            if old.is_file():
+                old.unlink()
+    return folder / f"{_SCRATCH}{uuid.uuid4().hex[:8]}{suffix}"
+
+
+def scratch(folder: str | os.PathLike[str]):
+    """A private folder for a copy in progress, gone when the work is done. On
+    the same disk as the data, so putting it in place is only a rename."""
+    scratch_file(folder, "")
+    return tempfile.TemporaryDirectory(prefix=_SCRATCH, dir=folder)
 
 
 def ensure_directory(path: str | os.PathLike[str]) -> Path:
@@ -250,6 +358,25 @@ def durable_replace(source: str | os.PathLike[str], target: str | os.PathLike[st
         fsync_directory(src.parent)
 
 
+def copy_name(target: Path) -> Path:
+    """A short name beside target: the target's own name in it would make a
+    long photo's path too long for Windows."""
+    return target.with_name(f".{uuid.uuid4().hex[:12]}.transfer.tmp")
+
+
+def durable_copy(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+    """Copy a file so that target is there whole, or not at all."""
+    dst = Path(target)
+    ensure_directory(dst.parent)
+    temp = copy_name(dst)
+    try:
+        shutil.copyfile(source, temp)
+        fsync_file(temp)
+        durable_replace(temp, dst)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def durable_rename(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
     """Atomically rename ``source`` and sync affected directory entries."""
     src = Path(source)
@@ -274,8 +401,6 @@ def durable_unlink(path: str | os.PathLike[str], *, missing_ok: bool = False) ->
 
 def durable_rmtree(path: str | os.PathLike[str]) -> None:
     """Remove a directory tree and sync its parent directory."""
-    import shutil
-
     p = Path(path)
     if not p.exists():
         return

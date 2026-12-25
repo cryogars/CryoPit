@@ -47,6 +47,7 @@ def load_instance(name, data_dir):
 SRC_DB = TMP / "source" / "cryopit.db"
 SRC_EXPORTS = TMP / "source" / "exports"
 SRC = load_instance("_cryopit_transfer_source", TMP / "source")
+in_maintenance = importlib.import_module("_cryopit_transfer_source.storage_lifecycle").in_maintenance
 
 
 def payload(pid="FIELD-1", density=250, date="2026-02-10"):
@@ -249,7 +250,7 @@ def test_rearchive_creates_revision_only_when_payload_changes():
 def test_new_import_is_owner_mapped_idempotent_and_audited():
     reset_source(); first = archive_source()
     bundle = TMP / "new.zip"; manifest = bundle_for(bundle)
-    assert not (SRC_EXPORTS / ".cryopit-maintenance").exists()
+    assert not in_maintenance(SRC_EXPORTS)
     dst_db, dst_exports = new_destination("new")
     dry = SRC.transfer.import_transfer(
         bundle, destination_owner="alice-subject", db_path=dst_db,
@@ -260,7 +261,7 @@ def test_new_import_is_owner_mapped_idempotent_and_audited():
         bundle, destination_owner="alice-subject", db_path=dst_db,
         export_dir=dst_exports)
     assert report["summary"] == {"imported": 1}
-    assert not (dst_exports / ".cryopit-maintenance").exists()
+    assert not in_maintenance(dst_exports)
     repeat = SRC.transfer.import_transfer(
         bundle, destination_owner="alice-subject", db_path=dst_db,
         export_dir=dst_exports)
@@ -360,7 +361,7 @@ def test_diverged_central_revision_is_quarantined_as_conflict():
     quarantine = result["items"][0].get("quarantine")
     assert quarantine and (dst_exports / quarantine).is_file()
     assert (dst_exports / quarantine).with_name("record.json").is_file()
-    assert not (dst_exports / ".cryopit-maintenance").exists()
+    assert not in_maintenance(dst_exports)
     conn = sqlite3.connect(dst_db)
     try:
         assert conn.execute("SELECT value_a FROM layers WHERE kind='density'").fetchone()[0] == 275
@@ -621,11 +622,11 @@ def test_resume_repairs_db_committed_before_new_folder_publication():
         conn.execute("BEGIN IMMEDIATE")
         plan = SRC.transfer._prepare_attachment_plan(
             conn, record, dst_exports, None,
-            SRC.transfer._desired_folder(record["revisions"][-1]["payload"]),
+            SRC.transfer.derive_export_folder(record["revisions"][-1]["payload"]),
         )
         SRC.transfer._upsert_import_db(
             conn, record, "alice",
-            SRC.transfer._desired_folder(record["revisions"][-1]["payload"]),
+            SRC.transfer.derive_export_folder(record["revisions"][-1]["payload"]),
             verified["manifest"]["bundle_id"], plan,
         )
         conn.execute("COMMIT")
@@ -644,6 +645,100 @@ def test_resume_repairs_db_committed_before_new_folder_publication():
         ).fetchone() == ("WY2026_FIELD-1_20260210", None)
     finally:
         conn.close()
+
+
+def _first_import(label, photo=b"field photo"):
+    """A pit with a photo on the laptop, and on the main computer after one import."""
+    reset_source(); first = archive_source()
+    if photo:
+        add_source_attachment(first["site_id"], photo)
+    bundle_for(TMP / f"{label}-1.zip")
+    db, exports = new_destination(label)
+    return first["site_id"], db, exports
+
+
+def _import(bundle, db, exports):
+    return SRC.transfer.import_transfer(bundle, destination_owner="local", db_path=db,
+                                        export_dir=exports)["items"][0]
+
+
+def test_recovering_a_cut_off_import_on_home_brings_its_photos():
+    """The database had the photos, the folder did not yet: Recover finished the
+    pit without them, and importing again said "already"."""
+    DST = load_instance("_cryopit_transfer_cut", TMP / "cut" )
+    db, exports = Path(DST.db.DB_PATH), Path(DST.archive_lifecycle.EXPORT_DIR)
+    for photo_only in (False, True):
+        for path in (db, exports):
+            shutil.rmtree(path, ignore_errors=True)
+            path.unlink(missing_ok=True) if path.is_file() else None
+        reset_source(); first = archive_source()
+        if photo_only:
+            bundle_for(TMP / "cut.zip"); _import(TMP / "cut.zip", db, exports)
+        add_source_attachment(first["site_id"], b"field photo")
+        bundle_for(TMP / "cut.zip")
+        with patch.object(SRC.transfer, "_publish_import", side_effect=KeyboardInterrupt):
+            try:
+                _import(TMP / "cut.zip", db, exports)
+            except KeyboardInterrupt:
+                pass
+        folder = exports / "WY2026_FIELD-1_20260210"
+        assert not (folder / "uploads/pitwall/wall.jpg").exists()
+        assert DST.archive_lifecycle.recover_pending(first["site_id"], render_ok)["ok"]
+        assert (folder / "uploads/pitwall/wall.jpg").read_bytes() == b"field photo"
+        assert not (exports / ".transfer-staging").exists()
+        assert _import(TMP / "cut.zip", db, exports)["result"] == "already"
+
+
+def test_a_pit_changed_only_on_the_main_computer_is_no_conflict():
+    site_id, db, exports = _first_import("ahead")
+    _import(TMP / "ahead-1.zip", db, exports)
+    central_edit(db, site_id, payload(density=275), "local")
+    assert _import(TMP / "ahead-1.zip", db, exports)["result"] == "already"
+    # The laptop only has another photo: it is added, and the change here stays.
+    add_source_attachment(site_id, b"another photo", category="sheet")
+    bundle_for(TMP / "ahead-2.zip")
+    assert _import(TMP / "ahead-2.zip", db, exports)["result"] == "imported"
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT value_a FROM layers WHERE kind='density'").fetchone()[0] == 275
+        assert conn.execute("SELECT COUNT(*) FROM site_revisions").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 2
+        assert conn.execute("SELECT pending_export_folder FROM sites").fetchone()[0] is None
+    finally:
+        conn.close()
+    assert (exports / "WY2026_FIELD-1_20260210/uploads/sheet/wall.jpg").read_bytes() == b"another photo"
+
+
+def test_importing_again_brings_back_a_photo_file_that_went_missing():
+    site_id, db, exports = _first_import("missing")
+    _import(TMP / "missing-1.zip", db, exports)
+    photo = exports / "WY2026_FIELD-1_20260210/uploads/pitwall/wall.jpg"
+    photo.unlink()
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE attachments SET storage_status='missing'")   # as Check files notes it
+    conn.commit(); conn.close()
+    assert _import(TMP / "missing-1.zip", db, exports)["result"] == "imported"
+    assert photo.read_bytes() == b"field photo"
+    conn = sqlite3.connect(db)
+    try:
+        assert conn.execute("SELECT storage_status FROM attachments").fetchone()[0] == "stored"
+    finally:
+        conn.close()
+
+
+def test_a_damaged_transfer_file_is_refused_in_one_sentence():
+    _site_id, db, _exports = _first_import("damaged")
+    good = (TMP / "damaged-1.zip").read_bytes()
+    bad = TMP / "damaged-2.zip"
+    for data in (good[:len(good) // 2], b"", b"\xff\xd8\xff" + bytes(500)):
+        bad.write_bytes(data)
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            code = SRC.transfer.main(["--data-dir", str(TMP / "damaged-data"), "import", str(bad),
+                                      "--owner", "local"])
+        assert code == 2 and said.getvalue().startswith(
+            "NOT DONE: This ZIP is damaged or not complete."), said.getvalue()
+    assert not (TMP / "damaged-data").exists()
 
 
 if __name__ == "__main__":

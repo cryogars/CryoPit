@@ -203,8 +203,8 @@ Before going live, complete [RELEASE_CHECKLIST.md](developer/RELEASE_CHECKLIST.m
 
 Follow [MERGING.md](MERGING.md), as the account that runs CryoPit. `--owner`
 is the SSO identity of the person whose pits they are. While an import runs,
-CryoPit refuses writes and `/readyz` returns `503`; in a load-balanced
-deployment, drain the node first. Keep each transfer file and its `--report`
+CryoPit keeps changes waiting, refuses them after 15 seconds, and `/readyz`
+returns `503`; in a load-balanced deployment, drain the node first. Keep each transfer file and its `--report`
 for audit.
 
 ## Troubleshooting
