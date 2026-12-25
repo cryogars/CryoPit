@@ -152,7 +152,7 @@ function collect(){
 // populate(): exact inverse of collect(). Used by pit loading AND draft
 // restore, so both features share one battle-tested path. -------------------
 function sv(id,v){const el=document.getElementById(id);if(el)el.value=(v===null||v===undefined)?'':v;}
-function setRadio(name,val){
+function setOne(name,val){
   document.querySelectorAll(`input[name="${name}"]`).forEach(r=>r.checked=(r.value===val));
 }
 function setChecks(name,values){
@@ -220,15 +220,15 @@ function populate(p){
     document.getElementById('dc1000').checked=/\b1000\b/.test(dc);
     setChecks('pr',wx.precip_rate);setChecks('pt',wx.precip_type);
     setChecks('sky',wx.sky);setChecks('wind',wx.wind);
-    setChecks('gc',g.condition);setRadio('gr',g.roughness);
-    setRadio('tc',g.canopy);setRadio('scc',g.snow_cover);setRadio('sw',g.standing_water);
+    setChecks('gc',g.condition);setOne('gr',g.roughness);
+    setOne('tc',g.canopy);setOne('scc',g.snow_cover);setOne('sw',g.standing_water);
     const veg=g.vegetation||[];
     document.getElementById('vb').checked=veg.includes('bare');
     document.getElementById('vg').checked=veg.includes('grass');
     document.getElementById('vs').checked=veg.includes('shrub');
     document.getElementById('vd').checked=veg.includes('deadfall');
     sv('vh',g.veg_height);
-    setRadio('melt',g.melt_evidence);
+    setOne('melt',g.melt_evidence);
     // empty first: a sample the pit does not have would keep the last pit's
     ['a','b','c'].forEach(k=>['d','s','r'].forEach(f=>{
       sv(`ib-${f}-${k}`,'');document.getElementById(`ib-${f}-${k}`)?.classList.remove('is-derived');}));

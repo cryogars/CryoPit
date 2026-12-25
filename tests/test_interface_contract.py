@@ -283,7 +283,7 @@ def test_toggle_card_native_input_fills_the_whole_pill():
     assert "opacity:0" in body
     assert "pointer-events:none" not in body
     assert "width:1px" not in body and "height:1px" not in body
-    reset = re.search(r'\.tog > input\[type="radio"\],\.tog > input\[type="checkbox"\]\{([^}]*)\}', flat)
+    reset = re.search(r'\.tog > input\[type="checkbox"\]\{([^}]*)\}', flat)
     assert reset, "toggle input field-card reset"
     assert "min-height:0" in reset.group(1)
     assert "padding:0" in reset.group(1)
@@ -334,18 +334,16 @@ def test_every_pill_group_unselects_by_tapping_again():
     group needs a note saying so. No separate clear button."""
     weather = (ROOT / "cryopit/templates/sections/02_weather.html").read_text(encoding="utf-8")
     ground = (ROOT / "cryopit/templates/sections/03_ground.html").read_text(encoding="utf-8")
-    assert weather.count("data-toggle-radio") == 0
+    assert weather.count("data-pick-one") == 0
     assert weather.count("data-weather-multi") == 4
-    assert ground.count("data-toggle-radio") == 5
+    assert ground.count("data-pick-one") == 5
     for note in ("Choose one.", "Select all that apply."):
         assert note not in ground and note not in weather, note
-    radio_mark = '.tog > input[type="radio"] + span::before{border-radius:50%}'
-    box_mark = '.tog > input[type="checkbox"] + span::before{border-radius:3px}'
-    assert radio_mark in CSS_BASE and box_mark in CSS_BASE
-    assert """.tog > input[type="checkbox"]:checked + span::before{content:'✓'}""" in CSS_BASE
+    assert "[data-pick-one] .tog > input + span::before{border-radius:50%}" in CSS_BASE
+    assert ".tog > input:checked + span::before{content:'✓'" in CSS_BASE
     assert 'value="N/A"' not in ground                            # Standing water: Yes or No
-    assert "function initToggleRadios()" in UI_JS
-    for gone in ("data-clearable-radio", "radio-clear"):
+    assert 'type="radio"' not in ground + weather                  # Tab stops at one radio of a group
+    for gone in ("data-clearable-radio", "radio-clear", "data-toggle-radio"):
         assert gone not in ground and gone not in UI_JS and gone not in CSS_BASE, gone
     assert "textContent='Clear selection'" not in UI_JS and "Clear selection" not in ground
 

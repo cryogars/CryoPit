@@ -396,41 +396,21 @@ document.addEventListener('focusin',e=>{
 });
 
 
-// Pick-one groups: tap to select, tap the selected pill again to unselect ----
-// That is the same gesture that unticks a pick-several (checkbox) group, so
-// every pill in the form follows one rule. A native radio cannot be unchecked
-// by clicking it, and these groups used to show a separate "Clear selection"
-// button instead; field crews (gloves, tablets) tapped the pill again, as they
-// do for checkboxes, and nothing happened.
-//
-// Which radio was selected is noted at pointerdown/mousedown/keydown, before
-// the browser handles the click; a click on the radio that was ALREADY
-// selected unselects it. Arrow keys still move the choice (their click lands
-// on a different radio) and Space on the selected radio unselects it. The note
-// is dropped when focus leaves the group, so it can never go stale. Only
-// groups marked data-toggle-radio are enhanced, so a future required radio
-// group cannot accidentally become unselectable.
-function initToggleRadios(){
-  document.querySelectorAll('[data-toggle-radio]').forEach(group=>{
-    if(group.dataset.toggleReady==='1')return;
-    const radios=[...group.querySelectorAll('input[type="radio"][name]')];
-    if(!radios.length)return;
-    group.dataset.toggleReady='1';
-    let before=null;
-    const note=()=>{before=radios.find(r=>r.checked)||null;};
-    ['pointerdown','mousedown','keydown'].forEach(t=>group.addEventListener(t,note,true));
-    group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget))before=null;});
-    radios.forEach(r=>r.addEventListener('click',()=>{
-      const wasSelected=before===r;
-      before=null;
-      if(!wasSelected)return;
-      r.checked=false;
-      // Through the existing form listeners, so pill styling, completion,
-      // draft autosave and the live profile all stay in sync.
-      r.dispatchEvent(new Event('change',{bubbles:true}));
-    }));
-  });
-}
+// Every pill is a checkbox, those of a pick-one group (data-pick-one, a circle)
+// too: Tab stops at each, and pressing the chosen one again takes it off.
+// Real radio buttons did neither: Tab went past all but one of a group.
+// Return picks as Space does, and in a pick-one group the arrows move the
+// choice, as between any circles.
+document.addEventListener('keydown',e=>{
+  const pill=e.target;
+  if(!pill.matches||!pill.matches('.tog > input')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Enter'){e.preventDefault();pill.click();return;}
+  const by={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key],one=pill.closest('[data-pick-one]');
+  if(!by||!one)return;
+  e.preventDefault();
+  const all=[...one.querySelectorAll('input')],next=all[(all.indexOf(pill)+by+all.length)%all.length];
+  next.focus();if(!next.checked)next.click();
+});
 
 function densityMethodChanged(){
   // This is a scientific processing choice, so it takes the same draft and

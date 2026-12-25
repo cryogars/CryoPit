@@ -50,14 +50,14 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
   heading row, blanks and `-9999` are skipped.
 - A photo is shown as a picture. A word goes under it only when something is up.
 - Tapping a selected pill clears it. A circle means pick one, a square pick
-  several.
+  several. Both are checkboxes: Tab goes past all but one of a group of radio buttons.
 - Offers (**Same as last pit**, a Location, a coordinate fix) are buttons. They fill
   only what is empty or what they name, and never act by themselves.
 - A row that needs something has an amber bar at its left edge and no symbol; the
   message above the table names it.
 - The form's fields never carry `autocomplete="off"`: Safari empties those, without
   telling the page, when someone comes Back to it.
-- Safari's Tab passes over buttons, links, checkboxes and radios. `reachByTab()`
+- Safari's Tab passes over buttons, links and checkboxes. `reachByTab()`
   (`95_accessibility.js`) gives each a `tabindex`, also those added later, so Tab stops
   at the same places in every browser.
 - A choice that cannot be right is dimmed, not refused later: no type of
@@ -73,7 +73,7 @@ that too.
 ## Accessibility
 
 - Every control has a name; table cells are named by column and row.
-- Focus is always visible, and pills keep their real checkbox or radio. Dropdowns
+- Focus is always visible, and pills keep their real checkbox. Dropdowns
   are drawn by the page: Safari's own show no focus.
 - `prefers-contrast`, `prefers-reduced-motion`, zoom and print all work.
 - Scripts that improve the look must not read, change or send field values.

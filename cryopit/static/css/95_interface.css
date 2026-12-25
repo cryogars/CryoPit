@@ -392,9 +392,6 @@ body.record-banner-open:not(.workspace-open) .shell{
    longer fits an iPad's card held sideways (1024px): 140px clipped its ×. */
 #s7 .pt td.s-note input{min-width:128px}
 
-/* the pill's mark (circle: pick one, square: pick several) stays, but quiet */
-.tog > input[type="radio"] + span::before,.tog > input[type="checkbox"] + span::before{opacity:.45}
-.tog > input:checked + span::before{opacity:1}
 /* two columns fit any phone; only the wide tables need to scroll sideways.
    §3's interval board has four short ones and no scroller: at 580px its
    Density column was cut off on a phone, so it fits instead, its headings

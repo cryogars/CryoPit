@@ -57,7 +57,7 @@
   const page=document;
   function reachByTab(){
     page.querySelectorAll('button:not([tabindex]),a[href]:not([tabindex]),summary:not([tabindex]),'
-      +'input[type=checkbox]:not([tabindex]),input[type=radio]:not([tabindex]),input[type=file]:not([tabindex])')
+      +'input[type=checkbox]:not([tabindex]),input[type=file]:not([tabindex])')
       .forEach(el=>el.setAttribute('tabindex','0'));
   }
   function enhanceCryoPitUI(){

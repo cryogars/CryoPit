@@ -1158,30 +1158,27 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("refreshTogs")();
   check(pr[2].checked && pr.filter(r=>r!==pr[2]).every(r=>!r.checked),
         "and a single one, clearing the others");
-  check(!pr[0].closest('[data-toggle-radio]'),
+  check(!pr[0].closest('[data-pick-one]'),
         "weather checkboxes are pick-several pills, not a pick-one group");
 
-  // Pick-one groups unselect by tapping the selected pill again (the same
-  // rule as checkboxes); the full behaviour is in test_toggle_radios.mjs.
+  // Pick-one groups unselect by tapping the selected pill again too; the full
+  // behaviour is in test_pills.mjs.
   const gc=[...document.querySelectorAll('input[name="gr"]')];
-  window.eval("setRadio")("gr",gc[1].value);
+  window.eval("setOne")("gr",gc[1].value);
   window.eval("refreshTogs")();
   check(!document.querySelector('.radio-clear'),
         "no separate clear-selection button");
-  gc[1].dispatchEvent(new window.MouseEvent('pointerdown',{bubbles:true}));
   gc[1].click();
   check(gc.every(r=>!r.checked),
         "tapping the selected pick-one pill returns the group to unanswered");
   check(window.collect().ground.roughness==='',
-        "unanswered radio state reaches collect() without inventing a value");
-  window.eval("setRadio")("gr",gc[1].value);
+        "an unanswered group reaches collect() without inventing a value");
+  window.eval("setOne")("gr",gc[1].value);
   window.eval("refreshTogs")();
 }
 
-// Checkbox pills are NOT radios: each is its own tab stop, Space toggles rather
-// than arrow keys, several may be on at once, and one can be turned back OFF.
-// The visually-hidden-but-focusable fix has to preserve all of that, so it is
-// asserted separately from the radio groups.
+// The density cutter's pills: each is its own tab stop, several may be on at
+// once, and one can be turned back off.
 {
   const ids = ["dc100", "dc250", "dc1000"];
   const els = ids.map(i => document.getElementById(i));
@@ -1201,7 +1198,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   els[1].checked = false;
   els[1].dispatchEvent(new window.Event("change", { bubbles: true }));
   check(window.collect().meta.density_cutter === "100 cc; 1000 cc",
-        "a checkbox can be turned back off (radios cannot)");
+        "a checkbox can be turned back off");
   check(!els[1].closest(".tog").classList.contains("on"),
         "deselected pill goes dark again");
 
@@ -2841,7 +2838,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(chosen("pt") === "Snow" && !chip("pt", "Snow").disabled && chip("pt", "Rain").disabled, "a pit archived otherwise opens as it was, and can be put right");
   chip("pt", "Snow").click(); chip("pr", "None").click();
   window.addRow("s"); document.body.insertAdjacentHTML("beforeend", '<button id="later">x</button>'); await new Promise(r => setTimeout(r, 0));
-  const skipped = [...document.querySelectorAll("button,a[href],input[type=checkbox],input[type=radio],input[type=file]")].filter(e => !e.hasAttribute("tabindex"));
+  const skipped = [...document.querySelectorAll("button,a[href],input[type=checkbox],input[type=file]")].filter(e => !e.hasAttribute("tabindex"));
   check(!skipped.length && el("later").tabIndex === 0, `Safari's Tab stops at every button, link and choice, also at new ones (skipped: ${skipped.map(e => e.id || e.className).slice(0, 5)})`);
   el("later").remove(); [...document.querySelectorAll("#sb tr")].pop().remove(); window.eval("tick()");
 

@@ -205,7 +205,8 @@ document.querySelectorAll('.toggles input').forEach(inp=>{
     // None clears specific precipitation observations; selecting a specific
     // observation clears None. This preserves a coherent scientific value
     // while still allowing weather to change during the pit.
-    const multi=inp.closest('[data-weather-multi]');
+    const multi=inp.closest('[data-weather-multi]'),one=inp.closest('[data-pick-one]');
+    if(one&&inp.checked)one.querySelectorAll('input').forEach(r=>{r.checked=r===inp;});
     if(multi&&inp.checked){
       const exclusive=multi.dataset.exclusiveValue||'';
       const peers=[...multi.querySelectorAll('input[type="checkbox"]')];
