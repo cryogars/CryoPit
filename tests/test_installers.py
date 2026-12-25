@@ -138,7 +138,8 @@ def _real(python):
 
 def _another_supported_python(than):
     """A supported Python other than `than`, to show a changed setting takes
-    effect; None when this machine has only the one."""
+    effect; None when this machine has only the one. One that cannot build an
+    environment does not count: Ubuntu's own, until python3-venv is installed."""
     import glob
     import shutil
     names = [f"python3.{m}" for m in (11, 12, 13, 14)]
@@ -148,7 +149,7 @@ def _another_supported_python(than):
     found += sorted(glob.glob(os.path.expanduser("~/.pyenv/versions/3.1[1-4]*/bin/python3")))
     for c in found:
         if c and os.access(c, os.X_OK) and _real(c) not in (None, _real(than)) and subprocess.run(
-                [c, "-c", "import sys, venv; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,14)))"],
+                [c, "-c", "import sys, venv, ensurepip; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,14)))"],
                 capture_output=True).returncode == 0:
             return c
     return None
