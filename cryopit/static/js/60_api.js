@@ -24,6 +24,9 @@ function validate(){
   return{p,e};
 }
 
+// Would Archive go through as the form is now?
+function canArchive(){return !validate().e.length;}
+
 // Transient messages are TOASTS (bottom-right, self-dismissing: 6 s for
 // info/success, 12 s for errors and Undo, hover pauses, × closes). Whether the
 // pit is archived is said by the Archive button: refreshArchiveState().
@@ -253,14 +256,14 @@ function hasUnarchivedWork(photos=true){
   if(photos&&(typeof _pendingTotal==='function')&&_pendingTotal()>0)return true;
   return _loaded_site_id?_formText()!==_archivedForm:formDirty();
 }
-// How the open pit stands, on the Archive button: 'work', there is something to
-// archive (blue); 'done', there is not ("Archived"; pressing it writes the files
-// again); 'blank', a new pit nobody has typed into. An archive that needs
-// recovery is work until it is recovered.
+// How the open pit stands, on the Archive button: 'ready', a press archives it
+// (blue); 'done', it is archived (pressing writes its files again); 'wait',
+// not yet, because it is blank or something needed is missing: a press says
+// what. An archive that needs recovery is work until it is recovered.
 function refreshArchiveState(){
   const banner=document.getElementById('record-mode'),btn=document.getElementById('archive-btn');
   const recover=!!_loaded_site_id&&!!banner&&!banner.hidden,work=recover||hasUnarchivedWork();
-  if(btn)btn.dataset.state=work?'work':_loaded_site_id?'done':'blank';
+  if(btn)btn.dataset.state=work?canArchive()?'ready':'wait':_loaded_site_id?'done':'wait';
   // The same in words, for a screen reader; said once, not at every edit.
   const say=recover?'archive needs recovery':!_loaded_site_id?'not archived':work?'changes not archived':'archived';
   const el=document.getElementById('tb-st');
@@ -307,13 +310,15 @@ const _photosToo=queued=>queued?` ${queued} photo${queued===1?'':'s'} waiting to
 // Leaving a pit whose work is not archived, for a new pit or for another one
 // (`to`, its Pit ID).
 function askLeave(queued,to=''){
-  const main=to?'Archive, then open it':'Archive, then new pit',then=to?`opening ${to}`:'starting a new pit';
-  return ask(_loaded_site_id?{title:`${_loaded_pit_id} has changes that are not archived`,
-    text:`Archive them before ${then}? If you discard them, the pit stays as it was last archived.${_photosToo(queued)}`,
-    main,lose:'Discard changes'}
-  :{title:'This pit is not archived',
-    text:`Archive it before ${to?then:'starting a new one'}? If you discard it, everything entered here is cleared.${_photosToo(queued)}`,
-    main,lose:'Discard this pit'});
+  const then=to?`opening ${to}`:'starting a new pit',lose=_loaded_site_id?'Discard changes':'Discard this pit';
+  const gone=(_loaded_site_id?'If you discard them, the pit stays as it was last archived.'
+    :'If you discard it, everything entered here is cleared.')+_photosToo(queued);
+  // Archive is offered only when it would go through.
+  if(!canArchive())return ask({title:_loaded_site_id?`The changes to ${_loaded_pit_id} cannot be archived yet`:'This pit cannot be archived yet',
+    text:gone,lose,stay:'Keep editing'});
+  const main=to?'Archive, then open it':'Archive, then new pit';
+  return ask(_loaded_site_id?{title:`${_loaded_pit_id} has changes that are not archived`,text:`Archive them before ${then}? ${gone}`,main,lose}
+    :{title:'This pit is not archived',text:`Archive it before ${to?then:'starting a new one'}? ${gone}`,main,lose});
 }
 // True, said, while an archive or a photo upload runs: the form stays until it ends.
 function stillWorking(){

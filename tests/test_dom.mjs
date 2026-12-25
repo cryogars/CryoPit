@@ -2962,7 +2962,11 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(el("todo-panel").hidden && document.activeElement === el("recby"), "a line goes to its field");
   el("loc").value = "Grand Mesa, CO"; el("site").value = "S"; el("date").value = "20261216"; el("recby").value = el("surv").value = "x"; el("depth").value = "100";
   window.eval("updateId()"); window.densityWarnings(); window.eval("tick()");
-  const others = lines();
+  const others = lines(), state = () => { window.eval("refreshArchiveState()"); return el("archive-btn").dataset.state; };
+  check(state() === (others.length ? "wait" : "ready"), `Archive is blue exactly when the list is empty (${state()})`);
+  el("recby").value = " "; window.eval("tick()");
+  check(state() === "wait" && lines().includes("Recorded by"), "one thing needed goes missing, and it is not");
+  el("recby").value = "x"; window.eval("tick()");
   check(others.length ? el("cl-need-hd").textContent === "Needed before Archive" : el("cl-need-hd").textContent === "Ready to archive",
         `and with nothing left it says Ready to archive (left: ${others.join(", ") || "nothing"})`);
   // A pit archived and not touched since is not "ready": it is done.

@@ -75,6 +75,7 @@ context.openRecord=()=>{};
 context.sessionStorage={setItem:(k,v)=>{if(k==='flash')flash=v;}};
 vm.runInContext("var _FLASH_KEY='flash';",context);
 context.askLeave=async()=>{asked++;return choice;};
+let ready=true;context.canArchive=()=>ready;
 context.draftOf=()=>({site_id:'x',base_revision_id:'y',meta:{comments:form}});
 const press=async what=>{choice=what;reloaded=false;asked=0;flash='';askedForForm=0;await context.newPit();};
 const archivedAs=text=>{form=text;vm.runInContext('_archivedForm=_formText()',context);};
@@ -119,6 +120,10 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
   await real.ask(0,'PIT-7');
   check(els['ask-new-text'].textContent.includes('before opening PIT-7')&&els['ask-new-archive'].textContent==='Archive, then open it','and the pit about to be opened instead');
   check(els['ask-new-other'].hidden&&els['ask-new-cancel'].textContent==='Cancel','with Cancel, and no fourth button');
+  ready=false;await real.ask(1,'PIT-7');
+  check(els['ask-new-title'].textContent==='The changes to PIT-2 cannot be archived yet'&&els['ask-new-archive'].hidden&&els['ask-new-discard'].textContent==='Discard changes'
+    &&els['ask-new-text'].textContent==='If you discard them, the pit stays as it was last archived. 1 photo waiting to upload goes too.','Archive is not offered when it would be refused');
+  ready=true;
   check(els['tb-new'].hidden===false&&els['idx-new'].hidden===false,'New pit is offered inside an archived pit');
   context.setRecordMode(null,null,false);
   check(els['tb-new'].hidden===true&&els['idx-new'].hidden===true,'not on a form that is still blank');
@@ -153,16 +158,18 @@ check(opened===1&&!reloaded&&asked===0,'New pit on an empty form opens it withou
 {
   const state=()=>{context.refreshArchiveState();return els['archive-btn'].dataset.state+', '+els['tb-st'].textContent;};
   context.formDirty=()=>false;
-  context.setRecordMode(null,null,false);check(state()==='blank, not archived','a blank new pit: nothing to archive yet');
-  context.formDirty=()=>true;check(state()==='work, not archived','typed into, it can be archived');
+  context.setRecordMode(null,null,false);check(state()==='wait, not archived','a blank new pit: nothing to archive yet');
+  context.formDirty=()=>true;ready=false;check(state()==='wait, not archived','typed into, but something needed is missing: not yet');
+  ready=true;check(state()==='ready, not archived','with everything it needs, a press archives it');
   context.setRecordMode('site-2','PIT-2',false);archivedAs('as archived');
   check(state()==='done, archived','an archived pit says so');
-  form='edited';check(state()==='work, changes not archived','and says when it has changes that are not');
+  form='edited';check(state()==='ready, changes not archived','and says when it has changes that are not');
+  ready=false;check(state()==='wait, changes not archived','changes that cannot be archived as they are do not turn it blue');ready=true;
   archivedAs('edited');context._pendingTotal=()=>1;
-  check(state()==='work, changes not archived','a photo still waiting to upload is one');
+  check(state()==='ready, changes not archived','a photo still waiting to upload is one');
   context._pendingTotal=()=>0;
   context.setRecordMode('site-2','PIT-2',true);
-  check(state()==='work, archive needs recovery','an archive that needs recovery can be tried again');
+  check(state()==='ready, archive needs recovery','an archive that needs recovery can be tried again');
 }
 Object.assign(context,{askLeave:real.ask,doArchive:real.archive,formDirty:real.dirty});
 delete context.startBlankForm; delete context.openFormAfterReload; delete context.openRecord;

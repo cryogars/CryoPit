@@ -180,8 +180,8 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-csv:hover{background:var(--chrome-over2)}
 
 /* Archive is the consequential action, and the only filled control up here: blue
-   while there is something to archive. Then it says "Archived", in the same place
-   and as wide, so nothing in the bar moves. A blank new pit has nothing yet. */
+   when a press archives the pit, gray until then. Once archived it says so, in
+   the same place and as wide, so nothing in the bar moves. */
 .tb-save{padding:8px 20px;background:var(--acc);color:var(--accent-ink);border:none;border-radius:999px;
   font-size:13px;font-weight:600;cursor:pointer;margin-left:6px;line-height:1.2;transition:background .2s,color .2s,filter .12s}
 .tb-save:hover{filter:brightness(1.08)}
@@ -190,8 +190,8 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-done{display:inline-flex;align-items:center;gap:5px}
 .tb-done .ic{color:var(--chrome-ok)}
 .tb-save[data-state=done]{background:none;color:var(--chrome-ink2)}
-.tb-save[data-state=blank]{background:var(--chrome-over);color:var(--chrome-ink)}
-.tb-save[data-state=done]:hover,.tb-save[data-state=blank]:hover{background:var(--chrome-over2);filter:none}
+.tb-save[data-state=wait]{background:var(--chrome-over);color:var(--chrome-ink)}
+.tb-save[data-state=done]:hover,.tb-save[data-state=wait]:hover{background:var(--chrome-over2);filter:none}
 .tb-save[data-state=done]>#archive-do,.tb-save:not([data-state=done])>.tb-done{visibility:hidden}
 
 .tb-theme,.nav-toggle{background:none;border:0;border-radius:var(--r-sm);color:var(--chrome-ink2);cursor:pointer;
