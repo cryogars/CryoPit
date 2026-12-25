@@ -11,20 +11,17 @@
     "Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"Cascadia Mono","Segoe UI Mono","SFMono-Regular",
     Menlo,Consolas,"Liberation Mono",monospace;
-  --surface-raised:color-mix(in srgb,var(--w) 96%,var(--bg));
-  --surface-soft:color-mix(in srgb,var(--bg) 44%,var(--w));
+  --surface-raised:var(--w);
+  --surface-soft:color-mix(in srgb,var(--bg) 70%,var(--w));
   --surface-accent:color-mix(in srgb,var(--acc) 7%,var(--w));
   --ring:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);
-  --shadow-card:0 1px 2px rgba(10,26,41,.05),0 10px 30px -18px rgba(10,26,41,.38);
   --shadow-float:0 18px 55px -24px rgba(6,20,32,.48);
   --r:14px;
   --r-sm:9px;
 }
 html[data-theme="dark"]{
-  --surface-raised:color-mix(in srgb,var(--w) 94%,#fff 2%);
   --surface-soft:color-mix(in srgb,var(--bg) 54%,var(--w));
   --surface-accent:color-mix(in srgb,var(--acc) 10%,var(--w));
-  --shadow-card:0 1px 2px rgba(0,0,0,.34),0 14px 36px -20px rgba(0,0,0,.78);
   --shadow-float:0 20px 60px -26px rgba(0,0,0,.9);
 }
 
@@ -34,21 +31,13 @@ html[data-theme="dark"]{
 .main,.index{padding-bottom:var(--safe-b)}
 .index{box-sizing:content-box;padding-left:var(--safe-l)}
 
-body{
-  background:
-    radial-gradient(circle at 16% -20%,color-mix(in srgb,var(--acc2) 10%,transparent),transparent 35rem),
-    var(--bg);
-}
-
 /* The field app must remain visually complete without a network connection,
    so it uses the platform UI/mono stacks above and base.html requests no
    remote fonts. */
 
 /* ---------- command bar ---------- */
 .topbar{
-  min-width:0;padding-inline:max(18px,var(--safe-l)) max(18px,var(--safe-r));gap:8px;
-  box-shadow:0 10px 36px -24px rgba(0,0,0,.9);
-}
+  min-width:0;padding-inline:max(18px,var(--safe-l)) max(18px,var(--safe-r));gap:8px}
 .tb-brand{min-width:0}
 .tb-brand .cryopit-logo{width:25px;height:25px}
 .tb-pitid{max-width:min(26vw,300px)}
@@ -78,27 +67,19 @@ body{
 .tb-status{padding-left:2px;white-space:nowrap}
 
 /* ---------- section index ---------- */
-.index{background:color-mix(in srgb,var(--bg) 88%,var(--w));}
-.idx-item{min-height:43px;padding:9px 16px;border-radius:0}
-.idx-item.active{background:var(--surface-raised)}
-.idx-item.active::before{width:4px;border-radius:0 4px 4px 0}
 .idx-num{font-size:11px}
 .idx-lbl{font-size:13.5px}
 
 /* ---------- form frame ---------- */
 .main{background:transparent;
   --pad-l:max(clamp(18px,3vw,38px),var(--safe-l));--pad-r:max(clamp(18px,3vw,38px),var(--safe-r))}
-.sec{border-bottom:1px solid color-mix(in srgb,var(--rule) 72%,transparent)}
-.sec-hd{padding:15px var(--pad-r) 15px var(--pad-l);gap:14px;background:var(--surface-raised);
-  box-shadow:0 1px 0 var(--rule);}
+.sec-hd{padding:15px var(--pad-r) 15px var(--pad-l);gap:14px;
+  background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .sec-heading{display:flex;min-width:0}
 .sec-num{color:var(--ink3)}
-.sec-meta{padding:4px 10px;border-radius:999px;background:var(--surface-soft);color:var(--ink2)}
 .sec-body{width:100%;margin:0 auto;padding:26px var(--pad-r) 38px var(--pad-l)}
 
-.row,.pw,.it{border-color:color-mix(in srgb,var(--rule2) 72%,var(--rule));box-shadow:var(--shadow-card)}
 .row{margin-bottom:16px;background:var(--surface-raised)}
-.row:hover{border-color:color-mix(in srgb,var(--acc) 24%,var(--rule2))}
 .ri{background:var(--surface-raised)}
 /* A field is one cell: its label above, its value below, no shaded strip. 16 px
    values read on snow, and keep iOS from zooming the page on every tap. */
@@ -115,16 +96,13 @@ body{
 .tog{min-height:38px;padding:7px 15px}
 .toggles{padding:8px 14px 14px}
 
-.pt th{padding:11px 13px;background:var(--surface-soft)}
+.pt th{padding:11px 13px}
 .pt td input,.pt td select{min-height:42px;padding:10px 13px}
 .add{min-height:42px;font-weight:600}
 .del{width:32px;height:32px}
 
 /* Section headers communicate state without relying on colour alone. */
-.sec-status{display:inline-grid;place-items:center;min-width:27px;height:27px;padding:0 7px;border-radius:999px;
-  background:var(--surface-soft);font-size:14px}
-.sec-status.is-warn{background:color-mix(in srgb,var(--amber) 13%,var(--surface-raised))}
-.sec-status.is-block{background:color-mix(in srgb,var(--red) 12%,var(--surface-raised))}
+.sec-status{display:inline-grid;place-items:center;min-width:20px;height:24px;font-size:15px}
 
 /* ---------- attachments ---------- */
 #attach-box .ri{min-width:280px}
@@ -186,14 +164,12 @@ body{
 .att-outbox-state:empty{display:none}
 
 /* ---------- live profile rail ---------- */
-.rail{background:linear-gradient(180deg,var(--surface-soft),color-mix(in srgb,var(--bg) 82%,var(--w)));padding-top:16px}
 
 .rail-stat{padding-block:10px}
 .rail-hint{margin-top:auto;padding:14px 0 20px;border-top:1px solid var(--rule)}
-#mini-core{border-radius:10px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rule)}
 
 /* ---------- record lifecycle banners ---------- */
-.record-mode{min-height:42px;padding:9px 18px;box-shadow:0 6px 22px -18px rgba(0,0,0,.65)}
+.record-mode{min-height:42px;padding:9px 18px}
 /* shown only when an archive needs recovery */
 .record-mode{background:color-mix(in srgb,var(--amber) 16%,var(--surface-raised));color:var(--ink)}
 
@@ -212,12 +188,12 @@ body{
   .tb-csv{min-width:36px}
   .sec-heading{max-width:calc(100vw - 155px)}
   .sec-title{font-size:17px}
-  .sec-hd.collapsible::after{width:30px;height:30px;margin-left:3px}
+  .sec-hd.collapsible::after{margin-left:0}
 }
 @media(prefers-contrast:more){
   :root{--rule:#9dafbf;--rule2:#71879a}
   html[data-theme="dark"]{--rule:#607b92;--rule2:#88a2b8}
-  .row,.pw,.it{box-shadow:none;border-width:2px}
+  .row,.pw,.it{border-width:2px}
   .ink3,.hint,.workspace-label{color:var(--ink2)}
 }
 @media print{
@@ -226,9 +202,8 @@ body{
   .shell{display:block!important;height:auto;margin:0}
   .main{overflow:visible}
   .sec{break-inside:avoid}
-  .sec-hd{position:static;background:#fff;box-shadow:none}
+  .sec-hd{position:static;background:#fff}
   .sec-body{padding:14px 0 22px}
-  .row,.pw,.it{box-shadow:none}
 }
 
 /* The lifecycle banners used to live in normal flow before a fixed topbar.
@@ -267,7 +242,6 @@ body.record-banner-open:not(.workspace-open) .shell{
 .table-actions{display:flex;align-items:stretch;border-top:1px solid var(--rule)}
 .table-actions > .add{flex:1;width:auto;border-top:0}
 .fill-every{display:flex;align-items:center;gap:6px;padding:0 12px 0 4px;
-  border-left:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 52%,var(--w));
   font:600 13px var(--sans);color:var(--ink2);white-space:nowrap}
 .fill-btn{border:0;background:none;padding:0 4px 0 10px;min-height:42px;font:inherit;color:inherit;
   letter-spacing:inherit;cursor:pointer}
@@ -277,7 +251,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 .fill-every select:focus{box-shadow:var(--ring)}
 @media(max-width:560px){
   .table-actions{flex-direction:column}
-  .fill-every{border-left:0;border-top:1px solid var(--rule);padding:0 12px 0 8px}
+  .fill-every{border-top:1px solid var(--rule);padding:0 12px 0 8px}
 }
 
 /* ---------- top bar: completion, and the required items it opens ---------- */
@@ -329,8 +303,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* They were pills beside the section title, inside a header that is itself the
    collapse button; on a phone they stacked over the title. */
 .table-actions{flex-wrap:wrap}
-.tbl-act{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border:0;
-  border-left:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 52%,var(--w));
+.tbl-act{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border:0;background:none;
   font:600 13px var(--sans);color:var(--ink2);cursor:pointer;white-space:nowrap;transition:color .12s,background .12s}
 .tbl-act:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--w))}
 .tbl-act.on{color:var(--acc)}
@@ -341,7 +314,6 @@ body.record-banner-open:not(.workspace-open) .shell{
   .table-actions > .add{flex:1 0 100%}
   .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule)}
   .tbl-act{flex:1 1 0;justify-content:center;border-top:1px solid var(--rule)}
-  .table-actions > .add + .tbl-act{border-left:0}
 }
 .sec-meta{white-space:nowrap}
 
@@ -353,8 +325,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* ---------- §4: the table and its live chart side by side ---------- */
 .t-layout{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1.15fr);gap:18px;align-items:start}
 .t-layout > .pw{margin-bottom:0}
-.t-chart{position:sticky;top:86px;margin:0;border:1px solid color-mix(in srgb,var(--rule2) 72%,var(--rule));
-  border-radius:var(--r);background:var(--surface-raised);box-shadow:var(--shadow-card);overflow:hidden}
+.t-chart{position:sticky;top:86px;margin:0;border:1px solid var(--rule);border-radius:var(--r);background:var(--surface-raised);overflow:hidden}
 .t-chart svg{display:block;width:100%;height:clamp(300px,calc(100vh - 300px),560px)}
 .tc-grid{stroke:var(--rule);stroke-width:1}
 .tc-zero{stroke:color-mix(in srgb,var(--red) 55%,transparent);stroke-width:1.25;stroke-dasharray:3 4}
@@ -415,7 +386,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 .coords .ri{min-width:0}
 #place-tie:not(:empty){color:var(--grn);font-weight:600}
 #place-tie:not(:empty)::before{content:"·";margin-right:8px;color:var(--ink3);font-weight:400}
-@media (max-width:1180px){.coords{flex-wrap:wrap}.coords .ri{flex:1 1 30%}.coords .ri:nth-of-type(-n+2){flex:1 1 40%}
+@media (max-width:1180px){.coords{flex-wrap:wrap}.coords .ri{flex:1 1 30%;border-bottom:0}.coords .ri:nth-of-type(-n+2){flex:1 1 40%}
   .coords .coord-or{width:100%;padding:5px 0;border:0;border-block:1px solid var(--rule)}}
 
 /* ---------- what is left: what stops Archive, then the rest ---------- */
@@ -430,7 +401,7 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* §4's table shares its row with the chart: its buttons sit on two lines there,
    on purpose rather than by wrapping mid-word. */
 #s4 .table-actions > .add{flex:1 0 100%}
-#s4 .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule);border-left:0}
+#s4 .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule)}
 #s4 .table-actions > .tbl-act{border-top:1px solid var(--rule)}
 
 /* §9 on a phone: the serial number goes under the instrument, once it is used. */
@@ -452,6 +423,7 @@ body.record-banner-open:not(.workspace-open) .shell{
   .pt td input,.pt td select,.sn,.on-name,.fill-every select{font-size:16px}
   .sn,.on-name,.ig-none,.pit-delete-btn,.tb-csv,.tb-theme{min-height:44px}
   .tb-theme{width:44px}
+  .idx-item{min-height:44px}
   .tog,.fill-btn,.tbl-act{min-height:44px}
   .place-fix button{min-height:40px;padding-inline:16px}
   .del,.cam,.lp-toggle{min-width:40px;min-height:40px}

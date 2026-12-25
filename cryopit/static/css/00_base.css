@@ -40,14 +40,10 @@
 :root{
   /* -- the sheet (light) -- */
   --w:    #ffffff;   /* raised surface: cards, inputs           */
-  --bg:   #e8eef4;   /* recessed surface: the sheet's own field */
+  --bg:   #f3f6f9;   /* the page the cards lie on               */
   --ink:  #0a1a29;
   --ink2: #47607a;
-  --ink3: #56697d;   /* every 9.5px label uses this. AA on all three light
-                        surfaces: 5.66:1 on a white card, 5.35:1 on a label
-                        band, 4.84:1 on the recessed sheet — the last one
-                        matters because several section notes carry an inline
-                        color:var(--ink3) and sit directly on the sheet. */
+  --ink3: #56697d;   /* 5.66:1 on a white card, 5.22:1 on the page */
   --acc:  #1b6fd4;
   --acc2: #16aecb;
   --accent-ink:#ffffff; /* readable text/icons on the primary accent */
@@ -58,8 +54,8 @@
      visible against a dark page, and white then fails badly on it — 1.82:1 on
      the green Y button, the control recording whether an instrument was used. */
   --on-fill:#ffffff;   /* 5.01:1 both as text on white and as white-on-fill */
-  --rule: #dde5ed;
-  --rule2:#c3d1de;
+  --rule: #e0e7ee;   /* hairlines */
+  --rule2:#c6d2dd;   /* the edge of a control */
   /* --panel/--panel2/--green/--amber are USED by toasts, attachment chips and
      soft warnings. They were once used but never DEFINED, so each silently
      fell back to a hardcoded light-theme literal and dark-mode toasts came out
@@ -77,7 +73,6 @@
   --chrome-ink3: #7a90a6;  /* 5.56:1 on the bar, 4.80:1 in the core tray */
   --chrome-rule: rgba(255,255,255,.09);
   --chrome-rule2:rgba(255,255,255,.16);
-  --chrome-top:  #0c1e2b;                 /* the bar's upper gradient stop   */
   --chrome-over: rgba(255,255,255,.05);   /* translucent control fill        */
   --chrome-over2:rgba(255,255,255,.11);   /* ...and its hover                */
   --chrome-pit-ink:#dcecff;               /* the pit crumb                   */
@@ -86,7 +81,7 @@
   --chrome-warn: #f5c37a;
   --chrome-err:  #ff8a91;
 
-  --shadow:0 1px 2px rgba(10,26,41,.05),0 6px 20px -6px rgba(10,26,41,.14);
+  --shadow:0 1px 2px rgba(10,26,41,.08);
   --shadow-lg:0 18px 44px -12px rgba(10,26,41,.34);
 
   --sans:'Space Grotesk',ui-sans-serif,system-ui,'Segoe UI',Helvetica,Arial,sans-serif;
@@ -117,7 +112,7 @@ html[data-theme="dark"]{
   --panel2:rgba(233,241,248,.075);
   --green:#3fd8a0;
   --amber:#f2b85c;
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -8px rgba(0,0,0,.6);
+  --shadow:0 1px 2px rgba(0,0,0,.4);
   --shadow-lg:0 20px 48px -12px rgba(0,0,0,.7);
 }
 
@@ -147,16 +142,12 @@ input,select,textarea,button{font-family:inherit}
 
 /* ============================================================
    COMMAND BAR
-   Pit identity on the left, the state of the pit on the right. The hairline
-   beneath it — the "firn line" — is the only saturated colour in the chrome,
-   and it is the seam where the instrument meets the sheet.
+   Pit identity on the left, the state of the pit on the right.
    ============================================================ */
 .topbar{
   position:fixed;top:0;left:0;right:0;z-index:200;height:var(--nav);
-  background:linear-gradient(180deg,var(--chrome-top) 0%,var(--chrome) 100%);
+  background:var(--chrome);border-bottom:1px solid var(--chrome-rule);
   display:flex;align-items:center;padding:0 20px;gap:4px}
-.topbar::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;
-  background:linear-gradient(90deg,var(--acc) 0%,var(--acc2) 42%,rgba(22,174,203,0) 88%)}
 
 /* Breadcrumb: CryoPit (the way Home) › the open pit */
 .tb-brand{display:flex;align-items:center;gap:10px;margin-right:6px}
@@ -182,28 +173,17 @@ body.workspace-open .tb-home-link{cursor:default}
   letter-spacing:0;min-width:32px;text-align:right}
 .tb-prog{width:74px;height:4px;background:var(--chrome-over2);
   border-radius:999px;overflow:hidden}
-.tb-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));
-  border-radius:999px;transition:width .35s cubic-bezier(.4,0,.2,1);
-  box-shadow:0 0 10px rgba(22,174,203,.55)}
+.tb-fill{height:100%;background:var(--chrome-dl);border-radius:999px;transition:width .35s cubic-bezier(.4,0,.2,1)}
 
-.tb-csv{padding:7px 14px;background:var(--chrome-over);color:var(--chrome-ink2);
-  border:1px solid var(--chrome-rule2);border-radius:999px;font-size:12.5px;
-  cursor:pointer;line-height:1.2;transition:background .12s,border-color .12s,color .12s}
-.tb-csv:hover{background:var(--chrome-over2);border-color:var(--acc2);color:var(--chrome-ink)}
+.tb-csv{padding:7px 14px;background:var(--chrome-over);color:var(--chrome-ink);
+  border:0;border-radius:999px;font-size:13px;cursor:pointer;line-height:1.2;transition:background .12s}
+.tb-csv:hover{background:var(--chrome-over2)}
 
 /* Archive is the consequential action — the only filled control up here */
-/* Contrast must hold at the gradient's LIGHTEST stop, and #2c81e6 gave white
-   only 3.9:1 — below AA on the most consequential button in the app. Both stops
-   are fixed rather than themed, because this button sits on the dark command
-   bar in BOTH themes. */
-.tb-save{padding:8px 20px;background:linear-gradient(180deg,#1f6fd0,#14539e);
-  color:#fff;border:none;border-radius:999px;font-size:12.5px;font-weight:700;
-  letter-spacing:.015em;cursor:pointer;margin-left:6px;line-height:1.2;
-  box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 3px 12px -2px rgba(27,111,212,.6);
-  transition:filter .12s,transform .08s}
-.tb-save:hover{filter:brightness(1.12)}
-.tb-save:active{transform:translateY(1px)}
-.tb-csv:active,.tb-theme:active{transform:translateY(1px)}
+.tb-save{padding:8px 20px;background:var(--acc);color:var(--accent-ink);border:none;border-radius:999px;
+  font-size:13px;font-weight:600;cursor:pointer;margin-left:6px;line-height:1.2;transition:filter .12s}
+.tb-save:hover{filter:brightness(1.08)}
+.tb-save:disabled{opacity:.55;cursor:default}
 
 /* the pit's state, as a lamp on the panel */
 .tb-status{font-family:var(--sans);font-size:12.5px;color:var(--chrome-ink2);
@@ -213,16 +193,13 @@ body.workspace-open .tb-home-link{cursor:default}
 .tb-status.unsaved{color:var(--chrome-warn)}
 .tb-status.err{color:var(--chrome-err)}
 
-.tb-theme{background:var(--chrome-over);border:1px solid var(--chrome-rule2);
-  border-radius:999px;color:var(--chrome-ink);opacity:.7;cursor:pointer;font-size:13px;
-  padding:5px 10px;line-height:1;transition:opacity .12s,border-color .12s}
-.tb-theme:hover{opacity:1;border-color:var(--acc2)}
+.tb-theme,.nav-toggle{background:none;border:0;border-radius:var(--r-sm);color:var(--chrome-ink2);cursor:pointer;
+  line-height:1;transition:background .12s,color .12s}
+.tb-theme{font-size:15px}
+.tb-theme:hover,.nav-toggle:hover{background:var(--chrome-over2);color:var(--chrome-ink)}
 
-.nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:34px;
-  background:var(--chrome-over);
-  border:1px solid var(--chrome-rule2);border-radius:var(--r-sm);color:var(--chrome-ink);
-  opacity:.85;cursor:pointer;font-size:14px;padding:6px 11px;margin-right:6px;line-height:1}
-.nav-toggle:hover{opacity:1;border-color:var(--acc2)}
+.nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;
+  font-size:15px;margin:0 4px 0 -6px}
 
 
 /* ============================================================
@@ -246,13 +223,12 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* .idx-item is a <button> (it was a div with onclick, so mouse-only). The reset
    makes it look right while staying focusable. */
-.idx-item{display:flex;align-items:center;width:100%;text-align:left;font:inherit;
-  background:none;border:none;padding:10px 16px;cursor:pointer;gap:11px;
+.idx-item{display:flex;align-items:center;width:calc(100% - 16px);min-height:36px;margin:1px 8px;text-align:left;font:inherit;
+  background:none;border:none;border-radius:8px;padding:0 10px;cursor:pointer;gap:10px;
   transition:background .12s;user-select:none;position:relative}
-.idx-item:hover{background:var(--rule)}
-.idx-item.active{background:var(--w)}
-.idx-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
-  background:linear-gradient(180deg,var(--acc),var(--acc2))}
+.idx-item:first-child{margin-top:12px}
+.idx-item:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.idx-item.active{background:color-mix(in srgb,var(--acc) 11%,transparent)}
 .idx-num{font-family:var(--sans);font-size:11.5px;color:var(--ink3);
   min-width:19px;letter-spacing:0;transition:color .12s}
 .idx-lbl{font-size:13.5px;color:var(--ink2);font-weight:500;letter-spacing:.005em;
@@ -265,8 +241,7 @@ body.workspace-open .tb-home-link{cursor:default}
    glyph and the checklist row — spine, header and checklist always agree */
 .idx-pip{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--rule2);
   flex-shrink:0;margin-left:auto;transition:background .2s,border-color .2s,box-shadow .2s}
-.idx-pip.done{background:var(--grn);border-color:var(--grn);
-  box-shadow:0 0 0 3px rgba(63,216,160,.15)}
+.idx-pip.done{background:var(--grn);border-color:var(--grn)}
 
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
   margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;
@@ -281,14 +256,12 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* SECTION — full-bleed, because a 14-column stratigraphy table needs every
    pixel of width. Depth comes from the cards inside instead. */
-.sec{border-bottom:1px solid var(--rule)}
 .sec-hd{display:flex;align-items:center;gap:15px;padding:15px 34px;
   border-bottom:1px solid var(--rule);position:sticky;top:-1px;z-index:20;
   background:var(--w)}
 .sec-num{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink3);
   letter-spacing:0;min-width:20px;line-height:1}
-.sec-title{font-size:19px;font-weight:650;letter-spacing:-.01em;
-  line-height:1.2}
+.sec-title{font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
 .sec-meta{font-family:var(--sans);font-size:12px;color:var(--ink3);margin-left:auto;
   letter-spacing:0}
 .sec-body{padding:24px 34px 30px;max-width:1560px}
@@ -298,7 +271,7 @@ body.workspace-open .tb-home-link{cursor:default}
    FIELD ROWS — one card per group of related fields
    ============================================================ */
 .row{display:flex;border:1px solid var(--rule);border-radius:var(--r);
-  overflow:hidden;margin-bottom:14px;background:var(--w);box-shadow:var(--shadow)}
+  overflow:hidden;margin-bottom:14px;background:var(--w)}
 .ri{flex:1;border-right:1px solid var(--rule);display:flex;flex-direction:column;
   min-width:0;transition:background .12s}
 .ri:last-child{border-right:none}
@@ -390,8 +363,7 @@ body.workspace-open .tb-home-link{cursor:default}
    LIGHT blue in dark mode (#57a8f0), where white text on it is 2.54:1 — under
    half the AA floor, on the pill that says which condition was recorded.
    Anything painting on --acc should use --accent-ink, which is themed. */
-.tog.on{background:var(--acc);color:var(--accent-ink);border-color:var(--acc);font-weight:600;
-  box-shadow:0 2px 8px -2px color-mix(in srgb,var(--acc) 70%,transparent)}
+.tog.on{background:var(--acc);color:var(--accent-ink);border-color:var(--acc);font-weight:600}
 .tog.on:hover{background:var(--acc);color:var(--accent-ink)}
 /* not to be picked now: a type of precipitation when there is none */
 .tog:has(input:disabled){pointer-events:none}
@@ -441,13 +413,12 @@ body.workspace-open .tb-home-link{cursor:default}
    Only the table scrolls (.pw-scroll); the buttons under it stay full width
    in view, where they used to scroll off with it and leave a blank strip. */
 .pw{border:1px solid var(--rule);border-radius:var(--r);overflow-x:auto;overflow-y:hidden;
-  margin-bottom:10px;background:var(--w);box-shadow:var(--shadow)}
+  margin-bottom:10px;background:var(--w)}
 .pw-scroll{overflow-x:auto;overflow-y:hidden}
 .pt{width:100%;border-collapse:collapse}
-.pt thead tr{background:color-mix(in srgb,var(--bg) 62%,var(--w))}
 .pt th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
   color:var(--ink2);font-weight:600;
-  border-bottom:1px solid var(--rule2);white-space:nowrap}
+  border-bottom:1px solid var(--rule);white-space:nowrap}
 .pt td{border-bottom:1px solid var(--rule)}
 .pt tr:last-child td{border-bottom:none}
 .pt td input,.pt td select{border:none;background:transparent;padding:9px 13px;
@@ -458,15 +429,10 @@ body.workspace-open .tb-home-link{cursor:default}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M1 3l4 4 4-4' stroke='%238299ae' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 9px center}
 
-/* zebra striping: long interval tables are much easier to track across */
-.pt tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 34%,var(--w))}
-.pt tbody tr:hover td{background:color-mix(in srgb,var(--acc) 5%,var(--w))}
-.pt tbody tr:nth-child(even):hover td{background:color-mix(in srgb,var(--acc) 7%,var(--w))}
-/* hovering already tints the row; give the FOCUSED row a clear owner so you can
-   see where you are in a 40-row density table */
-.pt tbody tr:focus-within td,
-.pt tbody tr:nth-child(even):focus-within td{
-  background:color-mix(in srgb,var(--acc) 10%,var(--w))}
+/* the row under the pointer, and the row being typed in, so you can see where
+   you are in a 40-row density table */
+@media(hover:hover){.pt tbody tr:hover td{background:color-mix(in srgb,var(--acc) 4%,var(--w))}}
+.pt tbody tr:focus-within td{background:color-mix(in srgb,var(--acc) 8%,var(--w))}
 .pt tbody tr:focus-within{position:relative}
 .pt tbody tr:focus-within td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .pt td input:focus,.pt td select:focus{
@@ -485,8 +451,7 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* every computed cell looks the same, whichever table it is in: visibly not
    typed, but still typeable */
-.avg input,.pt td.s-den-avg input,.pt td.avg input{
-  background:color-mix(in srgb,var(--bg) 60%,var(--w));color:var(--ink2);font-weight:600}
+.avg input,.pt td.s-den-avg input,.pt td.avg input{background:var(--surface-soft);color:var(--ink2);font-weight:600}
 input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   color:var(--ink2);font-style:italic}
 
@@ -509,7 +474,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   margin:4px auto;border-radius:999px;transition:background .12s,color .12s}
 .del:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 
-.add{width:100%;border:none;background:color-mix(in srgb,var(--bg) 52%,var(--w));
+.add{width:100%;border:none;background:none;
   padding:9px 16px;font-size:13.5px;font-weight:600;font-family:var(--sans);color:var(--acc);
   cursor:pointer;text-align:left;border-top:1px solid var(--rule);
   transition:background .12s,color .12s}
@@ -545,16 +510,13 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 .ig-lbl{font-family:var(--sans);font-size:15px;font-weight:650;color:var(--ink);padding:22px 0 10px;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
 .it{width:100%;border-collapse:collapse;border:1px solid var(--rule);
-  border-radius:var(--r);overflow:hidden;margin-bottom:8px;background:var(--w);
-  box-shadow:var(--shadow)}
+  border-radius:var(--r);overflow:hidden;margin-bottom:8px;background:var(--w)}
 .it th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
   color:var(--ink2);font-weight:600;
-  border-bottom:1px solid var(--rule2);
-  background:color-mix(in srgb,var(--bg) 62%,var(--w))}
+  border-bottom:1px solid var(--rule)}
 .it td{padding:9px 13px;border-bottom:1px solid var(--rule);font-size:14px;
   vertical-align:middle}
 .it tr:last-child td{border-bottom:none}
-.it tbody tr:hover td{background:color-mix(in srgb,var(--acc) 4%,var(--w))}
 
 /* per-group "none used" affirmation, sitting on the group header */
 .ig-none{display:inline-flex;align-items:center;gap:7px;cursor:pointer;
@@ -565,13 +527,12 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 /* a group declared empty is dimmed, so the affirmation is visible at a glance */
 table.it.group-none tbody{opacity:.42}
 
-/* Editable (Used=Y): active. Disabled (Used=N, the default): muted, so you can
-   see at a glance whether the serial field accepts input. */
+/* There once the instrument is used; locked while the LWC section fills it. */
 .sn{font-family:var(--sans);font-size:14px;border:1px solid var(--rule2);
   border-radius:var(--r-sm);padding:5px 10px;background:var(--w);color:var(--ink);
   width:118px;outline:none;transition:border-color .12s,box-shadow .12s}
-.sn:disabled{background:color-mix(in srgb,var(--bg) 70%,var(--w));color:var(--ink3);
-  cursor:not-allowed;opacity:.65;border-style:dashed}
+.sn:disabled{background:var(--surface-soft);color:var(--ink2);cursor:not-allowed;border-color:transparent}
+.sn:disabled:placeholder-shown{visibility:hidden}   /* no instrument, no serial number to ask for */
 .sn:enabled:focus{border-color:var(--acc);
   box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
 /* an instrument written in */
@@ -605,14 +566,13 @@ table.it.group-none tbody{opacity:.42}
    REQUIRED ITEMS (the panel the top bar's % opens)
    ============================================================ */
 .cl-sum{display:flex;align-items:center;gap:20px;padding:18px 22px;
-  background:var(--w);border:1px solid var(--rule);border-radius:var(--r);
-  margin-bottom:20px;box-shadow:var(--shadow)}
+  background:var(--w);border:1px solid var(--rule);border-radius:var(--r);margin-bottom:20px}
 .cl-pct{font-family:var(--sans);font-size:38px;font-weight:300;color:var(--ink);
   min-width:76px;line-height:1;letter-spacing:-.02em}
 .cl-bw{flex:1}
 .cl-bt{height:4px;background:var(--rule);border-radius:999px;margin-bottom:8px;
   overflow:hidden}
-.cl-bf{height:100%;background:linear-gradient(90deg,var(--grn),var(--acc2));
+.cl-bf{height:100%;background:var(--grn);
   border-radius:999px;transition:width .35s cubic-bezier(.4,0,.2,1)}
 .cl-bl{font-family:var(--sans);font-size:12.5px;color:var(--ink3)}
 
@@ -622,8 +582,7 @@ table.it.group-none tbody{opacity:.42}
    consequential. It now gets the same white card every other block of content
    has, with the item text bolder and the status dots large enough to read at a
    glance rather than squinted at. */
-#cl-items{background:var(--w);border:1px solid var(--rule);border-radius:var(--r);
-  box-shadow:var(--shadow);padding:6px 8px;overflow:hidden}
+#cl-items{background:var(--w);border:1px solid var(--rule);border-radius:var(--r);padding:6px 8px;overflow:hidden}
 
 /* checklist rows are buttons: spotting what is missing and going to fix it
    should not be two separate acts of navigation */
@@ -634,8 +593,7 @@ table.it.group-none tbody{opacity:.42}
 .ci:last-child{border-bottom:none}
 .cd{width:11px;height:11px;border-radius:50%;flex-shrink:0;border:2px solid var(--rule2);
   transition:background .2s,border-color .2s,box-shadow .2s}
-.cd.done{background:var(--grn);border-color:var(--grn);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--grn) 18%,transparent)}
+.cd.done{background:var(--grn);border-color:var(--grn)}
 .cl-num{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--ink3);
   min-width:23px}
 .ct{color:var(--ink2);font-family:var(--sans);font-size:14px;font-weight:600}
@@ -658,15 +616,13 @@ table.it.group-none tbody{opacity:.42}
 
 /* the column itself, sunk into the panel like a core in its tray */
 #mini-core{display:flex;justify-content:center;padding:14px 0 16px;margin-bottom:14px;
-  background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--acc) 7%,transparent),transparent 70%),
-             var(--w);
-  border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--shadow)}
+  background:var(--w);border:1px solid var(--rule);border-radius:var(--r)}
 #mini-core svg{width:122px;height:auto;display:block;overflow:visible}
 
 /* derived values, set as a readout: label small and quiet, figure large and mono */
 .rail-stat{display:flex;justify-content:space-between;align-items:baseline;
   font-family:var(--sans);font-size:12.5px;
-  color:var(--ink2);border-bottom:1px solid var(--rule2);padding:9px 2px}
+  color:var(--ink2);border-bottom:1px solid var(--rule);padding:9px 2px}
 .rail-stat b{color:var(--ink);font-weight:500;font-size:14px;letter-spacing:0;
   text-transform:none}
 /* the honesty line: how much of the column's density was interpolated rather
@@ -693,18 +649,13 @@ table.it.group-none tbody{opacity:.42}
    once, so a hard error read as a suggestion.
    ============================================================ */
 .soft-warn,.warn-box{font-family:var(--sans);font-size:13px;padding:9px 13px;
-  border:1px dashed color-mix(in srgb,var(--amber) 50%,transparent);
   border-radius:var(--r-sm);margin-bottom:14px;line-height:1.75;color:var(--amber)}
 /* The box takes the severity of the worst thing in it and KEEPS it until the
    condition is fixed — both states are solid and tinted, so an unresolved
    warning is as persistent on screen as an unresolved error. has-block wins
    when a box holds both. */
-.warn-box.has-warn{border-style:solid;
-  border-color:color-mix(in srgb,var(--amber) 55%,transparent);
-  background:color-mix(in srgb,var(--amber) 9%,transparent)}
-.warn-box.has-block{border-style:solid;
-  border-color:color-mix(in srgb,var(--red) 55%,transparent);
-  background:color-mix(in srgb,var(--red) 8%,transparent)}
+.warn-box,.soft-warn{background:color-mix(in srgb,var(--amber) 11%,var(--w))}
+.warn-box.has-block{background:color-mix(in srgb,var(--red) 9%,var(--w))}
 .warn-soft{color:var(--amber)}
 .warn-block{color:var(--red);font-weight:700}
 .err-note{font-family:var(--sans);font-size:12px;color:var(--red);margin-left:8px}
@@ -718,18 +669,16 @@ table.it.group-none tbody{opacity:.42}
 .sec-status.is-warn{color:var(--amber)}
 .sec-status.is-block{color:var(--red);font-weight:700}
 /* the spine pip carries the same three states, so spine and headers agree */
-.idx-pip.warn{background:var(--amber);border-color:var(--amber);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 26%,transparent)}
-.idx-pip.block{background:var(--red);border-color:var(--red);
-  box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 26%,transparent)}
+.idx-pip.warn{background:var(--amber);border-color:var(--amber)}
+.idx-pip.block{background:var(--red);border-color:var(--red)}
 /* an item can hold data AND block the archive; red wins over green */
 .cd.bad{background:var(--red);border-color:var(--red);color:var(--on-fill);
   display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1;
-  border-width:1px;box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}
+  border-width:1px}
 .ct.bad{color:var(--red);font-weight:600}
 .cd.warn{background:var(--amber);border-color:var(--amber);color:var(--w);
   display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1;
-  border-width:1px;box-shadow:0 0 0 3px color-mix(in srgb,var(--amber) 20%,transparent)}
+  border-width:1px}
 .ct.warn{color:var(--amber)}
 
 /* TOASTS — transient messages; the command-bar chip keeps only pit state.
@@ -747,9 +696,8 @@ table.it.group-none tbody{opacity:.42}
   padding:12px 16px;border-radius:var(--r);background:var(--panel);color:var(--ink);
   border:1px solid var(--rule);box-shadow:var(--shadow-lg);
   animation:toast-in .2s cubic-bezier(.2,.8,.3,1)}
-.toast.ok{border-left:3px solid var(--green)}
-.toast.err{border-left:3px solid var(--red)}
-.toast.info{border-left:3px solid var(--acc)}
+.toast.ok{border-color:color-mix(in srgb,var(--green) 45%,var(--rule))}
+.toast.err{border-color:color-mix(in srgb,var(--red) 55%,var(--rule))}
 .toast-act{display:inline-block;margin-left:10px;padding:4px 10px;border:1px solid var(--rule);border-radius:7px;
   background:var(--w);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
 .toast-act:hover{border-color:var(--acc)}
@@ -768,8 +716,7 @@ table.it.group-none tbody{opacity:.42}
    phone's section drawer, the pickers and panels, and the toasts. */
 .update-notice{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);z-index:100;
   width:max-content;max-width:calc(100vw - 40px);padding:10px 16px;border-radius:var(--r);
-  background:var(--panel);color:var(--ink);border:1px solid var(--rule);
-  border-left:3px solid var(--amber);box-shadow:var(--shadow-lg);
+  background:var(--panel);color:var(--ink);border:1px solid color-mix(in srgb,var(--amber) 50%,var(--rule));box-shadow:var(--shadow-lg);
   font-family:var(--sans);font-size:13px;line-height:1.5}
 /* While it shows, the end of Home and of the form scroll clear of it. */
 body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;height:72px}
@@ -834,17 +781,13 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
    COLLAPSIBLE SECTIONS
    ============================================================ */
 .sec-hd.collapsible{cursor:pointer;user-select:none}
-/* SECTION COLLAPSE — was a bare 12px ▾ in the faintest ink, with no edge to
-   aim at. It is now a 32px round button sitting at the end of the header row.
-   The header itself still toggles on click, so this is an affordance rather
-   than the only target: it shows that the section folds, and where. */
-.sec-hd.collapsible::after{content:'';margin-left:12px;flex-shrink:0;
+/* The arrow shows that a section folds, and where; the whole header is the button. */
+.sec-hd.collapsible::after{content:'';margin:0 -10px 0 12px;flex-shrink:0;
   width:32px;height:32px;
-  border:1px solid var(--rule2);border-radius:50%;
-  background:color-mix(in srgb,var(--bg) 50%,var(--w)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.25l4 4 4-4' fill='none' stroke='%237088a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
-  transition:transform .18s ease,background-color .12s,border-color .12s}
-.sec-hd.collapsible:hover::after{background-color:color-mix(in srgb,var(--acc) 12%,var(--w));
-  border-color:var(--acc)}
+  border-radius:50%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.25l4 4 4-4' fill='none' stroke='%237088a0' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+  transition:transform .18s ease,background-color .12s}
+@media(hover:hover){.sec-hd.collapsible:hover::after{background-color:color-mix(in srgb,var(--ink) 6%,transparent)}}
 .sec.collapsed .sec-hd.collapsible::after{transform:rotate(-90deg)}
 .sec.collapsed .sec-body{display:none}
 /* headers without a right-side counter still anchor the chevron right */
@@ -912,9 +855,9 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
    ============================================================ */
 body.index-collapsed .index{width:48px;min-width:48px}
 body.index-collapsed .idx-lbl{display:none}
-body.index-collapsed .idx-item{justify-content:center;padding:11px 0;gap:0}
+body.index-collapsed .idx-item{justify-content:center;width:calc(100% - 8px);margin-inline:4px;padding:0;gap:0}
 body.index-collapsed .idx-num{opacity:.9}
-body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
+body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:translateY(-50%)}
 
 
 /* ============================================================
@@ -943,7 +886,8 @@ body.index-collapsed .idx-pip{position:absolute;right:6px;top:50%;transform:tran
      fight it */
   body.index-collapsed .index{width:196px;min-width:196px}
   body.index-collapsed .idx-lbl{display:block}
-  body.index-collapsed .idx-item{justify-content:flex-start;padding:10px 16px;gap:11px}
+  body.index-collapsed .idx-item{justify-content:flex-start;width:calc(100% - 16px);margin-inline:8px;padding:0 10px;gap:10px}
+  body.index-collapsed .idx-pip{position:static;transform:none}
 }
 
 /* FIELD STACKING — earlier than the drawer breakpoint on purpose. A five-field

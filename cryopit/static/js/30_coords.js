@@ -59,7 +59,7 @@ function parseZone(v){
 }
 function zoneHint(){
   const z=parseZone(gv('utmz')),h=document.getElementById('utmz-hint');
-  if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'zone + N/S';
+  if(h)h.textContent=z&&z.band?`band ${z.band}: ${z.hemi==='N'?'north':'south'} of the equator`:'';
 }
 // Latitude/longitude and UTM each fill in the other on every keystroke, so what
 // is saved comes from the whole number typed. Setting a field here fires no

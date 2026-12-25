@@ -30,7 +30,7 @@
         <div class="hint" id="pidhint"></div>
       </div>
       <div class="ri"><div class="rl">Total depth (cm)</div><input type="number" id="depth" min="0" oninput="tick()"></div>
-      <div class="ri"><div class="rl">Pit open</div><input id="po" inputmode="numeric" maxlength="4" oninput="milCheck(this);if(typeof densityWarnings==='function')densityWarnings()"><div class="hint">HHMM</div></div>
+      <div class="ri"><div class="rl">Pit open (HHMM)</div><input id="po" inputmode="numeric" maxlength="4" oninput="milCheck(this);if(typeof densityWarnings==='function')densityWarnings()"></div>
       <div class="ri"><div class="rl">Slope (°)</div><input type="number" id="slope" min="0" max="90"></div>
     </div>
     <div class="row">
@@ -56,7 +56,7 @@
       <div class="coord-or">or</div>
       <div class="ri"><div class="rl">UTM Easting</div><input id="utme" data-coord inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utme-note"></div></div>
       <div class="ri"><div class="rl">UTM Northing</div><input id="utmn" data-coord inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utmn-note"></div></div>
-      <div class="ri"><div class="rl">UTM Zone</div><input id="utmz" oninput="onUTM();refreshPlace();tick()" maxlength="3"><div class="hint" id="utmz-hint">zone + N/S</div></div>
+      <div class="ri"><div class="rl">Zone + N/S</div><input id="utmz" oninput="onUTM();refreshPlace();tick()" maxlength="3"><div class="hint" id="utmz-hint"></div></div>
     </div>
     <div class="place" id="place" hidden aria-live="polite">
       <div class="place-line"><svg class="place-pin" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s4-3.6 4-6.6A4 4 0 0 0 2 4.4C2 7.4 6 11 6 11z"/><circle cx="6" cy="4.5" r="1.4"/></svg><span id="place-where"></span><span id="place-at"></span><span id="place-tie"></span></div>

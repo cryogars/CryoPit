@@ -481,7 +481,7 @@ if (window.collect) {
   check(hint.textContent === "band T: north of the equator", `and the hint says why (got "${hint.textContent}")`);
   check(Math.abs(Number(document.getElementById("lat").value) - 43.7665) < 1e-3, "and it converts to latitude and longitude");
   put("utmz", "11N");
-  check(hint.textContent === "zone + N/S", "11N needs no note");
+  check(hint.textContent === "", "11N needs no note");
   ids.forEach((id, i) => { document.getElementById(id).value = before[i]; });
   window.eval("zoneHint()");
 }
@@ -1017,12 +1017,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   // carries a modifier, so a class-wise test flags the modifier and reports a
   // bug on a button that is perfectly styled. What matters is that no BUTTON
   // falls through to the UA's ButtonFace, which stays light in dark mode.
-  const declares = c => {
-    const all = [...flat.matchAll(new RegExp("\\." + c + "\\{([^}]*)\\}", "g"))];
-    return all.some(m => /background/.test(m[1]));
-  };
-  const styled = c =>
-    [...flat.matchAll(new RegExp("\\." + c + "\\{([^}]*)\\}", "g"))].length > 0;
+  // its own rules, and those it shares: ".tb-theme,.nav-toggle{…}"
+  const rules = c => [...flat.matchAll(new RegExp("\\." + c + "(?:,[^{}]*)?\\{([^}]*)\\}", "g"))];
+  const declares = c => rules(c).some(m => /background/.test(m[1]));
+  const styled = c => rules(c).length > 0;
   const missing = [];
   document.querySelectorAll("button").forEach(b => {
     const cs = [...b.classList];
@@ -1764,9 +1762,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
-  check(/\.warn-box\.has-warn\{[^}]*border-style:solid/.test(css),
-        "a box holding warnings gets a solid border, like an error box");
-  check(/\.warn-box\.has-warn\{[^}]*background:/.test(css), "and a tint");
+  check(/\.warn-box,\.soft-warn\{[^}]*background:/.test(css) && /\.warn-box\.has-block\{[^}]*background:/.test(css),
+        "a box holding warnings is tinted, like an error box");
 }
 
 // Completion must reflect DATA, not the existence of a row, and the
