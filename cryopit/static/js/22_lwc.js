@@ -57,24 +57,33 @@ function pyRound(x,digits){
   return digits?Number(x.toFixed(1)):Math.round(x);
 }
 
+// The density at a height: of the interval that starts there, to half a
+// centimetre, the lower of two as near. Mirrors _density_at() in export.py.
+function _densityAt(dens,top){
+  let best=null;
+  for(const t of dens.keys())
+    if(best===null||Math.abs(t-top)<Math.abs(best-top)||(Math.abs(t-top)===Math.abs(best-top)&&t<best))best=t;
+  return best!==null&&Math.abs(best-top)<=0.5?dens.get(best):undefined;
+}
+
 // Each §6 reading's LWC, with the density the LWC file uses: the §5
-// interval with the same rounded top, its profiles averaged to one decimal;
-// when two share a top, the lower interval's, as the file sorts them.
+// interval with the same top, its profiles averaged to one decimal; when two
+// share a top, the lower interval's, as the file sorts them.
 function refreshLwc(){
   const[lwc,most]=LWC_FORMULAS[gv('lwc-inst')]||[];
   const dens=new Map();
   if(lwc){
     [...document.querySelectorAll('#db tr')].map(tr=>{
       const ins=tr.querySelectorAll('input');
-      const v=[ins[2],ins[3],ins[4]].map(i=>num(i&&i.value)).filter(x=>x!==null&&x>0);
-      return{top:num(ins[0]&&ins[0].value),avg:v.length?pyRound(v.reduce((a,b)=>a+b,0)/v.length,1):null};
+      const mean=meanDensity([ins[2],ins[3],ins[4]]);
+      return{top:num(ins[0]&&ins[0].value),avg:mean===null?null:pyRound(mean,1)};
     }).filter(r=>r.top!==null&&r.avg!==null)
       .sort((a,b)=>b.top-a.top)
-      .forEach(r=>dens.set(pyRound(r.top,0),r.avg));
+      .forEach(r=>dens.set(r.top,r.avg));
   }
   document.querySelectorAll('#lb tr').forEach(tr=>{
     const ins=tr.querySelectorAll('input'),top=num(ins[0]&&ins[0].value);
-    const d=top===null?undefined:dens.get(pyRound(top,0));
+    const d=top===null?undefined:_densityAt(dens,top);
     tr.querySelectorAll('td.perm').forEach((td,k)=>{
       const p=num(ins[2+k]&&ins[2+k].value),out=td.querySelector('.lwc-out');
       const shown=!!lwc&&p!==null&&p>1&&p<=12;

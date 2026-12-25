@@ -1,10 +1,17 @@
 // Pure JS UTM <-> WGS84 --------------------------------------------
+// The zone a GPS gives. Each is 6° wide, but for south-west Norway (32 reaches
+// to 3° E) and Svalbard (31, 33, 35 and 37 only).
+function utmZone(lat,lon){
+  if(lat>=56&&lat<64&&lon>=3&&lon<12)return 32;
+  if(lat>=72&&lat<=84&&lon>=0&&lon<42)return lon<9?31:lon<21?33:lon<33?35:37;
+  return Math.min(60,Math.floor((lon+180)/6)+1);   // 180° E is still zone 60
+}
 function latLonToUtm(lat,lon){
   // Transverse Mercator forward (Snyder 1987, full terms through A^6) —
   // cm-accurate across a UTM zone. CryoPit represents UTM location as
   // zone number + hemisphere (N/S), never as a latitude-band letter.
   const a=6378137,f=1/298.257223563,b=a*(1-f),e2=1-(b*b)/(a*a),ep2=e2/(1-e2);
-  const zn=Math.floor((lon+180)/6)+1,lcm=(zn-1)*6-180+3;
+  const zn=utmZone(lat,lon),lcm=(zn-1)*6-180+3;
   const k0=0.9996,lr=lat*Math.PI/180,dl=(lon-lcm)*Math.PI/180;
   const n=(a-b)/(a+b);
   const A_=a*(1-n+(5/4)*(n*n-n**3)+(81/64)*(n**4-n**5));

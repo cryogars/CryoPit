@@ -388,12 +388,18 @@ async function copyDensityIntervals(){
   cnt('l'); tick();
 }
 
+// The mean of a row's density readings, or null. Only POSITIVE values are
+// densities: a 0 is physically impossible and must never drag the mean down
+// (validation blocks it at export too). The mean is used as it is and shown to
+// one decimal, as the CSVs write it: 251 and 252 make 251.5, not 252.
+function meanDensity(inputs){
+  const v=inputs.map(i=>num(i&&i.value)).filter(x=>x!==null&&x>0);
+  return v.length?v.reduce((a,b)=>a+b)/v.length:null;
+}
+function showMean(cell,mean){if(cell)cell.value=mean===null?'':pyRound(mean,1);}
 function calcAvg(tr){
-  // only POSITIVE values are densities — a 0 is physically impossible and
-  // must never drag the average down (validation blocks it at export too)
   const ins=tr.querySelectorAll('input[type=number]');
-  const v=[ins[2],ins[3],ins[4]].map(i=>num(i.value)).filter(x=>x!==null&&x>0);
-  tr.querySelector('.avg input').value=v.length?Math.round(v.reduce((a,b)=>a+b)/v.length):'';
+  showMean(tr.querySelector('.avg input'),meanDensity([ins[2],ins[3],ins[4]]));
 }
 
 // Each table's header counts what it holds, by the measured-row rule: a

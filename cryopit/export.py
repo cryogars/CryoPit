@@ -130,6 +130,16 @@ def _sortkey_height(r):
     h = r.get("height"); return -(h if isinstance(h, (int, float)) else float("-inf"))
 
 
+def _density_at(dens_by_top, top):
+    """The average density of the interval that starts at a height, to half a
+    centimetre, the lower of two as near; None when none does. Heights used to
+    be compared rounded, which gave a reading at 10.5 the density of the
+    interval from 9.5: both round to 10. Mirrors _densityAt() in
+    static/js/22_lwc.js."""
+    near = min(dens_by_top, key=lambda t: (abs(t - top), t), default=None)
+    return dens_by_top[near] if near is not None and abs(near - top) <= 0.5 else None
+
+
 def _joined(values):
     """A list in one cell, its items separated by '; ' as everywhere in these
     files; NO_DATA when it is empty."""
@@ -262,7 +272,7 @@ def _build_csvs(payload):
     for r in drows:
         avg = _avg([r.get("a"), r.get("b"), r.get("c")])
         if r.get("top") is not None and avg is not None:
-            dens_by_top[round(r["top"])] = avg
+            dens_by_top[r["top"]] = avg
         rows.append([_c(r.get("top")), _c(r.get("bottom")),
                      _c(r.get("a")), _c(r.get("b")), _c(r.get("c")), _c(avg)])
     out[_fname(m, "density")] = _csv(rows)
@@ -307,8 +317,8 @@ def _build_csvs(payload):
     out[_fname(m, "density_gap_filled")] = _csv(rows)
 
     # -- LWC ---------------------------------------------------------------
-    # Avg Density is joined from the density interval with the same (rounded)
-    # top height, when one exists — the crews measure both on the same grid.
+    # Avg Density is joined from the density interval with the same top, when
+    # one exists — the crews measure both on the same grid.
     # LWC-vol is worked out from each permittivity and that density with the
     # formula of the sensor §6 names (lwc.py); none chosen, none worked out.
     # Beyond the sensor's range it is -9999, as the Range line says.
@@ -320,7 +330,7 @@ def _build_csvs(payload):
                        "Permittivity A", "Permittivity B", "LWC-vol A (%)", "LWC-vol B (%)"]]
     for r in sorted(payload.get("lwc") or [], key=_sortkey_interval):
         top = r.get("top")
-        avg = dens_by_top.get(round(top)) if top is not None else None
+        avg = _density_at(dens_by_top, top) if top is not None else None
         rows.append([_c(top), _c(r.get("bottom")), _c(avg),
                      _c(r.get("a")), _c(r.get("b")),
                      *(_one_decimal(lwc_value(sensor, r.get(k), avg)) for k in ("a", "b"))])
@@ -341,7 +351,7 @@ def _build_csvs(payload):
                      _c(r.get("gmin")), _c(r.get("gmax")), _c(r.get("gavg")),
                      _c(r.get("gtype")), _c(r.get("hardness")), _c(r.get("wetness")),
                      _c(r.get("layer_density_a")), _c(r.get("layer_density_b")),
-                     _c(r.get("layer_density")), _c(r.get("comments"))])
+                     _one_decimal(r.get("layer_density")), _c(r.get("comments"))])
     out[_fname(m, "stratigraphy")] = _csv(rows)
 
     # -- SSA ---------------------------------------------------------------

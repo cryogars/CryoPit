@@ -25,13 +25,11 @@ function setLayerDensity(on){
   });
   _syncLayerDensityUI(); tick();
 }
-// Mean of whatever readings are present, mirroring §5's rule: a 0 is not a
-// density, so it never drags the mean down.
+// The mean of whatever readings are present, as §5's.
 function calcLayerAvg(el){
   const tr=el.closest('tr'); if(!tr)return;
   const cells=[...tr.querySelectorAll('.s-den input')];
-  const v=[cells[0],cells[1]].map(i=>num(i&&i.value)).filter(x=>x!==null&&x>0);
-  if(cells[2])cells[2].value=v.length?Math.round(v.reduce((a,b)=>a+b)/v.length):'';
+  showMean(cells[2],meanDensity(cells.slice(0,2)));
   if(typeof densityWarnings==='function')densityWarnings();
   tick();
 }

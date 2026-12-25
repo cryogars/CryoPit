@@ -5,7 +5,7 @@ measure that. It measures *permittivity*, how the snow responds to an electric
 field, and CryoPit works out the water from it.
 
 It needs three things: your reading, the sensor you chose, and the density of the
-interval with the same top. CryoPit shows the result beside each reading as you
+interval with the same top, to half a centimeter. CryoPit shows the result beside each reading as you
 type. If the sensor or the density is missing, the file has `-9999`,
 which means no value. The file also names the formula used.
 

@@ -57,10 +57,11 @@ function collect(){
       gtype:sels[0]?.value||'',hardness:sels[1]?.value||'',wetness:sels[2]?.value||'',
       // ρA / ρB / mean. layer_density stays the canonical single value the
       // exporter and the profile already understand — it is the mean when both
-      // readings are present, or whichever one was given.
+      // readings are present, or whichever one was given. Not the cell's: that
+      // is rounded to show.
       layer_density_a:_layerDensityOn?num(ins[5]?.value):null,
       layer_density_b:_layerDensityOn?num(ins[6]?.value):null,
-      layer_density:_layerDensityOn?(num(ins[7]?.value)??num(ins[5]?.value)??num(ins[6]?.value)):null,
+      layer_density:_layerDensityOn?meanDensity([ins[5],ins[6]]):null,
       comments:ins[_layerDensityOn?8:5]?.value||''};
     if(r.top===null&&r.bottom===null&&r.gmin===null&&r.gmax===null&&r.gavg===null&&r.layer_density===null&&r.layer_density_a===null&&r.layer_density_b===null&&!r.gtype&&!r.hardness&&!r.wetness&&!r.comments)return;
     stratigraphy.push(r);

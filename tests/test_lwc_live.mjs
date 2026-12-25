@@ -80,15 +80,16 @@ const row = (t, values) => {
   return tr;
 };
 
-// §5: an average on an exact half (225.25 → 225.2), a top on an exact half
-// (92.5 → 92), and two tops that round alike (40.4, 39.6: the lower one's)
-for (const r of [[100, 90, 180, 185], [92.5, 85, 220, 230.5], [80, 70, 300],
+// §5: an average on an exact half (225.25 → 225.2), a top half a centimetre
+// from the reading's, two tops as near to one (40.4, 39.6: the lower one's),
+// and two that round alike (10.5, 9.5: each reading takes its own)
+for (const r of [[100, 90, 180, 185], [92.5, 85, 220, 230.5], [80, 70, 300], [10.5, 9.5, 200], [9.5, 0, 400],
                  [40.4, 39.6, 250], [39.6, 30, 260], [60, 50, 280], [70, 60, 400]]) row("d", r);
 // §6: a missing B, a reading with no density, readings outside 1–12, and
 // one beyond every sensor's 0–20 % (9.5 at 400 kg/m3)
 const lwcRows = [[100, 90, 1.452, 1.6], [92, 85, 2.1, 2.6], [80, 70, 1.3, ""],
                  [40, 30, 1.9, 3.4], [20, 10, 1.5, 2.2], [60, 50, 0.95, 12.5],
-                 [70, 60, 9.5, 2.0]];
+                 [70, 60, 9.5, 2.0], [10.5, 9.5, 1.6, 1.7], [9.5, 0, 2.1, 2.3]];
 const trs = lwcRows.map(r => row("l", r));
 const shown = () => trs.map(tr => [...tr.querySelectorAll(".lwc-out")].map(o => o.textContent));
 

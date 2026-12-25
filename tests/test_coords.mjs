@@ -17,6 +17,12 @@ ok(mod.latLonToUtm(43.615, -116.2023).zn === 11, "Boise is UTM zone 11");
 ok(mod.latLonToUtm(39.03, -108.06).zn === 12, "Grand Mesa is UTM zone 12");
 ok(mod.latLonToUtm(46.85, 9.53).zn === 32, "Davos is UTM zone 32");
 
+// where zones are not 6° wide, the zone a GPS and the maps give; checked
+// against the official grid at 43,791 points on 2026-12-25
+ok(mod.latLonToUtm(60.39, 5.32).zn === 32 && mod.latLonToUtm(60.39, 2.9).zn === 31, "Bergen is UTM zone 32");
+ok(mod.latLonToUtm(78.92, 11.93).zn === 33 && mod.latLonToUtm(78.22, 15.65).zn === 33, "Svalbard is UTM zone 33");
+ok(mod.latLonToUtm(-16.8, 180).zn === 60, "180° E is in zone 60: there is no 61");
+
 // absolute reference: pyproj/PROJ EPSG:32611 for (43.615, -116.2023)
 // gives (564367.10 E, 4829422.28 N); we require centimeter-level agreement.
 const b = mod.latLonToUtm(43.615, -116.2023);
@@ -44,6 +50,7 @@ ok(["11I", "11O", "11Y", "61N", "0N", "N", "1112N"].every(v => mod.parseZone(v) 
 for (const [lat, lon, name] of [[43.615, -116.2023, "Boise"],
                                 [39.03, -108.06, "Grand Mesa"],
                                 [46.85, 9.53, "Davos"],
+                                [78.92, 11.93, "Ny-Ålesund, 3° from its zone's middle"], [60.39, 5.32, "Bergen"],
                                 [-43.53, 172.63, "Christchurch (S hemisphere)"]]) {
   const u = mod.latLonToUtm(lat, lon);
   const r = mod.utmToLatLon(u.e, u.n, u.zn, u.hemisphere);

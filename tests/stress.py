@@ -153,10 +153,6 @@ def req(method, path, body=None, raw=False, timeout=300):
 
 # -- pits as the form sends them --------------------------------------------
 
-def mround(x):          # the form's Math.round
-    return math.floor(x + 0.5)
-
-
 def hhmm(rng, lo=6, hi=17):
     return f"{rng.randint(lo, hi):02d}{rng.randint(0, 59):02d}"
 
@@ -249,7 +245,7 @@ def gen_pit(rng, idx):
                 "gavg": round((gmin + gmax) / 2, 2) if gmax is not None else None,
                 "gtype": rng.choice(GRAIN_TYPES + ("",) * 4), "hardness": rng.choice(HAND_HARDNESS + ("",)),
                 "wetness": rng.choice(WETNESS + ("",)), "layer_density_a": la, "layer_density_b": lb,
-                "layer_density": mround((la + lb) / 2) if lb is not None else la,
+                "layer_density": (la + lb) / 2 if lb is not None else la,
                 "comments": rng.choice(LINES)})
     if "dens" in sections and hs >= 3:
         step = rng.choice([10, 10, 5]) if hs >= 20 else max(1, int(hs // 2))

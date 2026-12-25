@@ -151,7 +151,7 @@ def test_temperature_times_are_header_lines():
 
 def test_stratigraphy_carries_each_layers_readings_and_their_mean():
     layers = [{"top": 102, "bottom": 60, "gtype": "RG", "hardness": "4F", "wetness": "D",
-               "layer_density_a": 260, "layer_density_b": 265, "layer_density": 263,
+               "layer_density_a": 260, "layer_density_b": 265, "layer_density": 262.5,
                "comments": ""},
               {"top": 60, "bottom": 30, "gtype": "FC", "hardness": "1F", "wetness": "D",
                "layer_density_a": 300, "layer_density_b": None, "layer_density": 300,
@@ -162,7 +162,7 @@ def test_stratigraphy_carries_each_layers_readings_and_their_mean():
     columns, rows = table(files(pit(stratigraphy=layers))["stratigraphy"])
     assert columns[8:] == ["Density A (kg/m3)", "Density B (kg/m3)",
                            "Avg Density (kg/m3)", "Comments"], columns
-    assert [row[8:11] for row in rows] == [["260", "265", "263"],
+    assert [row[8:11] for row in rows] == [["260", "265", "262.5"],
                                            ["300", "-9999", "300"],
                                            ["-9999", "-9999", "-9999"]], rows
 

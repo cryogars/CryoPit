@@ -2165,6 +2165,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(c[2].value === "240", "one reading: the mean is that reading");
   c[1].value = "260"; window.eval("calcLayerAvg")(c[1]);
   check(c[2].value === "250", "two readings: the mean of both");
+  c[1].value = "261"; window.eval("calcLayerAvg")(c[1]);
+  check(c[2].value === "250.5", "a mean between whole numbers is not rounded up");
+  c[1].value = "260"; window.eval("calcLayerAvg")(c[1]);
   c[0].value = "0"; window.eval("calcLayerAvg")(c[0]);
   check(c[2].value === "260", "a zero is not a density and never drags the mean down");
   c[0].value = "240"; window.eval("calcLayerAvg")(c[0]);
@@ -2177,6 +2180,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(got.layer_density_a === 240 && got.layer_density_b === 260 && got.layer_density === 250,
         "collect() carries A, B and the mean");
   check(got.comments === "crust", "and the comments column is still read from the right cell");
+  i[5].value = "251.1"; i[6].value = "252"; window.eval("calcLayerAvg")(i[5]);
+  check(i[7].value === "251.6" && window.collect().stratigraphy[0].layer_density === (251.1 + 252) / 2,
+        "SWE is worked out from the mean itself, not from the rounded one shown");
 
   // and back: a reopened layer shows A, B and their mean
   window.populate({ meta: {}, weather: {}, ground: {}, temperature: [], density: [],
