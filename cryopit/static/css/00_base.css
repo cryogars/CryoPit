@@ -5,11 +5,9 @@
    A snow pit is read as a vertical section: surface at the top, ground at
    the bottom, one layer at a time. Three things follow from that.
 
-   1. A DARK COMMAND BAR OVER A THEMED APP. The bar carries the pit's identity
-      and its state, and stays dark in both themes — as it always has in
-      CryoPit. Everything below it, including the section spine and the live
-      column, follows the theme, so the light/dark toggle means something
-      across the whole working area rather than just the middle of it.
+   1. ONE SHEET. The top bar, the section list, the form and the live column
+      are one page in the theme's colours, told apart by hairlines and space.
+      White cards on it hold what is typed.
 
    2. THE COLUMN IS THE HERO. The live profile rail is the one place the app
       spends its boldness: the snowpack you are standing in, with the derived
@@ -20,11 +18,9 @@
       Field labels are set large, bold and dark rather than as faint micro-caps,
       and every collapse control is a real target rather than a hairline glyph.
 
-   PALETTE           polar night  #08161f   chrome base
-                     pit shadow   #0f2436   raised chrome
-                     meltwater    #1b6fd4   primary accent (a shaded pit wall)
+   PALETTE           meltwater    #1b6fd4   primary accent (a shaded pit wall)
                      firn         #16aecb   secondary accent
-                     ground ochre #a2670f   warnings — the warm counterpoint:
+                     ground ochre #96590a   warnings — the warm counterpoint:
                                             cold snow above, warm earth below
    TYPE              Space Grotesk — titles, controls, prose
                      IBM Plex Mono — every measured value, ID and label,
@@ -64,22 +60,24 @@
   --panel:#ffffff;
   --panel2:rgba(10,26,41,.055);
   --green:#0d7f57;
-  --amber:#a2670f;
+  --amber:#96590a;
+  --warn-bg:#faf0df;   /* what a warning and an error lie on */
+  --bad-bg:#fcebec;
 
-  /* -- the chrome (identical in both themes: it is the instrument) -- */
-  --chrome:  #08161f;
-  --chrome-ink:  #f2f7fb;
-  --chrome-ink2: #94aec4;
-  --chrome-ink3: #7a90a6;  /* 5.56:1 on the bar, 4.80:1 in the core tray */
-  --chrome-rule: rgba(255,255,255,.09);
-  --chrome-rule2:rgba(255,255,255,.16);
-  --chrome-over: rgba(255,255,255,.05);   /* translucent control fill        */
-  --chrome-over2:rgba(255,255,255,.11);   /* ...and its hover                */
-  --chrome-pit-ink:#dcecff;               /* the pit crumb                   */
-  --chrome-ok:   #48e0af;                 /* the four status lamps           */
-  --chrome-dl:   #7cc0ff;
-  --chrome-warn: #f5c37a;
-  --chrome-err:  #ff8a91;
+  /* -- the top bar: the page's own colours, in both themes -- */
+  --chrome:var(--w);
+  --chrome-ink:var(--ink);
+  --chrome-ink2:var(--ink2);
+  --chrome-ink3:var(--ink3);
+  --chrome-rule:var(--rule);
+  --chrome-rule2:var(--rule2);
+  --chrome-over:color-mix(in srgb,var(--ink) 5%,transparent);   /* a control's fill */
+  --chrome-over2:color-mix(in srgb,var(--ink) 9%,transparent);  /* ...and its hover */
+  --chrome-pit-ink:var(--ink);
+  --chrome-ok:var(--grn);                                       /* the status lamps */
+  --chrome-dl:var(--acc);
+  --chrome-warn:var(--amber);
+  --chrome-err:var(--red);
 
   --shadow:0 1px 2px rgba(10,26,41,.08);
   --shadow-lg:0 18px 44px -12px rgba(10,26,41,.34);
@@ -112,6 +110,8 @@ html[data-theme="dark"]{
   --panel2:rgba(233,241,248,.075);
   --green:#3fd8a0;
   --amber:#f2b85c;
+  --warn-bg:#33260f;
+  --bad-bg:#3a1c22;
   --shadow:0 1px 2px rgba(0,0,0,.4);
   --shadow-lg:0 20px 48px -12px rgba(0,0,0,.7);
 }
@@ -127,6 +127,7 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);
   color:var(--ink);font-size:14px;overflow:hidden;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 ::selection{background:var(--acc);color:var(--accent-ink)}
+::placeholder{color:var(--ink3);opacity:1}
 
 input,select,textarea,button{font-family:inherit}
 /* Numbers use tabular figures — a column of densities has to line up digit
@@ -155,7 +156,7 @@ input,select,textarea,button{font-family:inherit}
 /* Logo + name as the Home crumb: no browser button chrome. */
 .tb-home-link{display:flex;align-items:center;gap:11px;padding:2px 4px;margin:-2px -4px;border:0;border-radius:6px;
   background:none;color:inherit;font:inherit;cursor:pointer}
-.tb-home-link:hover .tb-wordmark,.tb-home-link:hover .cryopit-logo{opacity:1;color:#fff}
+.tb-home-link:hover{opacity:.75}
 .tb-home-link:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 body.workspace-open .tb-home-link{cursor:default}
 .tb-wordmark{font-size:17px;font-weight:300;color:var(--chrome-ink);letter-spacing:-.015em;line-height:1}
@@ -235,7 +236,7 @@ body.workspace-open .tb-home-link{cursor:default}
   transition:color .12s}
 .idx-item:hover .idx-lbl{color:var(--ink)}
 .idx-item.active .idx-lbl{color:var(--ink);font-weight:600}
-.idx-item.active .idx-num{color:var(--acc)}
+.idx-item.active .idx-num{color:var(--ink2)}
 
 /* one pip per section, carrying the same three states as the section header
    glyph and the checklist row — spine, header and checklist always agree */
@@ -292,7 +293,6 @@ body.workspace-open .tb-home-link{cursor:default}
 
 .ri input,.ri select,.ri textarea{font-size:14px;color:var(--ink);border:none;
   background:var(--w);padding:10px 13px;outline:none;width:100%;line-height:1.4}
-.ri input::placeholder,.ri textarea::placeholder{color:var(--ink3);opacity:.75}
 .ri input:focus,.ri select:focus,.ri textarea:focus{
   background:color-mix(in srgb,var(--acc) 5%,var(--w));
   box-shadow:inset 3px 0 0 var(--acc)}
@@ -304,7 +304,7 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* the Pit ID is the pit's name — set like an identifier, not like prose */
 .pitid{font-family:var(--sans);font-size:16px;color:var(--ink);padding:10px 13px;
-  cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600}
+  cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600;line-height:1.4}
 .pitid:focus{background:color-mix(in srgb,var(--acc) 5%,var(--w));
   box-shadow:inset 3px 0 0 var(--acc)}
 
@@ -634,8 +634,7 @@ table.it.group-none tbody{opacity:.42}
   text-transform:none}
 
 .rail-hint{font-family:var(--sans);font-size:12.5px;color:var(--acc);font-weight:600;
-  margin-top:auto;padding-top:16px;opacity:.85;transition:color .12s}
-.rail:hover .rail-hint{color:var(--acc);opacity:1}
+  margin-top:auto;padding-top:16px}
 
 /* The rail is interactive (it opens the full profile), so it behaves like a
    button: focusable, keyboard-activatable, and it says so. */
@@ -654,8 +653,8 @@ table.it.group-none tbody{opacity:.42}
    condition is fixed — both states are solid and tinted, so an unresolved
    warning is as persistent on screen as an unresolved error. has-block wins
    when a box holds both. */
-.warn-box,.soft-warn{background:color-mix(in srgb,var(--amber) 11%,var(--w))}
-.warn-box.has-block{background:color-mix(in srgb,var(--red) 9%,var(--w))}
+.warn-box,.soft-warn{background:var(--warn-bg)}
+.warn-box.has-block{background:var(--bad-bg)}
 .warn-soft{color:var(--amber)}
 .warn-block{color:var(--red);font-weight:700}
 .err-note{font-family:var(--sans);font-size:12px;color:var(--red);margin-left:8px}
@@ -842,9 +841,8 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* Only ever seen by someone navigating by keyboard, so nobody would notice it
    was unreadable in dark mode by using the app normally. */
 .skip{position:absolute;left:10px;top:-52px;z-index:500;background:var(--acc);color:var(--accent-ink);
-  font-size:13px;padding:10px 18px;border-radius:999px;text-decoration:none;
-  box-shadow:var(--shadow-lg);transition:top .14s}
-.skip:focus{top:10px}
+  font-size:13px;padding:10px 18px;border-radius:999px;text-decoration:none;transition:top .14s}
+.skip:focus{top:10px;box-shadow:var(--shadow-lg)}
 
 
 /* ============================================================

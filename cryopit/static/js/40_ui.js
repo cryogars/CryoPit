@@ -1,14 +1,19 @@
 // Theme --------------------------------------------------------------
+function _setTheme(dark){
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+  document.getElementById('theme-btn').textContent=dark?'◐':'◑';
+  // the phone's own bar takes the top bar's colour
+  const bar=document.querySelector('meta[name="theme-color"]');if(bar)bar.content=dark?'#142433':'#ffffff';
+}
 function toggleTheme(){
   const dark=document.documentElement.getAttribute('data-theme')==='dark';
-  document.documentElement.setAttribute('data-theme',dark?'light':'dark');
-  document.getElementById('theme-btn').textContent=dark?'◑':'◐';
+  _setTheme(!dark);
   try{localStorage.setItem('cp-theme',dark?'light':'dark');}catch(e){}
 }
 (function(){
   try{
     const t=localStorage.getItem('cp-theme');
-    if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');document.getElementById('theme-btn').textContent='◐';}
+    if(t==='dark')_setTheme(true);
   }catch(e){}
 })();
 

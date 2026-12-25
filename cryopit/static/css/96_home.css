@@ -30,7 +30,6 @@ body.workspace-open .tb-form-only{display:none}
 .lib-search[hidden]{display:none}
 .lib-search input{width:100%;height:44px;padding:0 44px 0 40px;border:1px solid var(--rule);border-radius:12px;
   background:var(--w);color:var(--ink);font:16px var(--sans);outline:none;transition:border-color .12s,box-shadow .12s}
-.lib-search input::placeholder{color:var(--ink3)}
 .lib-search input:focus{border-color:var(--acc);box-shadow:var(--ring)}
 .lib-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--ink3);pointer-events:none}
 .lib-kbd{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:22px;height:22px;display:grid;place-items:center;
