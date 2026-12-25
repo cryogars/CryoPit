@@ -157,7 +157,7 @@ function loadWorkspaceSummary(){
   const recovery=_workspaceEl('workspace-recovery');
   if(recovery)recovery.setAttribute('aria-busy','true');
   return apiFetch('/api/workspace')
-    .then(r=>{if(!r.ok)throw new Error('workspace request failed ('+r.status+')');return r.json();})
+    .then(r=>{if(!r.ok)throw new Error(`Home could not be refreshed: error ${r.status}`);return r.json();})
     .then(r=>{_workspaceSummary=r;_renderWorkspaceRecovery(r.recovery||[],Number(r.missing_attachments||0));
       if(typeof renderTrashEntry==='function')renderTrashEntry(Number(r.deleted||0));})
     .catch(err=>_homeErr(err))
@@ -334,7 +334,7 @@ function loadPitList(opts={}){
   const workspace=_workspaceEl('workspace');if(workspace)workspace.classList.toggle('lib-searching',!!q);
   return apiFetch('/api/pits?'+qs.toString())
     .then(async r=>{
-      if(!r.ok)throw new Error((await r.json().catch(()=>({}))).msg||'could not load pits ('+r.status+')');
+      if(!r.ok)throw new Error((await r.json().catch(()=>({}))).msg||`The pits could not be listed: error ${r.status}`);
       return r.json();
     })
     .then(r=>{

@@ -78,6 +78,7 @@ function stubFetch(window) {
     const restore = u.pathname.match(/^\/api\/deleted\/([^/]+)\/restore$/);
     if (restore) {
       const i = trashed.findIndex(p => p.site_id === restore[1]);
+      if (i < 0) return { ok: false, status: 404, json: async () => ({ ok: false, msg: "That pit is no longer in Recently Deleted." }) };
       const [p] = trashed.splice(i, 1);
       return json({ ok: true, pit_id: p.pit_id });
     }
@@ -315,6 +316,24 @@ check(["tb-st", "archive-btn"].every(id => document.getElementById(id).classList
   check(text(document.getElementById("trash-status")) === "Nothing in Recently Deleted.", "and the page empties");
   check([...document.querySelectorAll("#toasts .toast")].some(t => text(t) === "SKYWAY20261002 is back in Pits."),
     "saying where it went");
+  // Recently Deleted open in two windows: the other one has just taken the pit.
+  const said = s => [...document.querySelectorAll("#toasts .toast")].some(t => text(t) === s);
+  trashed.push({ site_id: "d2", pit_id: "MESAWEST20261003", site: "Mesa West", location: "Grand Mesa, CO", date: "2026-10-03", days_left: 30 });
+  await window.loadTrash();
+  const late = document.querySelector("#trash-list .trash-restore");
+  trashed.length = 0;
+  late.click();
+  await settle(80);
+  check(said("That pit is no longer in Recently Deleted.") && !document.querySelector("#trash-list .trash-row"),
+    "a pit another window took is said to be gone, and leaves this list too");
+  const answer = window.fetch;
+  window.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  await window.loadTrash();
+  check(said("Recently Deleted could not be opened: error 500"), "a list that cannot be read says so in a sentence");
+  window.fetch = async () => { throw new window.TypeError("Failed to fetch"); };
+  check((await window._trashPost("/api/deleted/d2/restore")).msg === "CryoPit is not answering.",
+    "and a server that is off is said the way the rest of the app says it");
+  window.fetch = answer;
   document.querySelector(".trash-back").click();
   check(!workspace.classList.contains("in-trash"), "‹ Pits goes back to the list");
 }

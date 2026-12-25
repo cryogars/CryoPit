@@ -120,7 +120,7 @@ for (const c of cases) {
   c.edit(draft);
   const page = await openPage(draft);
   check(page.errors.length === 0, `${c.name}: page loads without script errors ${page.errors.join(" | ")}`);
-  check(page.toast.includes("draft restored"), `${c.name}: user is told the draft was restored`);
+  check(page.toast.includes("Draft restored"), `${c.name}: user is told the draft was restored`);
   check(c.shown(page.doc), `${c.name}: value is back on screen after reload`);
   check(page.saved && c.kept(page.saved), `${c.name}: value is still in the saved draft after autosave`);
   // formDirty() decides whether New pit asks first and whether Home offers
@@ -133,7 +133,7 @@ for (const c of cases) {
 // method and GPS unit included) is not user data and must not be announced.
 {
   const page = await openPage(JSON.parse(JSON.stringify(blank)));
-  check(!page.toast.includes("draft restored"), "blank draft: no 'draft restored' message");
+  check(!page.toast.includes("Draft restored"), "blank draft: no 'draft restored' message");
   check(!page.w.formDirty(), "blank draft: the form counts as empty");
   check(page.doc.querySelectorAll("#db tr, #lb tr, #ssab tr").length === 0 ||
         [...page.doc.querySelectorAll("#db tr input, #lb tr input, #ssab tr input")].every(i => i.value === ""),
@@ -146,7 +146,7 @@ for (const c of cases) {
   const draft = JSON.parse(JSON.stringify(blank));
   draft.meta.comment_misc = ""; draft.meta.figure_title = null; draft.density = [];
   const page = await openPage(draft);
-  check(!page.toast.includes("draft restored"), "empty-valued draft: no 'draft restored' message");
+  check(!page.toast.includes("Draft restored"), "empty-valued draft: no 'draft restored' message");
   page.close();
 }
 

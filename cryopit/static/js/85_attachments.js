@@ -363,7 +363,7 @@ async function cancelServerExpected(queueId){
     const r=await response.json().catch(()=>({ok:false,msg:'cancel failed ('+response.status+')'}));
     if(!response.ok||!r.ok)throw new Error(r.msg||'Could not cancel expected photograph.');
     attachMsg('Expected photograph cancelled.','ok');loadAttachList();
-  }catch(e){attachMsg('Could not cancel expected photograph: '+e.message,'err');}
+  }catch(e){attachMsg('Not cancelled: '+e.message,'err');}
 }
 
 async function deleteStoredAttachment(attachmentId,filename){
@@ -375,7 +375,7 @@ async function deleteStoredAttachment(attachmentId,filename){
     const r=await response.json().catch(()=>({ok:false,msg:'delete failed ('+response.status+')'}));
     if(!response.ok||!r.ok)throw new Error(r.msg||'Could not delete attachment.');
     attachMsg(`${filename} deleted.`,'ok');loadAttachList();
-  }catch(e){attachMsg('Could not delete attachment: '+e.message,'err');}
+  }catch(e){attachMsg('Not deleted: '+e.message,'err');}
 }
 
 // Photographs are uploaded AS SHOT. An earlier version redrew anything over
@@ -449,7 +449,7 @@ async function uploadAttachment(inputId,category){
     const pdfHave=(_attachInfo.sheetPdf?1:0)+_pendingAttach.sheet.filter(it=>isPdf(it.file||it)).length+serverPdf;
     const imgHave=((_attachInfo.counts.sheet||0)+_pendingAttach.sheet.length+serverPending.length)-pdfHave;
     if(pdfSel+pdfHave>1||(pdfSel+pdfHave>0&&imgSel+imgHave>0)){
-      attachMsg('Error: the pit sheet is one PDF OR up to three images. Remove one or the other.','err');
+      attachMsg('Not added: the pit sheet is one PDF or up to three photos. Remove one or the other.','err');
       inp.value='';return;
     }
   }
@@ -459,7 +459,7 @@ async function uploadAttachment(inputId,category){
     meta={top,bottom,key:_depthKey(top,bottom)};delete inp.dataset.top;delete inp.dataset.bottom;
   }
   inp.value='';
-  attachMsg(`saving ${files.length} photograph${files.length===1?'':'s'} locally…`,'');
+  attachMsg(`Adding ${files.length} photograph${files.length===1?'':'s'}…`,'');
   const none=[],cut=[],good=[];
   for(const f of files){
     const fault=await _photoFault(f).catch(()=>'');
@@ -475,7 +475,7 @@ async function uploadAttachment(inputId,category){
   if(result.failed.length)bits.push(`${result.failed.length} could not be added`);
   const detail=result.failed.length?'\n'+result.failed.map(x=>`· ${x.name}: ${x.msg}`).join('\n'):'';
   attachMsg('','');
-  if(bits.length)say(bits.join(' · ')+detail,result.failed.length||cut.length?'err':'');
+  if(bits.length)say(bits.join('. ')+'.'+detail,result.failed.length||cut.length?'err':'');
   refreshAttachUI();
 }
 
@@ -486,7 +486,7 @@ function _scheduleAttachmentRetry(seconds){
   _attachmentRetryTimer=setTimeout(async()=>{
     if(_attachmentUploadBusy||!attachmentsEnabled()){_scheduleAttachmentRetry(2);return;}
     try{await flushPendingAttachments();}
-    catch(err){attachMsg('Photographs remain safely queued: '+fetchErr(err),'err');}
+    catch(err){attachMsg(fetchErr(err)+' The photos are kept.','err');}
   },wait*1000);
 }
 
@@ -512,7 +512,7 @@ async function flushPendingAttachments(){
         const file=item.file||item;attempted++;
         item.status='uploading';item.error='';
         await updateQueuedAttachment(item,category).catch(()=>{});refreshAttachUI();
-        attachMsg(`uploading ${attempted}/${total}…`,'');
+        attachMsg(`Uploading ${attempted} of ${total}…`,'');
         let blob;
         try{blob=(file.type==='application/pdf')?file:await _downscale(file);}catch(e){blob=file;}
         const fd=new FormData();
@@ -527,7 +527,7 @@ async function flushPendingAttachments(){
           if(response.status===429){
             const retryAfter=retryAfterSeconds(response);
             item.status='waiting';
-            item.error=`Server is pacing uploads; retrying automatically in ${retryAfter}s`;
+            item.error=`waiting, sent again in ${retryAfter} s`;
             deferred.push({name:file.name,msg:item.error,category,retry_after:retryAfter});
             await updateQueuedAttachment(item,category).catch(()=>{});
             throttled={retryAfter,name:file.name};
@@ -561,11 +561,11 @@ async function flushPendingAttachments(){
       const where=[...new Set(duplicates.filter(x=>x.category===c&&x.layer).map(x=>x.layer))];
       bits.push(b.dups+' skipped (already on '+(where.length?where.join(', '):'this pit')+')');
     }
-    if(b.rejected)bits.push(b.rejected+' failed and retained');
+    if(b.rejected)bits.push(b.rejected+' failed, kept here');
     lines.push(LABEL[c]+': '+bits.join(', '));
   }
-  if(netErr)attachMsg('Error: '+netErr+'. Files remain safely queued — press Archive again to retry.','err');
-  else if(throttled)attachMsg(`Upload pace limit reached. Files remain safely queued; retrying automatically in ${throttled.retryAfter}s.`,'');
+  if(netErr)attachMsg(netErr+' The photos are kept: press Archive to send them again.','err');
+  else if(throttled)attachMsg(`Too many photos at once. The rest are kept, and sent in ${throttled.retryAfter} s.`,'');
   else if(lines.length){
     const detail=rejected.length?'\n'+rejected.map(x=>`· ${x.name}: ${x.msg}`).join('\n'):'';
     attachMsg(lines.join('\n')+detail,rejected.length?'err':'ok');

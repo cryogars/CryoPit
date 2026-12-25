@@ -50,6 +50,8 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 
 ## Messages
 
+- One voice: a plain sentence with a capital letter. What did not happen first, then why:
+  "Not archived: that Pit ID already exists." No codes, no dots or arrows, no capitals for stress.
 - Every message has a ×, and ✓ or ! in color when something worked or did not. On its own it goes after 6 seconds, or 12 for an error or
   an Undo. The clock stops while the pointer is on it.
 - A section is called by its name in the list on the left: "chosen in LWC". No

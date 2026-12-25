@@ -247,6 +247,15 @@ def test_a_message_or_mark_has_a_shape_as_well_as_a_color():
             f"{mark} has a color and no drawing"
 
 
+def test_messages_speak_in_one_voice():
+    said = [m.group(2) for path in sorted((ROOT / "cryopit/static/js").glob("*.js"))
+            for m in re.finditer(r"""\b(?:setst|toast|attachMsg|say)\(\s*(['"`])((?:(?!\1).)+)\1""", path.read_text(encoding="utf-8"))]
+    assert len(said) > 30, "the messages were not found"
+    for text in said:
+        assert text[0].isupper() or text.startswith("${"), f"a message starts with a capital: {text}"
+        assert not re.search(r"●|—|\berror: |\b(?!UTM|PDF|SSA|LWC)[A-Z]{3,}\b", text), text
+
+
 def test_form_select_chevrons_survive_late_visual_overrides():
     # 00_base.css deliberately removes the native select appearance and supplies
     # a consistent SVG chevron. Later visual-system CSS must change only the

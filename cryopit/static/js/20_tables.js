@@ -314,7 +314,7 @@ async function confirmUnmeasured(action){
 function _hs(){
   const hs=num(gv('depth'))||0;
   if(hs>0&&hs<=HS_MAX_CM)return hs;
-  setst(hs?`Total depth is ${hs} cm: check it in Identity first`:'Enter Total depth in Identity first','err');
+  setst(hs?`Total depth is ${hs} cm: check it in Identity first.`:'Enter Total depth in Identity first.','err');
   return 0;
 }
 const _cm=v=>Math.round(v*100)/100;   // 87.3 − 60 is 27.299999999999997 to a computer
@@ -373,7 +373,7 @@ async function autofillDensity(){
 // LWC: copy the top/bottom interval pairs from density, leaving permittivity blank.
 async function copyDensityIntervals(){
   const drows=document.querySelectorAll('#db tr');
-  if(!drows.length){setst('add density intervals first','err');return;}
+  if(!drows.length){setst('Add density intervals first.','err');return;}
   if(!await _okToReplace('lb',2,'interval'))return;
   document.getElementById('lb').innerHTML='';
   drows.forEach(dtr=>{

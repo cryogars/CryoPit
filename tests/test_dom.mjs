@@ -305,7 +305,7 @@ if (window.uploadAttachment) {
   await window.uploadAttachment("att-sheet", "sheet");
   await new Promise(r => setTimeout(r, 50));
   const msg = document.getElementById("attach-msg");
-  check(/Error: the pit sheet is one PDF OR up to three images\./.test(msg.textContent), "sheet XOR enforced at selection, locally");
+  check(/Not added: the pit sheet is one PDF or up to three photos\./.test(msg.textContent), "sheet XOR enforced at selection, locally");
   check(document.querySelectorAll("#attach-list .photo.pending").length === 1,
         "refused PDF was not queued");
 }
@@ -1517,8 +1517,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   // (this page is served with editing off, where leaving the pit is final)
   check(toasts.split("\n").slice(-2).join() === `…/exports/${formPid},Once you leave it, it cannot be opened again here.`, `with the folder last (${toasts})`);
   check(!document.querySelector('#toasts [data-tid="archive"]'), "and no message says it a second time");
-  check(![...document.querySelectorAll("#toasts .toast")].some(t => /^archiving/.test(t.textContent)),
-        "the outcome replaces the archiving… toast instead of joining it");
+  check(![...document.querySelectorAll("#toasts .toast")].some(t => /^Archiving/.test(t.textContent)),
+        "the outcome replaces the Archiving… toast instead of joining it");
   check(/CSVs: 7 · profile figure: PNG \+ PDF/.test(toasts),
         "CSV count and both figure formats are named separately");
   check(/Photos: 1 attached; 2 skipped \(duplicate\)/.test(toasts),
@@ -1625,15 +1625,15 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("setRecordMode(null,null)");
 }
 
-// A failed archive also turns "archiving…" into its outcome. The opening
+// A failed archive also turns "Archiving…" into its outcome. The opening
 // line had no toast id, so it stayed up beside the error for six seconds,
 // saying both at once.
 {
   const realFetch = window.fetch;
   const answer = body => Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve(body) });
   for (const [name, reply, said] of [
-    ["refused", () => answer({ ok: false, msg: "synthetic refusal" }), /^● error: synthetic refusal/],
-    ["already exists", () => answer({ ok: false, exists: true }), /^● not archived — that Pit ID already exists/],
+    ["refused", () => answer({ ok: false, msg: "synthetic refusal" }), /^Not archived: synthetic refusal/],
+    ["already exists", () => answer({ ok: false, exists: true }), /^Not archived: that Pit ID already exists/],
     ["unreachable", () => Promise.reject(new TypeError("Failed to fetch")), /^CryoPit is not answering\. Nothing typed is lost\./],
   ]) {
     document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
@@ -1641,9 +1641,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
     window.eval("doArchive()");
     await new Promise(r => setTimeout(r, 300));
     const shown = [...document.querySelectorAll("#toasts .toast")].map(t => t.textContent);
-    check(!shown.some(t => /^archiving/.test(t)) &&
+    check(!shown.some(t => /^Archiving/.test(t)) &&
           said.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""),
-          `${name}: the outcome replaces "archiving…" (shown: ${JSON.stringify(shown)})`);
+          `${name}: the outcome replaces "Archiving…" (shown: ${JSON.stringify(shown)})`);
   }
   window.fetch = realFetch;
 }
@@ -2176,7 +2176,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.sortRows("s");
   check(!document.querySelector("#sb .lp-row") && document.querySelectorAll("#sb tr").length === 2, "sorting closes the list");
 
-  // an outcome that arrives while "archiving…" fades stays
+  // an outcome that arrives while "Archiving…" fades stays
   const fade = window.setTimeout, timers = [];
   window.setTimeout = (f, ms) => { timers.push({ f, ms }); return timers.length; };
   const clear = window.clearTimeout; window.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].f = () => {}; };

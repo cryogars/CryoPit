@@ -233,7 +233,7 @@ context.askFirst=async q=>{confirmText=q.title+' '+q.text;return false;};
 await context._archive({site_id:'site-r',base_revision_id:'rev-1',meta:{pit_id:'PIT-R'}});
 check(sent.length===1&&confirmText.includes('at 10:42')&&confirmText.includes('Replace the newer version?'),
       'a pit archived elsewhere since asks before replacing that version');
-check(shown.some(m=>/not archived/.test(m)&&/edits are still here/.test(m)),
+check(shown.some(m=>/^Not archived: /.test(m)&&/edits are still here/.test(m)),
       'Cancel archives nothing and says the edits are still here');
 check(vm.runInContext('_loaded_revision_id',context)==='rev-1','and the form still names the revision it opened');
 

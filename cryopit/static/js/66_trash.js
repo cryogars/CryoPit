@@ -8,8 +8,9 @@ const _FLASH_KEY='cryopit-flash';
 async function _trashPost(path){
   try{
     const r=await post(path,{});
+    if(r.status===404)loadTrash();   // gone since the list was drawn, from another window
     return await r.json();
-  }catch(e){return{ok:false,msg:'No response. Is CryoPit still running?'};}
+  }catch(e){return{ok:false,msg:fetchErr(e)};}
 }
 
 async function deleteThisPit(){
@@ -56,9 +57,9 @@ function closeTrash(){
 }
 function loadTrash(){
   return apiFetch('/api/deleted')
-    .then(r=>{if(!r.ok)throw new Error('request failed ('+r.status+')');return r.json();})
+    .then(r=>{if(!r.ok)throw new Error(`Recently Deleted could not be opened: error ${r.status}`);return r.json();})
     .then(d=>renderTrash(d.pits||[]))
-    .catch(err=>toast('Recently Deleted: '+err.message,'err'));
+    .catch(err=>toast(err.message,'err'));
 }
 function _daysLeft(n){return n<=1?'1 day':`${n} days`;}
 function renderTrash(pits){

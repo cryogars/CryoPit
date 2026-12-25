@@ -90,7 +90,7 @@ const html = render();
   blank.meta.campaign = "WY" + (Number(todayWY.slice(2)) - 1);   // saved before 1 October
   const g = await open(html, blank);
   const chip = g.w.document.getElementById("toasts")?.textContent || "";
-  check(!/draft restored/.test(chip) && g.camp === todayWY,
+  check(!/Draft restored/.test(chip) && g.camp === todayWY,
         `a blank draft from last water year is ignored and the box shows ${todayWY} (got ${g.camp}; toast "${chip.trim()}")`);
   await g.close();
   // a real draft with no date yet: restored, its auto campaign refreshed
@@ -101,7 +101,7 @@ const html = render();
   // ...but a typed campaign in a draft IS user data
   const h = await open(html, { ...blank, meta: { ...blank.meta, campaign: "SnowEx2026" } });
   const chip2 = h.w.document.getElementById("toasts")?.textContent || "";
-  check(h.camp === "SnowEx2026" && /draft restored/.test(chip2),
+  check(h.camp === "SnowEx2026" && /Draft restored/.test(chip2),
         `a draft whose only content is a typed campaign is restored ("${chip2.trim()}", ${h.camp})`);
   await h.close();
 }

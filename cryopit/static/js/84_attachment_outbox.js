@@ -282,10 +282,10 @@ async function discardAttachmentQueue({rotateDraft=false}={}){
 }
 async function removeQueuedAttachment(item,category){
   try{await cancelExpectedAttachment(item);}
-  catch(e){attachMsg('Could not cancel the server-side expectation: '+e.message+' The local copy was kept.','err');return false;}
+  catch(e){attachMsg('Not removed: '+e.message+' The photograph is kept.','err');return false;}
   if(item&&item.queue_id&&_attachmentOutboxAvailable){
     try{await _queueWrite(()=>_attachmentOutboxAdapter.del(item.queue_id));}
-    catch(e){attachMsg('Could not remove the local queued copy: '+e.message,'err');return false;}
+    catch(e){attachMsg('Not removed: '+e.message,'err');return false;}
   }
   const q=_pendingAttach[category]||[];
   const i=q.indexOf(item);if(i>=0)q.splice(i,1);

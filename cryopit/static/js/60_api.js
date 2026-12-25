@@ -82,15 +82,15 @@ function post(path,payload,timeoutMs){
   }).finally(()=>clearTimeout(tid));
 }
 function fetchErr(err,opts={}){
-  if(err.offline)return err.message+(opts.write?'. Nothing typed is lost.':'');
-  if(err.name!=='AbortError')return 'error: '+err.message;
+  if(err.offline)return err.message+(opts.write?'. Nothing typed is lost.':'.');
+  if(err.name!=='AbortError')return 'That did not work: '+err.message;
   // An abort means WE stopped waiting — not that the server stopped working.
   // For a write endpoint that distinction decides whether re-clicking Archive
   // is safe, so never imply the work didn't happen.
   return opts.write
-    ? 'timed out waiting for the server. The pit MAY still have been archived — '
-      + 'check the list on Home before archiving again.'
-    : 'no response — is the app running?';
+    ? 'CryoPit did not answer in time. The pit may be archived all the same: '
+      + 'look on Home before you archive again.'
+    : 'CryoPit did not answer in time.';
 }
 
 // Draft autosave: the form state survives refreshes/crashes ----------
@@ -209,7 +209,7 @@ function restoreDraft(){
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
     refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
-    setst('● draft restored — not archived','unsaved');
+    setst('Draft restored. Not archived yet.');
   }catch(e){}
 }
 let _archiveBusy=false;
@@ -379,21 +379,21 @@ async function doDownload(){
   _downloadBusy=true;   // from the click on, as for Archive
   if(!await confirmDate()){_downloadBusy=false;return;}
   if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download')){_downloadBusy=false;return;}
-  setst('exporting…','',{id:'download',stay:true});
+  setst('Preparing the download…','',{id:'download',stay:true});
   return post('/api/download',p)
     .then(async r=>{
       // Success is a zip; failure is JSON. Distinguish by Content-Type rather
       // than by trying to parse a body that may be hundreds of megabytes.
       const ct=r.headers.get('Content-Type')||'';
       if(!r.ok||ct.includes('application/json')){
-        const j=await r.json().catch(()=>({msg:'download failed ('+r.status+')'}));
-        setst('error: '+(j.msg||'download failed'),'err',{id:'download'});
+        const j=await r.json().catch(()=>({}));
+        setst('Not downloaded: '+(j.msg||`error ${r.status}`),'err',{id:'download'});
         return;
       }
       const zipname=r.headers.get('X-CryoPit-Zipname')||'cryopit.zip';
       downloadZip(zipname,await r.blob());
       // NOTE: downloading does NOT change archived state — files ≠ recorded.
-      setst((hasUnarchivedWork()||!_loaded_site_id?'● downloaded (not archived) · ':'● downloaded · ')+zipname,'ok-dl',{id:'download'});
+      setst(`Downloaded ${zipname}.${hasUnarchivedWork()||!_loaded_site_id?' Not archived yet.':''}`,'ok',{id:'download'});
     })
     .catch(err=>setst(fetchErr(err),'err',{id:'download'}))
     .finally(()=>{_downloadBusy=false;});
@@ -409,7 +409,7 @@ async function doArchive({leaving=false}={}){
   try{
     try{
       if(typeof awaitAttachmentQueueReady==='function')await awaitAttachmentQueueReady();
-    }catch(e){setst('Archive blocked: photographs are not safely queued ('+e.message+').','err');return;}
+    }catch(e){setst('Not archived: the photographs could not be kept safely ('+e.message+').','err');return;}
     const{p,e}=validate();
     if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
     if(!await confirmDate())return;
@@ -444,13 +444,13 @@ function _archive(p,sent=_formText(),asking=false){
   const again=!!_loaded_site_id&&!hasUnarchivedWork();   // "Archived" pressed: its files are written anew
   _archiveBusy=true;
   const btn=document.getElementById('archive-btn');if(btn)btn.disabled=true;
-  // One toast for the whole archive: "archiving…" turns into the outcome.
-  setst(_loaded_site_id?'archiving changes…':'archiving…','',{id:'archive',stay:true});
+  // One toast for the whole archive: "Archiving…" turns into the outcome.
+  setst(_loaded_site_id?'Archiving changes…':'Archiving…','',{id:'archive',stay:true});
   return post('/api/archive',p)
     .then(async response=>{
-      const r=await response.json().catch(()=>({ok:false,msg:'archive failed ('+response.status+')'}));
+      const r=await response.json().catch(()=>({ok:false,msg:`error ${response.status}`}));
       if(r.exists){
-        setst('● not archived — that Pit ID already exists. Open it from Home to edit it.','err',{id:'archive'});
+        setst('Not archived: that Pit ID already exists. Open it from Home to edit it.','err',{id:'archive'});
         return;
       }
       // Archived elsewhere since this form opened it: replace that version
@@ -458,7 +458,7 @@ function _archive(p,sent=_formText(),asking=false){
       if(r.changed){
         if(!await askFirst({title:'Replace the newer version?',lose:'Replace it',
           text:r.msg+' Cancel archives nothing; your edits stay here.'})){
-          setst('● not archived — '+r.msg+' Your edits are still here.','err',{id:'archive'});
+          setst('Not archived: '+r.msg+' Your edits are still here.','err',{id:'archive'});
           return;
         }
         return _archive({...p,base_revision_id:r.revision_id},sent,asking);
@@ -472,7 +472,7 @@ function _archive(p,sent=_formText(),asking=false){
           if(typeof pitsChanged==='function')pitsChanged();
           refreshArchiveState();
           setst('Archive interrupted: '+r.msg+' Retry Archive, or recover it under Needs attention on Home.','err',{id:'archive'});
-        }else setst('● error: '+r.msg,'err',{id:'archive'});
+        }else setst('Not archived: '+r.msg,'err',{id:'archive'});
         return;
       }
       setRecordMode(r.site_id,r.pit_id,false);
@@ -502,7 +502,7 @@ function _archive(p,sent=_formText(),asking=false){
         const bits=[a.done+' attached'];
         if(dup)bits.push(dup+' skipped (duplicate)');
         if(rej)bits.push(rej+' failed');
-        if(a.failed)bits.push(a.failed+' failed and retained');
+        if(a.failed)bits.push(a.failed+' failed, kept here');
         if(a.queued)bits.push(a.queued+(a.throttled?' waiting for automatic retry':' still queued'));
         lines.push('Photos: '+bits.join('; '));
       }
@@ -542,7 +542,7 @@ function recoverPit(siteId,pitId,button){
   return apiFetch('/api/recover/'+encodeURIComponent(siteId),{method:'POST'})
     .then(r=>r.json()).then(r=>{
       if(!r.ok){setst('Recovery failed: '+r.msg,'err');return r;}
-      setst('Recovered '+pitId,'ok');
+      setst(`Recovered ${pitId}.`,'ok');
       if(typeof pitsChanged==='function')pitsChanged();
       return r;
     }).catch(err=>{setst(fetchErr(err,{write:true}),'err');return{ok:false};})
@@ -587,7 +587,7 @@ async function loadPit(siteId,pitId){
   return apiFetch('/api/load/'+encodeURIComponent(siteId))
     .then(r=>r.json()).then(async r=>{
       if(seq!==_openSeq)return;
-      if(!r.ok){setst('load error: '+r.msg,'err');return;}
+      if(!r.ok){setst('Not opened: '+r.msg,'err');return;}
       // The last pit's photographs stay out of this one's §9: their counts go
       // now, their queue is swapped below, and refreshAttachUI() locks §9's
       // photo rows on this pit's own.
