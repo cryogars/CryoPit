@@ -1,0 +1,747 @@
+"""The backup folder (cryopit/backup_folder.py), with several computers and
+drives made of plain folders.
+
+Each computer is a CryoPit of its own: its data folder, its database, its
+backup folder thread, run by hand here (round()). The drives are folders too,
+plugged in and pulled out by listing them or not.
+
+Run:  python3 tests/test_backup_folder.py
+"""
+from __future__ import annotations
+
+import errno
+import hashlib
+import importlib
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import types
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+TMP = Path(tempfile.mkdtemp(prefix="cryopit-backup-folder-"))
+
+if "flask" not in sys.modules:
+    flask_stub = types.ModuleType("flask")
+    flask_stub.request = types.SimpleNamespace(headers={})
+    flask_stub.has_request_context = lambda: False
+    sys.modules["flask"] = flask_stub
+
+DRIVES, CLOUDS = [], []         # what every computer sees now
+
+
+def place(path, kind="drive", writable=True):
+    Path(path).mkdir(parents=True, exist_ok=True)
+    return {"path": str(path), "name": Path(path).name, "kind": kind, "writable": writable, "in": ""}
+
+
+class Computer:
+    """A laptop with CryoPit. Its modules are its own, as in a program of its own."""
+    count = 0
+
+    def __init__(self, name, data=None):
+        Computer.count += 1
+        self.name = name
+        self.data = Path(data or TMP / f"data-{Computer.count}")
+        os.environ["CRYOPIT_DATA_DIR"] = str(self.data)
+        package = f"_cryopit_{Computer.count}"
+        module = types.ModuleType(package)
+        module.__path__ = [str(ROOT / "cryopit")]
+        module.__version__ = "test"
+        sys.modules[package] = module
+        for part in ("db", "archive_lifecycle", "attachment_storage", "trash", "transfer",
+                     "backup_places", "backup_files", "backup_folder"):
+            setattr(self, part, importlib.import_module(f"{package}.{part}"))
+        self.backup_places.drives = lambda: [dict(d) for d in DRIVES]
+        self.backup_places.clouds = lambda: [dict(c) for c in CLOUDS]
+        self.backup_places.computer_name = lambda: name
+        self.db.init_db()
+        self.start()
+
+    def start(self):
+        """Close CryoPit and open it again."""
+        self.keeper = self.backup_folder.BackupFolder()
+
+    def round(self, n=1):
+        for _ in range(n):
+            self.keeper.round()
+        return self.keeper.status()
+
+    def archive(self, site, date="2026-02-10", density=250, site_id=None, pid=None):
+        payload = {
+            "meta": {"pit_id": pid or f"{site.replace(' ', '')}{date.replace('-', '')}",
+                     "campaign": "WY2026", "date": date, "location": "Grand Mesa", "site": site,
+                     "total_depth": 100, "recorded_by": "A", "surveyors": "B",
+                     "density_resolution_method": "interval_precedence"},
+            "weather": {}, "ground": {}, "temperature": [],
+            "density": [{"top": 100, "bottom": 0, "a": density, "b": density + 5, "c": None}],
+            "lwc": [], "stratigraphy": [], "ssa": [], "ssa_calibration": {}, "instruments": [],
+            "attachment_manifest": []}
+        result = self.archive_lifecycle.archive_payload(
+            payload, site_id, lambda _: (b"\x89PNG\r\n\x1a\nPNG", b"%PDF-1.4\nPDF"))
+        assert result["ok"], result
+        self.keeper.changed()
+        return result["site_id"]
+
+    def sql(self, text, *values):
+        conn = sqlite3.connect(self.data / "cryopit.db")
+        try:
+            rows = conn.execute(text, values).fetchall()
+            conn.commit()
+            return rows
+        finally:
+            conn.close()
+
+    def folder_of(self, site_id):
+        [[folder]] = self.sql("SELECT export_folder FROM sites WHERE site_id=?", site_id)
+        return self.data / "exports" / folder
+
+    def photo(self, site_id, data=b"\xff\xd8\xffphoto", name="wall.jpg"):
+        rel = self.attachment_storage.target_relpath("pitwall", None, None, name)
+        path = self.folder_of(site_id) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        self.sql("INSERT INTO attachments(site_id,category,filename,sha256,storage_status,pending_delete)"
+                 " VALUES (?,'pitwall',?,?,'stored',0)", site_id, name, hashlib.sha256(data).hexdigest())
+        self.keeper.changed()
+        return path
+
+    def pits(self):
+        return sorted(r[0] for r in self.sql("SELECT site FROM sites"))
+
+    def shelf(self, root):
+        """Its own folder at a place."""
+        return Path(root) / "CryoPit backup" / self.keeper._settings["folder"]
+
+    def index(self, root):
+        return json.loads((self.shelf(root) / "pits.json").read_text("utf-8"))
+
+
+def setup(*names):
+    DRIVES.clear()
+    CLOUDS.clear()
+    return [Computer(name) for name in names]
+
+
+def stick(name):
+    drive = place(TMP / f"stick-{uuid.uuid4().hex[:6]}" / name)
+    DRIVES.append(drive)
+    return drive
+
+
+def zips(folder):
+    return sorted(p.name for p in Path(folder).glob("*.zip"))
+
+
+def offers(status):
+    return {s["name"]: s["new"] + s["changed"] for s in status["sources"]}
+
+
+def add_all(computer, name):
+    [source] = [s for s in computer.keeper.status()["sources"] if s["name"] == name]
+    computer.keeper.add(source["id"])
+    return computer.round()["added"]
+
+
+def test_choosing_a_drive_copies_every_pit_and_then_only_what_changed():
+    [mac] = setup("Maria's MacBook")
+    first, second = mac.archive("Skyway"), mac.archive("County Line")
+    assert mac.keeper.status()["state"] == "off"
+    drive = stick("KINGSTON")
+    mac.keeper.choose(drive["path"])
+    status = mac.round()
+    assert (status["state"], status["pits"], status["waiting"]) == ("done", 2, 0), status
+    assert status["saved_at"] and status["place"]["name"] == "KINGSTON"
+    shelf = mac.shelf(drive["path"])
+    assert shelf.name == "Maria's MacBook"
+    assert zips(shelf) == ["WY2026_CountyLine20260210_20260210.zip", "WY2026_Skyway20260210_20260210.zip"]
+    assert "press Add" in (shelf.parent / "Read me.txt").read_text("utf-8")
+    for name in zips(shelf):
+        mac.transfer.verify_transfer(shelf / name)
+    before = {name: (shelf / name).stat().st_mtime_ns for name in zips(shelf)}
+    index = (shelf / "pits.json").stat().st_mtime_ns
+    mac.round(3)
+    assert index == (shelf / "pits.json").stat().st_mtime_ns, "a round without a change writes nothing"
+    mac.archive("Skyway", density=300, site_id=first)
+    assert mac.keeper.status()["state"] == "copying", "said at once, before the thread gets to it"
+    assert mac.round()["state"] == "done"
+    after = {name: (shelf / name).stat().st_mtime_ns for name in zips(shelf)}
+    assert [n for n in after if after[n] != before[n]] == ["WY2026_Skyway20260210_20260210.zip"]
+    mac.photo(second)
+    assert mac.round()["waiting"] == 0
+    [line] = [n for n in mac.index(drive["path"])["pits"] if n["site_id"] == second]
+    assert len(line["photos"]) == 1
+    assert not list(shelf.glob("~*")), "nothing half written stays behind"
+
+
+def test_a_new_laptop_gets_everything_back():
+    old, new = setup("Old laptop", "New laptop")
+    a, b = old.archive("Skyway"), old.archive("County Line", date="2026-02-11")
+    old.archive("Skyway", density=310, site_id=a)
+    old.photo(b)
+    drive = stick("KINGSTON")
+    old.keeper.choose(drive["path"])
+    old.round()
+    # Nothing to set up on the new one: the drive is enough.
+    status = new.round()
+    assert status["state"] == "off" and offers(status) == {"Old laptop": 2}, status
+    added = add_all(new, "Old laptop")
+    assert (added["added"], added["left_out"], added["name"]) == (2, [], "Old laptop")
+    assert new.pits() == ["County Line", "Skyway"]
+    tables = ("sites", "site_revisions", "attachments", "layers")
+    for table in tables:
+        n = "SELECT COUNT(*) FROM " + table
+        assert old.sql(n) == new.sql(n), table
+    assert old.sql("SELECT revision_id,raw_json FROM site_revisions ORDER BY 1") == \
+        new.sql("SELECT revision_id,raw_json FROM site_revisions ORDER BY 1")
+    for site_id in (a, b):
+        files = lambda c: {p.relative_to(c.folder_of(site_id)).as_posix(): p.read_bytes()  # noqa: E731
+                           for p in c.folder_of(site_id).rglob("*") if p.is_file()}
+        assert files(old) == files(new)
+    assert offers(new.round()) == {"Old laptop": 0}
+
+
+def test_several_laptops_join_through_one_folder():
+    a, b, c, lab = setup("Laptop A", "Laptop B", "Laptop C", "Lab")
+    shared = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "OneDrive", "cloud")
+    CLOUDS.append(shared)
+    for laptop, sites in ((a, "One"), (b, "Two"), (c, "Three")):
+        laptop.archive(sites + " x")
+        laptop.archive(sites + " y", date="2026-02-12")
+        laptop.keeper.choose(shared["path"])
+        laptop.round()
+    lab.keeper.choose(shared["path"])
+    assert offers(lab.round()) == {"Laptop A": 2, "Laptop B": 2, "Laptop C": 2}
+    for name in ("Laptop A", "Laptop B", "Laptop C"):
+        assert add_all(lab, name)["left_out"] == []
+    assert len(lab.pits()) == 6
+    lab.round()
+    assert len(zips(lab.shelf(shared["path"]))) == 6
+    # Laptop A sees the others' pits in two folders each, and is offered them
+    # once: from the laptop they were recorded on.
+    assert offers(a.round()) == {"Lab": 0, "Laptop B": 2, "Laptop C": 2}
+    # A change on a laptop reaches the lab as a newer version of the same pit.
+    [[site_id]] = a.sql("SELECT site_id FROM sites WHERE site='One x'")
+    a.archive("One x", density=333, site_id=site_id)
+    a.round()
+    status = lab.round()
+    [source] = [s for s in status["sources"] if s["name"] == "Laptop A"]
+    assert (source["new"], source["changed"]) == (0, 1)
+    add_all(lab, "Laptop A")
+    assert lab.sql("SELECT COUNT(*) FROM site_revisions WHERE site_id=?", site_id) == [(2,)]
+    assert len(lab.pits()) == 6
+
+
+def test_a_drive_that_is_away_is_waited_for():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    away = Path(drive["path"]).parent / "in the bag"
+    os.rename(drive["path"], away)
+    DRIVES.clear()
+    status = mac.round()
+    assert (status["state"], status["waiting"]) == ("away", 0), "everything is safe there"
+    mac.archive("County Line")
+    mac.keeper._count()
+    assert mac.keeper.status()["waiting"] == 1, "counted without the drive"
+    assert mac.round()["state"] == "away"
+    assert not Path(drive["path"]).exists(), "nothing is made where the drive was"
+    mac.start()
+    assert mac.round()["waiting"] == 1, "known after a restart too"
+    # Back, as another drive letter.
+    now = place(away)
+    DRIVES.append(now)
+    status = mac.round()
+    assert (status["state"], status["waiting"], status["place"]["path"]) == ("done", 0, str(away))
+    assert len(zips(mac.shelf(away))) == 2
+
+
+def test_a_folder_on_a_drive_is_found_under_another_letter():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    inside = Path(drive["path"]) / "SnowEx" / "2027"
+    inside.mkdir(parents=True)
+    mac.archive("Skyway")
+    mac.keeper.choose(str(inside))
+    status = mac.round()
+    assert (status["state"], status["place"]["name"], status["place"]["in"]) == ("done", "2027", "KINGSTON"), status
+    now = Path(drive["path"]).parent / "KINGSTON (F)"
+    os.rename(drive["path"], now)
+    DRIVES[:] = [place(now)]
+    mac.archive("County Line")
+    status = mac.round()
+    assert (status["state"], status["waiting"]) == ("done", 0), status
+    assert Path(status["place"]["path"]) == now / "SnowEx" / "2027" and status["place"]["in"] == "KINGSTON (F)"
+    assert len(zips(mac.shelf(now / "SnowEx" / "2027"))) == 2
+
+
+def test_another_drive_of_the_same_name_is_left_alone():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    shutil.rmtree(drive["path"])
+    Path(drive["path"]).mkdir()
+    (Path(drive["path"]) / "holiday.jpg").write_bytes(b"x")
+    status = mac.round()
+    assert status["state"] == "strange", status
+    assert os.listdir(drive["path"]) == ["holiday.jpg"]
+    mac.keeper.choose(drive["path"])        # yes, this one
+    assert mac.round()["state"] == "done"
+    assert len(zips(mac.shelf(drive["path"]))) == 1
+
+
+def test_a_cloud_folder_that_was_emptied_is_filled_again():
+    [mac] = setup("Mac")
+    cloud = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "iCloud Drive", "cloud")
+    CLOUDS.append(cloud)
+    mac.archive("Skyway")
+    mac.keeper.choose(cloud["path"])
+    mac.round()
+    shutil.rmtree(Path(cloud["path"]) / "CryoPit backup")
+    assert mac.round()["state"] == "done"
+    assert len(zips(mac.shelf(cloud["path"]))) == 1
+    (mac.shelf(cloud["path"]) / zips(mac.shelf(cloud["path"]))[0]).unlink()
+    assert mac.round()["state"] == "done"
+    assert len(zips(mac.shelf(cloud["path"]))) == 1, "a single file that went missing, too"
+
+
+def test_two_laptops_of_one_name_and_a_renamed_folder():
+    one, two = setup("MacBook Pro", "MacBook Pro")
+    drive = stick("KINGSTON")
+    for laptop, site in ((one, "Skyway"), (two, "County Line")):
+        laptop.archive(site)
+        laptop.keeper.choose(drive["path"])
+        laptop.round()
+    base = Path(drive["path"]) / "CryoPit backup"
+    assert sorted(p.name for p in base.iterdir() if p.is_dir()) == ["MacBook Pro", "MacBook Pro 2"]
+    os.rename(base / "MacBook Pro 2", base / "Team B")
+    two.archive("Third")
+    assert two.round()["state"] == "done"
+    assert two.shelf(drive["path"]).name == "Team B" and len(zips(base / "Team B")) == 2
+    assert offers(one.round()) == {"Team B": 2}
+
+
+def test_deleting_a_pit_and_its_copy():
+    mac, lab = setup("Mac", "Lab")
+    drive = stick("KINGSTON")
+    keep, away = mac.archive("Keep"), mac.archive("Away")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    mac.trash.move_to_trash(away)
+    mac.keeper.changed()
+    assert mac.round()["pits"] == 1
+    assert len(zips(mac.shelf(drive["path"]))) == 2, "Recently Deleted keeps its copy"
+    assert offers(lab.round()) == {"Mac": 1}, "but it is not offered"
+    mac.trash.restore(away)
+    mac.round()
+    assert offers(lab.round()) == {"Mac": 2}
+    add_all(lab, "Mac")
+    lab.keeper.choose(drive["path"])
+    lab.round()
+    # Deleted for good while the drive was away: the copy goes when it is back.
+    DRIVES.clear()
+    os.rename(drive["path"], drive["path"] + "-bag")
+    mac.trash.move_to_trash(away)
+    mac.trash.delete_now(away)
+    mac.round()
+    os.rename(drive["path"] + "-bag", drive["path"])
+    DRIVES.append(drive)
+    status = mac.round()
+    assert len(zips(mac.shelf(drive["path"]))) == 1
+    assert [n["site_id"] for n in mac.index(drive["path"])["pits"]] == [keep]
+    assert offers(status) == {"Lab": 0}, "nor does the lab's copy come back"
+    assert lab.pits() == ["Away", "Keep"]
+
+
+def test_a_database_that_was_lost_comes_back_from_this_laptops_own_folder():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.archive("County Line")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    for path in list(mac.data.iterdir()):
+        if path.name != "backup.json":
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    mac.db.init_db()
+    mac.start()
+    status = mac.round()
+    assert (status["pits"], status["waiting"]) == (0, 0)
+    assert len(zips(mac.shelf(drive["path"]))) == 2, "an empty CryoPit empties nothing"
+    [source] = status["sources"]
+    assert source["mine"] and source["new"] == 2
+    add_all(mac, "Mac")
+    assert mac.pits() == ["County Line", "Skyway"]
+
+
+def test_an_older_database_never_replaces_newer_copies():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    site_id = mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    shutil.copytree(mac.data, TMP / "older")
+    mac.archive("Skyway", density=400, site_id=site_id)
+    mac.archive("County Line")
+    mac.round()
+    for name in ("cryopit.db", "exports"):      # an old full backup, restored
+        path = mac.data / name
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+        for extra in ("cryopit.db-wal", "cryopit.db-shm"):
+            (mac.data / extra).unlink(missing_ok=True)
+        source = TMP / "older" / name
+        shutil.copytree(source, path) if source.is_dir() else shutil.copy(source, path)
+    mac.start()
+    status = mac.round()
+    base = Path(drive["path"]) / "CryoPit backup"
+    assert sorted(p.name for p in base.iterdir() if p.is_dir()) == ["Mac", "Mac 2"]
+    assert len(zips(base / "Mac")) == 2 and len(zips(base / "Mac 2")) == 1
+    [source] = [s for s in status["sources"] if s["name"] == "Mac"]
+    assert (source["new"], source["changed"]) == (1, 1), source
+    add_all(mac, "Mac")
+    assert mac.sql("SELECT COUNT(*) FROM site_revisions WHERE site_id=?", site_id) == [(2,)]
+    assert mac.pits() == ["County Line", "Skyway"]
+    assert mac.round()["state"] == "done" and len(zips(base / "Mac 2")) == 2
+
+
+def test_a_lost_photograph_comes_back_from_the_copy():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    site_id = mac.archive("Skyway")
+    photo = mac.photo(site_id)
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    data = photo.read_bytes()
+    photo.unlink()
+    mac.sql("UPDATE attachments SET storage_status='missing'")
+    status = mac.round()
+    assert (status["state"], status["waiting"]) == ("done", 0), "the copy has it"
+    assert offers(status) == {"Mac": 1}
+    assert add_all(mac, "Mac")["updated"] == 1
+    assert photo.read_bytes() == data
+    assert offers(mac.round()) == {}
+
+
+def test_a_pit_that_cannot_be_copied_says_why_and_stops_no_other():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    bad, _ = mac.archive("Skyway"), mac.archive("County Line")
+    mac.photo(bad).unlink()
+    mac.keeper.choose(drive["path"])
+    status = mac.round()
+    assert (status["state"], status["waiting"]) == ("problem", 1), status
+    [left] = status["not_copied"]
+    assert left["site"] == "Skyway" and left["message"].startswith("Skyway20260210 is missing"), left
+    assert zips(mac.shelf(drive["path"])) == ["WY2026_CountyLine20260210_20260210.zip"]
+
+
+def test_a_full_drive_says_so_and_keeps_what_fitted():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    for n in range(4):
+        mac.archive(f"Pit {n}")
+    mac.keeper.choose(drive["path"])
+    room = iter([10 ** 9, 10 ** 9])
+    usage = lambda path: types.SimpleNamespace(free=next(room, 10 ** 6))  # noqa: E731
+    with patch.object(mac.backup_folder.shutil, "disk_usage", usage):
+        status = mac.round()
+    assert (status["state"], status["waiting"]) == ("problem", 2), status
+    assert status["message"] == "KINGSTON is full. Make room on it, or choose another place."
+    assert len(mac.index(drive["path"])["pits"]) == 2, "what fitted is in the index"
+    assert mac.round()["state"] == "done"
+
+
+def test_a_drive_pulled_out_while_copying():
+    [mac] = setup("Mac")
+    for n in range(3):
+        mac.archive(f"Pit {n}")
+    for moment in range(1, 9):
+        drive = stick("KINGSTON")
+        mac.keeper.choose(drive["path"])
+        real, count = os.replace, [0]
+
+        def pulled(src, dst):
+            if str(dst).startswith(drive["path"]):
+                count[0] += 1
+                if count[0] == moment:
+                    os.rename(drive["path"], drive["path"] + "-out")
+                    DRIVES.clear()
+                    raise OSError(errno.EIO, "Input/output error")
+            return real(src, dst)
+        with patch.object(os, "replace", pulled):
+            status = mac.round()
+        out = Path(drive["path"] + "-out")
+        if not out.exists():
+            assert status["state"] == "done"
+            break
+        assert status["state"] == "away", (moment, status)
+        for name in zips(out / "CryoPit backup" / "Mac"):
+            mac.transfer.verify_transfer(out / "CryoPit backup" / "Mac" / name)
+        os.rename(out, drive["path"])
+        DRIVES.append(drive)
+        status = mac.round()
+        assert (status["state"], status["waiting"]) == ("done", 0), (moment, status)
+        assert len(zips(mac.shelf(drive["path"]))) == 3 and not list(mac.shelf(drive["path"]).glob("~*"))
+        DRIVES.clear()
+    assert moment > 3
+
+
+def test_a_damaged_or_missing_index_loses_nothing():
+    mac, new = setup("Mac", "New laptop")
+    drive = stick("KINGSTON")
+    for n in range(3):
+        mac.archive(f"Pit {n}")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    index = mac.shelf(drive["path"]) / "pits.json"
+    whole = index.read_bytes()
+    for damage in (b"", whole[:200], b"\x00" * 500, b"[1,2]", None):
+        index.unlink() if damage is None else index.write_bytes(damage)
+        new.start()
+        assert offers(new.round()) == {"Mac": 3}, damage
+        assert mac.round()["state"] == "done", damage
+        assert mac.shelf(drive["path"]).name == "Mac" and len(mac.index(drive["path"])["pits"]) == 3
+    # The drive went between a pit's file and the index: the file counts.
+    index.write_bytes(whole)
+    [[site_id]] = mac.sql("SELECT site_id FROM sites WHERE site='Pit 0'")
+    mac.archive("Pit 0", density=444, site_id=site_id)
+    mac.archive("Pit 9")
+    mac.round()
+    index.write_bytes(whole)
+    new.start()
+    assert offers(new.round()) == {"Mac": 4}
+    add_all(new, "Mac")
+    assert new.sql("SELECT COUNT(*) FROM site_revisions WHERE site_id=?", site_id) == [(2,)]
+
+
+def test_nothing_in_a_folder_from_elsewhere_is_taken_on_trust():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    shelf = Path(drive["path"]) / "CryoPit backup" / "Evil"
+    shelf.mkdir(parents=True)
+    good = {"site_id": str(uuid.uuid4()), "pit_id": "P", "folder": "WY2026_P_20260101", "site": "S",
+            "revisions": [str(uuid.uuid4())], "photos": [], "file": "a.zip", "size": 3, "payload": 1}
+    bad = [{**good, "file": "../../../secret.zip"}, {**good, "file": "C:\\x.zip"}, {**good, "folder": "../x"},
+           {**good, "site_id": "../x"}, {**good, "revisions": []}, {**good, "size": "x"}, 5, None, [],
+           {**good, "photos": [1]}, {**good, "photos": [["sheet", "x", {}, None]]}, {**good, "pit_id": ""}]
+    (shelf / "a.zip").write_bytes(b"abc")
+    (shelf / "pits.json").write_text(json.dumps(
+        {"format": mac.backup_files.FORMAT, "writer": "w", "installation": "i", "pits": bad}), "utf-8")
+    status = mac.round()
+    assert offers(status) == {"Evil": 0}, status
+    (shelf / "pits.json").write_text(json.dumps(
+        {"format": mac.backup_files.FORMAT, "writer": "w", "installation": "i", "pits": [good]}), "utf-8")
+    assert offers(mac.round()) == {"Evil": 1}
+    added = add_all(mac, "Evil")
+    assert added["added"] == 0 and "damaged" in added["left_out"][0]["message"], added
+    assert mac.pits() == []
+    (shelf / "pits.json").write_text(json.dumps({"format": "cryopit-backup-folder-v9", "pits": [good]}), "utf-8")
+    assert mac.round()["sources"] == [], "a newer CryoPit's folder is left alone"
+
+
+def test_pits_that_cannot_be_added_say_why():
+    mac, lab = setup("Mac", "Lab")
+    drive = stick("KINGSTON")
+    both = mac.archive("Both")
+    mac.archive("Same name", pid="PIT1")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    lab.archive("Another", pid="PIT1", date="2026-02-02")
+    lab.round()
+    assert add_all(lab, "Mac")["added"] == 1
+    mac.archive("Both", density=300, site_id=both)
+    lab.archive("Both", density=400, site_id=both)
+    mac.round()
+    [source] = lab.round()["sources"]
+    assert (source["new"], source["changed"]) == (0, 0)
+    assert {b["site"]: b["message"] for b in source["blocked"]} == {
+        "Both": "Changed both here and on the laptop.",
+        "Same name": "Pit ID PIT1 is already used here, by another pit of 2026-02-02."}
+
+
+def test_a_file_that_is_still_arriving_is_not_offered():
+    mac, lab = setup("Mac", "Lab")
+    cloud = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "OneDrive", "cloud")
+    CLOUDS.append(cloud)
+    mac.archive("Skyway")
+    mac.archive("County Line")
+    mac.keeper.choose(cloud["path"])
+    mac.round()
+    shelf = mac.shelf(cloud["path"])
+    [first, second] = zips(shelf)
+    whole = (shelf / second).read_bytes()
+    (shelf / first).rename(shelf / "waiting")
+    (shelf / second).write_bytes(whole[:1000])
+    lab.keeper.choose(cloud["path"])
+    [source] = lab.round()["sources"]
+    assert (source["new"], source["arriving"]) == (0, 2), source
+    (shelf / second).write_bytes(whole)
+    [source] = lab.round()["sources"]
+    assert (source["new"], source["arriving"]) == (1, 1), source
+
+
+def test_hiding_what_another_laptop_offers():
+    mac, lab = setup("Mac", "Lab")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    [source] = lab.round()["sources"]
+    assert not source["hidden"]
+    lab.keeper.hide(source["id"])
+    assert lab.keeper.status()["sources"][0]["hidden"]
+    lab.start()
+    assert lab.round()["sources"][0]["hidden"], "after a restart as well"
+    mac.archive("County Line")
+    mac.round()
+    assert not lab.round()["sources"][0]["hidden"], "until there is something new"
+
+
+def test_places_that_cannot_be_used_say_why():
+    [mac] = setup("Mac")
+    error = mac.backup_folder.PlaceError
+    for path in (str(TMP / "nowhere"), "relative", str(mac.data), str(mac.data / "exports")):
+        try:
+            mac.keeper.choose(path)
+        except error as exc:
+            assert str(exc) in ("That folder is not there any more.",
+                                "Choose a place outside CryoPit-data. A copy in there is lost with it."), exc
+        else:
+            raise AssertionError(path)
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    # Picking the backup itself, or a folder in it, means the place it is in.
+    for path in (Path(drive["path"]) / "CryoPit backup", mac.shelf(drive["path"])):
+        mac.keeper.choose(str(path))
+        assert mac.keeper.status()["place"]["path"] == drive["path"]
+    if os.name != "nt" and os.geteuid() != 0:
+        locked = place(TMP / f"locked-{uuid.uuid4().hex[:6]}" / "LOCKED")
+        os.chmod(locked["path"], 0o500)
+        DRIVES.append(locked)
+        try:
+            mac.keeper.choose(locked["path"])
+        except error as exc:
+            assert str(exc) == ("CryoPit may not write to LOCKED. Check that it is not locked, or choose "
+                                "another place."), exc
+        else:
+            raise AssertionError("a locked drive was taken")
+        finally:
+            os.chmod(locked["path"], 0o700)
+        assert mac.keeper.status()["place"]["path"] == drive["path"], "the place stays the one it was"
+    mac.keeper.choose(None)
+    assert mac.round()["state"] == "off" and len(zips(mac.shelf(drive["path"]))) == 1
+
+
+def test_another_place_chosen_while_copying():
+    [mac] = setup("Mac")
+    first, second = stick("ONE"), stick("TWO")
+    for n in range(4):
+        mac.archive(f"Pit {n}")
+    mac.keeper.choose(first["path"])
+    copy, count = mac.keeper._copy, [0]
+
+    def meanwhile(*args):
+        count[0] += 1
+        if count[0] == 2:
+            mac.keeper.choose(second["path"])
+        return copy(*args)
+    mac.keeper._copy = meanwhile
+    mac.round()
+    mac.keeper._copy = copy
+    status = mac.round()
+    assert (status["state"], status["waiting"], status["place"]["name"]) == ("done", 0, "TWO")
+    assert len(zips(mac.shelf(second["path"]))) == 4
+    mac.keeper.choose(first["path"])
+    assert mac.round()["waiting"] == 0 and len(zips(mac.shelf(first["path"]))) == 4
+
+
+def test_a_renamed_pit_leaves_no_second_file():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    site_id = mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    mac.archive("Skyway West", site_id=site_id)
+    mac.round()
+    assert zips(mac.shelf(drive["path"])) == ["WY2026_SkywayWest20260210_20260210.zip"]
+
+
+def test_the_thread_does_it_by_itself():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.backup_folder.LOOK = mac.backup_folder.SETTLE = 0.05
+    mac.keeper.start()
+    mac.keeper.choose(drive["path"])
+    mac.archive("Skyway")
+    for _ in range(200):
+        mac.backup_folder.time.sleep(0.05)
+        status = mac.keeper.status()
+        if status["pits"] == 1 and status["state"] == "done":
+            break
+    mac.keeper.round = mac.keeper._count = sys.exit     # ends the thread
+    assert (len(zips(mac.shelf(drive["path"]))), status["waiting"]) == (1, 0), status
+
+
+def test_backed_up_is_said_only_when_it_is():
+    """At every moment between archiving and the copy being on the drive."""
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    assert mac.round()["state"] == "done"
+    said = []
+    look = mac.backup_files.put_json
+
+    def slow_drive(*args, **kwargs):
+        said.append(mac.keeper.status()["state"])
+        return look(*args, **kwargs)
+
+    mac.archive("County Line")
+    assert mac.keeper.status()["state"] == "copying", "from the moment it is archived"
+    with patch.object(mac.backup_folder.BackupFolder, "_where", autospec=True,
+                      side_effect=mac.backup_folder.BackupFolder._where) as where, \
+            patch.object(mac.backup_files, "put_json", slow_drive):
+        where.side_effect = lambda keeper, place, go=where.side_effect: (
+            said.append(keeper.status()["state"]), go(keeper, place))[1]
+        status = mac.round()
+    assert len(said) > 1 and set(said) == {"copying"}, said
+    assert (status["state"], status["waiting"]) == ("done", 0), status
+    # A round with nothing to do says nothing else in between.
+    with patch.object(mac.backup_folder.BackupFolder, "_where", autospec=True) as where:
+        where.side_effect = lambda keeper, place: said.append(keeper.status()["state"]) or (None, "away")
+        mac.keeper.round()
+    assert said[-1] == "done", said
+
+
+TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
+
+if __name__ == "__main__":
+    import traceback
+    failed = 0
+    wanted = sys.argv[1:]
+    try:
+        for test in TESTS:
+            if wanted and not any(w in test.__name__ for w in wanted):
+                continue
+            try:
+                test()
+                print("PASS", test.__name__)
+            except Exception:
+                failed += 1
+                print("FAIL", test.__name__)
+                traceback.print_exc()
+    finally:
+        shutil.rmtree(TMP, ignore_errors=True)
+    print(f"{len(TESTS) - failed} passed, {failed} failed")
+    raise SystemExit(1 if failed else 0)

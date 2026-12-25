@@ -64,16 +64,16 @@ def disk_problem(exc, folder):
 
 
 # What zipfile raises when a ZIP was cut short or a byte of it changed.
-_DAMAGED = (zipfile.BadZipFile, zlib.error, struct.error, EOFError, NotImplementedError,
-            UnicodeError)
+DAMAGED = (zipfile.BadZipFile, zlib.error, struct.error, EOFError, NotImplementedError,
+           UnicodeError)
 
 
 def stop_reason(exc, folder):
     """One sentence for whoever ran a command that this error stopped, or None
     when it is about nothing a person can put right. The disk can be another
     one than the pits': a USB drive, say."""
-    if isinstance(exc, _DAMAGED) or (isinstance(exc, OSError) and exc.errno == errno.EINVAL
-                                     and not exc.filename):   # sent outside the file
+    if isinstance(exc, DAMAGED) or (isinstance(exc, OSError) and exc.errno == errno.EINVAL
+                                    and not exc.filename):   # sent outside the file
         return "This ZIP is damaged or not complete. Copy it again from where it was made."
     known = disk_problem(exc, folder)
     if known == DISK_FULL:

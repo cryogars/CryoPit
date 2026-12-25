@@ -131,7 +131,7 @@ def _bundle_capacity_error(record):
 
 
 # Starting clears what a crash or a power cut left half done.
-_REOPEN = "Close CryoPit and open it again, then make the transfer."
+_REOPEN = "Close CryoPit and open it again."
 
 
 def _source_attachment_rows(conn, site_id, folder: Path):
@@ -271,8 +271,11 @@ def _source_revisions(conn, site_id, current_revision_id):
 
 
 def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
-                    owner=DEV_USER, site_ids=None):
-    """Create one checksum-verified field-to-central transfer ZIP."""
+                    owner=DEV_USER, site_ids=None, gate=maintenance):
+    """Create one checksum-verified field-to-central transfer ZIP.
+
+    ``gate`` keeps the changes of a CryoPit that is open out meanwhile. That
+    CryoPit's own backup folder needs no gate: the storage lock is enough."""
     output = Path(output).resolve()
     export_dir = Path(export_dir).resolve()
     db_path = Path(db_path).resolve()
@@ -292,7 +295,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
     try:
         with scratch(export_dir.parent) as tmp:
             stage = Path(tmp)
-            with maintenance(export_dir), storage_lock(export_dir):
+            with gate(export_dir), storage_lock(export_dir):
                 init_db(db_path)
                 with contextlib.closing(get_conn(db_path)) as conn:
                     installation_id = ensure_installation_id(conn)
@@ -344,7 +347,7 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id)
     if pending_export_folder or not export_folder:
         raise TransferError(
             f"Pit {site_id} has an archive that was interrupted. Recover it on Home, "
-            "under Needs attention, then make the transfer."
+            "under Needs attention."
         )
     try:
         payload = json.loads(raw_json or "{}")
@@ -743,25 +746,25 @@ def _folder_taken(desired):
     return "conflict", f"The folder {desired} is already in exports here."
 
 
-def _classify_record(conn, record, owner, export_dir: Path):
-    site_id = record["site_id"]
-    current = record["revisions"][-1]
-    payload = current["payload"]
-    pit_id = (payload.get("meta") or {}).get("pit_id") or record.get("pit_id")
-    desired = derive_export_folder(payload)
+def compare(conn, record, owner, export_dir: Path):
+    """What adding this pit would do here, in one word and one sentence.
+
+    ``record`` is a pit in a verified transfer file, or its line in a backup
+    folder's index (backup_folder.py): the same names without the contents."""
+    site_id, pit_id, desired = record["site_id"], record["pit_id"], record["export_folder"]
 
     # A pit in Recently Deleted keeps its identity and revisions there; taking
     # it in as new would leave two copies that cannot both be restored.
     if conn.execute("SELECT 1 FROM deleted_pits WHERE site_id=?", (site_id,)).fetchone():
         return "conflict", (f"{pit_id} is in Recently Deleted here. Restore it, or delete it "
-                            "there for good, then import again.")
+                            "there for good, then try again.")
 
     for revision in record["revisions"]:
         row = conn.execute(
             "SELECT site_id,record_hash FROM site_revisions WHERE revision_id=?",
             (revision["revision_id"],),
         ).fetchone()
-        if row and row != (site_id, revision["record_hash"]):
+        if row and row != (site_id, revision.get("record_hash", row[1])):
             return "conflict", f"Revision ID {revision['revision_id']} already identifies another record."
     for upload in record.get("attachment_uploads") or []:
         row = conn.execute("SELECT site_id FROM attachment_uploads WHERE queue_id=?",
@@ -835,12 +838,12 @@ def _classify_record(conn, record, owner, export_dir: Path):
     if capacity_error:
         return "conflict", capacity_error
 
-    tip = current["revision_id"]
+    tip = record["revisions"][-1]["revision_id"]
     if pending:
         if pending == desired and destination_revision == tip:
             return "resume", "An earlier import stopped halfway."
         return "conflict", ("This pit is not finished here. Recover it on Home, under Needs "
-                            "attention, then import again.")
+                            "attention, then try again.")
     if not export_folder or not (export_dir / export_folder).is_dir():
         return "conflict", "This pit's folder is missing from exports here."
 
@@ -900,7 +903,7 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
             if destination_owner is None:
                 result, message = "verified", "Bundle entry is internally valid."
             elif conn is not None:
-                result, message = _classify_record(conn, record, destination_owner, root)
+                result, message = compare(conn, record, destination_owner, root)
             elif (root / desired).exists():
                 result, message = _folder_taken(desired)
             else:

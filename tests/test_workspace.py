@@ -33,7 +33,7 @@ class _Blueprint:
     def _decorator(*_a, **_k):
         return lambda fn: fn
 
-    get = post = before_app_request = _decorator
+    get = post = before_app_request = after_request = _decorator
 
 
 request = types.SimpleNamespace(args={}, headers={}, path="/api/workspace", method="GET")

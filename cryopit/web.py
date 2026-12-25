@@ -9,12 +9,13 @@ import json
 import logging
 import os
 import re
+import socket
 
 from flask import Blueprint, Response, abort, jsonify, request
 
 from .auth import current_user
-from .config import (ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED, CSRF_TTL_SECONDS, ENABLE_EDIT,
-                     SECRET_KEY, TRUST_PROXY_AUTH)
+from .config import (ALLOWED_HOSTS, ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED,
+                     CSRF_TTL_SECONDS, ENABLE_EDIT, SECRET_KEY, TRUST_PROXY_AUTH)
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
 from .density import DensityValidationError
@@ -24,7 +25,7 @@ from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import disk_problem, safe_name
 from . import grains
 from .archive_lifecycle import archive_payload, recover_pending
-from . import thumbnails, trash
+from . import backup_folder, backup_places, thumbnails, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
@@ -385,6 +386,85 @@ def api_restore_pit(site_id):
 @bp.post("/api/deleted/<site_id>/delete")
 def api_delete_now(site_id):
     return _trash_call(trash.delete_now, site_id)
+
+
+# The backup folder (backup_folder.py), on a person's own computer. A server for
+# several people has none: there whoever runs it makes the backups.
+def _at_this_computer():
+    """True for a browser on the computer CryoPit runs on: the drives and
+    folders to choose from are that computer's, so the choice is made there."""
+    address = request.remote_addr
+    if not address or request.host.rsplit(":", 1)[0].lower().rstrip(".") in ALLOWED_HOSTS:
+        return False            # it came through a proxy, from anywhere
+    try:
+        with socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET) as own:
+            own.bind((address, 0))      # works only with an address of this computer
+        return True
+    except OSError:
+        return False
+
+
+def _backup_call(fn, *, here=False):
+    keeper = backup_folder.keeper
+    if keeper is None:
+        return jsonify({"ok": False, "msg": "This CryoPit has no backup folder."}), 404
+    if here and not _at_this_computer():
+        return jsonify({"ok": False, "msg": "Do this on the computer CryoPit runs on."}), 403
+    try:
+        return jsonify({"ok": True, **(fn(keeper) or {})})
+    except backup_folder.PlaceError as exc:
+        return jsonify({"ok": False, "msg": str(exc)}), 409
+
+
+@bp.get("/api/backup")
+def api_backup():
+    if backup_folder.keeper is None:
+        return jsonify({"ok": True, "state": "none"})
+    here = _at_this_computer()
+    status = backup_folder.keeper.status()
+    if here and request.args.get("places"):
+        status["places"] = backup_folder.keeper.places()
+    if status["place"] and not here:
+        status["place"] = {k: status["place"].get(k, "") for k in ("name", "kind", "in")}
+    return jsonify({"ok": True, "here": here, **status})
+
+
+@bp.get("/api/backup/folders")
+def api_backup_folders():
+    def look(_keeper):
+        try:
+            return backup_places.folders(request.args.get("in"))
+        except (OSError, ValueError) as exc:
+            raise backup_folder.PlaceError("CryoPit may not look into that folder." if isinstance(
+                exc, PermissionError) else "That folder is not there any more.") from exc
+    return _backup_call(look, here=True)
+
+
+@bp.post("/api/backup/place")
+def api_backup_place():
+    path = _json_or_400().get("path")
+    return _backup_call(lambda keeper: keeper.choose(path), here=True)
+
+
+@bp.post("/api/backup/add")
+def api_backup_add():
+    source = _json_or_400().get("source")
+    return _backup_call(lambda keeper: keeper.add(source))
+
+
+@bp.post("/api/backup/hide")
+def api_backup_hide():
+    source = _json_or_400().get("source")
+    return _backup_call(lambda keeper: keeper.hide(source))
+
+
+@bp.after_request
+def _tell_backup(response):
+    """A request that may have changed a pit: its copy is due."""
+    if (backup_folder.keeper and request.method == "POST" and response.status_code == 200
+            and not request.path.startswith(("/api/backup", "/api/profile", "/api/download"))):
+        backup_folder.keeper.changed()
+    return response
 
 
 @bp.get("/api/load/<site_id>")

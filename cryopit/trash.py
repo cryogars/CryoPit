@@ -283,8 +283,12 @@ def delete_now(site_id, owner=None):
     with archive_lock():
         conn = get_conn()
         try:
+            conn.execute("BEGIN IMMEDIATE")
             gone = conn.execute("DELETE FROM deleted_pits WHERE site_id=? AND owner=?",
                                 (site_id, owner)).rowcount
+            if gone:   # its copy leaves the backup folder too
+                conn.execute("INSERT OR REPLACE INTO forgotten_pits(site_id) VALUES (?)", (site_id,))
+            conn.execute("COMMIT")
         finally:
             conn.close()
         if not gone:

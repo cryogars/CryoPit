@@ -129,6 +129,13 @@ CREATE TABLE IF NOT EXISTS deleted_pits (
 );
 CREATE INDEX IF NOT EXISTS idx_deleted_pits_owner ON deleted_pits(owner, deleted_at DESC);
 
+-- Pits deleted for good here. Their copies leave the backup folder as well,
+-- and another laptop's copy of one is not offered (backup_folder.py).
+CREATE TABLE IF NOT EXISTS forgotten_pits (
+    site_id TEXT PRIMARY KEY,
+    forgotten_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- People, deduplicated by name across pits.
 CREATE TABLE IF NOT EXISTS observers (
     observer_id INTEGER PRIMARY KEY AUTOINCREMENT,

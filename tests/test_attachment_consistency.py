@@ -30,7 +30,7 @@ class _Blueprint:
     def __init__(self, *_a, **_k): pass
     @staticmethod
     def _decorator(*_a, **_k): return lambda fn: fn
-    get = post = before_app_request = _decorator
+    get = post = before_app_request = after_request = _decorator
 
 
 request = types.SimpleNamespace(form={}, files={}, headers={}, path="", method="POST",
