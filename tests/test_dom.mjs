@@ -1257,6 +1257,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         && !/\.pt\{[^}]*min-width:\d/.test(css), "a table is laid out by the room its card has, with no fixed width");
   check([...document.querySelectorAll(".pt.by-row tbody")].map(b => b.id).join() === "sb,ssab",
         "the two wide tables, §7 and §8, become a form for each row");
+  check([...document.querySelectorAll("#s7 th.rest,#s8 th.rest")].map(h => h.textContent).join() === "Comments,Comments"
+        && ["s7", "s8"].every(id => css.includes(`#${id} .pt th:not(.rest,.x){width:`)),
+        "their numbers take the room they need, and Comments the rest");
   const labels = (t, id) => { const tr = window.eval(`addRow('${t}',false)`);
     return new Promise(r => setTimeout(() => { const l = [...tr.cells].map(c => c.dataset.h ?? "-"); tr.remove(); r(l.join("|")); }, 20)); };
   if (window.eval("_layerDensityOn")) window.eval("toggleLayerDensity()");
@@ -1273,6 +1276,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
   check(/\.pt\{--cell:13px;--fit:2\.9em/.test(css) && /\.pt td input,\.pt td select\{[^}]*min-width:calc\(var\(--fit\) \+ 2\*var\(--cell\)\)/.test(css)
         && /#s5 \.pt th:nth-child\(6\)\{width:56px\}/.test(css), "every number cell keeps room for 168.5, §5's Avg too");
+  // On an iPad held upright the grain sizes give way first: with the room of a
+  // depth each, the table was 25 px wider than its card and the × out of sight.
+  const narrow = css.slice(css.indexOf("@container card (max-width:800px){"));
+  check(/^[^}]*\}\s*#s7 \.pt\{--cell:8px\}\s*#s7 \.pt td:is\(:nth-child\(3\),:nth-child\(4\),:nth-child\(5\)\)\{--fit:2\.2em\}/.test(narrow)
+        && css.includes("@container card (max-width:740px){#s7 .pt td:nth-child(-n+2){--fit:2.9em}"),
+        "a layer's row fits an iPad held upright, its × included");
 }
 
 // Selecting a photo must never upload it, even on an archived pit. Everywhere

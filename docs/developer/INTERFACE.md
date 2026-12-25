@@ -35,7 +35,8 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Tables** follow the room their card has, by container queries (`00_base.css`), so the same
   rules serve a phone, an iPad and a laptop with both side panels open. Headings wrap, then
   cells draw closer, then each layer or SSA reading becomes a small form. A cell's label there
-  is its heading, or the heading's `data-short`.
+  is its heading, or the heading's `data-short`. Columns of numbers take what they need, and
+  Comments (`th.rest`) the rest. A typed number is never cut.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.
 
 ## Home

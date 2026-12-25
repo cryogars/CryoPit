@@ -426,9 +426,17 @@ body.workspace-open .tb-home-link{cursor:default}
 .pt td select{min-width:calc(1.7em + var(--cell) + 22px);padding-right:22px;cursor:pointer}
 .pt td select.gsel{min-width:calc(2.7em + var(--cell) + 22px)}   /* up to four letters: MFcr, FCxr */
 #s7 .pt{--cell:10px}
-#s7 .pt td:is(:nth-child(3),:nth-child(4),:nth-child(5)){--fit:2.2em}
+#s7 .pt td:nth-child(-n+2){--fit:3.4em}   /* 1088.5 */
 #s7 .pt td.s-note input{min-width:92px}
 #s8 .pt td input[type=text]{min-width:90px}
+/* The columns of numbers take what they need, and Comments the rest: on a laptop
+   three comments in four were cut beside numbers with room to spare. */
+#s7 .pt th:not(.rest,.x){width:56px}
+#s8 .pt th:not(.rest,.x){width:96px}
+@container card (min-width:920px){   /* with "Grain min" and "Reflectance (%)" on one line */
+  #s7 .pt:not(:has(td.s-den)) th:is(:nth-child(3),:nth-child(4),:nth-child(5)){width:84px}
+  #s8 .pt th:not(.rest,.x){width:124px}
+}
 /* Drawn here, as .ri select is: Safari gives its own dropdowns no focus ring. */
 .pt td select,.fill-every select{appearance:none;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M1 3l4 4 4-4' stroke='%238299ae' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -477,10 +485,12 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 @container card (max-width:800px){
   .pt{--cell:9px}
   #s7 .pt{--cell:8px}
+  #s7 .pt td:is(:nth-child(3),:nth-child(4),:nth-child(5)){--fit:2.2em}   /* a grain's 12.5 */
 }
 #s7 .pt:has(td.s-den){--cell:4px}
 #s7 .pt:has(td.s-den) th{font-size:12px}
 #s7 .pt:has(td.s-den) td.s-note input{min-width:62px}
+@container card (max-width:740px){#s7 .pt td:nth-child(-n+2){--fit:2.9em} #s7 .pt td.s-note input{min-width:84px}}
 @container card (max-width:460px){
   .pt{--cell:7px;table-layout:fixed}
   .pt th{padding-right:0;font-size:12px}
