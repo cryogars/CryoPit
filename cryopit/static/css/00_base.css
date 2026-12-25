@@ -763,21 +763,22 @@ table.it.group-none tbody{opacity:.42}
    fact per line) breaks where the message says to. textContent is used rather
    than innerHTML, so \n is the only break available — and that is the right
    trade: an export path must never be parsed as markup. */
-#toasts{position:fixed;right:calc(20px + var(--safe-r));bottom:calc(20px + var(--safe-b));z-index:400;display:flex;
-  flex-direction:column;gap:9px;max-width:min(480px,80vw);
-  max-height:70vh;overflow:hidden auto;scrollbar-width:none}
+#toasts{position:fixed;right:var(--safe-r);bottom:var(--safe-b);z-index:400;display:flex;
+  flex-direction:column;gap:8px;max-width:min(524px,100vw);max-height:70vh;overflow:hidden auto;scrollbar-width:none;
+  padding:26px 20px 20px 26px;pointer-events:none}   /* room for the shadows: a box that scrolls cuts them */
 #toasts::-webkit-scrollbar{display:none}
-.toast{font-family:var(--sans);font-size:13px;line-height:1.55;white-space:pre-line;
-  padding:12px 16px;border-radius:var(--r);background:var(--panel);color:var(--ink);
-  border:1px solid var(--rule);box-shadow:var(--shadow-lg);
-  animation:toast-in .2s cubic-bezier(.2,.8,.3,1)}
-.toast.ok{border-color:color-mix(in srgb,var(--green) 45%,var(--rule))}
-.toast.err{border-color:color-mix(in srgb,var(--red) 55%,var(--rule))}
-.toast-act{display:inline-block;margin-left:10px;padding:4px 10px;border:1px solid var(--rule);border-radius:7px;
-  background:var(--w);color:var(--acc);font:600 13px var(--sans);cursor:pointer}
-.toast-act:hover{border-color:var(--acc)}
-.toast{position:relative;padding-right:40px}
-.toast-x{position:absolute;top:7px;right:7px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;
+.toast{display:flex;align-items:flex-start;gap:9px;padding:11px 9px 11px 15px;border:1px solid var(--rule);border-radius:var(--r);
+  background:var(--panel);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:20px;white-space:pre-line;
+  box-shadow:0 10px 26px -14px rgba(6,20,32,.45);pointer-events:auto;animation:toast-in .2s cubic-bezier(.2,.8,.3,1)}
+/* how it went, in one mark (98_icons.css) */
+.toast.ok::before,.toast.err::before{content:'';margin-top:2px}
+.toast.ok::before{color:var(--green)}
+.toast.err::before{color:var(--red)}
+.toast-act{flex:none;margin:-5px 0 -5px 4px;padding:0 12px;height:30px;border:0;border-radius:999px;
+  background:color-mix(in srgb,var(--acc) 11%,transparent);color:color-mix(in srgb,var(--acc) 80%,var(--ink));font:600 13px var(--sans);cursor:pointer}
+.toast-act:hover{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.toast-act:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.toast-x{flex:none;position:relative;margin:-3px 0 -3px auto;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;
   color:var(--ink3);cursor:pointer}
 .toast-x::before,.toast-x::after{content:'';position:absolute;top:12px;left:7px;width:12px;height:1.5px;border-radius:1px;
   background:currentColor;transform:rotate(45deg)}

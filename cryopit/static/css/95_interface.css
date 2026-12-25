@@ -419,5 +419,5 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .same-crew[hidden]{display:none}
 .same-crew:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
 .same-crew:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-@media (pointer:coarse){.same-crew{min-height:44px;bottom:0}.offer{min-height:40px}.toast-x{width:40px;height:40px;top:2px;right:2px}
+@media (pointer:coarse){.same-crew{min-height:44px;bottom:0}.offer{min-height:40px}.toast-x{width:40px;height:40px;margin-block:-10px}.toast-act{height:40px;margin-block:-10px}
   .toast-x::before,.toast-x::after{top:19px;left:14px}}

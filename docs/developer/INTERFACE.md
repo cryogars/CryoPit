@@ -43,7 +43,7 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 
 ## Messages
 
-- Every message has a ×. On its own it goes after 6 seconds, or 12 for an error or
+- Every message has a ×, and ✓ or ! in color when something worked or did not. On its own it goes after 6 seconds, or 12 for an error or
   an Undo. The clock stops while the pointer is on it.
 - A section is called by its name in the list on the left: "chosen in LWC". No
   section signs.
