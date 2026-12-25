@@ -8,6 +8,8 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Few words.** Labels and units say what a field is. No sentences that explain
   the form, no subtitles, no sample values in empty fields. A message appears
   when something needs attention, and says what and where.
+- **Only what is needed.** A count comes with the first row, the temperature chart with
+  the first reading, **Sort** when rows are out of order. No "0 layers", no empty chart.
 - System font, no downloads: the page must look the same with no internet.
 - Light and dark themes, both checked for contrast. The page follows the device; the
   button overrides it, and pressing it back lets the page follow again.
@@ -61,6 +63,8 @@ Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move
 - `0,5` is read as 0.5. In Elevation and UTM a comma marks thousands.
 - Dates are typed `YYYYMMDD` and times `HHMM`; both are kept as ISO in the files.
 - In tables, Enter and ↓ go down, ↑ goes up, and neither adds a row.
+- What is being typed in stays where it is on the screen when a message or the chart comes
+  in above it (`holdStill()`).
 - Pasted cells fill down and across from the cursor and add rows as needed. A
   heading row, blanks and `-9999` are skipped.
 - A photo is shown as a picture. A word goes under it only when something is up.

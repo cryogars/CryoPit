@@ -189,6 +189,7 @@ html[data-theme="dark"]{
   .sec-heading{max-width:calc(100vw - 155px)}
   .sec-title{font-size:17px}
   .sec-hd.collapsible::after{margin-left:0}
+  .sec-meta>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(prefers-contrast:more){
   :root{--rule:#9dafbf;--rule2:#71879a}
@@ -268,6 +269,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .table-actions{flex-wrap:wrap}
 .tbl-act{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border:0;background:none;
   font:600 13px var(--sans);color:var(--ink2);cursor:pointer;white-space:nowrap;transition:color .12s,background .12s}
+.tbl-act[hidden]{display:none}
 .tbl-act:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--w))}
 .tbl-act.on{color:var(--acc)}
 .tbl-act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -301,7 +303,6 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .tc-pt.warn{fill:var(--amber)}
 .tc-pt.bad{fill:var(--red)}
 .tc-pt.is-current{stroke:var(--acc);stroke-width:3;fill:var(--surface-raised)}
-.tc-empty{fill:var(--ink3);font:14px var(--sans);paint-order:stroke;stroke:var(--surface-raised);stroke-width:8px;stroke-linejoin:round}
 @media(max-width:820px){
   .t-layout{grid-template-columns:1fr}
   .t-chart{position:static;order:-1}
@@ -331,7 +332,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   .tb-pitid{max-width:none;font-size:13px}
 }
 
-@media(max-width:350px){.tb-save{padding-inline:11px}.tb-done .ic{display:none}}
+@media(max-width:350px){.tb-save{padding-inline:11px}.tb-done .ic{display:none}.sec-hd{gap:8px}}
 
 /* §3's box sits inside the interval board's card, in line with its hint */
 #g-warn{margin:0 13px 12px}

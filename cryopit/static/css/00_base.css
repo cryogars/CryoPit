@@ -522,7 +522,6 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
     font:500 11px/1 var(--sans);color:var(--ink3);white-space:nowrap;pointer-events:none}
   .pt.by-row td input,.pt.by-row td select{height:48px;min-width:0;padding:22px 0 5px var(--cell);border-radius:var(--r-sm)}
   .pt.by-row td select{background-position:right 10px bottom 10px}
-  .by-row td input::placeholder{color:transparent}
   .by-row tbody tr.row-warn{box-shadow:inset 3px 0 0 var(--amber)}
   .pt.by-row tbody tr.row-warn td:nth-child(n){box-shadow:none}
   .by-row tbody tr:focus-within{background:color-mix(in srgb,var(--acc) 7%,var(--w));box-shadow:inset 3px 0 0 var(--acc)}

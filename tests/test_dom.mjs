@@ -167,6 +167,7 @@ check(!!document.querySelector("#ld-toggle .ic-minus"),
   const btn = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Sort");
   check(btn && !btn.getAttribute("onclick").includes("\\"), "sort button onclick has no stray backslashes");
 }
+
 // Enter moves vertically through existing profile-table rows. It must not
 // create rows, move horizontally, or submit the form at the final row.
 {
@@ -2596,7 +2597,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   await window.autofillTemp();
   check(document.getElementById("t-warn").style.display === "none" && !document.querySelector("#tb tr.row-warn"),
         "filled heights with no temperatures raise nothing");
-  check(document.getElementById("tc-cnt").textContent === "0 measurements",
+  check(document.getElementById("tc-cnt").textContent === "",
         `and the header counts measurements, not rows (got ${document.getElementById("tc-cnt").textContent})`);
   const rows = [...document.querySelectorAll("#tb tr")];
   type(rows[0].querySelectorAll("input")[1], "-8");
@@ -3055,6 +3056,57 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(/@media\(max-width:1240px\)\{\.rail\{display:none\}\.live:not\(\[hidden\]\)\{display:flex\}\}/.test(css), "it shows exactly where the rail does not");
 }
 
+// Only what is needed: Sort when rows are out of order, a count and §4's chart
+// once there is something to count and to draw.
+{
+  const type = (i, v) => { i.value = v; i.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  for (const [t, sec] of [["t", "s4"], ["d", "s5"], ["l", "s6"], ["s", "s7"], ["sa", "s8"]]) {
+    const body = document.querySelector(`#${sec} .pw .pt tbody`), sort = document.querySelector(`#${sec} [data-sort]`);
+    const shown = () => { window.eval("refreshSort()"); return !sort.hidden; };
+    body.innerHTML = ""; const seen = [shown()];
+    for (const v of ["90", "80"]) { window.addRow(t, false); body.lastElementChild.querySelector("input").value = v; }
+    window.addRow(t, false); seen.push(shown());          // the last row has no height yet
+    body.lastElementChild.querySelector("input").value = "85"; seen.push(shown());
+    window.sortRows(t); seen.push(!sort.hidden);
+    check(seen.join() === "false,false,true,false" && [...body.rows].map(r => r.querySelector("input").value).join() === "90,85,80",
+          `${sec}: Sort is there while rows are out of order (${seen})`);
+    body.innerHTML = "";
+  }
+  const sort = document.querySelector("#s4 [data-sort]"), tb = document.getElementById("tb");
+  window.addRow("t", false); window.addRow("t", false); window.eval("clearTimeout(_sortT)");
+  const [a, b] = [...tb.rows].map(r => r.querySelector("input"));
+  type(a, "90"); type(b, "112");
+  check(sort.hidden, "Sort waits until the typing pauses");
+  await new Promise(r => setTimeout(r, 560));
+  check(!sort.hidden, "then it is offered");
+
+  const fig = document.querySelector("#s4 .t-chart"), count = document.getElementById("tc-cnt"), temp = tb.rows[0].querySelectorAll("input")[1];
+  tb.rows[1].remove(); window.eval("tick();drawTempChart()");
+  check(fig.hidden && count.innerHTML === "", "no reading yet: no chart, no count");
+  type(temp, "-5"); window.eval("drawTempChart()");
+  check(!fig.hidden && count.innerHTML === "1<span> measurement</span>", `the first reading brings both, and a phone shows the number alone (${count.innerHTML})`);
+  type(temp, ""); window.eval("drawTempChart()");
+  check(fig.hidden && count.innerHTML === "", "and they go with the last one");
+  check(document.getElementById("mc-lay").textContent === "—", "no layers is a dash, like the numbers beside it");
+  tb.innerHTML = ""; window.eval("tick()");
+}
+
+// What is being typed in stays where it is on the screen when a message or the
+// chart comes in above it.
+{
+  const cell = document.getElementById("elev"), main = document.querySelector(".main"), moves = [];
+  let top = 400; cell.focus();
+  cell.getBoundingClientRect = () => ({ top }); main.scrollBy = o => moves.push(o.top);
+  window.eval("holdStill")(() => { top = 456; });
+  window.eval("holdStill")(() => {});
+  document.getElementById("lib-q").focus(); window.eval("holdStill")(() => { top = 500; });
+  check(moves.join() === "56", `the page makes up for what came in above, and only then (${moves})`);
+  const box = document.getElementById("s-warn"), paint = (h, s) => window.eval("_paintBox")(box, h, s);
+  paint([], ["one"]); const was = box.firstChild; paint([], ["one"]);
+  check(box.firstChild === was, "a message that says the same is left alone");
+  paint([], []); check(box.style.display === "none", "and goes when there is nothing to say");
+  delete cell.getBoundingClientRect; delete main.scrollBy;
+}
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

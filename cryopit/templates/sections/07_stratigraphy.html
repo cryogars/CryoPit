@@ -1,14 +1,14 @@
 <!-- 07 STRATIGRAPHY -->
 <section class="sec" id="s7" data-nav="Stratigraphy">
-  <div class="sec-hd"><span class="sec-num">07</span><span class="sec-heading"><span class="sec-title">Stratigraphy</span></span><span class="sec-meta" id="sc-cnt">0 layers</span></div>
+  <div class="sec-hd"><span class="sec-num">07</span><span class="sec-heading"><span class="sec-title">Stratigraphy</span></span><span class="sec-meta" id="sc-cnt"></span></div>
   <div class="sec-body">
     <div id="s-warn" class="soft-warn" style="display:none"></div>
     <div class="pw"><div class="pw-scroll"><table class="pt by-row">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th data-short="Grain min">Grain min (mm)</th><th data-short="max">Grain max (mm)</th><th data-short="avg (mm)">Grain avg (mm)</th><th>Grain type</th><th>Hardness</th><th>Wetness</th><th id="s-den-th" class="s-den-th" style="display:none"><span class="sym">ρ</span>A (kg/m³)</th><th class="s-den-th" style="display:none"><span class="sym">ρ</span>B (kg/m³)</th><th class="s-den-th" style="display:none"><span class="sym">ρ</span> avg (kg/m³)</th><th>Comments</th><th data-short="" title="Attach photographs of this layer">Photos</th><th class="x"></th></tr></thead>
       <tbody id="sb"></tbody>
-    </table></div><div class="live" data-from="s" hidden><span>Density <b data-live="mc-den"></b></span> <span>SWE <b data-live="mc-swe"></b></span> <small><span data-live="mc-cov-lbl"></span> · <span data-live="mc-cov"></span></small></div><div class="table-actions"><button class="add" onclick="addRow('s')"><i class="ic ic-plus" aria-hidden="true"></i>Add layer</button><button type="button" class="tbl-act" id="ld-toggle" onclick="toggleLayerDensity()" title="Measured density per stratigraphy layer? Toggle to add a ρ column. Interval densities still go in Density."><i class="ic ic-plus" aria-hidden="true"></i>ρ per layer</button><button type="button" class="tbl-act" onclick="sortRows('s')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button></div></div>
+    </table></div><div class="live" data-from="s" hidden><span>Density <b data-live="mc-den"></b></span> <span>SWE <b data-live="mc-swe"></b></span> <small><span data-live="mc-cov-lbl"></span> · <span data-live="mc-cov"></span></small></div><div class="table-actions"><button class="add" onclick="addRow('s')"><i class="ic ic-plus" aria-hidden="true"></i>Add layer</button><button type="button" class="tbl-act" id="ld-toggle" onclick="toggleLayerDensity()" title="Measured density per stratigraphy layer? Toggle to add a ρ column. Interval densities still go in Density."><i class="ic ic-plus" aria-hidden="true"></i>ρ per layer</button><button type="button" class="tbl-act" data-sort hidden onclick="sortRows('s')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button></div></div>
     <div class="row notes-row">
-      <div class="ri"><div class="rl">Hardness notes</div><textarea id="cmt-hardness" placeholder="Hand-hardness observations the table does not hold…"></textarea></div>
+      <div class="ri"><div class="rl">Hardness notes</div><textarea id="cmt-hardness"></textarea></div>
     </div>
   </div>
 </section>

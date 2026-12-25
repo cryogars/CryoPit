@@ -121,7 +121,7 @@ function drawMini(){
   const HS=p.meta.total_depth||0;
   const strat=(p.stratigraphy||[]).filter(l=>l.top!=null&&l.bottom!=null);
   document.getElementById('mc-hs').textContent=HS?HS+' cm':'—';
-  document.getElementById('mc-lay').textContent=strat.length;
+  document.getElementById('mc-lay').textContent=strat.length||'—';
   // Bulk density and SWE use the pit's selected density-resolution method.
   // The backend implementation in cryopit/density.py is authoritative; this
   // browser mirror exists so the rail updates immediately while data are typed.

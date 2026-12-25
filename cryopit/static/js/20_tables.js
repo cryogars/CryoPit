@@ -185,7 +185,7 @@ function addRow(t,focus){
       <td><select>${so(H)}</select></td>
       <td><select>${so(W)}</select></td>
       ${dcell}
-      <td class="s-note"><input type="text" placeholder="Notes…"></td>
+      <td class="s-note"><input type="text"></td>
       <td class="s-cam"><button class="cam" type="button" onclick="pickLayerPhotos(this)"
         title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled><i class="ic ic-camera" aria-hidden="true"></i><span class="cam-n"></span></button>
         <button class="lp-toggle" type="button" onclick="toggleLayerPhotos(this)" title="Show this layer's photographs"
@@ -197,7 +197,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.01"></td>
       <td><input type="number" step="0.01"></td>
       <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
-      <td><input type="text" placeholder="Notes…"></td>
+      <td><input type="text"></td>
       <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);
@@ -412,8 +412,8 @@ function refreshCounts(){
   _COUNTS.forEach(([bid,cid,noun])=>{
     const el=document.getElementById(cid);
     if(!el)return;
-    const n=rowsWhere(bid,'measured').length;
-    el.textContent=`${n} ${noun}${n===1?'':'s'}`;
+    const n=rowsWhere(bid,'measured').length,says=n?`${n} ${noun}${n===1?'':'s'}`:'';
+    if(el.textContent!==says)el.innerHTML=says.replace(/ .*/,'<span>$&</span>');   // a phone shows the number
   });
 }
 function cnt(){tick();}
@@ -524,9 +524,20 @@ function sortRows(t){
   if(!body)return;
   closeLayerPhotos();
   [...body.children]
-    .sort((a,b)=>(num(b.querySelector('input')?.value)??-1e9)-(num(a.querySelector('input')?.value)??-1e9))
+    .sort((a,b)=>(_rowTop(b)??-1e9)-(_rowTop(a)??-1e9))
     .forEach(tr=>body.appendChild(tr));
-  tick();
+  tick();refreshSort();
+}
+const _rowTop=tr=>num(tr.querySelector('input')?.value);
+// Sort is there when a table's rows are out of order. Looked at when the typing
+// pauses: on its way to 112 a top is 1, then 11.
+let _sortT;
+function offerSort(){clearTimeout(_sortT);_sortT=setTimeout(refreshSort,500);}
+function refreshSort(){
+  document.querySelectorAll('[data-sort]').forEach(b=>{
+    const tops=[...b.closest('.pw').querySelectorAll('tbody>tr:not(.lp-row)')].map(_rowTop).filter(v=>v!==null);
+    b.hidden=!tops.some((v,i)=>i&&v>tops[i-1]);
+  });
 }
 
 // Interval-board rows are three views of one measurement: SWE (mm) = density

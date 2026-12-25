@@ -330,6 +330,16 @@ function onPitEdit(){
   if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
   tick();
 }
+// What is being typed in stays where it is on the screen while something above it
+// comes, goes or grows: a section's message, or the temperature chart on a phone.
+// It used to slide away from under a finger on its way to the next cell.
+function holdStill(change){
+  const at=document.activeElement,page=at&&at.closest('.main');
+  const was=page?at.getBoundingClientRect().top:0;
+  change();
+  const moved=page?at.getBoundingClientRect().top-was:0;
+  if(moved)page.scrollBy({top:moved,behavior:'instant'});
+}
 function onLoc(){if(typeof refreshLocGuess==='function')refreshLocGuess();const v=document.getElementById('loc').value;document.getElementById('loc-c').style.display=v==='__c'?'block':'none';updateId();refreshPlace();tick();}
 // §1's date is typed YYYYMMDD, as the file names have it, whatever the
 // computer's region (the browser's own date picker showed 02/10/2026 on a US
@@ -481,7 +491,7 @@ function tick(){
   if(_ticksOff)return;
   syncCampaign();
   if(typeof syncFigTitlePlaceholder==='function')syncFigTitlePlaceholder();
-  refreshCounts();
+  refreshCounts();offerSort();
   if(typeof refreshLwc==='function')refreshLwc();
   const loc=document.getElementById('loc').value;
   const lok=loc&&loc!=='__c'||document.getElementById('loc-c').value.trim();

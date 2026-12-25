@@ -459,10 +459,14 @@ function _stratUnset(){
 // top (120) exceeds total depth (100)" read like a suggestion.
 function _paintBox(el,hard,soft){
   const lines=[...hard.map(x=>`<span class="warn-block"><span class="mark">✖</span> Blocks archive: ${esc(x)}</span>`),
-               ...soft.map(x=>`<span class="warn-soft"><span class="mark">⚠</span> ${esc(x)}</span>`)];
-  el.innerHTML=lines.join('');
-  el.className='warn-box'+(hard.length?' has-block':(soft.length?' has-warn':''));
-  el.style.display=lines.length?'':'none';
+               ...soft.map(x=>`<span class="warn-soft"><span class="mark">⚠</span> ${esc(x)}</span>`)],html=lines.join('');
+  if(html===el._says)return;
+  el._says=html;
+  holdStill(()=>{
+    el.innerHTML=html;
+    el.className='warn-box'+(hard.length?' has-block':(soft.length?' has-warn':''));
+    el.style.display=lines.length?'':'none';
+  });
 }
 
 // Does an interval profile span the pack?

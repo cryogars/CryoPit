@@ -201,9 +201,10 @@ def test_empty_fields_start_empty():
     assert '<td><input type="number" step="0.001"></td>' in tables   # Permittivity B
     # The density average is a readout: "—" there means nothing to calculate yet.
     assert tables.count('<td class="avg"><input readonly placeholder="—" tabindex="-1"></td>') == 2
-    # Prompts that say what goes in a field stay.
-    assert 'placeholder="Your name"' in identity
-    assert 'placeholder="Name, state or country"' in identity
+    # Prompts that say what goes in a field stay; nothing else stands in an empty one.
+    said = {hint for text in sources.values() for hint in re.findall(r' placeholder="([^"]*)"', text)}
+    assert said == {"Your name", "Name, state or country", "if different from recorder", "__CAMPAIGN__",
+                    "Pit · location · date", "—"}, said
 
 
 def test_campaign_follows_the_date_unless_configured():

@@ -30,18 +30,20 @@ function _tcState(h,t,hs){
 function drawTempChart(){
   const svg=document.getElementById('t-chart');
   if(!svg)return;
-  const box=svg.getBoundingClientRect();
-  if(!box.width||!box.height)return;            // collapsed or hidden: drawn when shown
-  const W=Math.round(box.width),H=Math.round(box.height);
   const hs=num(gv('depth'));
   const pts=[...document.querySelectorAll('#tb tr')].map((tr,i)=>{
     const ins=tr.querySelectorAll('input');
     return{i,h:num(ins[0]&&ins[0].value),t:num(ins[1]&&ins[1].value)};
   }).filter(r=>r.h!==null&&r.t!==null).sort((a,b)=>b.h-a.h);
+  const fig=svg.parentElement;                      // there from the first reading on
+  if(fig.hidden===pts.length>0)holdStill(()=>{fig.hidden=!pts.length;});
+  const box=svg.getBoundingClientRect();
+  if(!pts.length||!box.width||!box.height)return;   // collapsed or hidden: drawn when shown
+  const W=Math.round(box.width),H=Math.round(box.height);
 
   const L=60,R=18,T=36,B=18,pw=W-L-R,ph=H-T-B;
   const hsVal=hs&&hs>0?hs:null;
-  const hTop=Math.max(hsVal||0,...pts.map(p=>p.h),pts.length?0:100);
+  const hTop=Math.max(hsVal||0,...pts.map(p=>p.h));
   const hBot=Math.min(0,...pts.map(p=>p.h));
   const hm=Math.max(3,0.04*(hTop-hBot));
   const y0=hBot-hm,y1=hTop+hm;
@@ -68,28 +70,22 @@ function drawTempChart(){
   s+=`<line class="tc-zero" x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${T+ph}"/>`;
   s+=`<line class="tc-ground" x1="${L}" x2="${L+pw}" y1="${Y(0)}" y2="${Y(0)}"/>`;
   if(hsVal)s+=`<line class="tc-surface" x1="${L}" x2="${L+pw}" y1="${Y(hsVal)}" y2="${Y(hsVal)}"/>`;
-  if(pts.length){
-    s+=`<polyline class="tc-line" points="${pts.map(p=>X(p.t)+','+Y(p.h)).join(' ')}"/>`;
-    pts.forEach(p=>{
-      const st=_tcState(p.h,p.t,hs),cur=p.i===_tcFocus?' is-current':'';
-      s+=`<circle class="tc-pt${st?' '+st:''}${cur}" data-row="${p.i}" cx="${X(p.t)}" cy="${Y(p.h)}" r="${cur?6:4.5}">`
-        +`<title>${_tcNum(p.t)} °C at ${_tcNum(p.h)} cm</title></circle>`;
-    });
-  }
+  s+=`<polyline class="tc-line" points="${pts.map(p=>X(p.t)+','+Y(p.h)).join(' ')}"/>`;
+  pts.forEach(p=>{
+    const st=_tcState(p.h,p.t,hs),cur=p.i===_tcFocus?' is-current':'';
+    s+=`<circle class="tc-pt${st?' '+st:''}${cur}" data-row="${p.i}" cx="${X(p.t)}" cy="${Y(p.h)}" r="${cur?6:4.5}">`
+      +`<title>${_tcNum(p.t)} °C at ${_tcNum(p.h)} cm</title></circle>`;
+  });
   // Line labels go on top, haloed, so a reading under one stays readable.
   s+=`<text class="tc-lbl" x="${L+6}" y="${Y(0)-7}">Ground</text>`;
   // The surface's ends before the 0 °C line when that line is near the edge.
   const end=X(0)>L+pw-140?X(0)-7:L+pw-6;
   if(hsVal)s+=`<text class="tc-lbl" x="${end}" y="${Y(hsVal)-7}" text-anchor="end">Surface · ${_tcNum(hsVal)} cm</text>`;
-  if(!pts.length){
-    s+=`<text class="tc-empty" x="${L+pw/2}" y="${T+ph/2}" text-anchor="middle">Readings appear here as you enter them</text>`;
-  }
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=s;
   const ts=pts.map(p=>p.t),lo=Math.min(...ts),hi=Math.max(...ts);
-  svg.setAttribute('aria-label',!pts.length?'Temperature profile: no readings yet'
-    :`Temperature profile: ${pts.length} reading${pts.length===1?'':'s'}, `
-      +(lo===hi?`${_tcNum(lo)} °C`:`${_tcNum(lo)} to ${_tcNum(hi)} °C`));
+  svg.setAttribute('aria-label',`Temperature profile: ${pts.length} reading${pts.length===1?'':'s'}, `
+    +(lo===hi?`${_tcNum(lo)} °C`:`${_tcNum(lo)} to ${_tcNum(hi)} °C`));
 }
 
 // The row being typed in is ringed on the chart; a point, clicked, opens its

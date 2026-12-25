@@ -1,6 +1,6 @@
 <!-- 04 TEMPERATURE -->
 <section class="sec" id="s4" data-nav="Temperature">
-  <div class="sec-hd"><span class="sec-num">04</span><span class="sec-heading"><span class="sec-title">Temperature profile</span></span><span class="sec-meta" id="tc-cnt">0 measurements</span></div>
+  <div class="sec-hd"><span class="sec-num">04</span><span class="sec-heading"><span class="sec-title">Temperature profile</span></span><span class="sec-meta" id="tc-cnt"></span></div>
   <div class="sec-body">
     <div id="t-warn" class="warn-box" style="display:none"></div>
     <div class="row" style="margin-bottom:16px">
@@ -14,8 +14,8 @@
     </table></div><div class="table-actions"><button class="add" onclick="addRow('t')"><i class="ic ic-plus" aria-hidden="true"></i>Add measurement</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillTemp()" title="Replace the rows with heights from Total depth down to the ground"><i class="ic ic-fill" aria-hidden="true"></i>Fill every</button><select id="t-interval" aria-label="Spacing in cm">
           <option value="10">10</option>
           <option value="5">5</option>
-        </select><span class="fill-unit">cm</span></span><button type="button" class="tbl-act" onclick="sortRows('t')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button></div></div>
-    <figure class="t-chart" aria-label="Temperature profile chart"><svg id="t-chart" role="img" aria-label="Temperature against height"></svg></figure>
+        </select><span class="fill-unit">cm</span></span><button type="button" class="tbl-act" data-sort hidden onclick="sortRows('t')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button></div></div>
+    <figure class="t-chart" hidden aria-label="Temperature profile chart"><svg id="t-chart" role="img" aria-label="Temperature against height"></svg></figure>
     </div>
   </div>
 </section>
