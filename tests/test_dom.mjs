@@ -99,7 +99,7 @@ const after = document.querySelectorAll("#sb .s-den").length;
 check(after === 3, `layer-density toggle adds THREE columns: rhoA, rhoB, mean (got ${after})`);
 const th = document.getElementById("s-den-th");
 check(th && th.style.display !== "none", "layer-density header visible after toggle");
-check(document.getElementById("ld-toggle").textContent.includes("−"),
+check(!!document.querySelector("#ld-toggle .ic-minus"),
       "ρ toggle shows − when active");
 // physical-bounds validation: a 2000 kg/m3 density is a named error
 {
@@ -164,7 +164,7 @@ check(document.getElementById("ld-toggle").textContent.includes("−"),
   rows[1].querySelector("input").value = "90";
   window.sortRows("t");
   check(body.querySelector("tr input").value === "90", "sortRows puts surface first");
-  const btn = [...document.querySelectorAll("button")].find(b => /⇅/.test(b.textContent));
+  const btn = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Sort");
   check(btn && !btn.getAttribute("onclick").includes("\\"), "sort button onclick has no stray backslashes");
 }
 // Enter moves vertically through existing profile-table rows. It must not

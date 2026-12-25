@@ -37,7 +37,7 @@ function _syncLayerDensityUI(){
   document.querySelectorAll('.s-den-th').forEach(th=>{th.style.display=_layerDensityOn?'':'none';});
   const btn=document.getElementById('ld-toggle');
   if(btn){btn.classList.toggle('on',_layerDensityOn);
-    btn.textContent=_layerDensityOn?'− ρ per layer':'+ ρ per layer';}
+    btn.firstElementChild.className=`ic ic-${_layerDensityOn?'minus':'plus'}`;}
 }
 async function toggleLayerDensity(){
   if(_layerDensityOn){
@@ -458,9 +458,9 @@ function _stratUnset(){
 // other is advisory. They once shared the amber styling, so "Blocks archive:
 // top (120) exceeds total depth (100)" read like a suggestion.
 function _paintBox(el,hard,soft){
-  const lines=[...hard.map(x=>`<span class="warn-block">✖ Blocks archive: ${esc(x)}</span>`),
-               ...soft.map(x=>`<span class="warn-soft">⚠ ${esc(x)}</span>`)];
-  el.innerHTML=lines.join('<br>');
+  const lines=[...hard.map(x=>`<span class="warn-block"><span class="mark">✖</span> Blocks archive: ${esc(x)}</span>`),
+               ...soft.map(x=>`<span class="warn-soft"><span class="mark">⚠</span> ${esc(x)}</span>`)];
+  el.innerHTML=lines.join('');
   el.className='warn-box'+(hard.length?' has-block':(soft.length?' has-warn':''));
   el.style.display=lines.length?'':'none';
 }

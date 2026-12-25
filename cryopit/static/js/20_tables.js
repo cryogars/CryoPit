@@ -144,13 +144,14 @@ function initTablePaste(){
 const LWC_PERM_CELLS=`<td class="perm"><input type="number" step="0.001"><span class="lwc-out"></span></td>
       <td class="perm"><input type="number" step="0.001"><span class="lwc-out"></span></td>`;
 
+const DEL_ICON='<i class="ic ic-x" aria-hidden="true"></i>';
 function addRow(t,focus){
   const map={t:'tb',d:'db',l:'lb',s:'sb',sa:'ssab'};
   const tr=document.createElement('tr');
   if(t==='t'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number" step="0.1"></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   } else if(t==='d'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number"></td>
@@ -158,12 +159,12 @@ function addRow(t,focus){
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td class="avg"><input readonly placeholder="—" tabindex="-1"></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   } else if(t==='l'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number"></td>
       ${LWC_PERM_CELLS}
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   } else if(t==='s'){
     // Each column is as narrow as its values allow — a 168.5 cm top, a
     // four-letter grain code — so the row fits a laptop's card; with the
@@ -186,10 +187,10 @@ function addRow(t,focus){
       ${dcell}
       <td class="s-note"><input type="text" placeholder="Notes…"></td>
       <td class="s-cam"><button class="cam" type="button" onclick="pickLayerPhotos(this)"
-        title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled>📷<span class="cam-n"></span></button>
+        title="Attach photos of this layer" aria-label="Attach photos of this layer" disabled><i class="ic ic-camera" aria-hidden="true"></i><span class="cam-n"></span></button>
         <button class="lp-toggle" type="button" onclick="toggleLayerPhotos(this)" title="Show this layer's photographs"
-        aria-label="Show this layer's photographs" style="display:none">▾</button></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+        aria-label="Show this layer's photographs" style="display:none"><i class="ic ic-open" aria-hidden="true"></i></button></td>
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   } else if(t==='sa'){
     tr.innerHTML=`<td><input type="number"></td>
       <td><input type="number" step="0.001"></td>
@@ -197,7 +198,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.01"></td>
       <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
       <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);
   tick();
@@ -342,7 +343,7 @@ async function autofillTemp(){
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><input type="number" value="${h}"></td>
       <td><input type="number" step="0.1"></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
     document.getElementById('tb').appendChild(tr);
   });
   cnt('t'); tick();
@@ -363,7 +364,7 @@ async function autofillDensity(){
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td><input type="number" oninput="calcAvg(this.closest('tr'))"></td>
       <td class="avg"><input readonly placeholder="—" tabindex="-1"></td>
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
     document.getElementById('db').appendChild(tr);
   });
   cnt('d'); tick();
@@ -382,7 +383,7 @@ async function copyDensityIntervals(){
     tr.innerHTML=`<td><input type="number" value="${top}"></td>
       <td><input type="number" value="${bot}"></td>
       ${LWC_PERM_CELLS}
-      <td><button class="del" onclick="delRow(this)">×</button></td>`;
+      <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
     document.getElementById('lb').appendChild(tr);
   });
   cnt('l'); tick();

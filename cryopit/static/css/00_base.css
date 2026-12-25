@@ -196,11 +196,10 @@ body.workspace-open .tb-home-link{cursor:default}
 
 .tb-theme,.nav-toggle{background:none;border:0;border-radius:var(--r-sm);color:var(--chrome-ink2);cursor:pointer;
   line-height:1;transition:background .12s,color .12s}
-.tb-theme{font-size:15px}
+.tb-theme .ic,.nav-toggle .ic{width:20px;height:20px}
 .tb-theme:hover,.nav-toggle:hover{background:var(--chrome-over2);color:var(--chrome-ink)}
 
-.nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;
-  font-size:15px;margin:0 4px 0 -6px}
+.nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;margin:0 4px 0 -8px}
 
 
 /* ============================================================
@@ -470,11 +469,11 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 .s-den-th{white-space:nowrap}
 
 .del{width:28px;height:28px;border:none;background:transparent;color:var(--ink3);
-  cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
   margin:4px auto;border-radius:999px;transition:background .12s,color .12s}
 .del:hover{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
 
-.add{width:100%;border:none;background:none;
+.add{display:flex;align-items:center;gap:7px;width:100%;border:none;background:none;
   padding:9px 16px;font-size:13.5px;font-weight:600;font-family:var(--sans);color:var(--acc);
   cursor:pointer;text-align:left;border-top:1px solid var(--rule);
   transition:background .12s,color .12s}
@@ -509,7 +508,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
    ============================================================ */
 .ig-lbl{font-family:var(--sans);font-size:15px;font-weight:650;color:var(--ink);padding:22px 0 10px;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
-.it{width:100%;border-collapse:collapse;border:1px solid var(--rule);
+.it{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--rule);
   border-radius:var(--r);overflow:hidden;margin-bottom:8px;background:var(--w)}
 .it th{padding:10px 13px;text-align:left;font-family:var(--sans);font-size:12.5px;
   color:var(--ink2);font-weight:600;
@@ -647,8 +646,8 @@ table.it.group-none tbody{opacity:.42}
    A blocker stops Archive; a warning is advice. They shared one amber box
    once, so a hard error read as a suggestion.
    ============================================================ */
-.soft-warn,.warn-box{font-family:var(--sans);font-size:13px;padding:9px 13px;
-  border-radius:var(--r-sm);margin-bottom:14px;line-height:1.75;color:var(--amber)}
+.soft-warn,.warn-box{font-family:var(--sans);font-size:13px;padding:11px 14px;
+  border-radius:var(--r-sm);margin-bottom:14px;line-height:1.5;color:var(--amber)}
 /* The box takes the severity of the worst thing in it and KEEPS it until the
    condition is fixed — both states are solid and tinted, so an unresolved
    warning is as persistent on screen as an unresolved error. has-block wins
@@ -656,7 +655,11 @@ table.it.group-none tbody{opacity:.42}
 .warn-box,.soft-warn{background:var(--warn-bg)}
 .warn-box.has-block{background:var(--bad-bg)}
 .warn-soft{color:var(--amber)}
-.warn-block{color:var(--red);font-weight:700}
+.warn-block{color:var(--red);font-weight:600}
+/* one message, one line; what wraps stays clear of the mark */
+.warn-soft,.warn-block{display:block;position:relative;padding-left:24px}
+.warn-soft>.mark,.warn-block>.mark{position:absolute;left:0;top:2px}
+:is(.warn-soft,.warn-block)+:is(.warn-soft,.warn-block){margin-top:4px}
 .err-note{font-family:var(--sans);font-size:12px;color:var(--red);margin-left:8px}
 
 /* PER-SECTION STATUS GLYPH
@@ -734,26 +737,17 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 .attach-msg.ok{color:var(--green)}
 
 /* per-layer camera button in §7 */
-.cam{width:32px;height:28px;display:inline-flex;align-items:center;justify-content:center;
-  gap:2px;background:var(--w);border:1px solid var(--rule2);border-radius:var(--r-sm);
-  font-size:12px;line-height:1;cursor:pointer;color:var(--ink3);
-  transition:border-color .12s,color .12s,background .12s}
-.cam:hover:not(:disabled){border-color:var(--acc);color:var(--acc);
-  background:color-mix(in srgb,var(--acc) 8%,var(--w))}
+.cam{min-width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;
+  gap:3px;background:none;border:0;border-radius:var(--r-sm);cursor:pointer;color:var(--ink2);transition:color .12s,background .12s}
+.cam:hover:not(:disabled){color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,transparent)}
 .cam:disabled{opacity:.35;cursor:not-allowed}
-.cam.has{border-color:var(--grn);color:var(--grn);
-  background:color-mix(in srgb,var(--grn) 9%,var(--w))}
-.cam-n{font-family:var(--sans);font-size:9px;font-weight:700}
+.cam.has{color:var(--grn)}
+.cam-n{font:600 12px/1 var(--sans)}
+.cam-n:empty{display:none}
 .s-cam{text-align:center}
 
 /* layer photo expander — a row under the layer, never another column */
-/* The per-layer photo expander was a 10px caret with no real target. Bigger and
-   darker, but still a bare caret — boxing it put a second bordered control
-   right next to the camera button, which read as two competing boxes rather
-   than a button and its disclosure. */
-.lp-toggle{margin-left:5px;background:transparent;border:none;color:var(--ink2);
-  font-size:15px;line-height:1;cursor:pointer;padding:5px 8px;
-  transition:color .12s}
+.lp-toggle{height:32px;padding:0 4px;background:none;border:0;color:var(--ink2);cursor:pointer;transition:color .12s}
 .lp-toggle:hover{color:var(--acc)}
 .pt tr.lp-row td{background:color-mix(in srgb,var(--acc) 6%,var(--w));
   border-top:none;padding:8px 12px 10px}

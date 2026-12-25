@@ -197,7 +197,7 @@ function _photoTile({name,cls='',state='',note='',src='',full='',queue='',remove
     +(pic?`<img alt="" ${src?`src="${esc(src)}" loading="lazy" onerror="this.remove()"`:`data-pic="${esc(queue)}"`}>`:'')
     +`</button>`
     +`<span class="att-x" role="button" tabindex="0" aria-label="${esc(removeLabel)}" title="${esc(removeLabel)}" onclick="${remove}"`
-    +` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">×</span>`
+    +` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><i class="ic ic-x" aria-hidden="true"></i></span>`
     +(state?`<span class="photo-state">${esc(state)}</span>`:'')+`</span>`;
 }
 function _storedTile(a){

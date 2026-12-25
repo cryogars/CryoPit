@@ -326,7 +326,7 @@ check(document.getElementById("tb-st").classList.contains("tb-form-only"),
   const yes = name => !!row(name)?.querySelector(".yn button.on")?.textContent.includes("Y");
   await realLoadPit("pa", "PHOTOA");
   await settle(80);
-  check(lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this." && yes("Pit pictures"),
+  check(lock("Pit pictures") === "1 pit-wall photo attached. Remove them to change this." && yes("Pit pictures"),
     "an opened pit's §9 locks Pit pictures on its photograph as soon as the list arrives");
   attachDelay.pa = 150;                   // A's next answer comes late
   window.refreshAttachUI();
@@ -367,12 +367,12 @@ check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + error
   const photo = new W.File([new Uint8Array([255, 216, 255, 224, 1, 2, 3, 4])], "queued.jpg", { type: "image/jpeg" });
   const queued = await W.queueAttachmentFiles("pitwall", [photo]);
   W.refreshAttachUI(); await settle(80);
-  check(kept.size === 1 && lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this.",
+  check(kept.size === 1 && lock("Pit pictures") === "1 pit-wall photo attached. Remove them to change this.",
     "a photograph queued for a pit locks its Pit pictures" + (queued.failed.length ? " -> " + queued.failed[0].msg : ""));
   await W.loadPit("pc", "PLAINC"); await settle(120);
   check(!lock("Pit pictures") && !yes("Pit pictures"), "the next pit's §9 does not take it from the last pit's queue");
   await W.loadPit("pb", "PLAINB"); await settle(120);
-  check(lock("Pit pictures") === "🔒 1 pit-wall photo attached. Remove them to change this.",
+  check(lock("Pit pictures") === "1 pit-wall photo attached. Remove them to change this.",
     "and the photograph is still queued for its own pit");
   check(page.errors.length === 0, "no runtime errors with photographs queued" + (page.errors.length ? " -> " + page.errors[0] : ""));
 }

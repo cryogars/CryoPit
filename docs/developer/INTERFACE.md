@@ -12,6 +12,8 @@ with gloves: clear labels, units on every number, large targets, few words.
 - Light and dark themes, both checked for contrast. The page follows the device; the
   button overrides it, and pressing it back lets the page follow again.
 - Color is never the only sign. Marks have a shape or a word too.
+- One set of icons, in `98_icons.css`: `<i class="ic ic-camera"></i>`. Not typed characters:
+  a phone turns 📷 or ⚠ into a color emoji.
 
 ## Layout
 
@@ -19,7 +21,8 @@ with gloves: clear labels, units on every number, large targets, few words.
   theme. **CryoPit** is the one way Home.
 - **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖.
 - **Right:** the live profile.
-- **Under 960 px** the sections become a drawer behind ☰. On a phone, Download
+- **Under 960 px** the sections become a drawer behind the button at the
+  left of the top bar. On a phone, Download
   and the theme are at its foot. Nothing scrolls sideways.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.
 

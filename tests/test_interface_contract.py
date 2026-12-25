@@ -137,7 +137,7 @@ def test_density_setup_controls_share_one_compact_row():
         assert "Auto-fill depths" not in html and "generate from total depth" not in html
         foot = html.split('<div class="table-actions">', 1)[1]
         assert foot.index(f"addRow('{kind}')") < foot.index(f'onclick="{fn}()"') < foot.index(f'id="{kind}-interval"')
-        assert "↧ Fill every" in foot and '<option value="10">10</option>' in foot
+        assert "Fill every" in foot and '<option value="10">10</option>' in foot
     assert "Density resolution method" in density
     assert 'id="density-method"' in density
     assert '>Interval precedence</option>' in density

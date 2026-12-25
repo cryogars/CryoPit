@@ -169,7 +169,7 @@ function _forceRow(name,reason){
       const cell=row.querySelector('td');
       if(cell)cell.appendChild(note);
     }
-    if(note)note.textContent='🔒 '+reason;
+    if(note)note.innerHTML='<i class="ic ic-lock" aria-hidden="true"></i>'+esc(reason);
     if(row)row.classList.add('is-locked');
   }else{
     y.disabled=n.disabled=false;

@@ -5,7 +5,6 @@
 const _deviceDark=window.matchMedia?.('(prefers-color-scheme:dark)');
 function _setTheme(dark){
   document.documentElement.dataset.theme=dark?'dark':'light';
-  document.getElementById('theme-btn').textContent=dark?'◐':'◑';
   // the phone's own bar takes the top bar's colour
   const bar=document.querySelector('meta[name="theme-color"]');if(bar)bar.content=dark?'#142433':'#ffffff';
 }
