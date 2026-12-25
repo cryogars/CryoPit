@@ -241,8 +241,8 @@ async function runCase([id, sec, kind, desc, act, text]) {
   await act(h);
   await sleep(450);
   // the map of places is fetched on the first coordinates; on a busy computer it
-  // may still be on its way
-  if (h.w.eval("!_places&&!!_placesWait")) { await h.w.eval("_placesWait"); await sleep(300); }
+  // may still be on its way, or have come too late to be painted yet
+  if (h.w.eval("!!_placesWait")) { await h.w.eval("_placesWait"); await sleep(300); }
   const st = state(h, sec);
   const v = h.w.validate();
   const others = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"]
