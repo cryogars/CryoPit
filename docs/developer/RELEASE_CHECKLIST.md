@@ -35,10 +35,10 @@
 
 - [ ] Home page and form render without external font or asset requests.
 - [ ] Light and dark themes have no undeclared CSS variables or browser-default button backgrounds.
-- [ ] Current-work **Continue draft/record** text remains readable at rest, hover, and keyboard focus in both themes.
+- [ ] The draft and the pits on Home stay readable at rest, on hover and with keyboard focus, in both themes.
 - [ ] Desktop, tablet, and mobile layouts have no horizontal page overflow.
 - [ ] Keyboard focus is visible and every form/table control has an accessible name.
-- [ ] Lifecycle banners do not overlap the fixed command bar or form content.
+- [ ] The bar of a saved pit covers neither the command bar nor the form.
 - [ ] High-contrast, reduced-motion, browser zoom, and print behavior are reviewed.
 - [ ] Attachment states remain understandable without colour alone.
 
@@ -50,7 +50,7 @@
 - [ ] The operator confirms the stable destination SSO owner supplied to `--owner`.
 - [ ] New, already-imported, fast-forward, attachment-only, resume, and conflict classifications are reviewed.
 - [ ] A verified central backup exists immediately before the import.
-- [ ] `/readyz` returns `503` and live writes are blocked while a real import holds maintenance mode.
+- [ ] While a real import runs, `/readyz` returns `503` and changes wait.
 - [ ] Repeated import of the same bundle is idempotent.
 - [ ] Divergent central/field revisions are quarantined and never overwritten automatically.
 - [ ] Imported attachments and pending expected-photo records are sampled against the bundle.
@@ -59,7 +59,7 @@
 
 ## Operations
 
-- [ ] Backup bundle creates and verifies.
+- [ ] A backup is made and verifies; one stopped half way leaves CryoPit taking pits.
 - [ ] Restore drill succeeds on a separate path or host.
 - [ ] Update and rollback steps have named operators.
 - [ ] Recovery-required pits and attachments have a response owner.

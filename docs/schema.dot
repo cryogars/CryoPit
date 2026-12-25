@@ -30,6 +30,13 @@ digraph cryopit_schema {
       <TR><TD ALIGN="LEFT">installation_id UUID value</TD></TR>
     </TABLE>>];
 
+  deleted_pits [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#5c4b7d">
+      <TR><TD BGCOLOR="#6d5a8c"><FONT COLOR="white"><B>deleted_pits</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><B>site_id</B> TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">a deleted pit's rows, kept 30 days</TD></TR>
+    </TABLE>>];
+
   site_revisions [label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#5c4b7d">
       <TR><TD BGCOLOR="#6d5a8c"><FONT COLOR="white"><B>site_revisions</B></FONT></TD></TR>
@@ -156,6 +163,6 @@ digraph cryopit_schema {
   instruments -> layers [style=dashed];
   instruments -> ssa_calibration [style=dashed];
 
-  {rank=same; observers; sites; instruments; app_metadata}
+  {rank=same; observers; sites; instruments; app_metadata; deleted_pits}
   {rank=same; site_observers; attachments; attachment_uploads; swe_samples; layers; site_instruments; ssa_calibration; site_revisions; transfer_imports; transfer_import_items}
 }
