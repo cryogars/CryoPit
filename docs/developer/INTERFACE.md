@@ -24,7 +24,8 @@ with gloves: clear labels, units on every number, large targets, few words.
   **CryoPit** is the one way Home. **Archive** also says how the pit stands: blue while
   there is something to archive, "Archived" when there is not, grey on a blank new pit
   (`refreshArchiveState()`). Both words hold one place, so nothing in the bar moves.
-- **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖.
+- **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖. Profile has
+  none: it is there to look at.
 - **Right:** the live profile. Under 1240 px it is hidden, and what the densities come to
   stands under their table (`.live`, filled by `drawMini()`).
 - **Under 960 px** the sections become a drawer behind the button at the

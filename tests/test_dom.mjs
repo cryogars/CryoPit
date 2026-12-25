@@ -1721,8 +1721,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("toggleIndex()");
   check(document.querySelectorAll(".idx-item").length === 11,
         "every section is still reachable while collapsed");
-  check(document.querySelectorAll(".idx-pip").length === 11,
-        "completion pips survive the collapse");
+  check(document.querySelectorAll(".idx-pip").length === 10 && !document.getElementById("p10"),
+        "completion pips survive the collapse; Profile, which only shows, has none");
   window.eval("toggleIndex()");
   check(!document.body.classList.contains("index-collapsed"), "expands again");
 

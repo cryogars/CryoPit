@@ -44,7 +44,7 @@
   /* profiles side by side, heights beside heights, as on the field sheet */
   .p-side{display:flex;align-items:flex-start;gap:22pt}
   .p-side>section{flex:0 1 auto}
-  .p-side dd{white-space:nowrap}
+  .p-side :is(dt,dd){white-space:nowrap}
   .p-end>section{flex:none}
   .p-end>div{flex:1;min-width:0}
   #paper .p-end dd{white-space:normal}

@@ -435,7 +435,7 @@ body.workspace-open .tb-home-link{cursor:default}
 #s8 .pt th:not(.rest,.x){width:96px}
 @container card (min-width:920px){   /* with "Grain min" and "Reflectance (%)" on one line */
   #s7 .pt:not(:has(td.s-den)) th:is(:nth-child(3),:nth-child(4),:nth-child(5)){width:84px}
-  #s8 .pt th:not(.rest,.x){width:124px}
+  #s8 .pt th:not(.rest,.x){width:128px}
 }
 /* Drawn here, as .ri select is: Safari gives its own dropdowns no focus ring. */
 .pt td select,.fill-every select{appearance:none;
@@ -536,8 +536,8 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   .pt.by-row tbody tr.row-warn td:nth-child(n){box-shadow:none}
   .by-row tbody tr:focus-within{background:color-mix(in srgb,var(--acc) 7%,var(--w));box-shadow:inset 3px 0 0 var(--acc)}
   #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:8px}
-  #s7 td:nth-child(1){--part:17%} #s7 td:nth-child(2){--part:22%} #s7 td:nth-child(3){--part:20%}
-  #s7 td:nth-child(4){--part:16%} #s7 td:nth-child(5){--part:21%} #s7 td.s-note{--part:45%}
+  #s7 td:nth-child(1){--part:17%} #s7 td:nth-child(2){--part:24%} #s7 td:nth-child(3){--part:20%}
+  #s7 td:nth-child(4){--part:14%} #s7 td:nth-child(5){--part:20%} #s7 td.s-note{--part:45%}
   #s8 td:nth-child(1){--part:22%} #s8 td:nth-child(2){--part:19%} #s8 td:nth-child(3){--part:30%}
   #s8 td:nth-child(4){--part:25%} #s8 td:nth-child(5){--part:30%} #s8 td:nth-child(6){--part:50%}
   .pt.by-row tbody tr td:is(.s-cam,:last-child){flex:0 0 auto;align-self:center}
@@ -802,12 +802,13 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 /* ============================================================
    §11 ATTACHMENTS
    ============================================================ */
-.att-outbox-state{font-family:var(--sans);font-size:12.5px;line-height:1.45;min-height:15px;padding:2px 2px 5px;color:var(--ink3)}
+.att-outbox-state{font-family:var(--sans);font-size:12.5px;line-height:1.45;color:var(--ink3)}
 .att-outbox-state.warn{color:var(--red)}
 /* §11 local message line. pre-line: one line per category, so a skipped photo
    can be traced to the pile it came from */
 .attach-msg{font-family:var(--sans);font-size:13px;line-height:1.6;
-  white-space:pre-line;min-height:16px;padding:2px 2px 8px;color:var(--ink2)}
+  white-space:pre-line;padding:6px 2px 8px;color:var(--ink2)}
+.attach-msg:empty{display:none}
 .attach-msg.err{color:var(--red)}
 .attach-msg.ok{color:var(--green)}
 

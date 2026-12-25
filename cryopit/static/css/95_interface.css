@@ -110,7 +110,7 @@ html[data-theme="dark"]{
 .pick-btn.is-off{color:var(--ink3);background:none;border-color:var(--rule);cursor:not-allowed}
 .pick-btn.is-off input{cursor:not-allowed}
 #attach-box .ri > .hint{padding:2px 16px 12px}
-.att-list{display:grid;gap:8px;padding:10px 0 12px}
+.att-list{display:grid;gap:8px;padding-bottom:12px}
 .att-row{display:grid;grid-template-columns:120px 1fr;gap:12px 18px;padding:14px;border:1px solid var(--rule);
   border-radius:12px;background:var(--surface-raised)}
 .att-cat{font:600 13px/1.5 var(--sans);color:var(--ink)}
@@ -161,7 +161,7 @@ html[data-theme="dark"]{
 .fig-open{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 .fig-open img{display:block;max-width:100%;margin:auto}
 .fig-open:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.att-outbox-state{padding:8px 12px;border-radius:10px;background:var(--surface-soft);min-height:35px}
+.att-outbox-state{margin-bottom:10px;padding:8px 12px;border-radius:10px;background:var(--surface-soft)}
 .att-outbox-state:empty{display:none}
 
 /* ---------- live profile rail ---------- */
@@ -278,7 +278,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   .table-actions{flex-direction:row}
   .table-actions > .add{flex:1 0 100%}
   .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule)}
-  .tbl-act{flex:1 1 0;justify-content:center;border-top:1px solid var(--rule)}
+  .tbl-act{flex:1 1 auto;padding-inline:18px;border-top:1px solid var(--rule)}
+  .tbl-act[data-sort]{flex:0 0 auto;margin-left:auto}
 }
 .sec-meta{white-space:nowrap}
 
@@ -344,6 +345,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #place-tie:not(:empty){color:var(--grn);font-weight:600}
 #place-tie:not(:empty)::before{content:"·";margin-right:8px;color:var(--ink3);font-weight:400}
 @media (max-width:1180px){.row.coords>.ri{--min:30%}.row.coords>.ri:nth-child(-n+2){--min:40%}
+  .row.coords>.ri:last-of-type{--min:24%;--grow:.8}   /* a zone is short, a northing has seven digits */
+  .row.coords>.ri:last-of-type .rl{padding-right:0}
   .coords .coord-or{width:100%;padding:5px 0}}
 
 /* ---------- what is left: what stops Archive, then the rest ---------- */

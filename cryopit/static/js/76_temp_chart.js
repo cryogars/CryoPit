@@ -46,7 +46,7 @@ function drawTempChart(){
   const hTop=Math.max(hsVal||0,...pts.map(p=>p.h));
   const hBot=Math.min(0,...pts.map(p=>p.h));
   const hm=Math.max(3,0.04*(hTop-hBot));
-  const y0=hBot-hm,y1=hTop+hm;
+  const y0=hBot-hm,y1=hTop+(hsVal?2*hm:hm);         // room for the surface's label under the axis
   const tLo=Math.min(-1,...pts.map(p=>p.t)),tHi=Math.max(0,...pts.map(p=>p.t));
   const tp=Math.max(0.5,0.06*(tHi-tLo));
   const x0=tLo-tp,x1=tHi+tp;

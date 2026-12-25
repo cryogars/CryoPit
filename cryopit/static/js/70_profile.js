@@ -78,8 +78,6 @@ function drawProfile(){
   if(!state.hasAny){
     wrap.classList.remove('is-rendering');
     wrap.innerHTML='<p class="pf-msg">'+PROFILE_EMPTY_MESSAGE+'</p>';
-    const pip=document.getElementById('p10');
-    if(pip)pip.classList.remove('done');
     const pm=document.getElementById('p10-meta');
     if(pm)pm.textContent='';
     return;
@@ -122,8 +120,6 @@ function drawProfile(){
       open.appendChild(img);wrap.appendChild(open);
       if(_figureUrl)URL.revokeObjectURL(_figureUrl);
       _figureUrl=url;
-      const pip=document.getElementById('p10');
-      if(pip)pip.classList.add('done');
       const pm=document.getElementById('p10-meta');
       if(pm)pm.textContent='';
     })

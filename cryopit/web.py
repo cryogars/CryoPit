@@ -168,12 +168,14 @@ def _build_nav(section_parts):
         # reachable by keyboard. As a <div onclick> it was mouse-only.
         # aria-current marks the section the index is pointing at.
         cur = ' aria-current="true"' if not items else ""
+        # A section to look at, not to fill in, has no dot (tick() in 40_ui.js).
+        dot = "" if " data-view" in mid.group(0) else f'<span class="idx-pip" id="p{n}" aria-hidden="true"></span>'
         items.append(
             f'<button type="button" class="idx-item{active}" data-t="s{n}"{cur} '
             f'aria-controls="s{n}" onclick="nav(this)">'
             f'<span class="idx-num">{n:02d}</span>'
             f'<span class="idx-lbl">{label}</span>'
-            f'<span class="idx-pip" id="p{n}" aria-hidden="true"></span></button>')
+            f'{dot}</button>')
     return "\n  ".join(items)
 
 _SSO_SCOPE_NOTE = ('    <p class="workspace-scope"><span aria-hidden="true">◆</span> '

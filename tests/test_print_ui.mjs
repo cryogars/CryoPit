@@ -78,7 +78,7 @@ check(f["Total depth"] === "40 cm" && f.Slope === "2°" && f["Veg. height"] === 
 check(!block("SSA") && !block("Interval board SWE"), "a section with nothing in it is left out");
 check(paper().querySelector(".p-notes span").textContent === "First line.\nSecond line.", "notes are whole, with their lines");
 let rows = table("Density");
-check(JSON.stringify(rows) === JSON.stringify([["Top (cm)", "Bottom (cm)", "Profile A (kg/m³)", "Profile B (kg/m³)", "Avg"], ["40", "20", "100", "110", "105"], ["20", "0", "200", "206", "203"]]),
+check(JSON.stringify(rows) === JSON.stringify([["Top (cm)", "Bottom (cm)", "Profile A (kg/m³)", "Profile B (kg/m³)", "Avg (kg/m³)"], ["40", "20", "100", "110", "105"], ["20", "0", "200", "206", "203"]]),
       `a table has the rows and columns that hold something, and the averages (${JSON.stringify(rows)})`);
 rows = table("Stratigraphy");
 check(rows.length === 3 && rows[1].at(-1) === COMMENT && !rows[0].includes("Photos"), "a comment is whole, however long");
