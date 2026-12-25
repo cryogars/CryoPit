@@ -130,6 +130,7 @@ html,body{height:100%;background:var(--bg);font-family:var(--sans);
 ::placeholder{color:var(--ink3);opacity:1}
 
 input,select,textarea,button{font-family:inherit}
+input{text-overflow:ellipsis}   /* a name longer than its box says so */
 /* Numbers use tabular figures — a column of densities has to line up digit
    for digit, or a transposed reading hides in plain sight. */
 .pt input,.pt select,.ri input,.rail-stat b,.tb-pitid,.tb-pct,.pitid,.cl-pct,.sn,

@@ -19,7 +19,7 @@
         <input id="loc-c" placeholder="Name, state or country" style="display:none;border-top:1px solid var(--rule)" oninput="updateId();refreshPlace();refreshLocGuess();tick()" onchange="settleLocation()">
         <button type="button" id="loc-guess" class="offer" hidden onclick="takeLocation(this.textContent)"></button>
       </div>
-      <div class="ri"><div class="rl">Site / transect <span class="req">*</span></div><input id="site" oninput="updateId()"></div>
+      <div class="ri" style="--grow:1.4"><div class="rl">Site / transect <span class="req">*</span></div><input id="site" oninput="updateId()"></div>
       <div class="ri half"><div class="rl">Date <span class="req">*</span></div><input id="date" inputmode="numeric" maxlength="10" aria-describedby="date-hint" oninput="onDate();tick()"><div class="hint" id="date-hint">YYYYMMDD</div></div>
       <div class="ri half"><div class="rl">Campaign</div><input id="campaign" placeholder="__CAMPAIGN__" value="__CAMPAIGN__"></div>
     </div>

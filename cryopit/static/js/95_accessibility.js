@@ -41,6 +41,14 @@
       });
     });
   }
+  // What a box cuts short is whole in its tooltip.
+  function nameWhatIsCut(e){
+    const el=e.target;
+    if(el.tagName!=='INPUT'||el.title&&!el.dataset.cut)return;
+    const cut=el.scrollWidth>el.clientWidth+1;
+    el.title=cut?el.value||el.placeholder:'';
+    if(cut)el.dataset.cut='1';else delete el.dataset.cut;
+  }
   // A phone's number pad has far larger keys than its keyboard, but no minus:
   // for every number except §4's (soil heights, temperatures) and an elevation.
   function numberPad(){
@@ -81,6 +89,7 @@
     });
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
     new MutationObserver(reachByTab).observe(page.body,{childList:true,subtree:true});   // rows, pits and photos come later
+    page.addEventListener('mouseover',nameWhatIsCut);
     const bannerObserver=new MutationObserver(syncLifecycleBanners);
     const record=document.getElementById('record-mode');if(record)bannerObserver.observe(record,{attributes:true,attributeFilter:['hidden']});
   }
