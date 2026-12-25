@@ -270,11 +270,11 @@ body.workspace-open .tb-home-link{cursor:default}
 /* ============================================================
    FIELD ROWS — one card per group of related fields
    ============================================================ */
-.row{display:flex;border:1px solid var(--rule);border-radius:var(--r);
-  overflow:hidden;margin-bottom:14px;background:var(--w)}
-.ri{flex:1;border-right:1px solid var(--rule);display:flex;flex-direction:column;
-  min-width:0;transition:background .12s}
-.ri:last-child{border-right:none}
+/* The hairlines between fields are the card showing through 1 px gaps, so they
+   are right however the fields wrap. */
+.row{display:flex;flex-wrap:wrap;gap:1px;border:1px solid var(--rule);border-radius:var(--r);
+  overflow:hidden;margin-bottom:16px;background:var(--rule);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ri{--grow:1;--min:0;flex:var(--grow) 1 0;min-width:var(--min);display:flex;flex-direction:column;background:var(--w);transition:background .12s}
 
 /* FIELD LABELS — the questions.
    These are read outdoors, on snow, in glare, often through goggles and while
@@ -303,7 +303,7 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* the Pit ID is the pit's name — set like an identifier, not like prose */
 .pitid{font-family:var(--sans);font-size:16px;color:var(--ink);padding:10px 13px;
-  cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600;line-height:1.4}
+  cursor:text;outline:none;background:var(--w);letter-spacing:.01em;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .pitid:focus{background:color-mix(in srgb,var(--acc) 5%,var(--w));
   box-shadow:inset 3px 0 0 var(--acc)}
 
@@ -952,22 +952,18 @@ body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:tran
   body.index-collapsed .idx-pip{position:static;transform:none}
 }
 
-/* FIELD STACKING — earlier than the drawer breakpoint on purpose. A five-field
-   row (UTM easting / northing / zone / elevation, or the GPS group) squeezes to
-   ~136px per cell at 960px, which is narrower than its own label: "GPS
-   UNCERTAINTY" set in tracked 9.5px mono needs ~131px before the padding. The
-   row wraps instead.
-
-   Several .ri carry an inline flex ratio (flex:1.4, flex:1.3, flex:2) straight
-   from the section templates, and an inline style beats anything declared here
-   — so setting flex-basis is useless: those cells keep a 0 basis and collapse
-   anyway. min-width is not set inline, and the flex algorithm clamps each
-   item's hypothetical size to it, so the row genuinely wraps. */
+/* FIELDS WRAP before they are narrower than their labels: four fields as two and
+   two, and on a phone one to a line, or two when both are short (.half). A
+   field's basis is 0, so its min-width decides when a line is full. */
 @media(max-width:1080px){
-  .row{flex-wrap:wrap}
-  .ri{flex:1 1 220px;min-width:210px;border-right:none;
-    border-bottom:1px solid var(--rule)}
-  .ri:last-child{border-bottom:none}
+  .ri{--min:210px}
+  :where(.row:has(>.ri:nth-child(4):last-child))>.ri{--min:40%;flex-grow:1}
+}
+@media(max-width:560px){
+  .row>.ri{--min:100%}
+  .row>.ri.half{--min:40%;flex-grow:1}
+  /* beside a label of two lines, the values still share a line */
+  .row:not(:has(>.ri>.hint:not(:empty)))>.ri>.rl+:is(input,select,.unit-field,.pitid){margin-top:auto}
 }
 
 @media(max-width:560px){

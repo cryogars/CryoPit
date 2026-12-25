@@ -8,7 +8,7 @@
          LWC file works its readings out as LWC with that sensor's formula
          (docs/LWC.md). The list is repository.LWC_INSTRUMENTS. -->
     <div class="row">
-      <div class="ri"><div class="rl">Instrument</div>
+      <div class="ri half" style="--min:172px"><div class="rl">Instrument</div>
         <select id="lwc-inst" onchange="syncChecklistFromEvidence()">
           <option value="">Select instrument…</option>
           <option value="SLF SnowPro-40">SLF SnowPro-40</option>
@@ -17,7 +17,7 @@
           <option value="A2 Photonic WISe">A2 Photonic WISe</option>
         </select>
       </div>
-      <div class="ri"><div class="rl">Serial no.</div><input id="lwc-sn" oninput="syncChecklistFromEvidence()"></div>
+      <div class="ri half"><div class="rl">Serial no.</div><input id="lwc-sn" oninput="syncChecklistFromEvidence()"></div>
     </div>
     <div class="pw"><div class="pw-scroll"><table class="pt">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th>Permittivity&nbsp;A</th><th>Permittivity&nbsp;B</th><th class="x"></th></tr></thead>

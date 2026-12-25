@@ -24,6 +24,8 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Under 960 px** the sections become a drawer behind the button at the
   left of the top bar. On a phone, Download
   and the theme are at its foot. Nothing scrolls sideways.
+- **Fields** wrap by their `--min`. On a phone a field has a line to itself, or half of one
+  when it is short (`class="ri half"`). The lines between fields are gaps in the card.
 - **Tables** follow the room their card has, by container queries (`00_base.css`), so the same
   rules serve a phone, an iPad and a laptop with both side panels open. Headings wrap, then
   cells draw closer, then each layer or SSA reading becomes a small form. A cell's label there

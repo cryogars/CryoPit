@@ -77,8 +77,6 @@ html[data-theme="dark"]{
 .sec-num{color:var(--ink3)}
 .sec-body{width:100%;margin:0 auto;padding:26px var(--pad-r) 38px var(--pad-l)}
 
-.row{margin-bottom:16px;background:var(--surface-raised)}
-.ri{background:var(--surface-raised)}
 /* A field is one cell: its label above, its value below, no shaded strip. 16 px
    values read on snow, and keep iOS from zooming the page on every tap. */
 .ri input,.ri select,.ri textarea,.pitid{min-height:40px;padding:5px 14px 12px;font-size:16px;background-color:var(--surface-raised)}
@@ -221,6 +219,10 @@ body.record-banner-open:not(.workspace-open) .shell{
 @media(max-width:960px){
   .tb-prog{display:none}
 }
+/* In a pit its name comes before CryoPit's: the snowflake alone leads Home. */
+@media(max-width:860px){
+  body:not(.workspace-open) .tb-wordmark,.tb-save-more{display:none}
+}
 /* Below 1100 px the state is a lamp (its words in the tooltip and the live
    region), so the pit's name is not cut short. */
 @media(max-width:1100px){
@@ -356,12 +358,12 @@ body.record-banner-open:not(.workspace-open) .shell{
 
 /* One card for the coordinates: either pair fills the other. */
 .coords .coord-or{flex:none;align-self:stretch;display:grid;place-items:center;width:44px;padding:0;
-  background:var(--surface-soft);border-right:1px solid var(--rule)}
-.coords .ri{min-width:0}
+  background:var(--surface-soft)}
+.row.coords>.ri{--min:0}
 #place-tie:not(:empty){color:var(--grn);font-weight:600}
 #place-tie:not(:empty)::before{content:"·";margin-right:8px;color:var(--ink3);font-weight:400}
-@media (max-width:1180px){.coords{flex-wrap:wrap}.coords .ri{flex:1 1 30%;border-bottom:0}.coords .ri:nth-of-type(-n+2){flex:1 1 40%}
-  .coords .coord-or{width:100%;padding:5px 0;border:0;border-block:1px solid var(--rule)}}
+@media (max-width:1180px){.row.coords>.ri{--min:30%}.row.coords>.ri:nth-child(-n+2){--min:40%}
+  .coords .coord-or{width:100%;padding:5px 0}}
 
 /* ---------- what is left: what stops Archive, then the rest ---------- */
 .cl-hd{margin:8px 10px 4px;font:700 13px/1.4 var(--sans);color:var(--ink)}
