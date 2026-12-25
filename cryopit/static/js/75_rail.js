@@ -103,6 +103,14 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
   }
   return{...result,..._densityBulk(result.column)};
 }
+// Where the rail is hidden, on a phone or an iPad, what the densities come to
+// stands under the table that holds them: §5's, or §7's when the layers do.
+function _liveLine(from){
+  document.querySelectorAll('.live').forEach(l=>{
+    l.hidden=l.dataset.from!==from;
+    if(!l.hidden)l.querySelectorAll('[data-live]').forEach(b=>{b.textContent=document.getElementById(b.dataset.live).textContent;});
+  });
+}
 function drawMini(){
   // §4's chart rides on the same 300 ms pause; it has readings before there is
   // any stratigraphy, so it goes before the returns below.
@@ -150,6 +158,7 @@ function drawMini(){
     document.getElementById('mc-cov-lbl').textContent='';
     document.getElementById('mc-cov').textContent='';
   }
+  _liveLine(swe_mm==null?'':fromLayers?'s':'d');
   const temps=(p.temperature||[]).map(t=>t.temp).filter(t=>t!=null);
   document.getElementById('mc-tmin').textContent=
     temps.length?Math.min(...temps).toFixed(1)+' °C':'—';

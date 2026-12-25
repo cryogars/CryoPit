@@ -2990,6 +2990,31 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   if (window.eval("_layerDensityOn") !== was) window.eval("toggleLayerDensity()");
 }
 
+// Where the rail is hidden (phones, iPads) the density and SWE stand under the
+// table they come from: §5's, or §7's when the layers carry the density.
+{
+  const text = s => document.querySelector(s).textContent.replace(/\s+/g, " ").trim(), rail = id => document.getElementById(id).textContent;
+  const lines = () => [...document.querySelectorAll(".live")].filter(l => !l.hidden).map(l => l.dataset.from).join();
+  const clear = b => [...document.querySelectorAll(`#${b} tr`)].forEach(tr => tr.remove());
+  const put = (t, vals) => { const tr = window.eval(`addRow('${t}',false)`), i = [...tr.querySelectorAll("input")];
+    vals.forEach((v, k) => { if (v !== null) { i[k].value = v; i[k].dispatchEvent(new window.Event("input", { bubbles: true })); } }); };
+  const wasDepth = document.getElementById("depth").value, wasOn = window.eval("_layerDensityOn");
+  if (wasOn) window.eval("toggleLayerDensity()");
+  clear("db"); clear("sb"); document.getElementById("depth").value = "100"; window.eval("drawMini()");
+  check(lines() === "", "with no density there is no line");
+  put("d", ["100", "50", "200"]); put("d", ["50", "10", "300", "301"]); window.eval("drawMini()");
+  check(lines() === "d" && text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm gap-filled density · 10 cm"
+        && rail("mc-den") === "250 kg/m³" && rail("mc-swe") === "250 mm", `under §5's table, as the rail says it (${text('.live[data-from="d"]')})`);
+  clear("db"); window.eval("toggleLayerDensity()");
+  put("s", ["100", "0", null, null, null, "320"]); window.eval("drawMini()");
+  check(lines() === "s" && text('.live[data-from="s"]') === "Density 320 kg/m³ SWE 320 mm measured layer density · full depth",
+        `under §7's when the layers carry it (${text('.live[data-from="s"]')})`);
+  clear("sb"); if (window.eval("_layerDensityOn") !== wasOn) window.eval("toggleLayerDensity()");
+  document.getElementById("depth").value = wasDepth; window.eval("drawMini()");
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  check(/@media\(max-width:1240px\)\{\.rail\{display:none\}\.live:not\(\[hidden\]\)\{display:flex\}\}/.test(css), "it shows exactly where the rail does not");
+}
+
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

@@ -456,7 +456,8 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* every computed cell looks the same, whichever table it is in: visibly not
    typed, but still typeable */
-.avg input,.pt td.s-den-avg input,.pt td.avg input{background:var(--surface-soft);color:var(--ink2);font-weight:600}
+.pt td:is(.avg,.s-den-avg),.pt td:is(.avg,.s-den-avg) input{background:var(--surface-soft);color:var(--ink2);font-weight:600}
+.pt tr:is(:hover,:focus-within) td:is(.avg,.s-den-avg) input{background:none}
 input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   color:var(--ink2);font-style:italic}
 
@@ -930,7 +931,13 @@ body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:tran
    almost nothing for the data tables, and overflow:hidden on body meant the
    page could not be scrolled out of that state.
    ============================================================ */
-@media(max-width:1240px){.rail{display:none}}
+/* What the rail says about the densities, under their table while it is hidden. */
+.live{display:none;flex-wrap:wrap;align-items:baseline;gap:2px 22px;padding:11px 14px 12px;border-top:1px solid var(--rule);
+  background:var(--surface-soft);font:13px/1.5 var(--sans);color:var(--ink2)}
+.live b{margin-left:5px;font-size:15px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.live small{font-size:12px;color:var(--ink3)}
+@media(max-width:1240px){.rail{display:none}.live:not([hidden]){display:flex}}
+@media print{.live:not([hidden]){display:flex}}
 
 @media(max-width:960px){
   .shell{position:relative}
