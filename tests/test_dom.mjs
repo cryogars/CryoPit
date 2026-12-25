@@ -2945,6 +2945,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const others = lines();
   check(others.length ? el("cl-need-hd").textContent === "Needed before Archive" : el("cl-need-hd").textContent === "Ready to archive",
         `and with nothing left it says Ready to archive (left: ${others.join(", ") || "nothing"})`);
+  // A pit archived and not touched since is not "ready": it is done.
+  const was = window.eval("[_loaded_site_id,_archivedForm]"), head = () => el("cl-need-hd").textContent;
+  window.eval("_loaded_site_id='x';_archivedForm=_formText();toggleTodo(true)");
+  const done = head(); el("slope").value = "7"; window.eval("tick()");
+  check(done === "Archived" && head() === "Ready to archive", `an archived pit says Archived until it is changed (${done}, then ${head()})`);
+  el("slope").value = ""; window.keep = was; window.eval("[_loaded_site_id,_archivedForm]=keep;toggleTodo(false)");
   for (const id in kept) el(id).value = kept[id];
   window.eval("updateId()"); window.eval("tick()");
 }

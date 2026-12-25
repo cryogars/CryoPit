@@ -637,38 +637,30 @@ table.it.group-none tbody{opacity:.42}
 /* ============================================================
    REQUIRED ITEMS (the panel the top bar's % opens)
    ============================================================ */
-.cl-sum{display:flex;align-items:center;gap:20px;padding:18px 22px;
-  background:var(--w);border:1px solid var(--rule);border-radius:var(--r);margin-bottom:20px}
-.cl-pct{font-family:var(--sans);font-size:38px;font-weight:300;color:var(--ink);
-  min-width:76px;line-height:1;letter-spacing:-.02em}
+.cl-sum{display:flex;align-items:center;gap:14px;margin:10px 10px 12px}
+.cl-pct{font-family:var(--sans);font-size:24px;font-weight:300;color:var(--ink);
+  min-width:52px;line-height:1;letter-spacing:-.02em}
 .cl-bw{flex:1}
-.cl-bt{height:4px;background:var(--rule);border-radius:999px;margin-bottom:8px;
+.cl-bt{height:4px;background:var(--rule);border-radius:999px;margin-bottom:7px;
   overflow:hidden}
-.cl-bf{height:100%;background:var(--grn);
+.cl-bf{height:100%;background:var(--acc);
   border-radius:999px;transition:width .35s cubic-bezier(.4,0,.2,1)}
-.cl-bl{font-family:var(--sans);font-size:12.5px;color:var(--ink3)}
+.cl-bl{font-family:var(--sans);font-size:12.5px;line-height:1.3;color:var(--ink3)}
 
-/* The checklist is what you scan at the end of a pit, in the cold, deciding
-   whether you can pack up. It sat as faint mono rows directly on the recessed
-   sheet, which made it the quietest thing in the app despite being the most
-   consequential. It now gets the same white card every other block of content
-   has, with the item text bolder and the status dots large enough to read at a
-   glance rather than squinted at. */
-#cl-items{background:var(--w);border:1px solid var(--rule);border-radius:var(--r);padding:6px 8px;overflow:hidden}
-
-/* checklist rows are buttons: spotting what is missing and going to fix it
-   should not be two separate acts of navigation */
-.ci{display:flex;align-items:center;gap:13px;width:100%;text-align:left;
-  background:none;border:none;border-bottom:1px solid var(--rule);padding:12px 12px;
-  border-radius:var(--r-sm);font:inherit;cursor:pointer;transition:background .12s}
+/* The rows are buttons: seeing what is missing and going to it is one act. The
+   marks are the section list's dots, and the section headings' ⚠ and ✖. */
+.ci{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-sm);
+  background:none;font:inherit;text-align:left;cursor:pointer;transition:background .12s}
 .ci:hover{background:color-mix(in srgb,var(--acc) 8%,var(--w))}
-.ci:last-child{border-bottom:none}
-.cd{width:11px;height:11px;border-radius:50%;flex-shrink:0;border:2px solid var(--rule2);
-  transition:background .2s,border-color .2s,box-shadow .2s}
+.cd{width:9px;height:9px;margin:0 3.5px;border-radius:50%;flex-shrink:0;border:1.5px solid var(--rule2);
+  transition:background .2s,border-color .2s}
 .cd.done{background:var(--grn);border-color:var(--grn)}
+.cd.bad,.cd.warn{margin:0;border:0;border-radius:0}   /* drawn in 98_icons.css */
+.cd.bad{color:var(--red)}
+.cd.warn{color:var(--amber)}
 .cl-num{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--ink3);
   min-width:23px}
-.ct{color:var(--ink2);font-family:var(--sans);font-size:14px;font-weight:600}
+.ct{color:var(--ink2);font-family:var(--sans);font-size:13px;font-weight:600}
 .ct.done{color:var(--ink)}
 
 
@@ -747,13 +739,7 @@ table.it.group-none tbody{opacity:.42}
 .idx-pip.warn{background:var(--amber);border-color:var(--amber)}
 .idx-pip.block{background:var(--red);border-color:var(--red)}
 /* an item can hold data AND block the archive; red wins over green */
-.cd.bad{background:var(--red);border-color:var(--red);color:var(--on-fill);
-  display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1;
-  border-width:1px}
-.ct.bad{color:var(--red);font-weight:600}
-.cd.warn{background:var(--amber);border-color:var(--amber);color:var(--w);
-  display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1;
-  border-width:1px}
+.ct.bad{color:var(--red)}
 .ct.warn{color:var(--amber)}
 
 /* TOASTS — transient messages; the command-bar chip keeps only pit state.

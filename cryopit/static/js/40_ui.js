@@ -102,7 +102,8 @@ function archiveNeeds(){
 function refreshNeeds(){
   const box=document.getElementById('cl-need');if(!box)return;
   const need=archiveNeeds();
-  document.getElementById('cl-need-hd').textContent=need.length?'Needed before Archive':'Ready to archive';
+  const archived=!need.length&&_loaded_site_id&&!document.getElementById('todo-panel').hidden&&!hasUnarchivedWork();
+  document.getElementById('cl-need-hd').textContent=need.length?'Needed before Archive':archived?'Archived':'Ready to archive';
   document.getElementById('cl-need-hd').classList.toggle('ok',!need.length);
   box.innerHTML=need.map(n=>`<button type="button" class="ci need" data-t="${n.sec}" data-f="${n.id}" onclick="goToField(this.dataset.t,this.dataset.f)">`
     +`<div class="cd${n.block?' bad':''}">${n.block?'✖':''}</div><span class="cl-num">${n.sec.slice(1).padStart(2,'0')}</span>`
@@ -197,11 +198,11 @@ function toggleTodo(force){
   const panel=document.getElementById('todo-panel'),btn=document.getElementById('tb-progress');
   if(!panel)return;
   const open=(force!==undefined)?force:panel.hidden;
+  panel.hidden=!open;
   if(open){   // the section checks run a moment after typing: read them as of now
     if(typeof densityWarnings==='function')densityWarnings();
     refreshNeeds();
   }
-  panel.hidden=!open;
   if(btn)btn.setAttribute('aria-expanded',String(open));
 }
 function goToSection(id){

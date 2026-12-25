@@ -238,6 +238,14 @@ def test_responsive_contrast_motion_and_print_modes_exist():
     assert "@media print" in (ROOT / "cryopit/static/css/99_print.css").read_text(encoding="utf-8")
 
 
+def test_a_message_or_mark_has_a_shape_as_well_as_a_color():
+    icons = (ROOT / "cryopit/static/css/98_icons.css").read_text(encoding="utf-8")
+    rules = [rule.split("{", 1) for rule in icons.split("}") if "--i:url(" in rule]
+    for mark in (".toast.ok::before", ".toast.err::before", ".cd.bad", ".cd.warn", ".cl-hd.ok::before"):
+        assert any(mark in selector.split(",") or mark in selector.strip().split(",") for selector, _ in rules), \
+            f"{mark} has a color and no drawing"
+
+
 def test_form_select_chevrons_survive_late_visual_overrides():
     # 00_base.css deliberately removes the native select appearance and supplies
     # a consistent SVG chevron. Later visual-system CSS must change only the

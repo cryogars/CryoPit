@@ -253,11 +253,6 @@ body.record-banner-open:not(.workspace-open) .shell{
   padding:10px;border:1px solid var(--rule2);border-radius:var(--r);background:var(--w);   /* opaque: it floats over the form */
   box-shadow:var(--shadow-float)}
 .todo-panel[hidden],body.workspace-open .todo-panel{display:none}
-.todo-panel .cl-sum{gap:14px;margin-bottom:8px;padding:10px 12px;border:0;box-shadow:none;background:var(--surface-soft)}
-.todo-panel .cl-pct{font-size:24px;min-width:52px}
-.todo-panel #cl-items{border:0;box-shadow:none;padding:0;background:none}
-.todo-panel .ci{padding:9px 10px;gap:11px}
-.todo-panel .ct{font-size:12.5px}
 
 /* A section's notes box follows its table or checklist. */
 .notes-row{margin-top:18px}
@@ -361,8 +356,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
 /* ---------- what is left: what stops Archive, then the rest ---------- */
 .cl-hd{margin:8px 10px 4px;font:700 13px/1.4 var(--sans);color:var(--ink)}
-.cl-hd.ok{color:var(--grn)}
-.cl-hd.ok::before{content:"✓ "}
+.cl-hd.ok{display:flex;align-items:center;gap:8px;color:var(--grn)}
+.cl-hd.ok::before{content:""}   /* drawn in 98_icons.css */
 #cl-need{margin-bottom:12px}
 #cl-need .cd{border-color:var(--amber)}
 #cl-need .cd.bad{border-color:var(--red)}

@@ -5,14 +5,14 @@
    also text, ⚠ and ✖ in a message, keeps its character (class mark) and is
    drawn over it.
    ============================================================ */
-.ic,.mark,.sec-status.is-warn,.sec-status.is-block,.toast.ok::before,.toast.err::before{--i:none;display:inline-block;flex:none;width:16px;height:16px;background:currentColor;
+.ic,.mark,.sec-status.is-warn,.sec-status.is-block,.cd.bad,.cd.warn,.cl-hd.ok::before,.toast.ok::before,.toast.err::before{--i:none;display:inline-block;flex:none;width:16px;height:16px;background:currentColor;
   font-size:0;overflow:hidden;vertical-align:-3px;print-color-adjust:exact;-webkit-print-color-adjust:exact;
   -webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 /* beside words, and in the small round buttons */
 .lock-note .ic,.cl-num+.ic{width:13px;height:13px;margin-right:4px;vertical-align:-2px}
 .del .ic{width:14px;height:14px}
 .cam .ic{width:18px;height:18px}
-@media(forced-colors:active){.ic,.mark,.sec-status,.toast::before{background:CanvasText}}
+@media(forced-colors:active){.ic,.mark,.sec-status,.cd.bad,.cd.warn,.cl-hd.ok::before,.toast::before{background:CanvasText}}
 .ic-list{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.2' y='5' width='17.6' height='14' rx='3.2'/%3E%3Cpath d='M9.6 5v14'/%3E%3C/svg%3E")}
 .ic-theme{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.4'/%3E%3Cpath d='M12 3.6a8.4 8.4 0 0 1 0 16.8z' fill='%23000' stroke='none'/%3E%3C/svg%3E")}
 .ic-plus{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")}
@@ -28,9 +28,9 @@
 .ic-open{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.2 6 6 6-6'/%3E%3C/svg%3E")}
 .ic-left{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m14.8 5.5-6.5 6.5 6.5 6.5'/%3E%3C/svg%3E")}
 .ic-right{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.2 5.5 6.5 6.5-6.5 6.5'/%3E%3C/svg%3E")}
-.warn-soft>.mark,.sec-status.is-warn{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.3 20.8 19.4H3.2zM12 10v4.4M12 16.9v.1'/%3E%3C/svg%3E")}
-.warn-block>.mark,.sec-status.is-block{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3Cpath d='m9 9 6 6M15 9l-6 6'/%3E%3C/svg%3E")}
-.toast.ok::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3Cpath d='m8.3 12.4 2.6 2.6 4.9-5.6'/%3E%3C/svg%3E")}
+.warn-soft>.mark,.sec-status.is-warn,.cd.warn{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.3 20.8 19.4H3.2zM12 10v4.4M12 16.9v.1'/%3E%3C/svg%3E")}
+.warn-block>.mark,.sec-status.is-block,.cd.bad{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3Cpath d='m9 9 6 6M15 9l-6 6'/%3E%3C/svg%3E")}
+.cl-hd.ok::before,.toast.ok::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3Cpath d='m8.3 12.4 2.6 2.6 4.9-5.6'/%3E%3C/svg%3E")}
 .toast.err::before{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3Cpath d='M12 7.7v5M12 16.2v.1'/%3E%3C/svg%3E")}
 /* open, it points up */
 tr:has(+.lp-row) .lp-toggle .ic{transform:rotate(180deg)}
