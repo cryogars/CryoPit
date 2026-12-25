@@ -108,7 +108,10 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
 function _liveLine(from){
   document.querySelectorAll('.live').forEach(l=>{
     l.hidden=l.dataset.from!==from;
-    if(!l.hidden)l.querySelectorAll('[data-live]').forEach(b=>{b.textContent=document.getElementById(b.dataset.live).textContent;});
+    if(l.hidden)return;
+    const says=id=>document.getElementById(id).textContent;
+    l.querySelectorAll('[data-live]').forEach(b=>{b.textContent=says(b.dataset.live);});
+    l.querySelector('small').textContent=[says('mc-cov-lbl'),says('mc-cov')].filter(Boolean).join(' · ');
   });
 }
 function drawMini(){

@@ -3067,6 +3067,9 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   put("s", ["100", "0", null, null, null, "320"]); window.eval("drawMini()");
   check(lines() === "s" && text('.live[data-from="s"]') === "Density 320 kg/m³ SWE 320 mm measured layer density · full depth",
         `under §7's when the layers carry it (${text('.live[data-from="s"]')})`);
+  document.getElementById("depth").value = ""; window.eval("drawMini()");
+  check(text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm", `without a total depth nothing is said of gaps, not even a dot (${text('.live[data-from="d"]')})`);
+  document.getElementById("depth").value = "100";
   clear("sb"); if (window.eval("_layerDensityOn") !== wasOn) window.eval("toggleLayerDensity()");
   document.getElementById("depth").value = wasDepth; window.eval("drawMini()");
   const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -3096,10 +3099,22 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(sort.hidden, "Sort waits until the typing pauses");
   await new Promise(r => setTimeout(r, 560));
   check(!sort.hidden, "then it is offered");
+  type(b, "80"); await new Promise(r => setTimeout(r, 560));
+  b.focus(); type(b, "1"); type(b, "112"); await new Promise(r => setTimeout(r, 560));
+  const early = !sort.hidden; await new Promise(r => setTimeout(r, 700));
+  check(!early && !sort.hidden, "in the column it goes by it waits longer: on its way to 112 a height is 1");
+  sort.focus(); sort.click();
+  check(sort.hidden && document.activeElement === sort.parentNode.querySelector(".add"), "pressed from the keyboard, its place goes to the button beside it");
+  for (const sec of ["s5", "s6", "s7", "s8"])
+    check(document.querySelector(`#${sec} .table-actions`).children[1]?.hasAttribute("data-sort"), `${sec}: Sort sits beside Add, so nothing else moves when it comes`);
 
-  const fig = document.querySelector("#s4 .t-chart"), count = document.getElementById("tc-cnt"), temp = tb.rows[0].querySelectorAll("input")[1];
-  tb.rows[1].remove(); window.eval("tick();drawTempChart()");
-  check(fig.hidden && count.innerHTML === "", "no reading yet: no chart, no count");
+  const fig = document.querySelector("#s4 .t-chart"), count = document.getElementById("tc-cnt"), temp = a.closest("tr").querySelectorAll("input")[1];
+  const empty = () => fig.classList.contains("is-empty");
+  b.closest("tr").remove(); type(a, ""); window.eval("drawTempChart()");
+  check(fig.hidden && count.innerHTML === "", "no height yet: no chart, no count");
+  type(a, "90"); window.eval("drawTempChart()");
+  check(!fig.hidden && empty() && count.innerHTML === "", "with a height the chart is there, its axes waiting for the readings");
+  check(/\.t-chart\.is-empty\{display:none\}/.test([...document.querySelectorAll("style")].map(s => s.textContent).join("\n")), "but not on a phone, where it takes a screen of its own");
   type(temp, "-5"); window.eval("drawTempChart()");
   check(!fig.hidden && count.innerHTML === "1<span> measurement</span>", `the first reading brings both, and a phone shows the number alone (${count.innerHTML})`);
   type(temp, ""); window.eval("drawTempChart()");

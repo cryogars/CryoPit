@@ -272,14 +272,16 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .tbl-act[hidden]{display:none}
 .tbl-act:hover{color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--w))}
 .tbl-act.on{color:var(--acc)}
-.tbl-act:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-/* Phones: Add takes its own row; the quieter actions share the next one. */
+/* Phones: Add takes its own row; the quieter actions share the next one, with
+   Sort at its end. SSA has only Sort, which fits beside Add. */
 @media(max-width:560px){
   .table-actions{flex-direction:row}
   .table-actions > .add{flex:1 0 100%}
   .table-actions > .fill-every{flex:1 1 auto;border-top:1px solid var(--rule)}
   .tbl-act{flex:1 1 auto;padding-inline:18px;border-top:1px solid var(--rule)}
-  .tbl-act[data-sort]{flex:0 0 auto;margin-left:auto}
+  .tbl-act[data-sort]{order:1;flex:0 0 auto;margin-left:auto}
+  #s8 .table-actions > .add{flex:1 1 auto}
+  #s8 .tbl-act{border-top:0}
 }
 .sec-meta{white-space:nowrap}
 

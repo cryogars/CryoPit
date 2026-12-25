@@ -522,17 +522,23 @@ function sortRows(t){
   const bid={t:'tb',d:'db',l:'lb',s:'sb',sa:'ssab'}[t];   // 'sa' was missing: sortRows('sa') threw
   const body=document.getElementById(bid);
   if(!body)return;
+  const btn=body.closest('.pw')?.querySelector('[data-sort]'),pressed=btn&&btn===document.activeElement;
   closeLayerPhotos();
   [...body.children]
     .sort((a,b)=>(_rowTop(b)??-1e9)-(_rowTop(a)??-1e9))
     .forEach(tr=>body.appendChild(tr));
   tick();refreshSort();
+  // the button goes with its reason; the keyboard's place moves to the one beside it
+  if(pressed&&btn.hidden)btn.parentNode.querySelector('.add').focus({preventScroll:true});
 }
 const _rowTop=tr=>num(tr.querySelector('input')?.value);
 // Sort is there when a table's rows are out of order. Looked at when the typing
-// pauses: on its way to 112 a top is 1, then 11.
+// pauses, longer in the column it goes by: on its way to 112 a top is 1, then 11.
 let _sortT;
-function offerSort(){clearTimeout(_sortT);_sortT=setTimeout(refreshSort,500);}
+function offerSort(){
+  const at=document.activeElement,top=!!at&&at===at.closest('.pw tbody tr')?.querySelector('input');
+  clearTimeout(_sortT);_sortT=setTimeout(refreshSort,top?1200:500);
+}
 function refreshSort(){
   document.querySelectorAll('[data-sort]').forEach(b=>{
     const tops=[...b.closest('.pw').querySelectorAll('tbody>tr:not(.lp-row)')].map(_rowTop).filter(v=>v!==null);

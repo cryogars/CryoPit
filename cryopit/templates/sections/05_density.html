@@ -21,9 +21,9 @@
     <div class="pw"><div class="pw-scroll"><table class="pt">
       <thead><tr><th>Top (cm)</th><th>Bottom (cm)</th><th><span class="more">Profile&nbsp;</span>A (kg/m³)</th><th><span class="more">Profile&nbsp;</span>B (kg/m³)</th><th>Extra (kg/m³)</th><th>Avg (kg/m³)</th><th class="x"></th></tr></thead>
       <tbody id="db"></tbody>
-    </table></div><div class="live" data-from="d" hidden><span>Density <b data-live="mc-den"></b></span> <span>SWE <b data-live="mc-swe"></b></span> <small><span data-live="mc-cov-lbl"></span> · <span data-live="mc-cov"></span></small></div><div class="table-actions"><button class="add" onclick="addRow('d')"><i class="ic ic-plus" aria-hidden="true"></i>Add interval</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillDensity()" title="Replace the rows with heights from Total depth down to the ground"><i class="ic ic-fill" aria-hidden="true"></i>Fill every</button><select id="d-interval" aria-label="Spacing in cm">
+    </table></div><div class="live" data-from="d" hidden><span>Density <b data-live="mc-den"></b></span> <span>SWE <b data-live="mc-swe"></b></span> <small></small></div><div class="table-actions"><button class="add" onclick="addRow('d')"><i class="ic ic-plus" aria-hidden="true"></i>Add interval</button><button type="button" class="tbl-act" data-sort hidden onclick="sortRows('d')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button><span class="fill-every"><button type="button" class="fill-btn" onclick="autofillDensity()" title="Replace the rows with heights from Total depth down to the ground"><i class="ic ic-fill" aria-hidden="true"></i>Fill every</button><select id="d-interval" aria-label="Spacing in cm">
           <option value="10">10</option>
           <option value="5">5</option>
-        </select><span class="fill-unit">cm</span></span><button type="button" class="tbl-act" data-sort hidden onclick="sortRows('d')" title="Sort rows surface → ground (exports sort automatically; this just tidies the screen)"><i class="ic ic-sort" aria-hidden="true"></i>Sort</button></div></div>
+        </select><span class="fill-unit">cm</span></span></div></div>
   </div>
 </section>
