@@ -70,6 +70,7 @@ run "attachment uploads"   "$NODE_BIN"    tests/test_attachment_flush.mjs
 run "attachment manifest UI" "$NODE_BIN"   tests/test_attachment_manifest_ui.mjs
 run "pit list UI" "$NODE_BIN"   tests/test_pit_list_ui.mjs
 run "workspace UI" "$NODE_BIN"   tests/test_workspace_ui.mjs
+run "printing"             "$NODE_BIN"    tests/test_print_ui.mjs
 run "profile empty-state API" "$PYTHON_BIN" tests/test_profile_empty_state.py
 run "profile empty states" "$NODE_BIN" tests/test_profile_empty_state_ui.mjs
 run "profile figure"       "$PYTHON_BIN" tests/test_plot.py

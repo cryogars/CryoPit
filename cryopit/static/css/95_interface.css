@@ -196,16 +196,6 @@ html[data-theme="dark"]{
   .row,.pw,.it{border-width:2px}
   .ink3,.hint,.workspace-label{color:var(--ink2)}
 }
-@media print{
-  .topbar,.index,.rail,.workspace,.record-mode,.update-notice{display:none!important}
-  html,body{overflow:visible;background:#fff;color:#000}
-  .shell{display:block!important;height:auto;margin:0}
-  .main{overflow:visible}
-  .sec{break-inside:avoid}
-  .sec-hd{position:static;background:#fff}
-  .sec-body{padding:14px 0 22px}
-}
-
 /* The banner is pinned below the command bar, and the working shell leaves
    exactly one banner row for it. */
 :root{--lifecycle-banner-h:42px}

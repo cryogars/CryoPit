@@ -1,0 +1,62 @@
+/* ============================================================
+   PAPER: a pit as a clean sheet, and Home as a list (88_print.js builds both).
+   Black on white whatever the theme, in points and millimetres.
+   ============================================================ */
+@media screen{#paper{display:none}}
+@media print{
+  @page{margin:13mm 14mm}
+  html,body{height:auto;overflow:visible;background:#fff;color:#000}
+  body>*:not(#paper){display:none!important}
+  #paper{display:block;font:8.6pt/1.4 var(--sans);color:#000;font-variant-numeric:tabular-nums;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #paper header{display:flex;align-items:flex-start;justify-content:space-between;padding-bottom:9pt;border-bottom:1pt solid #000}
+  #paper h1{margin:0;font-size:19pt;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+  #paper header p{margin:3pt 0 0;font-size:9.6pt;color:#444}
+  .p-brand{display:flex;align-items:center;gap:5pt;font-size:10pt;color:#000}
+  .p-brand svg{width:15pt;height:15pt}
+  #paper .tb-wordmark{display:inline}
+  #paper .p-brand *{color:#000}
+  #paper h2{margin:0 0 4pt;font-size:9.6pt;font-weight:700;break-after:avoid}
+  #paper section{margin-top:11pt}
+  #paper section,.p-side{break-inside:avoid}   /* whole on a page when it fits one */
+  #paper dl{margin:0}
+  #paper dt,.p-notes b{font-size:7.3pt;font-weight:400;line-height:1.35;color:#555}
+  #paper dd{margin:0;overflow-wrap:anywhere}
+  /* the five numbers asked for first */
+  .p-sums{display:flex;gap:22pt;padding:8pt 0 0}
+  .p-sums dd{font-size:14pt;font-weight:600;letter-spacing:-.01em;line-height:1.2}
+  .p-facts{display:grid;grid-template-columns:repeat(5,1fr);gap:4pt 12pt}
+  .p-sums dt::first-letter{text-transform:uppercase}
+  .p-list>div{margin-bottom:4pt}
+  .p-photos{margin-bottom:6pt;break-inside:avoid}
+  #paper .p-photos p{margin:0 0 3pt;font-size:7.3pt;color:#555}
+  .p-photos img{height:43mm;max-width:100%;margin:0 5pt 5pt 0;border-radius:2pt;vertical-align:top}   /* three to a row */
+  .p-notes{margin:6pt 0 0;break-inside:avoid}
+  .p-notes b{display:block}
+  .p-notes span{white-space:pre-wrap;overflow-wrap:anywhere}
+  #paper figure{margin:11pt 0 0;text-align:center;break-inside:avoid}
+  #paper figure img{max-width:100%;max-height:124mm}
+  #paper .p-tall{margin:0;break-before:page}
+  #paper .p-tall img{max-height:245mm}
+  /* the pit on one page, its numbers from the next */
+  figure + .p-side{break-before:page}
+  #paper figure + .p-side>section{margin-top:0}
+  /* profiles side by side, heights beside heights, as on the field sheet */
+  .p-side{display:flex;align-items:flex-start;gap:22pt}
+  .p-side>section{flex:0 1 auto}
+  .p-side dd{white-space:nowrap}
+  .p-end>section{flex:none}
+  .p-end>div{flex:1;min-width:0}
+  #paper .p-end dd{white-space:normal}
+  #paper .p-side .p-facts{grid-template-columns:repeat(3,auto);justify-content:start;margin-bottom:5pt}
+  #paper table{border-collapse:collapse;font-size:8.2pt;line-height:1.25}
+  #paper .p-pits{width:100%}
+  #paper thead{display:table-header-group}
+  #paper th{padding:0 10pt 3pt 0;border-bottom:.75pt solid #000;font-size:7.3pt;font-weight:400;line-height:1.25;text-align:left;vertical-align:bottom;color:#555}
+  #paper td{padding:1.8pt 10pt 1.8pt 0;border-bottom:.5pt solid #ddd;vertical-align:top;white-space:nowrap}
+  #paper td.p-text{white-space:pre-wrap;padding-right:0}
+  #paper td small{margin-left:5pt;font-size:7.3pt;color:#555}
+  #paper tr{break-inside:avoid}
+  .p-pits td:first-child{width:28%;font-weight:600}
+  .p-pits td:nth-child(n+3){white-space:nowrap}
+}

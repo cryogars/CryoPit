@@ -59,6 +59,9 @@ this one.
 
 - **Change a pit:** open it from Home, edit it, and press **Archive Changes**.
 - **Send it to someone:** **Download** gives you a ZIP of its files.
+- **Print it, or save it as a PDF:** ⌘P on a Mac, Ctrl+P on Windows and Linux. On a
+  phone, press the button at the top left, then **Print**. Most pits take two pages:
+  the pit and its figure, then the measurements.
 - **Delete it:** **Delete Pit** is at the end of the form. You can get the pit
   back from Recently Deleted for 30 days.
 - **Back up** at the end of the day with **Back up CryoPit**, and copy the newest

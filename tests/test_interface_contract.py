@@ -235,7 +235,7 @@ def test_responsive_contrast_motion_and_print_modes_exist():
     assert "@media(prefers-contrast:more)" in CSS
     # One rule in the base sheet stops every transition and animation.
     assert "@media(prefers-reduced-motion:reduce)" in CSS_BASE
-    assert "@media print" in CSS
+    assert "@media print" in (ROOT / "cryopit/static/css/99_print.css").read_text(encoding="utf-8")
 
 
 def test_form_select_chevrons_survive_late_visual_overrides():
