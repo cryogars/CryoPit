@@ -3,6 +3,7 @@
 The page and the API share one origin (one Flask process), so the client uses
 relative paths and no CORS is ever needed.
 """
+import gzip
 import hashlib
 import json
 import logging
@@ -259,24 +260,29 @@ def _json_or_400():
 
 @bp.get("/")
 def index():
-    """The page is one self-contained 110 KB document (HTML + CSS + JS inlined),
-    so a reload re-sends all of it. An ETag lets the browser skip the body when
-    nothing changed — which matters most on the field-tablet case this app is
-    built for: a tethered or flaky connection, and reloads that are usually
-    'did my draft survive?' rather than 'did the app change?'."""
+    """The page is one self-contained document of about 460 KB (HTML + CSS + JS
+    inlined), so a reload re-sends all of it. An ETag lets the browser skip the
+    body when nothing changed — which matters most on the field-tablet case this
+    app is built for: a tethered or flaky connection, and reloads that are
+    usually 'did my draft survive?' rather than 'did the app change?'. The first
+    visit gets it compressed, at a third of the size."""
     user = current_user()
     html = _render_form(user)
+    vary = f"{AUTH_HEADER}, Accept-Encoding"
     etag = hashlib.sha256(html.encode("utf-8")).hexdigest()[:32]
     if request.headers.get("If-None-Match") == etag:
-        return "", 304, {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": AUTH_HEADER}
-    return html, 200, {
+        return "", 304, {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": vary}
+    headers = {
         "ETag": etag,
         # no-cache = revalidate every time (so an update is never missed),
         # but a 304 still saves the payload.
         "Cache-Control": "private, no-cache",
-        "Vary": AUTH_HEADER,
+        "Vary": vary,
         "Content-Type": "text/html; charset=utf-8",
     }
+    if "gzip" in request.accept_encodings:
+        return gzip.compress(html.encode("utf-8"), 6), 200, {**headers, "Content-Encoding": "gzip"}
+    return html, 200, headers
 
 
 

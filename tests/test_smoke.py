@@ -143,6 +143,11 @@ r = c.get("/")
 check(r.status_code == 200, "GET / serves the page")
 etag = r.headers.get("ETag")
 check(bool(etag), "GET / sends an ETag")
+import gzip
+zipped = c.get("/", headers={"Accept-Encoding": "gzip"})
+check(zipped.headers.get("Content-Encoding") == "gzip" and gzip.decompress(zipped.data) == r.data
+      and len(zipped.data) < len(r.data) / 3 + 20000 and "Accept-Encoding" in zipped.headers["Vary"],
+      "a browser that takes gzip gets the same page at a third of the size")
 r304 = c.get("/", headers={"If-None-Match": etag})
 check(r304.status_code == 304, "GET / revalidates to 304 when unchanged")
 check(len(r304.data) == 0, "304 carries no body")
