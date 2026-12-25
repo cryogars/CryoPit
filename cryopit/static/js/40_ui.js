@@ -1,21 +1,28 @@
 // Theme --------------------------------------------------------------
+// Light or dark as the device is, and changing with it, until the button says
+// otherwise. Pressed back to what the device has, it follows the device again.
+// base.html sets the first one before anything is drawn, by the same rule.
+const _deviceDark=window.matchMedia?.('(prefers-color-scheme:dark)');
 function _setTheme(dark){
-  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+  document.documentElement.dataset.theme=dark?'dark':'light';
   document.getElementById('theme-btn').textContent=dark?'◐':'◑';
   // the phone's own bar takes the top bar's colour
   const bar=document.querySelector('meta[name="theme-color"]');if(bar)bar.content=dark?'#142433':'#ffffff';
 }
 function toggleTheme(){
-  const dark=document.documentElement.getAttribute('data-theme')==='dark';
-  _setTheme(!dark);
-  try{localStorage.setItem('cp-theme',dark?'light':'dark');}catch(e){}
-}
-(function(){
+  const dark=document.documentElement.dataset.theme!=='dark';
+  _setTheme(dark);
   try{
-    const t=localStorage.getItem('cp-theme');
-    if(t==='dark')_setTheme(true);
+    if(dark===!!_deviceDark?.matches)localStorage.removeItem('cp-theme');
+    else localStorage.setItem('cp-theme',dark?'dark':'light');
   }catch(e){}
-})();
+}
+function followDevice(){
+  let mine=null;try{mine=localStorage.getItem('cp-theme');}catch(e){}
+  _setTheme(mine?mine==='dark':!!_deviceDark?.matches);
+}
+followDevice();
+_deviceDark?.addEventListener?.('change',followDevice);
 
 // Which sections currently show a blocking / warning box.
 function _blockingSections(){

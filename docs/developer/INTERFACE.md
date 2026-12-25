@@ -9,7 +9,8 @@ with gloves: clear labels, units on every number, large targets, few words.
   the form, no subtitles, no sample values in empty fields. A message appears
   when something needs attention, and says what and where.
 - System font, no downloads: the page must look the same with no internet.
-- Light and dark themes, both checked for contrast.
+- Light and dark themes, both checked for contrast. The page follows the device; the
+  button overrides it, and pressing it back lets the page follow again.
 - Color is never the only sign. Marks have a shape or a word too.
 
 ## Layout

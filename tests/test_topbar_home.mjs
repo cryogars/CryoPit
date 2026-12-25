@@ -19,6 +19,8 @@ function check(cond, label) {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// The device's own light or dark, which a test can switch.
+const device = { matches: true, addEventListener: (_, f) => { device.changed = f; }, removeEventListener() {} };
 const errors = [];
 const vc = new VirtualConsole();
 vc.on("jsdomError", e => errors.push(e.message));
@@ -26,6 +28,7 @@ const dom = new JSDOM(html, {
   runScripts: "dangerously", url: "http://localhost:8502/",
   pretendToBeVisual: true, virtualConsole: vc,
   beforeParse(w) {
+    w.matchMedia = q => /prefers-color-scheme/.test(q) ? device : { matches: false, addEventListener() {}, removeEventListener() {} };
     w.fetch = () => Promise.resolve({ ok: true,
       json: () => Promise.resolve({ pits: [], total: 0, attachments: [], recovery: [] }) });
   },
@@ -116,6 +119,22 @@ check(await photoState({ total: 3, contexts: 1, available: true, persistence: "p
 check(await photoState({ total: 0, contexts: 0, available: false }) &&
   photos.textContent.includes("Photos last only while this page is open"),
   "Photo queue appears when the browser cannot keep photos safe");
+
+// Light or dark follows the device until the button is pressed, and again once
+// it is pressed back.
+{
+  const theme = () => doc.documentElement.dataset.theme, kept = () => w.localStorage.getItem("cp-theme");
+  check(theme() === "dark" && kept() === null, "on a dark device the page starts dark, and nothing is stored");
+  check(html.indexOf("prefers-color-scheme") < html.indexOf("<style>"), "decided before the page is drawn: no white flash");
+  device.matches = false; device.changed();
+  check(theme() === "light", "the device turns light, and so does an open page");
+  w.toggleTheme();
+  check(theme() === "dark" && kept() === "dark", "the button wins over the device, and is remembered");
+  device.matches = true; device.changed(); device.matches = false; device.changed();
+  check(theme() === "dark", "whatever the device does meanwhile");
+  w.toggleTheme();
+  check(theme() === "light" && kept() === null, "pressed back to what the device has, it follows the device again");
+}
 
 check(errors.length === 0, `no page errors (${errors.join(" | ") || "none"})`);
 await wait(700);
