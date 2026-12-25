@@ -2990,6 +2990,24 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   if (window.eval("_layerDensityOn") !== was) window.eval("toggleLayerDensity()");
 }
 
+// §10's figure opens in the photo viewer; a press on it, or on a photograph,
+// shows it close up and the next one shows it whole.
+{
+  const box = document.getElementById("photo-view"), img = document.getElementById("photo-view-img"), had = box.showModal;
+  box.showModal = () => box.setAttribute("open", "");
+  window.eval("showFigure('blob:figure')");
+  check(box.hasAttribute("open") && img.getAttribute("src") === "blob:figure" && img.alt === "Snow profile"
+        && document.getElementById("photo-view-prev").hidden && document.getElementById("photo-view-next").hidden,
+        "the figure opens full screen, by itself");
+  img.click();
+  check(box.classList.contains("near") && !!img.style.width, "a press shows it close up");
+  img.click();
+  check(!box.classList.contains("near") && !img.style.width && box.hasAttribute("open"), "the next one whole, still open");
+  img.click(); box.removeAttribute("open"); box.dispatchEvent(new window.Event("close"));
+  check(!box.classList.contains("near") && !img.hasAttribute("src"), "and closing it leaves nothing behind");
+  box.showModal = had;
+}
+
 // Where the rail is hidden (phones, iPads) the density and SWE stand under the
 // table they come from: §5's, or §7's when the layers carry the density.
 {

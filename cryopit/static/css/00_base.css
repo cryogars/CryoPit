@@ -828,11 +828,11 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 
 
 /* ============================================================
-   §10 PROFILE — keeps the previous figure visible while a new one renders
+   §10 PROFILE — keeps the previous figure visible while a new one is drawn
    ============================================================ */
 #profile-wrap{position:relative}
 #profile-wrap.is-rendering img{opacity:.35;transition:opacity .12s}
-#profile-wrap.is-rendering::after{content:'rendering…';position:absolute;left:50%;top:50%;
+#profile-wrap.is-rendering::after{content:'Drawing…';position:absolute;left:50%;top:50%;
   transform:translate(-50%,-50%);font-family:var(--sans);font-size:11px;color:var(--ink2);
   background:var(--panel);border:1px solid var(--rule);border-radius:999px;
   padding:6px 16px;box-shadow:var(--shadow-lg)}

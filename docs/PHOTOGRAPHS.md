@@ -22,7 +22,7 @@ place, it is skipped, and CryoPit tells you.
 
 Attachments shows all the pit's photos, with the layer ones grouped by layer. The
 arrow beside a layer's camera shows that layer's own. Press a photo to see it
-full size, or × to remove it. A dashed edge means it is not saved with the pit yet.
+full size, and press again to look closer. × removes it. A dashed edge means it is not saved with the pit yet.
 
 ## When they are saved
 

@@ -302,18 +302,38 @@ function showPhoto(btn){
     if(file)setTimeout(()=>URL.revokeObjectURL(url),60000);
     return;
   }
-  const box=document.getElementById('photo-view'),img=document.getElementById('photo-view-img'),say=document.getElementById('photo-view-name');
   if(_shownUrl)URL.revokeObjectURL(_shownUrl);
   _shownPhoto=btn;_shownUrl=file?url:'';
   const all=_photosBeside(btn),i=all.indexOf(btn),layer=btn.closest('.photos').previousElementSibling;
   const where=[layer&&layer.classList.contains('lp-lbl')&&layer.textContent,all.length>1&&`${i+1} of ${all.length}`].filter(Boolean).join(' · ');
-  say.textContent=where||btn.dataset.name;say.title=btn.dataset.name;
-  img.hidden=false;img.alt=btn.dataset.name;
-  img.onerror=()=>{img.hidden=true;say.textContent=file?'This browser cannot show this photo until it is archived.':'This photo cannot be shown here.';};
+  _view(url,btn.dataset.name,where||btn.dataset.name,
+    file?'This browser cannot show this photo until it is archived.':'This photo cannot be shown here.',i>0,i<all.length-1);
+}
+// §10's figure (70_profile.js), in the same viewer.
+function showFigure(url){_shownPhoto=null;_view(url,'Snow profile','','The figure cannot be shown here.');}
+function _view(url,name,words,failed,prev,next){
+  const box=document.getElementById('photo-view'),img=document.getElementById('photo-view-img'),say=document.getElementById('photo-view-name');
+  _wholePhoto();
+  say.textContent=words;say.title=name;
+  img.hidden=false;img.alt=name;
+  img.onerror=()=>{img.hidden=true;say.textContent=failed;};
   img.src=url;
-  document.getElementById('photo-view-prev').hidden=i<=0;
-  document.getElementById('photo-view-next').hidden=i>=all.length-1;
+  document.getElementById('photo-view-prev').hidden=!prev;
+  document.getElementById('photo-view-next').hidden=!next;
   if(!box.open)box.showModal();
+}
+// A press on the picture shows it close up, at the spot that was pressed; the
+// next one shows it whole.
+function _wholePhoto(){
+  document.getElementById('photo-view').classList.remove('near');
+  document.getElementById('photo-view-img').style.width='';
+}
+function _nearPhoto(e){
+  const box=document.getElementById('photo-view'),img=document.getElementById('photo-view-img');
+  if(box.classList.contains('near')){_wholePhoto();return;}
+  const r=img.getBoundingClientRect(),w=Math.max(2*r.width,Math.min(4*r.width,img.naturalWidth)),by=w/r.width;
+  box.classList.add('near');img.style.width=w+'px';
+  box.scrollTo?.((e.clientX-r.left)*by-box.clientWidth/2,(e.clientY-r.top)*by-box.clientHeight/2);
 }
 function stepPhoto(by){
   if(!_shownPhoto||!_shownPhoto.isConnected)return;
@@ -327,7 +347,9 @@ function initPhotoView(){
   });
   // a press beside the photograph closes it, as × and Esc do
   box.addEventListener('click',e=>{if(!e.target.closest('img,button'))box.close();});
+  document.getElementById('photo-view-img').addEventListener('click',_nearPhoto);
   box.addEventListener('close',()=>{
+    _wholePhoto();
     document.getElementById('photo-view-img').removeAttribute('src');
     if(_shownUrl)URL.revokeObjectURL(_shownUrl);
     _shownPhoto=null;_shownUrl='';

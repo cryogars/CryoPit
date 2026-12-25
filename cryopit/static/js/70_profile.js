@@ -28,6 +28,7 @@ let _profileOnScreen=false,_profileStale=true,_profileBusy=false,_profileTimer=n
 // time (ms), whatever asks for one: a pause in typing, the figure coming on
 // screen, or the rail.
 let _profileNotBefore=0;
+let _figureUrl='';   // the figure on screen, for the viewer too
 function scheduleProfile(){
   _profileStale=true;
   if(!_profileOnScreen)return;
@@ -65,7 +66,7 @@ function profileDataState(p){
   return{hasAny:hasTemp||hasDensity||hasStrat,hasStrat};
 }
 
-// §10 profile: rendered SERVER-SIDE (cryopit/plot.py — the reference
+// §10 profile: drawn BY THE SERVER (cryopit/plot.py — the reference
 // figure with ICSSG symbols and the documented gap-fill styling). This just
 // posts the current form state and shows the returned PNG.
 function drawProfile(){
@@ -91,15 +92,15 @@ function drawProfile(){
   // symbols), so the delay is inherent; the blank was not.
   const prev=wrap.querySelector('img');
   if(prev){wrap.classList.add('is-rendering');}
-  else{wrap.innerHTML='<p class="pf-msg">rendering…</p>';}
+  else{wrap.innerHTML='<p class="pf-msg">Drawing…</p>';}
   const{p,e}=validate();
   if(e.length){wrap.classList.remove('is-rendering');
-    wrap.innerHTML='<p class="pf-msg err">Render blocked: '+esc(e.join('; '))+'</p>';return;}
+    wrap.innerHTML='<p class="pf-msg err">Not drawn yet. To fix first: '+esc(e.join('; '))+'</p>';return;}
   _profileBusy=true;
   post('/api/profile',p)
     .then(async r=>{
       if(r.status===429){const e=new Error('wait');e.retryAfter=retryAfterSeconds(r);throw e;}
-      if(!r.ok){const j=await r.json().catch(()=>({msg:'render failed'}));throw new Error(j.msg||'render failed');}
+      if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.msg||'The figure could not be drawn.');}
       return r.blob();
     })
     .then(b=>{
@@ -112,14 +113,19 @@ function drawProfile(){
         note.textContent=PROFILE_NO_STRAT_MESSAGE;
         wrap.appendChild(note);
       }
-      const img=document.createElement('img');
-      img.src=url;img.alt='Snow profile';img.style.maxWidth='100%';
-      img.onload=()=>URL.revokeObjectURL(url);
-      wrap.appendChild(img);
+      const img=document.createElement('img'),open=document.createElement('button');
+      img.src=url;img.alt='Snow profile';
+      // full screen, where a second press shows it close up: on a phone its
+      // words are 5 px high in the form
+      open.type='button';open.className='fig-open';open.title='Enlarge';
+      open.onclick=()=>showFigure(url);
+      open.appendChild(img);wrap.appendChild(open);
+      if(_figureUrl)URL.revokeObjectURL(_figureUrl);
+      _figureUrl=url;
       const pip=document.getElementById('p10');
       if(pip)pip.classList.add('done');
       const pm=document.getElementById('p10-meta');
-      if(pm)pm.textContent=state.hasStrat?'rendered':'rendered · no stratigraphy';
+      if(pm)pm.textContent='';
     })
     .catch(err=>{wrap.classList.remove('is-rendering');
       if(err.retryAfter){

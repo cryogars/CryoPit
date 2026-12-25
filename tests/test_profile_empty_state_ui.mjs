@@ -16,7 +16,7 @@ class Classes{
 function node(tag='div'){
   let html='';
   const n={tagName:tag.toUpperCase(),className:'',textContent:'',style:{},children:[],classList:new Classes(),
-    querySelector(sel){return sel==='img'?this.children.find(x=>x.tagName==='IMG')||null:null;},
+    querySelector(sel){return sel==='img'?this.children.flatMap(x=>[x,...x.children]).find(x=>x.tagName==='IMG')||null:null;},
     appendChild(x){this.children.push(x);return x;}};
   Object.defineProperty(n,'innerHTML',{get(){return html;},set(v){html=v;if(v==='')this.children=[];}});
   return n;
@@ -26,6 +26,7 @@ const wrap=node();
 const p10=node();
 const meta=node();
 let payload={temperature:[],density:[],stratigraphy:[],lwc:[]};
+const shown=[];
 let postCalls=0, validateCalls=0, nextResponse=null;
 const context={
   console,
@@ -38,6 +39,7 @@ const context={
   post(){postCalls++;return Promise.resolve(nextResponse||{ok:true,blob:async()=>new Blob(['png'])});},
   setTimeout,clearTimeout,
   esc:s=>String(s),
+  showFigure(url){shown.push(url);},
   URL:{createObjectURL(){return'blob:test';},revokeObjectURL(){}},
   Blob,
 };
@@ -62,8 +64,10 @@ await new Promise(resolve=>setTimeout(resolve,0));
 check(postCalls===1,'temperature-only profile calls the renderer');
 check(wrap.children.some(x=>x.className==='pf-note'&&x.textContent.includes('without stratigraphy')),
       'temperature-only profile shows the no-stratigraphy note');
-check(wrap.children.some(x=>x.tagName==='IMG'),'temperature-only profile still displays an image');
-check(meta.textContent==='rendered · no stratigraphy','metadata records a render without stratigraphy');
+check(!!wrap.querySelector('img'),'temperature-only profile still displays an image');
+check(meta.textContent==='','the title has nothing to add: the figure is there to see');
+wrap.children.find(x=>x.tagName==='BUTTON').onclick();
+check(shown.join()==='blob:test','a press on the figure opens it full screen');
 
 // Complete stratigraphy: render normally, without the informational note.
 payload={temperature:[],density:[],stratigraphy:[{top:100,bottom:0}],lwc:[]};
@@ -71,7 +75,7 @@ context.drawProfile();
 await new Promise(resolve=>setTimeout(resolve,0));
 check(postCalls===2,'stratigraphy profile calls the renderer');
 check(!wrap.children.some(x=>x.className==='pf-note'),'complete stratigraphy renders without the no-stratigraphy note');
-check(meta.textContent==='rendered','normal profile metadata remains rendered');
+check(meta.textContent==='','and nothing beside the title');
 
 // A 429 is pacing, not an error in the pit: the figure stays, nothing is sent
 // before Retry-After has passed, whoever asks, and it then redraws by itself.
@@ -84,7 +88,7 @@ const asked=postCalls;
 context.drawProfile();
 await new Promise(resolve=>setTimeout(resolve,0));
 check(postCalls===asked+1,'the redraw was sent once');
-check(wrap.children.some(x=>x.tagName==='IMG'),'a refused redraw keeps the figure on screen');
+check(!!wrap.querySelector('img'),'a refused redraw keeps the figure on screen');
 check(!String(wrap.innerHTML).includes('err'),'a refused redraw shows no error');
 check(meta.textContent==='redrawing shortly','the section header says it will redraw');
 nextResponse=null;
@@ -93,7 +97,7 @@ await new Promise(resolve=>setTimeout(resolve,0));
 check(postCalls===asked+1,'nothing is sent before Retry-After has passed');
 await new Promise(resolve=>setTimeout(resolve,1700));
 check(postCalls===asked+2,'it redraws by itself once the server allows');
-check(meta.textContent==='rendered','the new figure replaces the old one');
+check(meta.textContent==='','the new figure replaces the old one');
 
 if(fail){console.error(`${fail} profile empty-state UI tests failed`);process.exit(1);}
 console.log(`${pass} profile empty-state UI tests passed`);

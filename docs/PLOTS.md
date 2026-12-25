@@ -21,6 +21,8 @@ Every layer has its true thickness. In a pit with many thin layers, the labels
 are moved apart, with a line from each to its layer, and the page grows taller.
 With more than about 115 layers the labels get small: zoom in on the PDF.
 
+Press the figure to see it full screen, and press again to look closer.
+
 You can leave out what you did not measure. The figure needs only temperature,
 density or layers. Liquid water content is not drawn. The title is the pit,
 location and date; change it or turn it off in Profile.
