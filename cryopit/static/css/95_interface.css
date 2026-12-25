@@ -94,8 +94,6 @@ html[data-theme="dark"]{
 .tog{min-height:38px;padding:7px 15px}
 .toggles{padding:8px 14px 14px}
 
-.pt th{padding:11px 13px}
-.pt td input,.pt td select{min-height:42px;padding:10px 13px}
 .add{min-height:42px;font-weight:600}
 .del{width:32px;height:32px}
 
@@ -269,16 +267,6 @@ body.record-banner-open:not(.workspace-open) .shell{
 /* A section's notes box follows its table or checklist. */
 .notes-row{margin-top:18px}
 
-/* Stratigraphy headings carry their units, so they wrap onto two lines rather
-   than widening a 14-column table. */
-#s7 .pt th{white-space:normal;vertical-align:bottom;line-height:1.3;padding-inline:10px}
-#s7 .pt td input,#s7 .pt td select{padding-inline:10px}
-#s7 .pt td select,.pt td select{padding-right:24px}   /* its arrow */
-/* A grain code is up to four letters: MFcr, FCxr. */
-.pt td select.gsel{min-width:78px}
-/* §5's Avg heading is shorter than its value, and on a phone a table shrinks
-   to its headings: 185 showed as 18. Room for three digits (to 917). */
-.pt td.avg input{min-width:58px}
 /* Numbers in the tables are typed, not spun. The spinner took ~15px of every
    number cell: enough to hide the third digit of a 168 cm top. */
 .pt input[type=number]{appearance:textfield;-moz-appearance:textfield}
@@ -363,16 +351,6 @@ body.record-banner-open:not(.workspace-open) .shell{
   .tb-pitid{max-width:none;font-size:13px}
 }
 
-/* §7: the notes column takes the room the row leaves. Wider, and the row no
-   longer fits an iPad's card held sideways (1024px): 140px clipped its ×. */
-#s7 .pt td.s-note input{min-width:128px}
-
-/* two columns fit any phone; only the wide tables need to scroll sideways.
-   §3's interval board has four short ones and no scroller: at 580px its
-   Density column was cut off on a phone, so it fits instead, its headings
-   wrapping when they must. */
-#s4 .pt,#s3 .pt{min-width:0}
-#s3 .pt th{white-space:normal}
 /* §3's box sits inside the interval board's card, in line with its hint */
 #g-warn{margin:0 13px 12px}
 

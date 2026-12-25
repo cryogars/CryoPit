@@ -24,10 +24,11 @@
   function labelTableControls(){
     document.querySelectorAll('table').forEach(table=>{
       // a hidden heading (density per layer, when it is off) has no cell under it
-      const headers=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none').map(h=>cleanLabel(h.textContent));
+      const shown=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none'),headers=shown.map(h=>cleanLabel(h.textContent));
       table.querySelectorAll('tbody tr').forEach((row,rowIndex)=>{
         [...row.children].forEach((cell,colIndex)=>{
           const heading=headers[colIndex];if(!heading)return;
+          if(!cell.dataset.h&&!row.classList.contains('lp-row'))cell.dataset.h=shown[colIndex].dataset.short??heading;   // its label when the row is a small form
           cell.querySelectorAll('input,select,textarea,button').forEach(control=>{
             // its own row's number still, after rows are removed or sorted
             const name=`${heading}, row ${rowIndex+1}`,had=control.getAttribute('aria-label');

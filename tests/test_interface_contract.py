@@ -95,7 +95,7 @@ def test_labels_say_what_they_hold():
     strat = _section("_stratigraphy.html")
     for heading in ("Top (cm)", "Bottom (cm)", "Grain min (mm)", "Grain max (mm)",
                     "Grain avg (mm)", "Grain type", "Hardness", "Wetness"):
-        assert f"<th>{heading}</th>" in strat, heading
+        assert re.search(rf"<th[^>]*>{re.escape(heading)}</th>", strat), heading
     # Headings are sentence case: nothing in the form is upper-cased, so a rho
     # in a heading cannot turn into a capital that reads as P.
     assert strat.count('<span class="sym">ρ</span>') == 3

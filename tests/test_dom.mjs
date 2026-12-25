@@ -1239,9 +1239,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "the add-row button uses an INSET focus ring so it is not clipped");
 }
 
-// On a phone a table is wider than its card and scrolls sideways. Only the
-// table may scroll: its buttons used to scroll off with it, leaving a blank
-// strip where they had been.
+// A table too wide for its card scrolls by itself: its buttons used to scroll
+// off with it, leaving a blank strip where they had been. It is the last resort:
+// a table follows the room its card has, and on a phone a layer or an SSA
+// reading becomes a small form, its fields in the table's order.
 {
   const boxes = [...document.querySelectorAll(".pw")].filter(pw => pw.querySelector(".table-actions"));
   check(boxes.length === 5 && boxes.every(pw =>
@@ -1251,6 +1252,17 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
   check(/\.pw-scroll\{overflow-x:auto/.test(css), "the table's own box is what scrolls sideways");
+  check(/\.pw\{container:card\/inline-size/.test(css) && /@container card \(max-width:690px\)\{\.by-row,/.test(css)
+        && !/\.pt\{[^}]*min-width:\d/.test(css), "a table is laid out by the room its card has, with no fixed width");
+  check([...document.querySelectorAll(".pt.by-row tbody")].map(b => b.id).join() === "sb,ssab",
+        "the two wide tables, §7 and §8, become a form for each row");
+  const labels = (t, id) => { const tr = window.eval(`addRow('${t}',false)`);
+    return new Promise(r => setTimeout(() => { const l = [...tr.cells].map(c => c.dataset.h ?? "-"); tr.remove(); r(l.join("|")); }, 20)); };
+  if (window.eval("_layerDensityOn")) window.eval("toggleLayerDensity()");
+  check(await labels("s") === "Top (cm)|Bottom (cm)|Grain min|max|avg (mm)|Grain type|Hardness|Wetness|Comments||-",
+        `each field of a layer carries its label (${await labels("s")})`);
+  check(await labels("sa") === "Height (cm)|Signal (V)|Reflectance (%)|SSA (m²/kg)|Grain type|Comments|-",
+        `and each field of a reading (${await labels("sa")})`);
 }
 
 // On a phone a table shrinks to its headings (a cell's input adds no width),
@@ -1258,7 +1270,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
-  check(/\.pt td\.avg input\{min-width:\d+px\}/.test(css), "§5's Avg cell keeps room for a three-digit density");
+  check(/\.pt\{--cell:13px;--fit:2\.9em/.test(css) && /\.pt td input,\.pt td select\{[^}]*min-width:calc\(var\(--fit\) \+ 2\*var\(--cell\)\)/.test(css)
+        && /#s5 \.pt th:nth-child\(6\)\{width:56px\}/.test(css), "every number cell keeps room for 168.5, §5's Avg too");
 }
 
 // Selecting a photo must never upload it, even on an archived pit. Everywhere

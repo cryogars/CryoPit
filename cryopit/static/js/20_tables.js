@@ -172,18 +172,18 @@ function addRow(t,focus){
     // three cells or none — setLayerDensity() inserts the same trio when the
     // toggle is flipped, and a row built while it is already on must match
     const dcell=_layerDensityOn
-      ? `<td class="s-den"><input type="number" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
-      + `<td class="s-den"><input type="number" style="min-width:52px" oninput="calcLayerAvg(this)"></td>`
-      + `<td class="s-den s-den-avg"><input type="number" readonly tabindex="-1" style="min-width:52px" title="mean of ρA and ρB"></td>`
+      ? `<td class="s-den"><input type="number" oninput="calcLayerAvg(this)"></td>`
+      + `<td class="s-den"><input type="number" oninput="calcLayerAvg(this)"></td>`
+      + `<td class="s-den s-den-avg"><input type="number" readonly tabindex="-1" title="mean of ρA and ρB"></td>`
       : '';
-    tr.innerHTML=`<td><input type="number" style="min-width:60px"></td>
-      <td><input type="number" style="min-width:60px"></td>
-      <td><input type="number" step="0.1" style="min-width:56px"></td>
-      <td><input type="number" step="0.1" style="min-width:56px"></td>
-      <td><input type="number" step="0.1" style="min-width:56px"></td>
+    tr.innerHTML=`<td><input type="number"></td>
+      <td><input type="number"></td>
+      <td><input type="number" step="0.1"></td>
+      <td><input type="number" step="0.1"></td>
+      <td><input type="number" step="0.1"></td>
       <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
-      <td><select style="min-width:52px">${so(H)}</select></td>
-      <td><select style="min-width:50px">${so(W)}</select></td>
+      <td><select>${so(H)}</select></td>
+      <td><select>${so(W)}</select></td>
       ${dcell}
       <td class="s-note"><input type="text" placeholder="Notes…"></td>
       <td class="s-cam"><button class="cam" type="button" onclick="pickLayerPhotos(this)"
@@ -197,7 +197,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.01"></td>
       <td><input type="number" step="0.01"></td>
       <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
-      <td><input type="text" placeholder="Notes…" style="min-width:80px"></td>
+      <td><input type="text" placeholder="Notes…"></td>
       <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   }
   document.getElementById(map[t]).appendChild(tr);

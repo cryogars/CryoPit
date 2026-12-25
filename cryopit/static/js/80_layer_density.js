@@ -16,9 +16,9 @@ function setLayerDensity(on){
     if(_layerDensityOn){
       const mk=(cls,html)=>{const td=document.createElement('td');td.className=cls;td.innerHTML=html;return td;};
       const at=tr.children[8];
-      tr.insertBefore(mk('s-den','<input type="number" style="min-width:52px" oninput="calcLayerAvg(this)">'),at);
-      tr.insertBefore(mk('s-den','<input type="number" style="min-width:52px" oninput="calcLayerAvg(this)">'),at);
-      tr.insertBefore(mk('s-den s-den-avg','<input type="number" readonly tabindex="-1" style="min-width:52px" title="mean of ρA and ρB">'),at);
+      tr.insertBefore(mk('s-den','<input type="number" oninput="calcLayerAvg(this)">'),at);
+      tr.insertBefore(mk('s-den','<input type="number" oninput="calcLayerAvg(this)">'),at);
+      tr.insertBefore(mk('s-den s-den-avg','<input type="number" readonly tabindex="-1" title="mean of ρA and ρB">'),at);
     }else{
       tr.querySelectorAll('.s-den').forEach(td=>td.remove());
     }
