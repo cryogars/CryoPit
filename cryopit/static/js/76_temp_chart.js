@@ -56,9 +56,9 @@ function drawTempChart(){
   const xt=_tcTicks(x0,x1,xs),yt=_tcTicks(y0,y1,ys);
   xt.forEach((v,k)=>{
     const last=k===xt.length-1,x=X(v),label=_tcNum(v)+(last?' °C':'');
-    const end=last&&x+label.length*3.6>W-2;           // keep "°C" inside the card
+    const end=last&&x+label.length*3.6>W-10;          // keep "°C" inside the card
     s+=`<line class="tc-grid" x1="${x}" x2="${x}" y1="${T}" y2="${T+ph}"/>`;
-    s+=`<text class="tc-tick" x="${end?W-2:x}" y="${T-12}" text-anchor="${end?'end':'middle'}">${label}</text>`;
+    s+=`<text class="tc-tick" x="${end?W-10:x}" y="${T-12}" text-anchor="${end?'end':'middle'}">${label}</text>`;
   });
   yt.forEach((v,k)=>{
     const top=k===yt.length-1;
@@ -78,7 +78,9 @@ function drawTempChart(){
   }
   // Line labels go on top, haloed, so a reading under one stays readable.
   s+=`<text class="tc-lbl" x="${L+6}" y="${Y(0)-7}">Ground</text>`;
-  if(hsVal)s+=`<text class="tc-lbl" x="${L+pw-6}" y="${Y(hsVal)-7}" text-anchor="end">Surface · ${_tcNum(hsVal)} cm</text>`;
+  // The surface's ends before the 0 °C line when that line is near the edge.
+  const end=X(0)>L+pw-140?X(0)-7:L+pw-6;
+  if(hsVal)s+=`<text class="tc-lbl" x="${end}" y="${Y(hsVal)-7}" text-anchor="end">Surface · ${_tcNum(hsVal)} cm</text>`;
   if(!pts.length){
     s+=`<text class="tc-empty" x="${L+pw/2}" y="${T+ph/2}" text-anchor="middle">Readings appear here as you enter them</text>`;
   }

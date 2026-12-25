@@ -581,7 +581,7 @@ def _render_profile(payload, dpi, fmt):
                      color=GAPFILL_FC, lw=1.1, ls="--")
     xmax = max([r["value"] + (r.get("err") or 0) for r in den["column"]] or [100])
     ax1.set_xlim(0, xmax * 1.12)   # headroom: bars never touch the right edge
-    ax1.set_xlabel(r"Density [$kg\,m^{-3}$]", color="black")
+    ax1.set_xlabel(r"Density [$\mathregular{kg\,m^{-3}}$]", color="black")
     ax1.set_ylabel("Height above ground [cm]", color="black")
 
     ax2 = ax1.twiny()

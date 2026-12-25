@@ -984,6 +984,6 @@ body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:tran
 .pit-delete{display:flex;justify-content:center;margin:8px auto 56px}
 .pit-delete[hidden]{display:none}
 .pit-delete-btn{border:1px solid color-mix(in srgb,var(--red) 30%,transparent);background:var(--w);color:var(--red);
-  font:600 14.5px var(--sans);padding:10px 22px;border-radius:10px;cursor:pointer}
+  font:600 14.5px var(--sans);padding:10px 22px;border-radius:999px;cursor:pointer}
 .pit-delete-btn:hover{background:color-mix(in srgb,var(--red) 7%,var(--w))}
 .pit-delete-btn:focus-visible{outline:2px solid var(--red);outline-offset:2px}

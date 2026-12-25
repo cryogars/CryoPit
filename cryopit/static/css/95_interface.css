@@ -84,7 +84,7 @@ html[data-theme="dark"]{
 .ri:focus-within{position:relative;z-index:1;background:color-mix(in srgb,var(--acc) 4%,var(--surface-raised));
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent)}
 .ri:focus-within .rl{color:var(--acc)}
-.ri input:focus,.ri select:focus,.ri textarea:focus,.pitid:focus{background-color:transparent;box-shadow:none}
+.ri:focus-within :is(input,select,textarea,.pitid){background-color:transparent;box-shadow:none}
 .hint,.coord-note{padding-inline:14px}
 .coord-or{width:100%;padding:4px 0 14px}
 .tog{min-height:38px;padding:7px 15px}
@@ -203,8 +203,6 @@ html[data-theme="dark"]{
 body.record-banner-open:not(.workspace-open) .shell{
   margin-top:calc(var(--nav) + var(--lifecycle-banner-h));
   height:calc(100dvh - var(--nav) - var(--lifecycle-banner-h))}
-@media(max-width:720px){
-}
 
 /* Tablet command bar: preserve every consequential action without allowing the
    owner/status text to run under the theme control. The full state remains in
@@ -312,7 +310,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .tc-pt.warn{fill:var(--amber)}
 .tc-pt.bad{fill:var(--red)}
 .tc-pt.is-current{stroke:var(--acc);stroke-width:3;fill:var(--surface-raised)}
-.tc-empty{fill:var(--ink3);font:14px var(--sans)}
+.tc-empty{fill:var(--ink3);font:14px var(--sans);paint-order:stroke;stroke:var(--surface-raised);stroke-width:8px;stroke-linejoin:round}
 @media(max-width:820px){
   .t-layout{grid-template-columns:1fr}
   .t-chart{position:static;order:-1}
