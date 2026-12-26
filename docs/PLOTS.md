@@ -10,7 +10,8 @@ The height is on the side: the surface at the top, the ground at 0.
 **Left: the layers.** The longer the bar, the harder the layer (fist, F, is the
 shortest; ice, I, the longest). The color and symbol give the grain type. The
 narrow strip beside the bars shows how wet each layer was. A layer with no
-hardness recorded is a grey dashed outline.
+hardness recorded is a grey dashed outline, and grey in the strip means that no
+wetness was recorded.
 
 **Right: density and temperature.** The bars are density. The line is
 temperature, with its scale along the top and a dotted line at 0 °C. A faint
@@ -65,8 +66,8 @@ The classification sets no colors for wetness. These are CryoPit's own:
 | V | Very wet | `#5e35b1` |
 | S | Slush | `#37474f` |
 
-Grey means wetness was not recorded. On layers thinner than 3 cm the letter is
-beside the grain code instead: `IF (D)`.
+Where a layer is too thin for its letter, the letter is beside the grain code
+instead: `IF (D)`.
 
 ## Size
 

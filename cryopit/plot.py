@@ -24,7 +24,7 @@ from matplotlib.patches import Patch, PathPatch
 from matplotlib.lines import Line2D
 from matplotlib.offsetbox import DrawingArea, AnnotationBbox
 from matplotlib.path import Path
-from matplotlib.transforms import ScaledTranslation
+from matplotlib.transforms import Affine2D, ScaledTranslation, blended_transform_factory
 from matplotlib import rcParams
 from matplotlib.colors import to_rgba
 
@@ -52,6 +52,9 @@ HH_VALUE = {h: i ** 2 + 1 for i, h in enumerate(HH_ORDER)}   # quadratic hardnes
 
 GAPFILL_FC, GAPFILL_EC = "#f2f2f2", "#333333"
 NOHARD_EC = "#8a8a8a"   # edge of a layer whose hardness was not recorded
+NOWET_FC = "lightgrey"  # the strip where wetness was not recorded
+STRIP_PT, STRIP_GAP_PT = 14, 5   # the wetness strip's width and its distance from the bars, in points
+STRIP_LETTER = 8                 # its letter, where the layer is tall enough for one
 SYMBOL_PT = 16          # a grain symbol's square, in points
 CODE_FONTSIZE = 9
 LABEL_SCALE_MIN = 0.72  # labels shrink this far (6.5 pt codes) before the page grows past 16 in
@@ -324,7 +327,18 @@ def _render_profile(payload, dpi, fmt):
     hmax = max([HH_VALUE[r["hardness"]] for r in strat if r.get("hardness") in HH_VALUE]
                or [HH_VALUE["P"]])
     pad = 8.5
-    strip_l, strip_w = -0.30, -1.45
+
+    # THE WETNESS STRIP is a letter wide and a little more, on every pit. It was
+    # drawn in units of hardness: three times as wide on a soft pit as on one
+    # with ice, for the same small letter. Its x is points from the bars' zero.
+    _from_zero = Affine2D().scale(1 / 72) + fig.dpi_scale_trans + ScaledTranslation(0, 0, ax3.transData)
+    strip = blended_transform_factory(_from_zero, ax3.transData)
+    _room_px = (STRIP_GAP_PT + STRIP_PT + 4) * fig.dpi / 72
+
+    def _frame(left):
+        """The panel from ``left`` units of hardness to just past the strip."""
+        ax3.set_xlim(left, -left * _room_px / (ax3.get_window_extent().width - _room_px))
+
     # HAIRLINE EDGE TAPER.
     #
     # The boundary stroke is a fixed width in points while the bar it outlines
@@ -373,13 +387,17 @@ def _render_profile(payload, dpi, fmt):
             return base
         return max(0.0, min(base, (th_pt - 1.2) / 2.0))
 
+    def _lettered(thickness_cm):
+        """True when the strip has room for the letter; beside the code otherwise."""
+        return thickness_cm * pt_per_cm >= STRIP_LETTER + 1
+
     for r in strat:
         top, bottom = _num(r["top"]), _num(r["bottom"])
         mid, th = (top + bottom) / 2, top - bottom
         # TRUE HEIGHT, always (user/community decision): a 0.3 cm crust is
         # drawn at 0.3 cm. Hairlines stay identifiable because grain symbols
         # and codes live in the annotation lane with leader lines to the true
-        # midpoint, and wetness letters for <3 cm layers ride the lane code.
+        # midpoint, and a thin layer's wetness letter rides the lane code.
         dth = th
         hh = HH_VALUE.get(r.get("hardness"))
         code = r.get("gtype") or ""
@@ -401,27 +419,28 @@ def _render_profile(payload, dpi, fmt):
             ax3.barh(mid, hh, height=dth, left=0, color=face,
                      edgecolor="black", lw=_edge_lw(th, face), zorder=3)
         wet = (r.get("wetness") or "").strip()
-        wface = WET_COLOR.get(wet, "lightgrey")
-        ax3.barh(mid, strip_w, height=dth, left=strip_l, color=wface,
+        wface = WET_COLOR.get(wet, NOWET_FC)
+        ax3.barh(mid, STRIP_PT, height=dth, left=STRIP_GAP_PT, transform=strip, color=wface,
                  edgecolor="black", lw=_edge_lw(th, wface, EDGE_LW * 0.8), zorder=3)
-        if wet and th >= 3.0:
-            ax3.text(strip_l + strip_w / 2, mid, wet, ha="center", va="center",
-                     fontsize=7.5, fontweight="bold", color=WET_TEXT.get(wet, "black"))
+        if wet and _lettered(th):
+            ax3.text(STRIP_GAP_PT + STRIP_PT / 2, mid, wet, transform=strip, ha="center", va="center_baseline",
+                     fontsize=STRIP_LETTER, fontweight="bold", color=WET_TEXT.get(wet, "black"))
         # Wetness guides (moist and wetter): a faint band behind the density
         # panel at the layer's exact extent. The 12% density-axis headroom
         # guarantees a band sliver stays visible past even a near-ice bar.
         # Dry pits render with no guides at all.
         if wet in ("M", "W", "V", "S"):
             ax1.axhspan(bottom, top, color=WET_COLOR[wet], alpha=0.13, zorder=0)
-    ax3.set_xlim(hmax + pad, strip_l + strip_w - 0.2)
+    _frame(hmax + pad)
     ticks = [v for h, v in HH_VALUE.items() if v <= hmax]
     ax3.set_xticks(sorted(ticks))
     ax3.set_xticklabels([h for h in HH_ORDER if HH_VALUE[h] <= hmax])
     ax3.grid(axis="x", ls=":", alpha=0.5)
     # Below the axis everything is placed in points, so a tall page keeps the
     # labels beside the axis they name.
-    def _below(points):
-        return ax3.get_xaxis_transform() + ScaledTranslation(0, -points / 72.0, fig.dpi_scale_trans)
+    def _below(points, x=ax3.transData):
+        return (blended_transform_factory(x, ax3.transAxes)
+                + ScaledTranslation(0, -points / 72.0, fig.dpi_scale_trans))
     ax3.annotate("", xy=(0, 0), xycoords=ax3.get_xaxis_transform(), xytext=(0, -30),
                  textcoords="offset points", annotation_clip=False,
                  arrowprops={"arrowstyle": "-", "color": "#555", "lw": 1.2, "shrinkA": 0, "shrinkB": 0})
@@ -432,8 +451,8 @@ def _render_profile(payload, dpi, fmt):
                          transform=_below(22), ha="center",
                          va="top", fontsize=11)
     # vertical, larger wetness label alongside the strip
-    ax3.text(strip_l + strip_w / 2, 0, "Wetness",
-             transform=_below(8), ha="center", va="top",
+    ax3.text(STRIP_GAP_PT + STRIP_PT / 2, 0, "Wetness",
+             transform=_below(8, _from_zero), ha="center", va="top",
              fontsize=11.5, rotation=90, style="italic", color="#333")
     ax3.yaxis.tick_right()
     ax3.yaxis.set_label_position("right")
@@ -486,12 +505,11 @@ def _render_profile(payload, dpi, fmt):
     # The lane takes the room it needs, and the bars the rest: `pad` data units
     # as before, or more when the panel is too narrow for the lane at that scale.
     _lane_px = gutter_px + sym_px + gap_px + code_px + 2 * gap_px
-    _panel_px = ax3.get_window_extent(_r0).width
-    _strip = abs(strip_l + strip_w - 0.2)
-    pad = max(pad, _lane_px * (hmax + _strip) / max(_panel_px - _lane_px, 1.0))
-    ax3.set_xlim(hmax + pad, strip_l + strip_w - 0.2)
+    _panel_px = ax3.get_window_extent(_r0).width - _room_px      # what the strip leaves
+    pad = max(pad, _lane_px * hmax / max(_panel_px - _lane_px, 1.0))
+    _frame(hmax + pad)
     _hh_label.set_x((hmax + pad) / 2)
-    _dx_per_px = (hmax + pad + _strip) / _panel_px
+    _dx_per_px = (hmax + pad) / _panel_px
 
     # data x grows leftwards (the axis is inverted), so each successive slot
     # sits further from the bars
@@ -521,9 +539,8 @@ def _render_profile(payload, dpi, fmt):
             ax3.add_artist(AnnotationBbox(box, (lane_s, y), frameon=False, pad=0.0))
         # layers too thin to inscribe their wetness letter in the strip get it
         # appended to the lane code instead: "IF (D)"
-        th_true = _num(r["top"]) - _num(r["bottom"])
         wet = (r.get("wetness") or "").strip()
-        lane_code = f"{code} ({wet})" if (wet and th_true < 3.0) else code
+        lane_code = f"{code} ({wet})" if wet and not _lettered(_num(r["top"]) - _num(r["bottom"])) else code
         _lane_texts.append(ax3.text(lane_t, y, lane_code, ha="center", va="center",
                                     fontsize=code_pt, color="black"))
         mid = (_num(r["top"]) + _num(r["bottom"])) / 2
@@ -552,7 +569,7 @@ def _render_profile(payload, dpi, fmt):
         # data x — the edge that can escape the panel
         _need = max(_need, _inv.transform((_bb.x0, _bb.y0))[0] + 0.35)
     if _need > hmax + pad + 1e-9:
-        ax3.set_xlim(_need, strip_l + strip_w - 0.2)
+        _frame(_need)
         _hh_label.set_x(_need / 2)      # keep "Hand Hardness" centred under it
 
     # F and 4F are one unit apart. With ice in the pit the axis reaches 26, and
@@ -611,12 +628,17 @@ def _render_profile(payload, dpi, fmt):
     ax2.set_xlabel("Temperature [°C]", color="black")
     ax2.grid(axis="x", ls="--", alpha=0.4)
 
-    # ---- footer legends (only wetness classes present) ----------------------
-    present = [w for w in ["D", "M", "W", "V", "S"]
-               if any((r.get("wetness") or "").strip() == w for r in strat)]
-    wet_leg = [Patch(facecolor=WET_COLOR[w], edgecolor="black",
-                     label=f"{w} — {WET_LABEL[w]}") for w in present]
-    # The key names what the figure shows, and nothing else.
+    # ---- footer legends -----------------------------------------------------
+    # The key names what the figure shows and nothing else, each side its own.
+    in_strip = {(r.get("wetness") or "").strip() for r in strat}
+    wet_leg = [Patch(facecolor=WET_COLOR[w], edgecolor="black", label=f"{w} — {WET_LABEL[w]}")
+               for w in WET_LABEL if w in in_strip]
+    gap_leg = []
+    if any(r.get("hardness") not in HH_VALUE for r in strat):
+        gap_leg.append(Patch(facecolor="none", edgecolor=NOHARD_EC, linestyle="--",
+                             label="Hardness not recorded"))
+    if in_strip - set(WET_LABEL):
+        gap_leg.append(Patch(facecolor=NOWET_FC, edgecolor="black", label="Wetness not recorded"))
     any_filled = any(
         (not r["source"].startswith("measured"))
         or r.get("meas_top", r["top"]) != r["top"]
@@ -634,17 +656,18 @@ def _render_profile(payload, dpi, fmt):
     if any((r.get("wetness") or "").strip() in ("M", "W", "V", "S") for r in strat):
         den_leg.append(Patch(facecolor=WET_COLOR["W"], alpha=0.25,
                              label="Moist+ layer"))
-    if any(r.get("hardness") not in HH_VALUE for r in strat):
-        den_leg.append(Patch(facecolor="none", edgecolor=NOHARD_EC, linestyle="--",
-                             label="Hardness not recorded"))
     if wet_leg:
         fig.legend(handles=wet_leg, loc="lower left", bbox_to_anchor=(0.02, -0.25 / fig_h),
                    ncol=len(wet_leg), fontsize=8, title="Wetness (strip)",
                    title_fontsize=8, frameon=False)
+    if gap_leg:        # between the axis and the strip's key
+        fig.legend(handles=gap_leg, loc="lower left", bbox_to_anchor=(0.02, 0.20 / fig_h),
+                   ncol=len(gap_leg), fontsize=8, frameon=False)
     if den_leg:
         fig.legend(handles=den_leg, loc="lower right", bbox_to_anchor=(0.99, -0.40 / fig_h),
                    ncol=1, fontsize=8, frameon=False)
     fig.tight_layout(rect=[0, 0.15 / fig_h, 1, 1])
+    _frame(ax3.get_xlim()[0])           # the panel has its final width now
 
     def _save_pdf():
         # PDF is vector: this figure is line art (bars, rules, text, a few

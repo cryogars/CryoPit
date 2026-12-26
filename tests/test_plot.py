@@ -317,6 +317,13 @@ def test_unrecorded_hardness_is_an_outline_not_an_f():
     assert len(outlines) == 1, len(outlines)
     keys = [t.get_text() for leg in fig.legends for t in leg.get_texts()]
     assert "Hardness not recorded" in keys, keys
+    # It stood under the temperature. Each side has its own key.
+    for leg in fig.legends:
+        names = {t.get_text() for t in leg.get_texts()}
+        assert not (names & {"Hardness not recorded"} and names & {"Temperature", "Moist+ layer"}), names
+        box, page = leg.get_window_extent(), fig.bbox
+        left_side = "Hardness not recorded" in names or any(" — " in n for n in names)
+        assert (box.x0 < page.width / 4) == left_side, (names, box)
 
     for r in pit["stratigraphy"]:
         r["hardness"] = "4F"
@@ -336,6 +343,59 @@ def test_the_key_names_only_what_the_figure_shows():
     assert "Density" not in key() and "Temperature" in key(), key()
     pit["temperature"] = []
     assert not key() & {"Density", "Temperature"}, key()
+
+
+def _strip_of(fig):
+    """The wetness strip's blocks and its letters, with the size of a point in pixels."""
+    ax, zero = fig.axes[0], fig.axes[0].transData.transform((0, 0))[0]
+    blocks = [p for p in ax.patches if p.get_window_extent().x0 > zero]
+    letters = [t for t in ax.texts if t.get_text() in tuple("DMWVS")]
+    return blocks, letters, fig.dpi / 72
+
+
+def test_the_wetness_strip_is_as_wide_on_every_pit():
+    """It was drawn in units of hardness: 37 points wide on a soft pit, 12 on
+    one with ice, for the same small letter."""
+    widths = {}
+    for hardest in ("F", "4F", "P", "I"):
+        pit = _stack(5, thin=20.0)
+        for r in pit["stratigraphy"]:
+            r["hardness"] = "F"
+        pit["stratigraphy"][2]["hardness"] = hardest
+        blocks, letters, pt = _strip_of(_figure_of(pit))
+        assert len(blocks) == len(letters) == 5, (hardest, len(blocks), len(letters))
+        for block, letter in zip(blocks, letters):
+            b, t = block.get_window_extent(), letter.get_window_extent()
+            assert b.x0 < t.x0 and t.x1 < b.x1 and b.y0 < t.y0 and t.y1 < b.y1, (hardest, b, t)
+            assert abs((b.x0 + b.x1) / 2 - (t.x0 + t.x1) / 2) < 1, "the letter stands in the middle"
+            widths[hardest] = round(b.width / pt, 1)
+    assert set(widths.values()) == {14.0}, widths
+
+
+def test_a_wetness_letter_is_in_the_strip_or_beside_the_code():
+    """A layer of 2 cm has room for it in a shallow pit and none in a deep one."""
+    def drawn(depth):
+        rows = [(depth, depth - 2, "MFcr", "M"), (depth - 2, 0, "RG", "W")]
+        fig = _figure_of({"meta": {"pit_id": "LETTER", "total_depth": depth, "date": "2026-01-20",
+                                   "density_resolution_method": "interval_precedence"},
+                          "stratigraphy": [{"top": t, "bottom": b, "gtype": g, "hardness": "1F", "wetness": w} for t, b, g, w in rows],
+                          "density": [], "temperature": []})
+        words = {t.get_text() for t in fig.axes[0].texts}
+        return "M" in words, "MFcr (M)" in words
+    assert drawn(40) == (True, False), drawn(40)
+    assert drawn(200) == (False, True), drawn(200)
+
+
+def test_grey_in_the_strip_is_named_only_when_it_is_there():
+    pit = _stack(4, thin=20.0)
+    def key():
+        return [t.get_text() for leg in _figure_of(pit).legends for t in leg.get_texts()]
+    assert "Wetness not recorded" not in key(), key()
+    pit["stratigraphy"][1]["wetness"] = ""
+    assert "Wetness not recorded" in key() and "D — Dry" in key(), key()
+    for r in pit["stratigraphy"]:
+        r["wetness"] = ""
+    assert "Wetness not recorded" in key() and not any(" — " in k for k in key()), key()
 
 
 def test_f_and_4f_do_not_run_together_beside_ice():
