@@ -238,9 +238,10 @@ function _renderOffers(){
   _bkEl('lib-offers').hidden=!some.length;
   _renderSources(_bkEl('lib-offers-list'),some,false);
 }
-function _tellAdded({name,added,updated,left_out:left}){
-  const said=[added?`${_bkPits(added)} added`:'',updated?`${added?updated:_bkPits(updated)} updated`:''].filter(Boolean).join(', ');
-  if(left.length)toast(`${said?`${said} from ${name}. `:''}${_bkPits(left.length)} could not be added.`,'err',
+function _tellAdded({name,added,updated,of,gone,left_out:left}){
+  const n=added+updated,said=[added?`${_bkPits(added)} added`:'',updated?`${added?updated:_bkPits(updated)} updated`:''].filter(Boolean).join(', ');
+  if(gone)toast(`${gone} was disconnected. ${n?`${n} of ${_bkPits(of)} ${n===1?'was':'were'}`:'No pits were'} added.`,'err');
+  else if(left.length)toast(`${said?`${said} from ${name}. `:''}${_bkPits(left.length)} could not be added.`,'err',
     _bkOpen()?{}:{act:'Show',run:openBackup});
   else if(said)toast(`${said} from ${name}.`,'ok');
   if(said)pitsChanged();

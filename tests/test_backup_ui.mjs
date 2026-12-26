@@ -243,6 +243,12 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   p.$("#toasts .toast-x").click();
   await p.now({ sources: [], added }); await p.now({ sources: [], added });
   same(p.toasts(), [], "once");
+  await p.now({ sources: [], added: { ...added, id: "a1b", added: 1, updated: 0, of: 4, gone: "KINGSTON" } });
+  same(p.toasts(), ["KINGSTON was disconnected. 1 of 4 pits was added."], "a drive pulled out in the middle is said as what it is");
+  p.$("#toasts .toast-x").click();
+  await p.now({ sources: [], added: { ...added, id: "a1c", added: 0, updated: 0, of: 4, gone: "KINGSTON" } });
+  same(p.toasts(), ["KINGSTON was disconnected. No pits were added."], "also when it had not begun");
+  p.$("#toasts .toast-x").click();
 
   // What could not be added
   const left = [{ site: "Mesa West", date: "2026-03-20", message: "Changed both here and on the laptop." }];

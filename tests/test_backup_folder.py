@@ -18,6 +18,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 import types
 import uuid
 from pathlib import Path
@@ -60,6 +61,7 @@ class Computer:
         self.backup_places.drives = lambda: [dict(d) for d in DRIVES]
         self.backup_places.clouds = lambda: [dict(c) for c in CLOUDS]
         self.backup_places.computer_name = lambda: name
+        self.backup_folder.GOING = 0
         self.db.init_db()
         self.start()
 
@@ -120,6 +122,17 @@ class Computer:
 
     def index(self, root):
         return json.loads((self.shelf(root) / "pits.json").read_text("utf-8"))
+
+
+def pull(drive):
+    """The drive is pulled out."""
+    os.rename(drive["path"], drive["path"] + "-out")
+    DRIVES.clear()
+
+
+def plug(drive):
+    os.rename(drive["path"] + "-out", drive["path"])
+    DRIVES.append(drive)
 
 
 def setup(*names):
@@ -473,8 +486,7 @@ def test_a_drive_pulled_out_while_copying():
             if str(dst).startswith(drive["path"]):
                 count[0] += 1
                 if count[0] == moment:
-                    os.rename(drive["path"], drive["path"] + "-out")
-                    DRIVES.clear()
+                    pull(drive)
                     raise OSError(errno.EIO, "Input/output error")
             return real(src, dst)
         with patch.object(os, "replace", pulled):
@@ -486,13 +498,63 @@ def test_a_drive_pulled_out_while_copying():
         assert status["state"] == "away", (moment, status)
         for name in zips(out / "CryoPit backup" / "Mac"):
             mac.transfer.verify_transfer(out / "CryoPit backup" / "Mac" / name)
-        os.rename(out, drive["path"])
-        DRIVES.append(drive)
+        plug(drive)
         status = mac.round()
         assert (status["state"], status["waiting"]) == ("done", 0), (moment, status)
         assert len(zips(mac.shelf(drive["path"]))) == 3 and not list(mac.shelf(drive["path"]).glob("~*"))
         DRIVES.clear()
     assert moment > 3
+
+    # It can still seem to be there for a moment. That is no problem to report.
+    drive = stick("KINGSTON")
+    mac.keeper.choose(drive["path"])
+    mac.backup_folder.GOING = 5
+
+    def going(src, dst):
+        if str(dst).startswith(drive["path"]):
+            threading.Timer(0.3, pull, [drive]).start()
+            raise OSError(errno.ENXIO, "Device not configured")
+        return real(src, dst)
+    with patch.object(os, "replace", going):
+        assert mac.round()["state"] == "away"
+
+
+def test_a_drive_pulled_out_while_adding():
+    mac, lab = setup("Mac", "Lab")
+    drive = stick("KINGSTON")
+    for n in range(5):
+        mac.archive(f"Pit {n}", date=f"2026-02-1{n}")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    lab.round()
+    real, reads = shutil.copyfile, []
+
+    def add(broken, then):
+        """Add all, with an error at the second file that is read."""
+        def reading(src, dst):
+            reads.append(src)
+            if len(reads) == 2:
+                then()
+                raise OSError(broken, os.strerror(broken))
+            return real(src, dst)
+        reads.clear()
+        with patch.object(shutil, "copyfile", reading):
+            return add_all(lab, "Mac")
+
+    # Pulled out: it stops there, and offers the rest when the drive is back.
+    lab.backup_folder.GOING = 5
+    added = add(errno.ENXIO, lambda: threading.Timer(0.3, pull, [drive]).start())
+    assert (added["added"], added["of"], added["gone"], added["left_out"]) == (1, 5, "KINGSTON", []), added
+    assert len(reads) == 2 and lab.keeper.status()["sources"] == []
+    plug(drive)
+    assert offers(lab.round()) == {"Mac": 4}
+    # One file that cannot be read on a drive that is there stops no other.
+    lab.backup_folder.GOING = 0
+    added = add(errno.EIO, lambda: None)
+    assert (added["added"], added["gone"], len(added["left_out"])) == (3, "", 1), added
+    assert added["left_out"][0]["message"] == lab.backup_folder.UNREAD
+    assert offers(lab.keeper.status()) == {"Mac": 1}
+    assert add_all(lab, "Mac")["added"] == 1 and lab.pits() == mac.pits()
 
 
 def test_a_damaged_or_missing_index_loses_nothing():

@@ -58,6 +58,7 @@ LOOK = 3                        # seconds between looks at which drives are conn
 ROUND = 60                      # and between rounds when nothing seems to have changed
 SETTLE = 3                      # a change waits for the next: photographs come one by one
 AGAIN = 300                     # before a pit that could not be copied is tried again
+GOING = 2                       # how long a drive that was pulled out can still seem to be there
 SPARE = 20 * 1024 * 1024        # bytes left free on a drive
 
 _LOG = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ folder is in, and press Add.
 
 Please leave the files in here as they are. A computer's folder may be renamed.
 """
+UNREAD = "Its copy could not be read. Press Add to try again."
 
 
 class PlaceError(RuntimeError):
@@ -162,7 +164,7 @@ class BackupFolder:
     def add(self, source):
         """Add the pits a computer's folder has and this one does not."""
         with self._lock:
-            if not self._offers.get(source, (None, None))[1]:
+            if source not in self._offers or not self._offers[source][1]:
                 raise PlaceError("Those pits are not there any more. Is the drive connected?")
             if source not in self._wishes:
                 self._wishes.append(source)
@@ -171,7 +173,7 @@ class BackupFolder:
     def hide(self, source):
         """Leave a computer's pits out of Home until it has something newer."""
         with self._lock:
-            for line in self._offers.get(source, (None, []))[1]:
+            for line in self._offers.get(source, (None, [], ""))[1]:
                 self._settings["hidden"][line["site_id"]] = line["revisions"][-1]
             self._sources = [{**s, "hidden": s["hidden"] or s["id"] == source} for s in self._sources]
             self._save_settings()
@@ -383,6 +385,7 @@ class BackupFolder:
             with self._lock:
                 self._status["pits"] = len(pits)
             return
+        folder = None
         try:
             folder, missing = self._where(place)
             if missing:
@@ -395,11 +398,21 @@ class BackupFolder:
                 self._due = 0.0
                 self._stand(place, "copying", pits)
         except OSError as exc:
-            if os.path.isdir(place["path"]):
+            if self._gone(folder or place["path"]):     # pulled out in the middle
+                self._stand(place, "away", pits)
+            else:
                 _LOG.warning("backup folder: %s", exc)
                 self._stand(place, "problem", pits, self._why(exc, place))
-            else:                               # pulled out in the middle
-                self._stand(place, "away", pits)
+
+    @staticmethod
+    def _gone(folder, wait=None):
+        """After an error: whether the folder went away with its drive."""
+        until = time.monotonic() + (GOING if wait is None else wait)
+        while os.path.isdir(folder):
+            if time.monotonic() >= until:
+                return False
+            time.sleep(0.1)
+        return True
 
     def _stand(self, place, state, pits, message=None):
         """Say how things stand now, unless another place was chosen meanwhile."""
@@ -554,7 +567,7 @@ class BackupFolder:
             if mine and not offered:
                 continue
             source = hashlib.sha256(str(folder).encode()).hexdigest()[:16]
-            offers[source] = (folder, sorted(ready, key=lambda line: line["date"]))
+            offers[source] = (folder, sorted(ready, key=lambda line: line["date"]), place_name)
             sources.append({
                 "id": source, "name": folder.name, "mine": mine, "place": place_name,
                 "pits": sum(not line["deleted"] for line in holds["pits"].values()),
@@ -579,12 +592,18 @@ class BackupFolder:
         """Add the pits someone pressed Add for, one at a time."""
         while self._wishes:
             source = self._wishes[0]
-            folder, lines = self._offers.get(source, (None, []))
+            folder, lines, place = self._offers.get(source, (None, [], ""))
             before, left_out, count = set(self._read_pits()[0]), [], {"added": 0, "updated": 0}
+            gone, wait = "", GOING
             for done, line in enumerate(lines):
                 with self._lock:
                     self._adding = {"source": source, "done": done, "of": len(lines)}
                 why = self._add_one(folder, line)
+                if why == UNREAD:
+                    if self._gone(folder, wait):
+                        gone = place        # the rest is offered again when it is back
+                        break
+                    wait = 0
                 if why:
                     left_out.append({"site": line["site"] or line["pit_id"], "date": line["date"],
                                      "message": why})
@@ -594,8 +613,8 @@ class BackupFolder:
                 self._wishes.remove(source)
                 self._adding = None
                 self._added = {"id": uuid.uuid4().hex, "source": source,
-                               "name": folder.name if folder else "", **count,
-                               "left_out": left_out}
+                               "name": folder.name if folder else "", "of": len(lines),
+                               **count, "gone": gone, "left_out": left_out}
                 self._due = 0.0         # they are pits of this computer now: copy them too
 
     def _add_one(self, folder, line):
@@ -605,14 +624,15 @@ class BackupFolder:
                 if shutil.disk_usage(self.data).free < 3 * line["size"] + SPARE:
                     return DISK_FULL
                 here = Path(tmp) / "pit.zip"        # first, so a slow drive keeps nobody waiting
-                shutil.copyfile(folder / line["file"], here)
+                try:
+                    shutil.copyfile(folder / line["file"], here)
+                except OSError as exc:
+                    return DISK_FULL if disk_problem(exc, self.data) == DISK_FULL else UNREAD
                 report = transfer.import_transfer(here, destination_owner=self.owner,
                                                   db_path=self.db, export_dir=self.exports)
         except (transfer.TransferError, MaintenanceBusy) as exc:
             return str(exc)
         except (OSError, *DAMAGED) as exc:
-            if not (folder / line["file"]).exists():
-                return "Its copy could not be read. Is the drive still connected?"
             return stop_reason(exc, self.data) or str(exc)
         [item] = report["items"]
         return None if item["result"] in ("imported", "already") else item["message"]
