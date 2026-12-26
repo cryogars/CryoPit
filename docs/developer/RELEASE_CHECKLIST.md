@@ -64,7 +64,8 @@
 - [ ] Taken out while it copies, the drive opens elsewhere, and copying goes on when it is back.
 - [ ] A second computer sees the drive and adds the pits, photographs included.
 - [ ] A cloud folder: the copies upload, and another computer is offered them.
-- [ ] A server with sign-in shows no Back up button.
+- [ ] A shared drive in Google Drive, chosen on two computers at the same time: each is offered the other's pits.
+- [ ] A server with sign-in shows no Back up button, nor does a laptop with `CRYOPIT_ENABLE_BACKUP=false`.
 
 ## Operations
 

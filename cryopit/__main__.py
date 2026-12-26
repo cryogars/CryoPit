@@ -19,9 +19,9 @@ import webbrowser
 
 from . import __version__, backup_folder, make_app
 from .storage_lifecycle import hold_running_mark
-from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_EDIT,
-                     ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT, THREADS,
-                     TRUST_PROXY_AUTH)
+from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_BACKUP,
+                     ENABLE_EDIT, ENABLE_HSTS, HEIC_CONCURRENCY, HOST, PORT,
+                     THREADS, TRUST_PROXY_AUTH)
 
 # A server bound to every interface or to loopback is reached on this machine
 # at 127.0.0.1 and shown as localhost; one bound to a single address is
@@ -172,7 +172,7 @@ def main(argv=None):
     _one_log_handler(app)
     _preflight_bind()
     running = hold_running_mark(DATA_DIR)   # held until the server stops: restore waits for it
-    if ENABLE_EDIT and not TRUST_PROXY_AUTH:
+    if ENABLE_BACKUP and ENABLE_EDIT and not TRUST_PROXY_AUTH:
         backup_folder.start()
     print(f"CryoPit v{__version__} · campaign {CAMPAIGN}")
     print(f"  data     : {DATA_DIR}")

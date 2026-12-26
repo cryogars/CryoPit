@@ -17,6 +17,7 @@ shows them.)
 | Use CryoPit from a phone on the same Wi-Fi | `CRYOPIT_HOST` | `0.0.0.0` |
 | Use another port, if 8502 is taken | `CRYOPIT_PORT` | `8503` |
 | Save sharper PNG figures | `CRYOPIT_FIGURE_DPI` | `300` |
+| Take **Back up** off Home | `CRYOPIT_ENABLE_BACKUP` | `false` |
 | Choose the Python to install with | `CRYOPIT_PYTHON` | `/usr/local/bin/python3.12` |
 
 - **The data folder** must be on the computer's own disk, never in iCloud,
@@ -27,6 +28,9 @@ shows them.)
   1 October to 30 September, named for the year it ends.
 - **From a phone,** everyone on that Wi-Fi can see and change every pit. Use a
   network you trust.
+- **The backup** needs no setting. Press **Back up** on Home and choose a place, or
+  **Off** to stop it ([how](BACKUP_RESTORE.md)). The setting is for a computer
+  that should not have the button at all.
 
 The rest of this page is every setting in full, for people who run a server.
 
@@ -65,6 +69,7 @@ How many threads a shared server needs:
 | Variable | Default | Notes |
 |---|---|---|
 | `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals and `.locks/storage.lock`) and `backups/` (the ZIPs of `cryopit.ops backup`). The place chosen with **Back up** on Home is noted in `backup.json`. `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
+| `CRYOPIT_ENABLE_BACKUP` | `true` | **Back up** on Home: the copies it keeps, and the offer to add other computers' pits. `false` turns both off and hides the button. A server with SSO, or with `CRYOPIT_ENABLE_EDIT` off, never has it: there, `cryopit.ops backup` makes the backups. |
 | `CRYOPIT_SQLITE_JOURNAL` | `WAL` | SQLite journal mode — see the table below. |
 
 ### SQLite journal modes

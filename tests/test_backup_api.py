@@ -197,7 +197,8 @@ entry.main([])
 
 def test_it_runs_on_a_persons_own_computer_only():
     sso = {"CRYOPIT_TRUST_PROXY_AUTH": "true", "CRYOPIT_SECRET_KEY": "x" * 40}
-    for extra, runs in (({}, True), (sso, False), ({"CRYOPIT_ENABLE_EDIT": "false"}, False)):
+    for extra, runs in (({}, True), (sso, False), ({"CRYOPIT_ENABLE_EDIT": "false"}, False),
+                        ({"CRYOPIT_ENABLE_BACKUP": "false"}, False)):
         env = {**{k: v for k, v in os.environ.items() if not k.startswith("CRYOPIT_")}, **extra,
                "PYTHONPATH": str(ROOT), "CRYOPIT_DATA_DIR": tempfile.mkdtemp(prefix="cryopit-backup-start-")}
         out = subprocess.run([sys.executable, "-c", START], cwd=ROOT, env=env, text=True,

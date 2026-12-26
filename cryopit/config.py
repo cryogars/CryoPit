@@ -103,6 +103,9 @@ THREADS        = _int("CRYOPIT_THREADS", 8, 1, 256)
 # Saved-pits / edit workflow. When disabled, the sidebar list and load route are
 # off. A deployer can set this false to disallow editing.
 ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", "true")
+# The backup folder (backup_folder.py): Back up on Home, and other computers'
+# pits to add. Off hides both.
+ENABLE_BACKUP  = _bool("CRYOPIT_ENABLE_BACKUP", "true")
 
 # ---------------------------------------------------------------------------
 # Identity.
