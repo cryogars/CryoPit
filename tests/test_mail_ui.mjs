@@ -71,6 +71,9 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
       before(w, page);
     } });
   Object.assign(page, { w: dom.window, d: dom.window.document, close: async () => { await settle(); dom.window.close(); } });
+  // As a browser does it: a hidden element has the focus no longer.
+  const real = Object.getOwnPropertyDescriptor(page.w.Document.prototype, "activeElement").get;
+  Object.defineProperty(page.d, "activeElement", { get() { const el = real.call(this); return el && el.closest("[hidden]") ? this.body : el; } });
   page.w.IntersectionObserver ||= class { observe() {} unobserve() {} disconnect() {} };
   await settle(250);
   const $ = page.$ = q => page.d.querySelector(q);
@@ -162,6 +165,10 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
     left_out: [{ site: "Pine Flat", date: "2026-12-22", message: "Its photo is gone." }] };
   await p.press(p.row("s3")); await p.press(p.row("s2")); await p.press("#send-down"); await settle(80);
   same(p.asks(), ["1 pit could not be copied", "Pine Flat · 2026-12-22: Its photo is gone."], "what is not in the file is said, and why");
+  p.$("#ask-new").close(); await settle();
+  p.answers["/api/send/file/done"] = { ok: true, name: "Ben 1 pit 2026-12-26.zip", size: 3e7, pits: ["s2"], left_out: [] };
+  await p.send(); await p.press(p.row("s2")); await p.press("#send-down"); await settle(80);
+  same(p.toasts().at(-1), "Downloaded Ben 1 pit 2026-12-26. Send it as a link.", "one that is too large for an email is not for an email");
   await p.close();
   const q = await open();
   q.answers["/api/send/file/done"] = { status: 409, ok: false, msg: "The disk is full." };
@@ -171,19 +178,30 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   await q.close();
 }
 
-// ---------- Cancel while it is made, and a server that asks to wait
+// ---------- Stop while it is made, and a server that asks to wait
 {
   const p = await open(); let go;
   p.wait["/api/send/file/pit/1"] = new Promise(r => { go = r; });
-  await p.send(); await p.press("#send-down"); await settle(40);
+  await p.send(); p.$("#send-down").focus(); await p.press("#send-down"); await settle(40);
   same([p.bar(), p.shown("#send-stop"), p.shown("#send-down"), p.shown("#send-photos")], ["Preparing 2 of 3…", true, false, false], "it says how far it is");
+  same(p.d.activeElement.id, "send-stop", "and the keyboard is on the button that took the place of the one pressed");
   await p.press(p.row("s3"));
   same(p.on(), ["s0", "s1", "s2"], "nothing changes meanwhile");
   await p.press("#send-stop"); p.answers["/api/send/file/pit/1"] = { status: 404, ok: false, msg: "This file is not here any more." }; go(); await settle(60);
   same(p.toasts(), [], "a step that comes too late is no error to show");
   same([p.clicks, p.calls.at(-1)[0], p.bar()], [[], "/api/send/file/cancel", "3 pits · 35 MB | Too large for most email. Send it as a link, or without photos."],
-    "Cancel stops it, and the file is thrown away");
+    "Stop stops it, and the file is thrown away");
   check(!p.calls.some(([w]) => w.endsWith("/pit/2") || w.endsWith("/done")), "the rest is not made");
+  same(p.d.activeElement.id, "send-down", "the keyboard is back on Download");
+  p.calls.length = 0; p.answers["/api/send/file/pit/1"] = null; p.wait["/api/send/file/pit/1"] = new Promise(r => { go = r; });
+  await p.press("#send-down"); await settle(40); await p.press("#send-stop"); go(); await settle(60);
+  same(p.calls.map(([w]) => w).slice(-2), ["/api/send/file/pit/1", "/api/send/file/cancel"], "it is thrown away once");
+  // pressed before the server gave the file its number, and Download again at once
+  p.calls.length = 0; delete p.wait["/api/send/file/pit/1"];
+  p.wait["/api/send"] = new Promise(r => { go = r; }); p.answers["/api/send"] = [{ ok: true, id: "early", of: 3 }, { ok: true, id: "file", of: 3 }];
+  await p.press("#send-down"); await p.press("#send-stop"); await p.press("#send-down"); go(); await settle(80);
+  same([p.calls.filter(([w]) => w.includes("/early/")).map(([w]) => w), p.clicks.map(([w]) => w), p.toasts()],
+    [["/api/send/early/cancel"], ["/api/send/file"], ["Downloaded Ben 3 pits 2026-12-26. Attach it to your email."]], "the first is thrown away, the second is made");
   await p.close();
   const q = await open();
   q.answers["/api/send/file/pit/0"] = [{ status: 429, headers: { "Retry-After": "0.05" } }, { ok: true }];
@@ -202,13 +220,16 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   } });
   await p.send();
   same([p.shown("#send-share"), p.shown("#send-down")], [true, true], "Safari can share it, and download it");
-  await p.press("#send-share"); await settle(80);
+  p.$("#send-share").focus(); await p.press("#send-share"); await settle(80);
   same([p.bar().split(" |")[0], p.d.activeElement.id], ["Ready to share", "send-share"], "after a long wait it needs one more press");
   await p.press("#send-share"); await settle(40);
   check(!!p.w.eval("_send") && !p.w.localStorage.getItem("cp-sent"), "a share sheet that was closed sent nothing");
+  await p.press(p.row("s3")); await p.press(p.row("s3")); p.$("#send-share").focus();   // the file is made anew
+  shared.length = 1; await p.press("#send-share"); await settle(80);
+  same(p.d.activeElement.id, "send-share", "and the keyboard is where it was");
   await p.press("#send-share"); await settle(40);
-  same([p.posted("/api/send").length, shared.length, p.w.eval("_send"), p.toasts(), p.clicks], [1, 3, null, ["3 pits shared."], []],
-    "the file is made once, shared, and not downloaded too");
+  same([p.posted("/api/send").length, shared.length, p.w.eval("_send"), p.toasts(), p.clicks], [2, 3, null, ["3 pits shared."], []],
+    "the file is made once for a choice, shared, and not downloaded too");
   await p.close();
   const q = await open({ before(w) { w.navigator.canShare = () => true; } });
   await q.send();

@@ -116,6 +116,7 @@ function sendPhotos(on){
 // ---- the bar at the foot of the window
 function _sendSay(){
   if(!_send)return;
+  const at=document.activeElement;      // now: a button that is hidden loses it at once
   const pits=[..._send.on].map(id=>_send.pits.get(id)),n=pits.length,{making,made}=_send;
   const bytes=made?made.size:pits.reduce((sum,p)=>sum+_sendBytes(p),0),photos=pits.some(p=>p.photos);
   const big=bytes>_SEND_BIG&&!making;
@@ -126,6 +127,8 @@ function _sendSay(){
   _sendEl('send-stop').hidden=!making;
   _sendEl('send-down').hidden=!!making;_sendEl('send-share').hidden=!!making||!_canShare();
   _sendEl('send-down').disabled=_sendEl('send-share').disabled=!n;
+  // The button that was pressed made way for another: the keyboard goes on there.
+  if(at.hidden&&_sendEl('send-bar').contains(at))_sendEl(making?'send-stop':_canShare()?'send-share':'send-down').focus();
   const all=_sendAll();
   _sendEl('send-all').textContent=all.length&&all.every(id=>_send.on.has(id))?'Deselect all':'Select all';
 }
@@ -138,12 +141,12 @@ async function sendCopy(share){
     if(!mine.made&&!await _sendMake(mine))return;
     if(share&&!await _sendShare(mine))return;
   }catch(e){
-    if(_send!==mine||!(mine.making||mine.made))return;   // stopped meanwhile: nothing to say
+    if(_send!==mine)return;     // closed meanwhile
     _sendForget();_sendSay();mailErr(e);
     return;
   }
   if(_send!==mine)return;
-  const {id,name,pits,left_out:left}=mine.made;
+  const {id,name,size,pits,left_out:left}=mine.made;
   if(!share){
     const a=document.createElement('a');a.href=`/api/send/${id}`;a.download=name;
     document.body.append(a);a.click();a.remove();
@@ -154,26 +157,32 @@ async function sendCopy(share){
   mine.made=null;               // it stays for the browser to fetch
   closeSend();
   // Without .zip: Safari has unpacked it by now, and Finder does not show it.
-  toast(share?`${_bkPits(pits.length)} shared.`:`Downloaded ${name.replace(/\.zip$/,'')}. Attach it to your email.`,'ok',{id:'mail'});
+  toast(share?`${_bkPits(pits.length)} shared.`:`Downloaded ${name.replace(/\.zip$/,'')}. ${
+    size>_SEND_BIG?'Send it as a link.':'Attach it to your email.'}`,'ok',{id:'mail'});
   if(left.length)await ask({title:`${_bkPits(left.length)} could not be copied`,text:_leftText(left),main:'OK',stay:''});
 }
 const _leftText=left=>left.map(p=>`${_bkTitle(p)||p.name}: ${p.message}`).join('\n\n');
-// True once it is made; false when someone pressed Cancel meanwhile.
+// True once it is made; false when someone pressed Stop or Cancel meanwhile.
 async function _sendMake(mine){
   const making=mine.making={n:1,of:mine.on.size},wanted=()=>_send===mine&&mine.making===making;
   _sendSay();
-  const {id,of}=await mailStep('/api/send',{site_ids:[...mine.on],photos:mine.photos});
-  making.id=id;
-  for(let n=0;n<of;n++){
-    if(!wanted())break;
-    making.n=n+1;_sendSay();
-    await mailStep(`/api/send/${id}/pit/${n}`,{});
+  try{
+    const {id,of}=await mailStep('/api/send',{site_ids:[...mine.on],photos:mine.photos});
+    if(!wanted()){mailStep(`/api/send/${id}/cancel`,{}).catch(()=>{});return false;}   // before it had a number
+    making.id=id;
+    for(let n=0;n<of;n++){
+      making.n=n+1;_sendSay();
+      await mailStep(`/api/send/${id}/pit/${n}`,{});
+      if(!wanted())return false;
+    }
+    const made=await mailStep(`/api/send/${id}/done`,{});
+    if(!wanted())return false;
+    mine.made={id,...made};mine.making=null;_sendSay();
+    return true;
+  }catch(e){
+    if(!wanted())return false;      // there is nothing to say any more
+    throw e;
   }
-  if(!wanted()){mailStep(`/api/send/${id}/cancel`,{}).catch(()=>{});return false;}
-  const made=await mailStep(`/api/send/${id}/done`,{});
-  if(!wanted())return false;
-  mine.made={id,...made};mine.making=null;_sendSay();
-  return true;
 }
 function stopSend(){_sendForget();_sendSay();}
 // Safari opens its share sheet only right after a press. Where making the file

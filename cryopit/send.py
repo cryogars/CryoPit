@@ -223,7 +223,7 @@ class Outbox:
         return entry["parcel"].output, entry["made"]["name"]
 
     def drop(self, owner, key):
-        """Someone pressed Cancel."""
+        """Someone pressed Stop or Cancel."""
         entry = self._get(owner, key)
         with self._lock:
             self._all.pop(key, None)
