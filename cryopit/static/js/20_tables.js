@@ -103,7 +103,7 @@ function pasteTable(body,input,text){
   if(all.length>1&&first.includes(null)&&first.every(v=>v===null||v===''))all.shift();
   const grid=all.slice(0,PASTE_ROWS),left=all.length-grid.length;
   const before=[],added=[],rows=[...body.rows];let from=rows.indexOf(start),odd=0,done=0;
-  withoutTicks(()=>grid.forEach((line,r)=>{
+  const paste=()=>withoutTicks(()=>grid.forEach((line,r)=>{
     if(!line.some(c=>c.trim()))return;
     let tr=rows[from+r];
     if(!tr){tr=addRow(_ADD_ROW[body.id],false);added.push(tr);}
@@ -115,10 +115,11 @@ function pasteTable(body,input,text){
     });
     done++;_afterPaste(body.id,tr);
   }));
+  const layersBack=body.id==='sb'?layersPasted(paste):(paste(),()=>{});
   input.dispatchEvent(new Event('input',{bubbles:true}));
   toast(`${done} row${done===1?'':'s'} pasted.${odd?` ${odd} cell${odd===1?' was':'s were'} not understood and left as ${odd===1?'it was':'they were'}.`:''}${left?` ${left} more did not fit: ${PASTE_ROWS} at a time.`:''}`,'',
     {id:'pasted',act:'Undo',run:()=>{
-      before.reverse().forEach(([el,v])=>{el.value=v;});added.forEach(tr=>tr.remove());
+      before.reverse().forEach(([el,v])=>{el.value=v;});added.forEach(tr=>tr.remove());layersBack();
       [...body.rows].forEach(tr=>_afterPaste(body.id,tr));
       input.dispatchEvent(new Event('input',{bubbles:true}));
     }});
@@ -422,10 +423,11 @@ function delRow(btn){
   const tr=btn.closest('tr'),body=tr.parentNode;closeLayerPhotos();
   const next=tr.nextSibling,held=rowState(body.id,tr)!=='blank';
   const place=rowPlace(body.id,tr);
-  tr.remove();cnt();
+  const show=()=>{cnt();if(body.id==='sb')layersChanged();};
+  tr.remove();show();
   if(!held)return;
   toast(`${ROW_PARTS[body.id].label} row${/\d/.test(place)?` ${place} cm`:''} removed.`,'',{id:'row-removed',act:'Undo',
-    run:()=>{body.insertBefore(tr,next&&next.parentNode===body?next:null);cnt();}});
+    run:()=>{body.insertBefore(tr,next&&next.parentNode===body?next:null);show();}});
 }
 
 function milCheck(inp){

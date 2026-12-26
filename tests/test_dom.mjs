@@ -992,6 +992,10 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const info = window.eval("_attachInfo"), total = info.total; info.total = 40;
   await pick(1, 1); check(P.stratigraphy.length === 40, "the 20th fits");
   type(sb.rows[1].querySelectorAll("input")[1], "31"); await pick(1, 1);
+  check(P.stratigraphy.length === 40 && /room for 0 more \(20 photos per layer\)/.test(said()), `a corrected depth makes no room: they are its own (${said()})`);
+  document.querySelector('#toasts [data-tid="photos"]').remove();
+  { const i = window.addRow("s", false).querySelectorAll("input[type=number]"); type(i[0], "31"); type(i[1], "0"); }
+  await pick(2, 1);
   check(P.stratigraphy.length === 40 && /room for 0 more \(40 files per pit\)/.test(said()), `and the pit has its own limit (${said()})`);
   info.total = total; P.stratigraphy.length = 0; sb.innerHTML = "";
   document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
@@ -2007,7 +2011,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   let i0 = rows[0].querySelectorAll("input[type=number]");
   type(i0[0], "100"); type(i0[1], "62");
   check(!cam(rows[0]).disabled, "enabled once top and bottom are entered");
-  check(/100-062cm/.test(cam(rows[0]).title), "and names the interval it will file under");
+  check(/100–62 cm/.test(cam(rows[0]).title), "and names the interval it will file under");
 
   let i1 = rows[1].querySelectorAll("input[type=number]");
   type(i1[0], "62"); type(i1[1], "45");
@@ -2021,7 +2025,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   await window.eval("uploadAttachment")("att-strat", "stratigraphy");
 
   const keys = q.stratigraphy.map(x => x.key);
-  check(keys.join(",") === "100-062cm,100-062cm,062-045cm",
+  check(keys.join(",") === "100 62,100 62,62 45",
         `each photo carries the layer it was attached from (got ${keys.join(",")})`);
   check(q.stratigraphy.every(x => x.file instanceof window.File),
         "the queue holds {file, top, bottom}, not bare Files");

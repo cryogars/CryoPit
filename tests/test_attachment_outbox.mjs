@@ -49,6 +49,7 @@ vm.createContext(context);
 // 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
 // the stubbed fetch, looked up at call time so a test can swap it.
 vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
+vm.runInContext(fs.readFileSync('cryopit/static/js/83_layer_photos.js','utf8'),context,{filename:'83_layer_photos.js'});
 vm.runInContext(fs.readFileSync('cryopit/static/js/84_attachment_outbox.js','utf8'),context,{filename:'84_attachment_outbox.js'});
 
 await context.initAttachmentOutbox();

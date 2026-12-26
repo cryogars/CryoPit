@@ -16,6 +16,27 @@ function plainText(v){
   }
   return v;
 }
+// Stratigraphy's layers, each row with what it says. One with nothing in it is none.
+function layerRows(){
+  const layers=[];
+  document.querySelectorAll('#sb tr:not(.lp-row)').forEach(tr=>{   // .lp-row: a layer's open photo list
+    const ins=tr.querySelectorAll('input');const sels=tr.querySelectorAll('select');
+    const r={top:num(ins[0].value),bottom:num(ins[1].value),
+      gmin:num(ins[2].value),gmax:num(ins[3].value),gavg:num(ins[4].value),
+      gtype:sels[0]?.value||'',hardness:sels[1]?.value||'',wetness:sels[2]?.value||'',
+      // ρA / ρB / mean. layer_density stays the canonical single value the
+      // exporter and the profile already understand — it is the mean when both
+      // readings are present, or whichever one was given. Not the cell's: that
+      // is rounded to show.
+      layer_density_a:_layerDensityOn?num(ins[5]?.value):null,
+      layer_density_b:_layerDensityOn?num(ins[6]?.value):null,
+      layer_density:_layerDensityOn?meanDensity([ins[5],ins[6]]):null,
+      comments:ins[_layerDensityOn?8:5]?.value||''};
+    if(r.top===null&&r.bottom===null&&r.gmin===null&&r.gmax===null&&r.gavg===null&&r.layer_density===null&&r.layer_density_a===null&&r.layer_density_b===null&&!r.gtype&&!r.hardness&&!r.wetness&&!r.comments)return;
+    layers.push([tr,r]);
+  });
+  return layers;
+}
 function collect(){
   const loc=document.getElementById('loc').value;
   const location=loc==='__c'?document.getElementById('loc-c').value:loc;
@@ -48,23 +69,7 @@ function collect(){
     if(r.top===null&&r.bottom===null&&r.a===null&&r.b===null)return;
     lwc.push(r);
   });
-  const stratigraphy=[];
-  document.querySelectorAll('#sb tr:not(.lp-row)').forEach(tr=>{   // .lp-row: a layer's open photo list
-    const ins=tr.querySelectorAll('input');const sels=tr.querySelectorAll('select');
-    const r={top:num(ins[0].value),bottom:num(ins[1].value),
-      gmin:num(ins[2].value),gmax:num(ins[3].value),gavg:num(ins[4].value),
-      gtype:sels[0]?.value||'',hardness:sels[1]?.value||'',wetness:sels[2]?.value||'',
-      // ρA / ρB / mean. layer_density stays the canonical single value the
-      // exporter and the profile already understand — it is the mean when both
-      // readings are present, or whichever one was given. Not the cell's: that
-      // is rounded to show.
-      layer_density_a:_layerDensityOn?num(ins[5]?.value):null,
-      layer_density_b:_layerDensityOn?num(ins[6]?.value):null,
-      layer_density:_layerDensityOn?meanDensity([ins[5],ins[6]]):null,
-      comments:ins[_layerDensityOn?8:5]?.value||''};
-    if(r.top===null&&r.bottom===null&&r.gmin===null&&r.gmax===null&&r.gavg===null&&r.layer_density===null&&r.layer_density_a===null&&r.layer_density_b===null&&!r.gtype&&!r.hardness&&!r.wetness&&!r.comments)return;
-    stratigraphy.push(r);
-  });
+  const stratigraphy=layerRows().map(([,r])=>r);
   const ssa=[];
   document.querySelectorAll('#ssab tr').forEach(tr=>{
     const ins=tr.querySelectorAll('input');const sels=tr.querySelectorAll('select');

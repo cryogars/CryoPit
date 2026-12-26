@@ -40,6 +40,7 @@ vm.runInContext(core.match(/^function retryAfterSeconds[\s\S]*?^}$/m)[0],context
 let attach=fs.readFileSync('cryopit/static/js/85_attachments.js','utf8')
   .replace('__LIM_JSON__','{"pitwall":6,"sheet":3,"stratigraphy":20}')
   .replace('__LIM_TOTAL__','150').replace('__LIM_STRAT__','20').replace('__LIM_BYTES__',String(10*1024*1024));
+vm.runInContext(fs.readFileSync('cryopit/static/js/83_layer_photos.js','utf8'),context,{filename:'83_layer_photos.js'});
 vm.runInContext(attach,context,{filename:'85_attachments.js'});
 vm.runInContext(fs.readFileSync('cryopit/static/js/84_attachment_outbox.js','utf8'),context,{filename:'84_attachment_outbox.js'});
 // Avoid background attachment-list fetches; this test isolates the outbox/upload contract.

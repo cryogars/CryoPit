@@ -35,6 +35,7 @@ const context={
   confirm:msg=>{confirmText=msg;return true;},
   gv:()=>'', collect:()=>({meta:{pit_id:'P'}}), populate:p=>{populated=p;},
   refreshAttachUI(){}, _pendingTotal:()=>0, clearDraft(){}, scheduleDraft(){},
+  rememberLayers(){}, layersAt:()=>[], layerMoves:()=>[], async layersArchived(){},
   async discardAttachmentQueue(){discarded++;}, async switchAttachmentQueueContext(id){switched=id;},
   setst(){}, shortPath:x=>x, flushPendingAttachments:async()=>({done:0,failed:0,rejected:[],duplicates:[]}),
   downloadZip(){}, URL:{createObjectURL(){return'x';},revokeObjectURL(){}},

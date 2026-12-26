@@ -49,6 +49,7 @@ from .db import get_conn, init_db, open_readonly
 from .export import DRAFT, MANIFEST
 from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_reason,
                        zip_member_digest)
+from .layer_photos import depths, filed_here, filed_there, followed, refile, refiled
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, durable_replace,
@@ -152,6 +153,7 @@ _ARCHIVE_AGAIN = "Open the pit and archive it again."
 def _source_attachment_rows(conn, site_id, folder: Path, replaces):
     """The pit's photographs, and each one's key by its row number: None for one
     that is left out because its file is gone (``replaces``: create_transfer)."""
+    kept = {(category, digest) for category, digest, *_ in replaces or ()}
     rows = conn.execute(
         """SELECT attachment_id,category,filename,sha256,top_cm,bottom_cm,
                   uploaded_at,pending_delete,trash_relpath
@@ -179,7 +181,7 @@ def _source_attachment_rows(conn, site_id, folder: Path, replaces):
                 raise TransferError(
                     f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
                 )
-            if _attachment_key(item) in replaces:
+            if (category, digest) in kept:
                 raise TransferError(
                     f"Pit {site_id} is missing a photo that the backup still has. "
                     "Restore it below, or delete it in Attachments."
@@ -597,17 +599,16 @@ _CATEGORY = {"sheet": "pit sheets", "pitwall": "photographs of the pit wall",
              "stratigraphy": "photographs of its layers"}
 
 
-def _capacity_error(conn, record, deleted):
-    """Return a merge-capacity conflict without changing destination state."""
-    site_id = record["site_id"]
-    stored = [
-        {"category": r[0], "sha256": r[1], "top_cm": r[2],
-         "bottom_cm": r[3], "filename": r[4]}
-        for r in conn.execute(
+def _capacity_error(conn, record, deleted, moved):
+    """Return a merge-capacity conflict without changing destination state.
+    ``moved``: where the photographs here will be filed (layer_photos.followed)."""
+    site_id, stored = record["site_id"], []
+    for category, digest, top, bottom, filename in conn.execute(
             "SELECT category,sha256,top_cm,bottom_cm,filename FROM attachments WHERE site_id=?",
-            (site_id,),
-        )
-    ]
+            (site_id,)):
+        top, bottom = moved.get((category, digest, top, bottom), (top, bottom))
+        stored.append({"category": category, "sha256": digest, "top_cm": top,
+                       "bottom_cm": bottom, "filename": filename})
     stored_keys = {_attachment_key(item) for item in stored}
     for item in record.get("attachments") or []:
         if _attachment_key(item) not in stored_keys | deleted:
@@ -736,6 +737,12 @@ def compare(conn, record, owner, export_dir: Path):
     if row_owner != owner:
         return "conflict", "This pit belongs to another account here."
 
+    # A version that grew out of the one here knows all there are here.
+    here = {r[0] for r in conn.execute("SELECT revision_id FROM site_revisions WHERE site_id=?",
+                                       (site_id,))}
+    grown = not known and here <= {r["revision_id"] for r in record["revisions"]}
+
+    record, moved = _filed_alike(conn, record, theirs=grown)
     deleted = deleted_photos(conn, site_id)
     has_upload_updates = False
     for upload in record.get("attachment_uploads") or []:
@@ -754,9 +761,8 @@ def compare(conn, record, owner, export_dir: Path):
         incoming_status = upload["status"]
         if destination_status == incoming_status:
             if incoming_status == "stored":
-                destination_key = tuple(destination_upload[1:])
-                incoming_key = tuple(upload.get("attachment_key") or [])
-                if destination_key != incoming_key:
+                # its layer aside: that may have been corrected on one side
+                if tuple(destination_upload[1:3]) != tuple(upload.get("attachment_key") or [])[:2]:
                     return "conflict", (
                         f"Photo queue ID {upload['queue_id']} identifies different stored content."
                     )
@@ -767,7 +773,7 @@ def compare(conn, record, owner, export_dir: Path):
         if destination_status == "pending":
             has_upload_updates = True
 
-    capacity_error = _capacity_error(conn, record, deleted)
+    capacity_error = _capacity_error(conn, record, deleted, moved)
     if capacity_error:
         return "conflict", capacity_error
 
@@ -777,10 +783,6 @@ def compare(conn, record, owner, export_dir: Path):
         return "conflict", ("This pit is not finished here. Recover it on Home, under Needs "
                             "attention, then try again.")
 
-    # A version that grew out of the one here knows all there are here.
-    here = {r[0] for r in conn.execute("SELECT revision_id FROM site_revisions WHERE site_id=?",
-                                       (site_id,))}
-    grown = not known and here <= {r["revision_id"] for r in record["revisions"]}
     if destination_revision != tip and not grown \
             and not (export_dir / (export_folder or desired)).is_dir():     # moved or deleted by hand
         return "conflict", ("Its folder is not in exports here any more. Open the pit, press "
@@ -797,6 +799,20 @@ def compare(conn, record, owner, export_dir: Path):
         taken = _folder_taken(conn, record, owner, export_dir, export_folder)
         return ("conflict", taken) if taken else ("fast_forward", "The copy is newer.")
     return "both", "Changed here and in the copy."
+
+
+def _filed_alike(conn, record, theirs):
+    """The layer photographs of both sides under the depths of the version that
+    counts, the copy's (``theirs``) or the one here: (the record, {photograph
+    here: its new depths})."""
+    here, there = filed_here(conn, record["site_id"]), filed_there(record)
+    if here == there:
+        return record, {}
+    if theirs:
+        layers = record.get("layers") or depths(record["revisions"][-1].get("payload") or {})
+        return record, followed(there, here, layers)
+    [raw] = conn.execute("SELECT raw_json FROM sites WHERE site_id=?", (record["site_id"],)).fetchone()
+    return refiled(record, followed(here, there, depths(json.loads(raw or "{}")))), {}
 
 
 def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
@@ -1065,7 +1081,7 @@ def _upsert_attachments(conn, record, attachment_plan):
         )
 
 
-def _publish_import(record, root: Path, stage: Path, old_folder, desired,
+def _publish_import(conn, record, root: Path, stage: Path, old_folder, desired,
                     attachment_plan, action):
     final = root / desired
     if old_folder is None and not final.exists():      # not here before
@@ -1095,8 +1111,9 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
         _replace_generated(final, stage, "csv")
         _replace_generated(final, stage, "figures")
         durable_copy(stage / ".cryopit-archive.json", final / ".cryopit-archive.json")
+    check_files(conn, record["site_id"], final)     # what is here goes where it belongs first
     for entry in attachment_plan:
-        if entry["copy"]:
+        if entry["copy"] and not (final / entry["relpath"]).is_file():
             source, target = stage / entry["item"]["relpath"], final / entry["relpath"]
             if not source.is_file() or sha256_file(source) != entry["item"]["sha256"]:
                 raise TransferError(f"Staged attachment is missing or damaged: {entry['item']['relpath']}")
@@ -1191,9 +1208,13 @@ def _take_in(record, stage: Path, action, kept, owner, db_path, root: Path):
         desired = old_folder if action == "attachments" else derive_export_folder(payload)
         _write_marker(stage, _marker_data(site_id, desired, payload))
         sync_tree(stage)
-        plan = _prepare_attachment_plan(conn, record, root, old_folder, desired)
         try:
             conn.execute("BEGIN IMMEDIATE")
+            if row:
+                record, moved = _filed_alike(conn, record, theirs=action != "attachments")
+                refile(conn, site_id, root / (old_folder or desired),
+                       lambda digest, at: moved.get(("stratigraphy", digest, *at)))
+            plan = _prepare_attachment_plan(conn, record, root, old_folder, desired)
             if action == "attachments":
                 conn.execute("UPDATE sites SET pending_export_folder=? WHERE site_id=?",
                              (desired, site_id))
@@ -1205,7 +1226,7 @@ def _take_in(record, stage: Path, action, kept, owner, db_path, root: Path):
                 _upsert_record(conn, record, owner, desired, record["bundle_id"])
             _upsert_attachments(conn, record, plan)
             conn.execute("COMMIT")
-            _publish_import(record, root, stage, old_folder, desired, plan, action)
+            _publish_import(conn, record, root, stage, old_folder, desired, plan, action)
             conn.execute("BEGIN IMMEDIATE")
             check_files(conn, site_id, root / desired)
             conn.execute("""UPDATE sites SET export_folder=?,pending_export_folder=NULL,

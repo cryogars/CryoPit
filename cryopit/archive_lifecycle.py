@@ -229,6 +229,8 @@ def _resolve_rearchive_folder(site_id, old_name, desired):
 def _finish(site_id, desired, final):
     """The pit's own files are in place: what an interrupted import still owes
     it, and then the database says it is complete."""
+    with contextlib.closing(get_conn()) as conn:
+        check_files(conn, site_id, final)       # what is here goes where it belongs first
     finish_imported_photos(site_id, final)
     if not finalize_export(site_id, desired):
         raise ArchiveIntegrityError("Filesystem published, but SQLite finalization failed.")

@@ -889,21 +889,15 @@ def api_attachments(site_id):
     finally:
         conn.close()
     counts = {}
-    per_layer = {}
-    for _aid, c, _f, _u, top, bot, _status, _error, _sha in rows:
-        counts[c] = counts.get(c, 0) + 1
-        if c == "stratigraphy" and top is not None:
-            # Keyed by the folder name, so the UI count and the folder on disk
-            # can never disagree.
-            key = layer_folder(top, bot)
-            per_layer[key] = per_layer.get(key, 0) + 1
+    for row in rows:
+        counts[row[1]] = counts.get(row[1], 0) + 1
     uploads = list_attachment_uploads(site_id)
     return jsonify({"attachments": [
         {"attachment_id": aid, "category": c, "filename": f, "uploaded_at": u,
          "top_cm": top, "bottom_cm": bot, "storage_status": status,
          "storage_error": error, "v": (sha or "")[:12]}
         for aid, c, f, u, top, bot, status, error, sha in rows],
-        "counts": counts, "per_layer": per_layer,
+        "counts": counts,
         "uploads": uploads, "upload_summary": attachment_upload_summary(site_id),
         "recovery": recovery, "limits": _FORM_LIMITS, "strat_per_layer": STRAT_PER_LAYER,
         "total_limit": ATTACH_TOTAL})
@@ -990,8 +984,6 @@ def api_attach(site_id):
 def _api_attach(site_id):
     """Bounded-memory intake and HEIC preparation outside the storage lock."""
     category = (request.form.get("category") or "").strip()
-    top_cm = _num_or_none(request.form.get("top_cm"))
-    bottom_cm = _num_or_none(request.form.get("bottom_cm"))
     try:
         queue_id = normalize_queue_id(request.form.get("queue_id"))
     except ValueError as exc:
@@ -1038,7 +1030,7 @@ def _api_attach(site_id):
         # before any bytes are adopted into the scientific archive.
         with attachment_lock():
             return _api_attach_prepared_locked(
-                site_id, category, top_cm, bottom_cm, queue_id,
+                site_id, category, queue_id,
                 original_filename, inbound, source_path, digest, ext, converted_from
             )
     finally:
@@ -1049,7 +1041,7 @@ def _api_attach(site_id):
         cleanup_staged_upload(inbound.path)
 
 
-def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
+def _api_attach_prepared_locked(site_id, category, queue_id,
                                 original_filename, inbound, source_path, digest, ext,
                                 converted_from):
     """Validate/publish one prepared disk-staged upload; caller holds lifecycle lock."""
@@ -1122,14 +1114,13 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
             return jsonify({"ok": False, "queue_id": queue_id,
                             "msg": "This upload has an unresolved publication operation; retry recovery first."}), 409
 
-        def same_num(a, b):
-            return a is None and b is None or (
-                a is not None and b is not None and abs(float(a) - float(b)) < 1e-9)
-
-        if expected[2] != category or not same_num(expected[6], top_cm) or not same_num(expected[7], bottom_cm):
+        if expected[2] != category:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Upload category or layer interval does not match its archive manifest."}), 409
+                            "msg": "Upload category does not match its archive manifest."}), 409
+        # Its layer is the one the pit was archived with. Its depth may have been
+        # corrected since, on another device (layer_photos.py).
+        top_cm, bottom_cm = expected[6], expected[7]
         if expected[3] != original_filename:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,

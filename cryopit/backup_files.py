@@ -24,6 +24,7 @@ from pathlib import Path
 
 from . import transfer
 from .fileutil import DAMAGED, safe_name
+from .layer_photos import depths
 from .storage_lifecycle import durable_replace, fsync_handle
 
 INDEX = "pits.json"
@@ -97,6 +98,7 @@ def _line(raw):
             "revisions": [str(uuid.UUID(r)) for r in raw["revisions"]],
             "photos": [(str(kind), str(digest), top, bottom)
                        for kind, digest, top, bottom in raw["photos"]],
+            "layers": [(top, bottom) for top, bottom in raw.get("layers") or []],
             "file": str(raw["file"]), "size": int(raw["size"]),
             "payload": int(raw["payload"]), "deleted": raw.get("deleted") is True,
             **{name: str(raw.get(name) or "")[:300] for name in _TEXTS},
@@ -108,7 +110,8 @@ def _line(raw):
               and _PIT_FILE.fullmatch(line["file"])
               and safe_name(line["folder"], "") == line["folder"] != ""
               and all(isinstance(cm, (int, float, type(None)))
-                      for photo in line["photos"] for cm in photo[2:]))
+                      for place in [*(photo[2:] for photo in line["photos"]), *line["layers"]]
+                      for cm in place))
     return line if proper else None
 
 
@@ -123,6 +126,7 @@ def line_of(record, name, size):
             "revisions": [r["revision_id"] for r in record["revisions"]],
             "photos": [(a["category"], a["sha256"], a["top_cm"], a["bottom_cm"])
                        for a in record["attachments"]],
+            "layers": depths(record["revisions"][-1]["payload"]),
             "origin": record["revisions"][0]["source_installation_id"],
             "made_by": record["source_installation_id"], "payload": record["payload_version"],
             "file": name, "size": size,
@@ -144,6 +148,7 @@ def line_from_zip(path):
 def as_record(line):
     """A line the way transfer.compare() takes a pit."""
     return {"site_id": line["site_id"], "pit_id": line["pit_id"], "export_folder": line["folder"],
+            "layers": line["layers"],
             "revisions": [{"revision_id": r} for r in line["revisions"]],
             "attachments": [{"category": kind, "sha256": digest, "top_cm": top, "bottom_cm": bottom}
                             for kind, digest, top, bottom in line["photos"]]}

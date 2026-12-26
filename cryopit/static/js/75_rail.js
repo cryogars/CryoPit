@@ -249,7 +249,7 @@ document.querySelectorAll('.toggles input').forEach(inp=>{
   const liveValidate=()=>{
     if(typeof densityWarnings==='function')densityWarnings();
     // a layer's camera unlocks the moment its interval is complete
-    if(typeof refreshLayerCams==='function')refreshLayerCams();
+    if(id==='sb')layersChanged();
     if(typeof syncChecklistFromEvidence==='function')syncChecklistFromEvidence();
   };
   body.addEventListener('input', ()=>{liveValidate();scheduleMini();});

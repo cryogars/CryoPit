@@ -363,11 +363,11 @@ function attachmentUploadManifest(){
   const out=[];
   for(const category of ['sheet','pitwall','stratigraphy']){
     for(const item of _pendingAttach[category]){
-      const f=item.file||item;
+      const f=item.file||item,at=category==='stratigraphy'?queuedDepths(item):{};
       out.push({
         queue_id:item.queue_id,category,filename:f.name||'',mime_type:f.type||'',
         size_bytes:Number.isFinite(f.size)?f.size:null,sha256:item.checksum||null,
-        top_cm:item.top==null?null:item.top,bottom_cm:item.bottom==null?null:item.bottom,
+        top_cm:at.top??null,bottom_cm:at.bottom??null,
       });
     }
   }

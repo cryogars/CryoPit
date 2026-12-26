@@ -345,6 +345,8 @@ def recover_delete(site_id, attachment_id, owner=None):
             if original_exists and not trash_exists:
                 ensure_directory(trash.parent)
                 durable_replace(original, trash)
+                with contextlib.suppress(OSError):
+                    _drop_if_empty(original.parent)
             elif original_exists and trash_exists:
                 if sha256_file(original) != sha256_file(trash):
                     raise AttachmentConflict("Both live and trashed attachment files exist with different bytes.")
@@ -423,28 +425,55 @@ def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
 
 
 def check_files(conn, site_id, folder):
-    """Mark the photographs whose file is gone, say because someone moved it in
-    Finder, and clear the mark of those whose file is back. Home and the pit's
-    Attachments show the mark, and a backup that has the file offers it. The
-    caller holds the storage lock.
+    """Put the photographs where they belong, mark those whose file is gone, say
+    because someone moved it in Finder, and clear the mark of those whose file is
+    back. Home and the pit's Attachments show the mark, and a backup that has the
+    file offers it. The caller holds the storage lock.
 
     Returns the paths there should be, and those that are missing."""
-    expected, missing = set(), []
-    for att_id, category, filename, top_cm, bottom_cm, status in conn.execute(
+    folder, expected = Path(folder), {}
+    for att_id, category, filename, top_cm, bottom_cm, status, digest in conn.execute(
             """SELECT attachment_id,category,filename,top_cm,bottom_cm,
-                      COALESCE(storage_status,'stored')
+                      COALESCE(storage_status,'stored'),sha256
                FROM attachments WHERE site_id=? AND pending_delete=0""", (site_id,)).fetchall():
-        rel = target_relpath(category, top_cm, bottom_cm, filename)
-        expected.add(rel)
-        there = (Path(folder) / rel).is_file()
-        if not there:
-            missing.append(rel)
+        expected[target_relpath(category, top_cm, bottom_cm, filename)] = (att_id, status, digest)
+    missing = [rel for rel in expected if not (folder / rel).is_file()]
+    if missing:
+        _put_in_place(folder, {rel: row[2] for rel, row in expected.items()}, missing)
+    for rel, (att_id, status, _digest) in expected.items():
+        there = rel not in missing
         if there != (status == "stored"):
             conn.execute(
                 "UPDATE attachments SET storage_status=?,storage_error=? WHERE attachment_id=?",
                 ("stored", None, att_id) if there else
                 ("missing", "Its file is not in the pit's folder any more", att_id))
-    return expected, missing
+    return set(expected), missing
+
+
+def _drop_if_empty(folder: Path):
+    """A layer's folder without photographs would name a layer that is not there."""
+    if all(is_desktop_file(p.name) for p in folder.iterdir()):
+        durable_rmtree(folder)
+
+
+def _put_in_place(folder: Path, digests, missing):
+    """Find missing photographs in the other folders of uploads/, and take them
+    off the list. They are there when their layer's depth was corrected
+    (layer_photos.py), or when someone moved them by hand."""
+    known = {rel.lower() for rel in digests}
+    for path in sorted((folder / "uploads").rglob("*")):
+        if (not missing or path.is_symlink() or not path.is_file() or is_desktop_file(path.name)
+                or path.relative_to(folder).as_posix().lower() in known):
+            continue
+        digest = sha256_file(path)
+        rel = next((rel for rel in missing if digests[rel] == digest), None)
+        if rel is None:
+            continue
+        with contextlib.suppress(OSError):      # open in another program, say: the next look
+            ensure_directory((folder / rel).parent)
+            durable_replace(path, folder / rel)
+            missing.remove(rel)
+            _drop_if_empty(path.parent)
 
 
 def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, none_arriving=False):

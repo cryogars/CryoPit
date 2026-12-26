@@ -51,12 +51,12 @@ function repaintAttachmentQueue(){
   if(typeof refreshWorkspacePhotoQueue==='function')refreshWorkspacePhotoQueue();
   if(typeof syncChecklistFromEvidence==='function')syncChecklistFromEvidence();
   if(typeof renderAttachmentOutboxState==='function')renderAttachmentOutboxState();
-  renderAttachList({attachments:_attachInfo.attachments||[],counts:_attachInfo.counts||{},
-    limits:_attachInfo.limits||{},strat_per_layer:_attachInfo.stratPerLayer,total_limit:_attachInfo.total});
   if(typeof refreshLayerCams==='function')refreshLayerCams();
+  paintAttachList();
   refreshLayerPhotos();
   _showQueueState();
 }
+const paintAttachList=()=>renderAttachList({attachments:_attachInfo.attachments||[],limits:_attachInfo.limits||{}});
 // A photo waiting to upload is work not archived yet, and the last one to
 // arrive ends that: the top bar and Home's card follow the queue.
 function _showQueueState(){
@@ -148,13 +148,10 @@ function _fetchAttachList(sid){
     .then(r=>r.json()).then(r=>{if(sid!==_loaded_site_id)return;
       _attachInfo={counts:r.counts||{},limits:r.limits||_attachInfo.limits,
       attachments:r.attachments||[],uploads:r.uploads||[],uploadSummary:r.upload_summary||{},
-      perLayer:r.per_layer||{},stratPerLayer:r.strat_per_layer||20,
+      stratPerLayer:r.strat_per_layer||20,
       total:r.total_limit||_attachInfo.total,maxBytes:_attachInfo.maxBytes,
-      byLayer:(r.attachments||[]).reduce((m,a)=>{
-        if(a.category!=='stratigraphy'||a.top_cm==null)return m;
-        const k=_depthKey(a.top_cm,a.bottom_cm);
-        (m[k]=m[k]||[]).push(a);return m;},{}),
       sheetPdf:(r.attachments||[]).some(a=>a.category==='sheet'&&/\.pdf$/i.test(a.filename))};
+      layersElsewhere(_attachInfo.uploads);
       repaintAttachmentQueue();})   // the list, and §9's photo locks from this pit's photographs
     .catch(()=>{});
 }
@@ -182,9 +179,6 @@ function _syncAttachPip(){
 // Archive is not.
 const _QUEUE_STATE={saving:'saving',uploading:'uploading',waiting:'waiting',
   failed:'not uploaded',volatile:'keep this page open'};
-// A layer's name: its folder under uploads/, the same as layer_folder() makes.
-const _depthKey=(top,bottom)=>top==null||bottom==null?'':String(Math.round(top)).padStart(3,'0')+'-'
-  +String(Math.round(bottom)).padStart(3,'0')+'cm';
 // One photograph as a small picture: pressed, it opens whole; its × removes it.
 // Until its picture is there, or when this browser cannot draw it (a PDF, a
 // HEIC outside Safari), it shows its kind.
@@ -214,14 +208,9 @@ function _queuedTile(it,category,i){
 const _expectedTile=it=>_photoTile({name:it.filename,cls:'server-pending',state:'in another browser',
   note:'Added there and not uploaded yet: archive the pit there.',
   remove:`cancelServerExpected('${esc(it.queue_id)}')`,removeLabel:'Cancel expected photograph '+it.filename});
-// The tiles of one category, or of one of its layers: stored, waiting here,
-// waiting in another browser.
-function _photoTiles(stored,category,key){
-  const here=x=>key===undefined||(x.key||'')===key;
-  return stored.map(_storedTile).join('')
-    +_pendingAttach[category].map((it,i)=>here(it)?_queuedTile(it,category,i):'').join('')
-    +_serverPendingFor(category).filter(x=>key===undefined||_depthKey(x.top_cm,x.bottom_cm)===key).map(_expectedTile).join('');
-}
+// The tiles of one category, or of one of its layers.
+const _photoTiles=(category,[stored,here,elsewhere])=>stored.map(_storedTile).join('')
+  +here.map(it=>_queuedTile(it,category,_pendingAttach[category].indexOf(it))).join('')+elsewhere.map(_expectedTile).join('');
 // What the pit holds, a row a category; one with nothing in it has no row.
 function renderAttachList(r){
   const el=document.getElementById('attach-list');
@@ -238,23 +227,19 @@ function renderAttachList(r){
     const files=by[c]||[],pend=_pendingAttach[c]||[],away=_serverPendingFor(c),n=files.length+pend.length+away.length;
     if(!n)return '';
     if(c!=='stratigraphy')return `<div class="att-row"><span class="att-cat">${label} <span class="att-n">${n}/${(r.limits||_attachInfo.limits)[c]}</span></span>`
-      +`<div class="photos">${_photoTiles(files,c)}</div></div>`;
+      +`<div class="photos">${_photoTiles(c,[files,pend,away])}</div></div>`;
     // By layer, from the surface down. The count has no "/20": that limit is
     // each layer's, and only the 150 files of the whole pit bound them together.
-    const layers=new Map();
-    const layer=(top,bottom)=>{const k=_depthKey(top,bottom);if(!layers.has(k))layers.set(k,{k,top,bottom,files:[]});return layers.get(k);};
-    files.forEach(a=>layer(a.top_cm,a.bottom_cm).files.push(a));
-    pend.forEach(it=>layer(it.top,it.bottom));away.forEach(x=>layer(x.top_cm,x.bottom_cm));
+    const layers=[...layerPhotos(files)].map(([key,photos])=>({...layerDepths(key),photos}));
     const note=`${_attachInfo.stratPerLayer||20} per layer, ${_attachInfo.total||150} files per pit`;
     return `<div class="att-row"><span class="att-cat">${label} <span class="att-n" title="${esc(note)}">${n}</span></span><div class="photo-layers">`
-      +[...layers.values()].sort((a,b)=>(b.top??-1)-(a.top??-1)).map(l=>
-        `<div><span class="lp-lbl">${esc(_layerName(l))}</span><div class="photos">${_photoTiles(l.files,c,l.k)}</div></div>`).join('')
+      +layers.sort((a,b)=>(b.top??-1)-(a.top??-1)).map(l=>
+        `<div><span class="lp-lbl">${esc(_layerName(l))}</span><div class="photos">${_photoTiles(c,l.photos)}</div></div>`).join('')
       +`</div></div>`;
   }).join('');
   if(el._html!==html){el._html=html;el.innerHTML=html;}   // unchanged, the pictures stay as they are
   _paintQueuedPhotos();
 }
-const _layerName=l=>l.top==null||l.bottom==null?'No depth':`${+l.top}–${+l.bottom} cm`;
 
 // A photograph waiting to upload is drawn from this device's own copy, reduced
 // one at a time: several whole ones at once are too much for a phone.
@@ -429,13 +414,12 @@ async function uploadAttachment(inputId,category){
   attachMsg('','');
   // A layer's photos are chosen in Stratigraphy, where Attachments' own line is
   // out of sight: what is said about them is a message.
-  const layer=category==='stratigraphy'?_depthKey(num(inp.dataset.top),num(inp.dataset.bottom)):null;
+  const layer=category==='stratigraphy'?inp.dataset.at||'':null;
   const say=(msg,kind)=>layer===null?attachMsg(msg,kind):setst(msg,kind,{id:'photos'});
   const lim=_attachInfo.limits[category]||6,serverPending=_serverPendingFor(category);
   const have=layer===null
     ?(_attachInfo.counts[category]||0)+_pendingAttach[category].length+serverPending.length
-    :((_attachInfo.perLayer||{})[layer]||0)+_pendingAttach[category].filter(x=>x.key===layer).length
-      +serverPending.filter(x=>_depthKey(x.top_cm,x.bottom_cm)===layer).length;
+    :(layerPhotos().get(layer)||[]).flat().length;
   const total=_attachInfo.total||150,inPit=total-attachCount(),room=Math.max(0,Math.min(lim-have,inPit));
   if(files.length>room){
     const most=inPit<lim-have?`${total} files per pit`:`${lim} ${{sheet:'photos of the sheet',pitwall:'pit wall photos',stratigraphy:'photos per layer'}[category]}`;
@@ -454,10 +438,7 @@ async function uploadAttachment(inputId,category){
     }
   }
   let meta={};
-  if(category==='stratigraphy'){
-    const top=num(inp.dataset.top),bottom=num(inp.dataset.bottom);
-    meta={top,bottom,key:_depthKey(top,bottom)};delete inp.dataset.top;delete inp.dataset.bottom;
-  }
+  if(layer!==null){meta={...layerDepths(layer),key:layer};delete inp.dataset.at;}
   inp.value='';
   attachMsg(`Adding ${files.length} photograph${files.length===1?'':'s'}…`,'');
   const none=[],cut=[],good=[];
@@ -518,8 +499,6 @@ async function flushPendingAttachments(){
         const fd=new FormData();
         fd.append('category',category);
         fd.append('queue_id',item.queue_id||'');
-        if(item.top!=null)fd.append('top_cm',item.top);
-        if(item.bottom!=null)fd.append('bottom_cm',item.bottom);
         fd.append('file',blob,file.name);
         try{
           const response=await apiFetch('/api/attach/'+encodeURIComponent(sid),{method:'POST',body:fd});
@@ -539,7 +518,7 @@ async function flushPendingAttachments(){
             rejected.push({name:file.name,msg:item.error,category});b.rejected++;
             await updateQueuedAttachment(item,category).catch(()=>{});continue;
           }
-          if(r.duplicate){duplicates.push({name:file.name,category,layer:r.layer||item.key||''});b.dups++;}
+          if(r.duplicate){duplicates.push({name:file.name,category,layer:category==='stratigraphy'?_layerName(item):''});b.dups++;}
           else{done++;b.done++;}
           await confirmQueuedAttachment(item,category);
         }catch(err){
@@ -590,24 +569,15 @@ window.addEventListener('beforeunload',e=>{
 // in §11 — asks you to recall half an hour later which of four thumbnails was
 // the depth hoar.
 //
-// What travels with the file is the layer's DEPTH INTERVAL, never a layer id.
-// Layers are deleted and rebuilt on every archive, so their ids are reassigned;
-// a depth is a fact about the snowpack and survives that, and survives a layer
-// being split in two.
+// What travels with the file is the layer's DEPTH INTERVAL, never a layer id:
+// layers are deleted and rebuilt on every archive, so their ids are reassigned.
+// When the depth is corrected, the photo goes along (83_layer_photos.js).
 // ---------------------------------------------------------------------------
-function _layerBounds(tr){
-  const ins=tr.querySelectorAll('input[type=number]');
-  const top=num(ins[0]?.value), bot=num(ins[1]?.value);
-  return (top===null||bot===null||top<=bot)?null:{top,bottom:bot};
-}
-function _layerKey(b){
-  return b?_depthKey(b.top,b.bottom):'';
-}
 
 // Enable a row's camera only once BOTH depths are present and sane — the
 // interval IS the link, so there is nothing to attach to without it.
 function refreshLayerCams(){
-  const perLayer=_attachInfo.perLayer||{};
+  const all=layerPhotos(),seen=new Set();
   const cap=_attachInfo.stratPerLayer||20;
   const noTasks=document.getElementById('none-task')?.checked;
   // "Stratigraphy pictures" marked N in §9 closes the layer cameras too, the
@@ -621,10 +591,10 @@ function refreshLayerCams(){
   const blocked=noTasks||strNo;
   document.querySelectorAll('#sb tr').forEach(tr=>{
     const btn=tr.querySelector('.cam'); if(!btn)return;
-    const b=_layerBounds(tr), key=_layerKey(b);
-    const queued=_pendingAttach.stratigraphy.filter(x=>x.key===key).length;
-    const expected=_serverPendingFor('stratigraphy').filter(x=>_depthKey(x.top_cm,x.bottom_cm)===key).length;
-    const n=(perLayer[key]||0)+queued+expected;
+    if(seen.has(tr.dataset.at))delete tr.dataset.at;   // removed, and put back after another took its place
+    const b=_layerBounds(tr),key=_rowKey(tr),n=key?(all.get(key)||[]).flat().length:0;
+    if(n)tr.dataset.at=key;                            // from now on they are its own
+    seen.add(tr.dataset.at);
     btn.querySelector('.cam-n').textContent=n||'';
     btn.classList.toggle('has',n>0);
     const exp=tr.querySelector('.lp-toggle');
@@ -637,7 +607,7 @@ function refreshLayerCams(){
       : noTasks    ? 'Untick \u201cNo tasks done\u201d in Instruments to attach photos'
       : strNo      ? '\u201cStratigraphy pictures\u201d is marked N in Instruments. Change it to Y to attach photos.'
       : n>=cap     ? `This layer already has ${cap} photos`
-      : `Attach photos of ${key} (${n}/${cap})`;
+      : `Attach photos of ${_layerName(b)} (${n}/${cap})`;
     btn.title=why;
     // A title on a DISABLED control is inert: Chrome, Firefox and Safari all
     // suppress the tooltip, so the one state that most needs explaining — a
@@ -655,7 +625,7 @@ function pickLayerPhotos(btn){
   const inp=document.getElementById('att-strat');
   if(!inp)return;
   // one hidden file input, retargeted at whichever layer was clicked
-  inp.dataset.top=b.top; inp.dataset.bottom=b.bottom;
+  inp.dataset.at=layerMark(tr);
   inp.click();
 }
 
@@ -678,7 +648,7 @@ function toggleLayerPhotos(btn){
   const open=tr.nextElementSibling&&tr.nextElementSibling.classList.contains('lp-row');
   closeLayerPhotos();
   if(open){refreshLayerCams();return;}          // clicking again closes it
-  if(!_layerBounds(tr))return;
+  if(!_rowKey(tr))return;
   const row=document.createElement('tr');row.className='lp-row';
   tr.after(row);refreshLayerPhotos();
 }
@@ -686,11 +656,10 @@ function toggleLayerPhotos(btn){
 // one gone, or the layer's depths changed.
 function refreshLayerPhotos(){
   const row=document.querySelector('#sb .lp-row'); if(!row)return;
-  const tr=row.previousElementSibling,b=tr&&_layerBounds(tr),key=_layerKey(b||null);
-  const tiles=b?_photoTiles((_attachInfo.byLayer&&_attachInfo.byLayer[key])||[],'stratigraphy',key):'';
-  if(!tiles){row.remove();return;}
-  const html=`<td colspan="${tr.children.length}"><div class="lp-wrap"><span class="lp-lbl">${esc(_layerName(b))}</span>`
-    +`<div class="photos">${tiles}</div></div></td>`;
+  const tr=row.previousElementSibling,key=tr&&_rowKey(tr),photos=key&&layerPhotos().get(key);
+  if(!photos){row.remove();return;}
+  const html=`<td colspan="${tr.children.length}"><div class="lp-wrap"><span class="lp-lbl">${esc(_layerName(layerDepths(key)))}</span>`
+    +`<div class="photos">${_photoTiles('stratigraphy',photos)}</div></div></td>`;
   if(row._html!==html){row._html=html;row.innerHTML=html;}
   _paintQueuedPhotos();
 }

@@ -325,10 +325,13 @@ def test_a_photo_file_moved_away_is_noticed_and_so_is_its_return():
         conn = sqlite3.connect(DB_FILE)
         try: return conn.execute("SELECT a.storage_status,u.status FROM attachments a JOIN attachment_uploads u USING (attachment_id)").fetchone()
         finally: conn.close()
-    path.rename(path.with_suffix(".away"))
+    away = Path(DB_FILE).parent / "on the desktop.jpg"
+    path.rename(away)
     assert states() == ("missing", "stored"), "gone, and not 'in another browser'"
-    path.with_suffix(".away").rename(path)
+    away.rename(path)
     assert states() == ("stored", "stored") and by_hand.exists()
+    path.rename(path.with_name("a better name.jpg"))        # still with the pit: it gets its place back
+    assert states() == ("stored", "stored") and path.exists() and by_hand.exists()
 
 
 def test_reconciliation_removes_only_unreferenced_stale_temp_files():

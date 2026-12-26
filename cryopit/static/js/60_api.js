@@ -121,7 +121,7 @@ function writeDraft(){
   // Nor is a blank form, whose draft would replace another tab's.
   if(!hasUnarchivedWork()){clearDraft();return;}
   try{
-    const text=JSON.stringify(draftOf());
+    const text=JSON.stringify({...draftOf(),layers_at:layersAt()});
     localStorage.setItem('cp-draft',text);_myDraft=text;
     if(_draftFailing){
       _draftFailing=false;
@@ -208,7 +208,7 @@ function restoreDraft(){
     const blank=JSON.parse(JSON.stringify(_blankForm));
     if(isAutoCampaign(p.meta))blank.meta.campaign=p.meta.campaign;
     if(!_draftDiffersFromBlank(p,blank))return;
-    populate(p);_myDraft=d;
+    populate(p);rememberLayers(p.layers_at||[]);_myDraft=d;
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
     refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
@@ -420,6 +420,7 @@ async function doArchive({leaving=false}={}){
     if(!await confirmDate())return;
     if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Archive'))return;
     if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
+    p.photo_moves={since:_loaded_revision_id,layers:layerMoves()};
     done=await _archive(p,undefined,first&&!leaving);
   }finally{_archiveBusy=false;}
   if(done)await askNext(done);
@@ -473,6 +474,7 @@ function _archive(p,sent=_formText(),asking=false){
           setRecordMode(r.site_id,r.pit_id||p.meta.pit_id,true);
           if(r.revision_id)_loaded_revision_id=r.revision_id;
           if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
+          await layersArchived();
           scheduleDraft();
           if(typeof pitsChanged==='function')pitsChanged();
           refreshArchiveState();
@@ -487,6 +489,7 @@ function _archive(p,sent=_formText(),asking=false){
       _dropUnmeasuredRows(unmeasured);
       _archivedForm=unchanged?_formText():sent;
       if(typeof bindAttachmentQueueToSite==='function')await bindAttachmentQueueToSite(r.site_id);
+      await layersArchived();
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
       refreshArchiveState();   // archived, unless typed into meanwhile
@@ -600,7 +603,7 @@ async function loadPit(siteId,pitId){
       if(another&&typeof forgetAttachInfo==='function')forgetAttachInfo();
       _openingPit=another;
       try{
-        populate(r.pit);
+        populate(r.pit);rememberLayers();
         setRecordMode(r.site_id,r.pit_id,false,false);
         _loaded_revision_id=r.revision_id||null;
         if(typeof switchAttachmentQueueContext==='function')await switchAttachmentQueueContext(r.site_id);

@@ -23,7 +23,7 @@ const context={
   _attachInfo:{maxBytes:10*1024*1024},API:'',
   localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
   navigator:{storage:{async persisted(){return true;},async persist(){return true;},async estimate(){return{quota:1e9,usage:0};}}},
-  document:{getElementById(){return null;}},refreshAttachUI(){},repaintAttachmentQueue(){},
+  document:{getElementById(){return null;},querySelectorAll(){return[];}},refreshAttachUI(){},repaintAttachmentQueue(){},
   attachMsg(){},
   async fetch(url,opts){cancelCalls.push({url,opts});return{ok:cancelOk,status:cancelOk?200:503,async json(){return cancelOk?{ok:true,cancelled:true}:{ok:false,msg:'server unavailable'};}};},
 };
@@ -31,6 +31,7 @@ vm.createContext(context);
 // 00_core.js (the CSRF-aware apiFetch) is not loaded here: route apiFetch to
 // the stubbed fetch, looked up at call time so a test can swap it.
 vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',context);
+vm.runInContext(fs.readFileSync('cryopit/static/js/83_layer_photos.js','utf8'),context,{filename:'83_layer_photos.js'});
 vm.runInContext(fs.readFileSync('cryopit/static/js/84_attachment_outbox.js','utf8'),context,{filename:'84_attachment_outbox.js'});
 await context.initAttachmentOutbox();
 const file=new File([new Uint8Array([1,2,3,4])],'layer.jpg',{type:'image/jpeg'});
@@ -82,8 +83,8 @@ rows.clear();context._pendingAttach.pitwall.length=0;
 // The archive button registers metadata before it sends the form payload.
 let sent=null;
 const apiContext={
-  console,setTimeout,clearTimeout,AbortController,API:'',_archiveBusy:false,_loaded_site_id:null,
-  async awaitAttachmentQueueReady(){},attachmentUploadManifest(){return[{queue_id:'q'}];},
+  console,setTimeout,clearTimeout,AbortController,API:'',_archiveBusy:false,_loaded_site_id:null,_loaded_revision_id:null,
+  async awaitAttachmentQueueReady(){},attachmentUploadManifest(){return[{queue_id:'q'}];},layerMoves(){return[[62,45,62,40]];},
   validate(){return{p:{meta:{pit_id:'P'}},e:[]};},_archive(p){sent=p;},
   document:{getElementById(){return null;}},window:{},localStorage:{},location:{},
 };
@@ -95,6 +96,7 @@ apiContext.confirmDate=async()=>true;   // the date is not what is tested here
 apiContext._archive=p=>{sent=p;};
 await apiContext.doArchive();
 check(sent&&sent.attachment_manifest?.[0].queue_id==='q','Archive sends the expected-photo manifest with the pit payload');
+check(sent.photo_moves.layers.length===1&&sent.photo_moves.since===null,'and which layers have another depth now, since the version it opened');
 
 // A pending expectation from another/lost browser remains visible after loading.
 const listEl={innerHTML:''},countEl={textContent:''},pipEl={classList:{toggle(){}}};
@@ -117,6 +119,7 @@ const uiContext={
 };
 vm.createContext(uiContext);
 vm.runInContext('var apiFetch=(path,options)=>fetch(path,options);',uiContext);
+vm.runInContext(fs.readFileSync('cryopit/static/js/83_layer_photos.js','utf8'),uiContext,{filename:'83_layer_photos.js'});
 vm.runInContext(fs.readFileSync('cryopit/static/js/85_attachments.js','utf8'),uiContext,{filename:'85_attachments.js'});
 vm.runInContext(`_attachInfo={counts:{},limits:{sheet:3,pitwall:6,stratigraphy:20},uploads:[{
   queue_id:'11111111-1111-4111-8111-111111111111',category:'pitwall',filename:'lost.jpg',status:'pending'

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import re
 import statistics
 import unicodedata
@@ -20,11 +21,12 @@ from .text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
 from .auth import current_user
-from .config import ATTACHMENT_MAX_MB, DATA_DIR, campaign_for
+from .config import ATTACHMENT_MAX_MB, DATA_DIR, EXPORT_DIR, campaign_for
 from .db import get_conn
 from .fileutil import disk_problem
 from .density import DENSITY_METHODS, METHOD_REQUIRED, DensityValidationError, analyze
 from . import grains
+from .layer_photos import moves_for, refile
 from .revisions import record_hash, record_revision
 
 GROUND_PROBE_MIN_CM = -10.0
@@ -217,6 +219,20 @@ def _is_manifest_pdf(item):
     return item.get("mime_type") == "application/pdf" or item["filename"].lower().endswith(".pdf")
 
 
+def _assert_room_in_layer(conn, site_id, item):
+    stored = conn.execute(
+        """SELECT COUNT(*) FROM attachments WHERE site_id=? AND category='stratigraphy'
+             AND top_cm IS ? AND bottom_cm IS ?""",
+        (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
+    pending = conn.execute(
+        """SELECT COUNT(*) FROM attachment_uploads
+           WHERE site_id=? AND status='pending' AND category='stratigraphy'
+             AND top_cm IS ? AND bottom_cm IS ?""",
+        (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
+    if stored + pending >= STRAT_PER_LAYER:
+        raise ValueError(f"Expected photographs exceed the {STRAT_PER_LAYER}-photo limit for this layer.")
+
+
 def _assert_manifest_capacity(conn, site_id, item):
     stored_total = conn.execute(
         "SELECT COUNT(*) FROM attachments WHERE site_id=?", (site_id,)).fetchone()[0]
@@ -228,17 +244,7 @@ def _assert_manifest_capacity(conn, site_id, item):
 
     category = item["category"]
     if category == "stratigraphy":
-        stored = conn.execute(
-            """SELECT COUNT(*) FROM attachments WHERE site_id=? AND category='stratigraphy'
-                 AND top_cm IS ? AND bottom_cm IS ?""",
-            (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
-        pending = conn.execute(
-            """SELECT COUNT(*) FROM attachment_uploads
-               WHERE site_id=? AND status='pending' AND category='stratigraphy'
-                 AND top_cm IS ? AND bottom_cm IS ?""",
-            (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
-        if stored + pending >= STRAT_PER_LAYER:
-            raise ValueError(f"Expected photographs exceed the {STRAT_PER_LAYER}-photo limit for this layer.")
+        _assert_room_in_layer(conn, site_id, item)
         return
 
     stored = conn.execute(
@@ -281,9 +287,8 @@ def _sync_attachment_manifest(conn, site_id, manifest):
             raise ValueError(f"Photo queue_id {item['queue_id']} already belongs to another pit.")
         if existing and existing[1] == "cancelled":
             raise ValueError(f"Photo queue_id {item['queue_id']} was cancelled and cannot be reused.")
-        if existing and (existing[2], existing[3], existing[4]) != (
-                item["category"], item["top_cm"], item["bottom_cm"]):
-            raise ValueError(f"Photo queue_id {item['queue_id']} changed category or layer interval.")
+        if existing and existing[2] != item["category"]:
+            raise ValueError(f"Photo queue_id {item['queue_id']} changed category.")
         if existing and existing[5] != item["filename"]:
             raise ValueError(f"Photo queue_id {item['queue_id']} changed filename.")
         if existing and existing[6] is not None and item["size_bytes"] is not None \
@@ -294,7 +299,12 @@ def _sync_attachment_manifest(conn, site_id, manifest):
             raise ValueError(f"Photo queue_id {item['queue_id']} changed checksum.")
         if existing:
             # A retry may fill metadata the browser could not give the first time,
-            # but never changes the identity or reverts stored to pending.
+            # but never changes the identity or reverts stored to pending. One
+            # that is still to arrive goes with its layer (layer_photos.py).
+            if existing[1] == "pending" and existing[3:5] != (item["top_cm"], item["bottom_cm"]):
+                _assert_room_in_layer(conn, site_id, item)
+                conn.execute("UPDATE attachment_uploads SET top_cm=?,bottom_cm=? WHERE queue_id=?",
+                             (item["top_cm"], item["bottom_cm"], item["queue_id"]))
             conn.execute(
                 """UPDATE attachment_uploads SET original_filename=?, mime_type=?,
                    size_bytes=COALESCE(?,size_bytes),
@@ -463,7 +473,8 @@ def _value_error(payload):
 
 # Keys of a payload that say how to archive it, not what was observed: they
 # stay out of raw_json, the revision's hash and the archive marker's digest.
-NOT_RECORD = frozenset({"overwrite", "site_id", "base_revision_id", "attachment_manifest"})
+NOT_RECORD = frozenset({"overwrite", "site_id", "base_revision_id", "attachment_manifest",
+                        "photo_moves"})
 
 
 def payload_shape_error(payload):
@@ -1171,6 +1182,10 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
         values = _site_values(payload, owner, raw_json, campaign_id)
 
         if existing:
+            moves = moves_for(conn, site_id, payload)   # against the version that is still here
+            if moves:
+                refile(conn, site_id, os.path.join(EXPORT_DIR, existing[2] or ""),
+                       lambda _digest, layer: moves.get(layer))
             assignments = ", ".join(f'"{c}"=?' for c in values)
             conn.execute(
                 f"UPDATE sites SET {assignments}, pending_export_folder=?, "
