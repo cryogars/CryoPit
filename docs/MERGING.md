@@ -1,9 +1,14 @@
 # Combining laptops
 
-Did several laptops record pits? One USB drive brings them all together. It goes
-from laptop to laptop. No cable goes between them, and there are no files to send.
+Did several laptops record pits? Bring them all together on one computer:
 
-## An example
+- [With a USB drive](#with-a-usb-drive), which goes from laptop to laptop. It works
+  anywhere.
+- [With a cloud folder](#with-a-cloud-folder) that you share. It needs internet, and
+  then there is nothing to carry and nothing to send.
+- [By email](#by-email), for a few pits now and then.
+
+## With a USB drive
 
 Ana, Ben and Cleo come back from the field. Each has CryoPit on their own laptop:
 Ana with 2 pits, Ben with 3, Cleo with 1. They want all 6 on Ana's, the main
@@ -38,11 +43,28 @@ pit](BACKUP_RESTORE.md#how-it-works).
 
 ## With a cloud folder
 
-There is nothing to carry. Press **Back up** on every laptop and choose the same
-folder, one that all of you can open. In Google Drive that is a shared drive:
+For an evening with internet. Press **Back up** on every laptop, once, and choose the
+same folder, one that all of you can open. In Google Drive that is a shared drive:
 **Another folder…** finds it. Everyone's own **My Drive** is separate, so it does
 not bring laptops together. With internet, each laptop is then offered the others'
 pits.
+
+## By email
+
+1. **On Ben's laptop:** open **CryoPit backup** and in it **Ben's laptop**. Each pit is
+   one ZIP. Attach those you want to send.
+2. **On Ana's laptop:** save them in **CryoPit backup** there. In a few seconds Home
+   offers them. Press **Add**.
+
+- **CryoPit backup** is in the place each laptop [backs up to](BACKUP_RESTORE.md#turn-it-on).
+  No place yet? Press **Back up**, then **Another folder…**, and choose the Desktop.
+- **Not the ZIP from Download.** That has the CSV files and figures, for your analysis.
+  CryoPit cannot add a pit from it.
+- The ZIPs may be in a folder there, and Safari or Windows may have unpacked them.
+- A website such as Google Drive's works the same way: Ben uploads the ZIPs, Ana
+  downloads them.
+- A pit that changed later is sent again, and Ana is offered the change.
+- An email takes about 25 MB. For many photographs, use a cloud folder.
 
 ## When a pit is left out
 
