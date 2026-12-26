@@ -213,10 +213,10 @@ body.workspace-open .tb-form-only{display:none}
 .bk-btn{flex:none;min-height:34px;padding:0 16px;border:1px solid var(--rule2);border-radius:999px;background:var(--w);color:var(--ink);
   font:600 13.5px var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
 .bk-btn[hidden],.bk-x[hidden],.bk-why[hidden]{display:none}
-.bk-main{border-color:transparent;background:color-mix(in srgb,var(--acc) 12%,var(--w));color:var(--acc)}
+.bk-main{border-color:transparent;background:color-mix(in srgb,var(--acc) 12%,var(--w));color:color-mix(in srgb,var(--acc) 82%,var(--ink))}
 .bk-btn:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 8%,var(--w))}
 .bk-main:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 20%,var(--w))}
-.bk-btn:focus-visible,.bk-x:focus-visible,.lib-restore:focus-visible{outline:none;box-shadow:var(--ring)}
+.bk-btn:focus-visible,.bk-x:focus-visible,.lib-restore:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .bk-main:disabled{background:none;color:var(--ink2);cursor:default}
 .bk-x{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0 -8px 0 -8px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink3);cursor:pointer}
 .bk-x:hover{color:var(--ink)}

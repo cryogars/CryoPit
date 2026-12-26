@@ -95,6 +95,7 @@ class BackupFolder:
         self._bell = threading.Event()
         self._due = 0.0                     # when to copy what changed; None when nothing did
         self._on_it = False                 # that time came, and it is not copied yet
+        self._last, self._drives = 0.0, None    # the last round, and the drives there were
         self._wishes = []                   # the sources someone pressed Add for
         self._failed = {}                   # site_id -> (fingerprint, why, when)
         self._sources, self._offers = [], {}
@@ -193,17 +194,20 @@ class BackupFolder:
         threading.Thread(target=self._run, name="backup-folder", daemon=True).start()
 
     def _run(self):
-        last, seen = 0.0, None
         while True:
             self._bell.wait(LOOK)
             self._bell.clear()
-            here = [d["path"] for d in backup_places.drives()]
-            due = self._due is not None and time.monotonic() >= self._due
-            if due or here != seen or time.monotonic() - last >= ROUND:
-                self.round()
-                last, seen = time.monotonic(), here
-            elif self._due is not None:
-                self._quietly(self._count)
+            self._quietly(self._look)
+
+    def _look(self):
+        """A round when something is due, a drive came or went, or a minute passed."""
+        here = [d["path"] for d in backup_places.drives()]
+        due = self._due is not None and time.monotonic() >= self._due
+        if due or here != self._drives or time.monotonic() - self._last >= ROUND:
+            self.round()
+            self._last, self._drives = time.monotonic(), here
+        elif self._due is not None:
+            self._quietly(self._count)
 
     def round(self):
         """Do what was asked for, copy what changed, see what others have."""

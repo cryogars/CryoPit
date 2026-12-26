@@ -681,6 +681,13 @@ def test_the_thread_does_it_by_itself():
     [mac] = setup("Mac")
     drive = stick("KINGSTON")
     mac.backup_folder.LOOK = mac.backup_folder.SETTLE = 0.05
+    drives, unlucky = mac.backup_places.drives, [OSError("the list of drives could not be read")]
+
+    def once_unlucky():
+        if unlucky:
+            raise unlucky.pop()
+        return drives()
+    mac.backup_places.drives = once_unlucky     # an error does not end the thread
     mac.keeper.start()
     mac.keeper.choose(drive["path"])
     mac.archive("Skyway")
