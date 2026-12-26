@@ -16,6 +16,9 @@ authors:
   - family-names: "Elder"
     given-names: "Kelly"
     affiliation: "US Forest Service"
+  - family-names: "Dahanayaka" 
+    given-names: "Jihan" 
+    affiliation: "Boise State University"
 repository-code: "https://github.com/cryogars/CryoPit"
 url: "https://github.com/cryogars/CryoPit"
 abstract: >-
