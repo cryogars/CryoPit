@@ -66,6 +66,14 @@ function profileDataState(p){
   return{hasAny:hasTemp||hasDensity||hasStrat,hasStrat};
 }
 
+// The figure's place, before it is drawn. §10 was a line high until then, so a
+// jump to it stopped short of its top, and the page grew under the reader.
+const _FIRST_DRAWING='<p class="pf-msg pf-first">Drawing…</p>';
+function reserveFigure(){
+  const wrap=document.getElementById('profile-wrap');
+  if(wrap&&!wrap.childElementCount&&profileDataState(collect()).hasAny)wrap.innerHTML=_FIRST_DRAWING;
+}
+
 // §10 profile: drawn BY THE SERVER (cryopit/plot.py — the reference
 // figure with ICSSG symbols and the documented gap-fill styling). This just
 // posts the current form state and shows the returned PNG.
@@ -90,7 +98,7 @@ function drawProfile(){
   // symbols), so the delay is inherent; the blank was not.
   const prev=wrap.querySelector('img');
   if(prev){wrap.classList.add('is-rendering');}
-  else{wrap.innerHTML='<p class="pf-msg">Drawing…</p>';}
+  else{wrap.innerHTML=_FIRST_DRAWING;}
   const{p,e}=validate();
   if(e.length){wrap.classList.remove('is-rendering');
     wrap.innerHTML='<p class="pf-msg err">Not drawn yet. To fix first: '+esc(e.join('; '))+'</p>';return;}

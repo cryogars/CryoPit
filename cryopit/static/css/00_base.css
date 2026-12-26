@@ -164,7 +164,10 @@ body.workspace-open .tb-home-link{cursor:default}
 
 /* the pit's name, and the first thing anyone looks for */
 .tb-pitid{font-family:var(--sans);font-size:14px;font-weight:600;color:var(--chrome-pit-ink);
-  letter-spacing:.01em;white-space:nowrap;min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+  letter-spacing:.01em;white-space:pre;min-width:0;max-width:300px;display:flex}
+/* where it does not fit it loses its middle: the end is the day (setTopbarPit) */
+.tb-pitid span{overflow:hidden;text-overflow:ellipsis}
+.tb-pitid span+span{flex:none}
 
 .tb-right{display:flex;align-items:center;gap:9px;margin-left:auto}
 
@@ -503,6 +506,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   .pt th .more{display:none}   /* "Profile", of Profile A */
   .pt td input,.pt td select{min-width:0;padding-right:0}
   .pt td .del{min-width:36px;width:36px}
+  #s5 .pt th{font-size:11px}   /* (kg/m³) six times over */
   #s5 .pt th:nth-child(6){width:56px}
   #s6 .pt th:nth-child(-n+2){width:54px}
   .pt td.perm.has-lwc input{padding-right:42px}
@@ -512,6 +516,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
    as 1.2. Density's cells draw closer, and an LWC goes under its reading. */
 @container card (max-width:350px){
   #s5 .pt{--cell:4px}
+  #s6 .pt th{font-size:11px}
   #s5 .pt th:nth-child(6){width:51px}
   .pt th.x{width:36px}
   .pt td .del{min-width:34px;width:34px}
@@ -797,10 +802,11 @@ table.it.group-none tbody{opacity:.42}
 .toast.bye{opacity:0;transition:opacity .3s}
 @keyframes toast-in{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 /* CryoPit's code changed under the running CryoPit (web.py, _page): one calm
-   line at the bottom centre until a restart. Above the page, beneath the
+   line at the bottom centre, until a restart or its x. Above the page, beneath the
    phone's section drawer, the pickers and panels, and the toasts. */
 .update-notice{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%);z-index:100;
-  width:max-content;max-width:calc(100vw - 40px);padding:10px 16px;border-radius:var(--r);
+  display:flex;align-items:center;gap:10px;
+  width:max-content;max-width:calc(100vw - 40px);padding:10px 9px 10px 16px;border-radius:var(--r);
   background:var(--panel);color:var(--ink);border:1px solid color-mix(in srgb,var(--amber) 50%,var(--rule));box-shadow:var(--shadow-lg);
   font-family:var(--sans);font-size:13px;line-height:1.5}
 /* While it shows, the end of Home and of the form scroll clear of it. */
@@ -850,6 +856,7 @@ body:has(.update-notice) :is(.main,.workspace)::after{content:"";display:block;h
 .pf-msg{font-family:var(--sans);font-size:13.5px;color:var(--ink3);padding:28px;
   text-align:center;line-height:1.7}
 .pf-msg.err{color:var(--red)}
+.pf-first{display:grid;place-items:center;aspect-ratio:1335/1154;margin:0;padding:0}   /* a figure's own shape */
 .pf-note{font-family:var(--sans);font-size:12.5px;color:var(--ink3);margin:0 0 8px;
   padding:7px 9px;border-bottom:1px solid var(--rule);line-height:1.5}
 
@@ -975,6 +982,7 @@ body.index-collapsed .idx-pip{position:absolute;right:3px;top:50%;transform:tran
 @media(max-width:560px){
   .row>.ri{--min:100%}
   .row>.ri.half{--min:40%;flex-grow:1}
+  .row>.ri.half:has(>.pitid){--min:100%}   /* a site's name and a day: too long for half */
   /* beside a label of two lines, the values still share a line */
   .row:not(:has(>.ri>.hint:not(:empty)))>.ri>.rl+:is(input,select,.unit-field,.pitid){margin-top:auto}
 }

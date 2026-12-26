@@ -76,7 +76,9 @@ _page_cache = {"stamp": None, "html": None}
 # files change, the page stays the one built with the code that is running and
 # says to restart. make_app() builds the page at startup, so there is one.
 _UPDATE_NOTICE = ('<div class="update-notice" role="status">'
-                  "CryoPit was updated. Restart it to use the new version.</div>")
+                  "CryoPit was updated. Restart it to use the new version."
+                  '<button type="button" class="toast-x" aria-label="Close" '
+                  'onclick="this.parentNode.remove()"></button></div>')
 _restart_logged = False
 
 

@@ -236,6 +236,7 @@ document.addEventListener('keydown',e=>{
 function nav(el){expandSection(el.dataset.t);
   _markSection(el.dataset.t);
   _holdSpy(1000);   // the smooth scroll passes other sections on its way
+  if(el.dataset.t==='s10'&&typeof reserveFigure==='function')reserveFigure();
   const target=document.getElementById(el.dataset.t);
   const main=document.querySelector('.main');
   const top=target.getBoundingClientRect().top
@@ -290,7 +291,11 @@ function initSectionSpy(){
 // pit; "New pit" until Site and Date give it an ID.
 function setTopbarPit(id){
   const crumb=document.getElementById('tb-pid');
-  if(crumb)crumb.textContent=id||'New pit';
+  if(crumb){
+    const name=id||'New pit',cut=name.length-(name.length>12?4:0);
+    crumb.replaceChildren(...[name.slice(0,cut),name.slice(cut)].filter(Boolean).map(part=>{
+      const s=document.createElement('span');s.textContent=part;return s;}));
+  }
   syncTitle();
 }
 function syncTitle(){
