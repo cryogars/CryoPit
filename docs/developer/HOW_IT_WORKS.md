@@ -80,7 +80,8 @@ layer is inserted. Depths get corrected, though, and the photographs go along:
   layer go along. What nothing says stays under its old depth, visible in Attachments.
 - **The files follow the database.** `check_files()` finds a file that is not where its
   row says elsewhere in `uploads/`, by its fingerprint, and puts it there. So a crash
-  between the two needs no journal, and a photo moved by hand comes back too.
+  between the two needs no journal, and a photo moved by hand comes back too. One that
+  is on two layers is copied from the other.
 
 ## Deleting
 

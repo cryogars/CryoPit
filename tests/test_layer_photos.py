@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_backup_folder import add_all, offers, setup, stick     # noqa: E402
+from test_backup_folder import STILL_THERE, add_all, offers, setup, stick     # noqa: E402
 from test_send_receive import add, own                           # noqa: E402
 
 A, B, C = (62, 45), (45, 30.5), (30.5, 0)       # three layers, from the surface down
@@ -587,6 +587,38 @@ def test_an_older_copy_in_a_shared_backup_is_not_offered():
     archive(ana, [(62, 41), (41, 30.5), C], pit, was=[(62, 40), (40, 30.5), C])
     assert add(ben, {"old.zip": old.read_bytes(), "new.zip": own(ana, pit).read_bytes()})[0] == {"updated": 1}
     assert filed(ben, pit) == {(62, 41): ["a"], (41, 30.5): ["b"]}
+
+
+def test_a_photo_on_two_layers_that_lost_one_of_its_files():
+    [mac] = setup("Mac")
+    pit = archive(mac, [A, B, C])
+    one, two = photo(mac, pit, A, "p"), photo(mac, pit, B, "p")
+    for lost in (one, two):         # deleted in Finder: the other one has the same picture
+        lost.unlink()
+        mac.attachment_storage.reconcile_site(pit, "local", full=False)
+        assert filed(mac, pit) == {A: ["p"], B: ["p"]}
+    two.write_bytes(b"\xff\xd8\xffchanged"), one.unlink()     # not that one
+    mac.attachment_storage.reconcile_site(pit, "local", full=False)
+    assert not one.exists() and mac.sql("SELECT storage_status FROM attachments ORDER BY attachment_id") == [
+        ("missing",), ("stored",)]
+
+
+def test_a_lost_photo_comes_back_from_another_layer_of_the_copy():
+    """It was put on another layer here, and its file was lost before the backup saw it."""
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    pit = archive(mac, [A, B, C])
+    photo(mac, pit, A, "p"), photo(mac, pit, C, "c")
+    mac.keeper.choose(drive["path"])
+    assert mac.round()["state"] == "done"
+    delete(mac, pit, "p", A)
+    photo(mac, pit, B, "p").unlink()
+    status = mac.round()
+    assert [n["message"] for n in status["not_copied"]] == [STILL_THERE.replace("Skyway", "Ridge")], "the only one there is, is in the copy"
+    assert offers(status) == {"Mac": 1} and add_all(mac, "Mac")["updated"] == 1
+    assert filed(mac, pit) == {B: ["p"], C: ["c"]}
+    status = mac.round()
+    assert status["state"] == "done" and offers(status) == {}
 
 
 def test_a_pit_with_many_photos_is_not_counted_twice():

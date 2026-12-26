@@ -153,7 +153,7 @@ _ARCHIVE_AGAIN = "Open the pit and archive it again."
 def _source_attachment_rows(conn, site_id, folder: Path, replaces):
     """The pit's photographs, and each one's key by its row number: None for one
     that is left out because its file is gone (``replaces``: create_transfer)."""
-    kept = {(category, digest) for category, digest, *_ in replaces or ()}
+    kept = {digest for _category, digest, *_ in replaces or ()}
     rows = conn.execute(
         """SELECT attachment_id,category,filename,sha256,top_cm,bottom_cm,
                   uploaded_at,pending_delete,trash_relpath
@@ -181,7 +181,7 @@ def _source_attachment_rows(conn, site_id, folder: Path, replaces):
                 raise TransferError(
                     f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
                 )
-            if (category, digest) in kept:
+            if digest in kept:
                 raise TransferError(
                     f"Pit {site_id} is missing a photo that the backup still has. "
                     "Restore it below, or delete it in Attachments."
@@ -571,15 +571,17 @@ def _check_files(zf, members, record):
 
 
 def _attachments_here(conn, site_id, folder: Path):
-    """The attachments a pit has here, files included. One whose file went
-    missing does not count, so importing again brings it back."""
-    return {
-        (category, digest, top, bottom)
-        for category, digest, top, bottom, filename in conn.execute(
+    """The attachments a pit has here, files included, and the fingerprints of
+    those whose file went missing: importing again brings it back."""
+    here, lost = set(), set()
+    for category, digest, top, bottom, filename in conn.execute(
             "SELECT category,sha256,top_cm,bottom_cm,filename FROM attachments WHERE site_id=?",
-            (site_id,))
-        if (folder / target_relpath(category, top, bottom, filename)).is_file()
-    }
+            (site_id,)):
+        if (folder / target_relpath(category, top, bottom, filename)).is_file():
+            here.add((category, digest, top, bottom))
+        else:
+            lost.add(digest)
+    return here, lost
 
 
 def deleted_photos(conn, site_id):
@@ -790,9 +792,10 @@ def compare(conn, record, owner, export_dir: Path):
     if known:
         if not (export_dir / (export_folder or desired)).is_dir():
             return "attachments", "Its folder is not in exports here any more, and comes back."
-        incoming = {_attachment_key(a) for a in record.get("attachments") or []} - deleted
-        here = _attachments_here(conn, site_id, export_dir / export_folder)
-        if incoming - filed_as(here, moved) or has_upload_updates:
+        incoming = {_attachment_key(a) for a in record.get("attachments") or []}
+        here, lost = _attachments_here(conn, site_id, export_dir / export_folder)
+        if (incoming - deleted - filed_as(here, moved) or has_upload_updates
+                or lost & {digest for _category, digest, *_ in incoming}):
             return "attachments", "The copy has more photographs."
         return "already", ("Here already." if destination_revision == tip
                            else "Here already, and changed since.")
@@ -898,9 +901,16 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
         if folder and root / folder not in candidate_roots:
             candidate_roots.append(root / folder)
     deleted = deleted_photos(conn, record["site_id"])
+    items = {_attachment_key(item): item for item in record.get("attachments") or []}
+    # One whose file is gone here comes back from any layer that has it in the copy.
+    there = {item["sha256"]: item for item in items.values()}
+    for (category, digest, top, bottom), (_id, filename) in existing.items():
+        rel = target_relpath(category, top, bottom, filename)
+        if digest in there and not any((base / rel).exists() for base in candidate_roots):
+            items.setdefault((category, digest, top, bottom), {
+                **there[digest], "category": category, "top_cm": top, "bottom_cm": bottom})
     plan = []
-    for item in record.get("attachments") or []:
-        key = _attachment_key(item)
+    for key, item in items.items():
         if key in deleted:
             continue
         if key in existing:

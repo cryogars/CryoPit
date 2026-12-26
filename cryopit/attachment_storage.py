@@ -459,7 +459,8 @@ def _drop_if_empty(folder: Path):
 def _put_in_place(folder: Path, digests, missing):
     """Find missing photographs in the other folders of uploads/, and take them
     off the list. They are there when their layer's depth was corrected
-    (layer_photos.py), or when someone moved them by hand."""
+    (layer_photos.py), or when someone moved them by hand. One that is on two
+    layers is copied from the other."""
     known = {rel.lower() for rel in digests}
     for path in sorted((folder / "uploads").rglob("*")):
         if (not missing or path.is_symlink() or not path.is_file() or is_desktop_file(path.name)
@@ -474,6 +475,12 @@ def _put_in_place(folder: Path, digests, missing):
             durable_replace(path, folder / rel)
             missing.remove(rel)
             _drop_if_empty(path.parent)
+    for rel in list(missing):
+        twin = next((r for r in digests if digests[r] == digests[rel] and r not in missing), None)
+        with contextlib.suppress(OSError):
+            if twin and sha256_file(folder / twin) == digests[rel]:
+                durable_copy(folder / twin, folder / rel)
+                missing.remove(rel)
 
 
 def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, none_arriving=False):
