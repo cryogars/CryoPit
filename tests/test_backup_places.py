@@ -102,6 +102,30 @@ def test_drives_on_windows():
     assert kernel.mode == 1, "no dialog about an empty card reader"
 
 
+def test_drives_on_a_mac_and_on_linux():
+    """A stick, a read-only disk image, a disk that belongs to the system, an
+    empty folder where something was mounted, and the startup disk's link."""
+    if sys.platform == "win32":
+        return      # owners and rights are something else there
+    for system, base in (("darwin", "Volumes"), ("linux", "media/maria")):
+        root = _home("STICK", "Installer", "Time Machine", "Old", "com.apple.TimeMachine.localsnapshots")
+        (root / "Macintosh HD").symlink_to("/")
+        (root / "Time Machine").chmod(0o555)
+        entries, listed = places._entries, []
+        lists = lambda folder: listed.append(folder) or (  # noqa: E731
+            entries(root) if folder.strip("/") == base else [])
+        with patch.object(places.sys, "platform", system), patch.object(places, "_entries", lists), \
+                patch.object(places.Path, "home", lambda: Path("/home/maria")), \
+                patch.object(places.os, "access", lambda *a: sys.exit("a drive is not tried out")), \
+                patch.object(places.os.path, "ismount", lambda p: Path(p).name in ("STICK", "Installer", "Time Machine")), \
+                patch.object(places.os, "ST_RDONLY", 1, create=True), \
+                patch.object(places.os, "statvfs", lambda p: types.SimpleNamespace(
+                    f_flag=int(Path(p).name == "Installer")), create=True):
+            found = {d["name"]: d["writable"] for d in places.drives()}
+        assert found == {"STICK": True, "Installer": False, "Time Machine": False}, (system, found)
+        assert all(folder.startswith(("/Volumes", "/media", "/run/media", "/mnt")) for folder in listed), listed
+
+
 def test_the_drives_of_this_computer_can_be_listed():
     for drive in places.drives():       # whatever is plugged in here
         assert Path(drive["path"]).is_absolute() and drive["name"] and drive["kind"] == "drive", drive

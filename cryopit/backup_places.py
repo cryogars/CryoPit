@@ -61,8 +61,16 @@ def drives():
             if os.path.ismount(entry.path):
                 locked = os.statvfs(entry.path).f_flag & os.ST_RDONLY
                 found.append(_place(entry.path, entry.name, "drive",
-                                    not locked and os.access(entry.path, os.W_OK)))
+                                    not locked and _may_write(entry.path)))
     return found
+
+
+def _may_write(folder):
+    """Whether this person may write there, going by its owner and rights. It is
+    not tried out: this runs for every drive, a camera's card too."""
+    look = os.stat(folder)
+    return bool(look.st_mode & 0o002 or look.st_mode & 0o200 and look.st_uid == os.getuid()
+                or look.st_mode & 0o020 and look.st_gid in os.getgroups())
 
 
 def _windows_drives():
