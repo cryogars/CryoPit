@@ -231,7 +231,7 @@ def test_what_is_not_a_pit_says_so_and_stops_no_other():
             ({"IMG_1.jpg": JPG}, none), ({"table.csv": b"a,b"}, none), ({"empty.zip": b""}, damaged),
             ({"half.zip": whole[:len(whole) // 2]}, damaged), (zip_of({"holiday.txt": b"x"}), none),
             ({"secret.zip": bytes(data)}, "It has a password. Unpack it, then add what was in it."),
-            ({"cryopit.json": record}, "cryopit.json is only a part of the pit. Drop its whole folder here."),
+            ({"cryopit.json": record}, "This is only a part of the pit. Drop its whole folder here."),
             ({"cryopit.json": b"{"}, "This ZIP was changed after CryoPit made it (its record is not whole). "
                                      "Copy it again from where it was made."),
             ({"cryopit.json": record.replace(b"cryopit-pit-v1", b"cryopit-pit-v2"), "csv/a.csv": b""},
@@ -246,6 +246,8 @@ def test_what_is_not_a_pit_says_so_and_stops_no_other():
         assert len(found["left_out"]) == (0 if says == none and not list(named)[0].endswith(".zip") else 1)
         arrivals.close("local", key)
     assert ana.pits() == ["Skyway"]
+    changed = zip_of({"cryopit.json": b"{", "csv/a.csv": b""}, "from Ben.zip")
+    assert add(ana, changed)[1]["left_out"][0]["name"] == "from Ben.zip", "named as the file that was chosen"
 
 
 def test_half_of_an_unpacked_pit_changes_nothing():

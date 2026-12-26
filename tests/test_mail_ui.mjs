@@ -257,7 +257,7 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   same([p.asks(), p.toasts()], [["2 could not be added", "half.zip: This ZIP is damaged.\n\nCounty Line · 2026-12-20: It is in Recently Deleted here."], ["1 pit added from Ben."]],
     "what was left out is listed with its reason, beside what was added");
   p.$("#ask-new").close(); await settle();
-  p.finds([], { left_out: [{ name: "cryopit.json", message: "cryopit.json is only a part of the pit. Drop its whole folder here." }] });
+  p.finds([], { left_out: [{ name: "cryopit.json", message: "This is only a part of the pit. Drop its whole folder here." }] });
   let folder = null; p.$("#add-file").click = () => { folder = p.$("#add-file").webkitdirectory; };
   await p.add("cryopit.json");
   same([p.asks()[0], text(p.$("#ask-new-archive"))], ["Nothing was added", "Choose the folder…"], "one file of an unpacked pit: its folder can be chosen instead");

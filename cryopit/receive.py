@@ -93,13 +93,13 @@ class Search:
         self._count += 1
         return self._work / f"{self._count}.zip"
 
-    def tree(self, files, depth=0, whole=None):
+    def tree(self, files, depth=0, whole=None, called=MANIFEST):
         """Look through {name: (size, how to open it)}. ``whole`` is the ZIP that
-        these are all of, when they are."""
+        these are all of, when they are, and ``called`` its name."""
         files = {name: entry for name, entry in files.items() if not _others(name)}
         homes = sorted(_folder(name) for name in files if PurePosixPath(name).name == MANIFEST)
         for home in homes:
-            self._pit(files, home, whole)
+            self._pit(files, home, whole, called)
         for name, (size, opened) in files.items():
             if name.lower().endswith(".zip") and not any(
                     name.startswith((f"{home}csv/", f"{home}figures/", f"{home}uploads/")) for home in homes):
@@ -122,7 +122,7 @@ class Search:
                 if len(infos) > NAMES:
                     raise TransferError(NONE)
                 self.tree({i.filename: (i.file_size, functools.partial(zf.open, i)) for i in infos},
-                          depth, file)
+                          depth, file, name)
             if before == (len(self.pits), len(self.unread)):
                 raise TransferError(NONE)
         except Exception as exc:
@@ -134,7 +134,7 @@ class Search:
             raise exc
         self.unread.append({"name": name, "message": why})
 
-    def _pit(self, files, home, whole):
+    def _pit(self, files, home, whole, called):
         """The pit whose record is in ``home``: a ZIP with what the record names."""
         try:
             size, opened = files[home + MANIFEST]
@@ -153,7 +153,7 @@ class Search:
                 there = {path: files[names[at]] for path in sorted(wanted)
                          if (at := unicodedata.normalize("NFC", home + path)) in names}
                 if not there:
-                    raise TransferError(f"{MANIFEST} is only a part of the pit. Drop its whole folder here.")
+                    raise TransferError("This is only a part of the pit. Drop its whole folder here.")
                 whole = self._new(sum(size for size, _ in there.values()))
                 with zipfile.ZipFile(whole, "w") as out:
                     out.writestr(MANIFEST, raw)
@@ -165,7 +165,7 @@ class Search:
                 raise transfer._changed("its record is not whole")
             self.pits.append({"file": whole, "line": line, "made_on": str(record.get("made_on") or "")})
         except (TransferError, *DAMAGED) as exc:
-            self._could_not(home.rstrip("/").rpartition("/")[2] or MANIFEST, exc)
+            self._could_not(home.rstrip("/").rpartition("/")[2] or called, exc)
 
     def _index(self, opened):
         """A laptop's index says which of its pits it had deleted."""
