@@ -152,20 +152,41 @@ changing them.
 
 ## Backups
 
-A server has no **Back up** button on Home: that is for a person's own computer. Run
-these as the account that runs CryoPit:
+A server has no **Back up** button on Home: that is for a person's own computer.
+Instead, one command runs every night. It copies the database and every pit folder
+into one ZIP and checks it. Add this line with `crontab -e`, as the account that runs
+CryoPit:
 
-```bash
-python -m cryopit.ops backup --output /backups/cryopit-$(date +%F-%H%M).zip
-python -m cryopit.ops verify /backups/cryopit-2026-08-05-1800.zip
-python -m cryopit.ops restore /backups/cryopit-2026-08-05-1800.zip
+```cron
+0 2 * * *  cd /opt/cryopit && .venv/bin/python -m cryopit.ops --data-dir /var/lib/cryopit backup --output /mnt/backups --keep 14
 ```
 
-- A backup holds the database and every pit folder, and is verified before the
-  command reports success. Never copy the live database file instead.
-- Without `--output` the ZIP goes to `backups/` in the data folder. Keep it out of
-  `exports/`, and copy it to another machine. `verify` checks that copy too.
-- Changes wait for a few seconds while it runs, and `/readyz` answers `503`.
+With Docker, start the container with `-v /mnt/backups:/backups` too (its user must be
+able to write there, as in the data folder), and add this line on the machine that runs it:
+
+```cron
+0 2 * * *  docker exec cryopit python -m cryopit.ops backup --output /backups --keep 14
+```
+
+- **Every night, not every two weeks.** Until the next backup, a pit typed into the
+  server is nowhere else.
+- **`--keep 14`** leaves the newest 14 and deletes the older ones. After a day without
+  changes no new ZIP is made. Each holds everything, photographs included, so plan for
+  14 times the size of the data folder.
+- **`/mnt/backups`** should be on another disk or machine, such as a network drive.
+- CryoPit stays open. Changes wait while the files are copied, for a few seconds or,
+  with many photographs, longer. `/readyz` answers `503` meanwhile.
+- When it cannot make one, the command says `BACKUP FAILED` and why, and ends with an
+  error. Let your monitoring watch for that.
+- Never copy the live database file instead.
+
+Check a ZIP, or bring it back:
+
+```bash
+python -m cryopit.ops verify /mnt/backups/cryopit-2027-02-14-020001.zip
+python -m cryopit.ops --data-dir /var/lib/cryopit restore /mnt/backups/cryopit-2027-02-14-020001.zip
+```
+
 - Stop CryoPit before a restore. `--force` replaces the data that is there, and
   keeps it beside the new with `.pre-restore-` in its name. Afterwards check
   `/readyz`, **Needs attention** on Home and a few pits with photographs, make a
@@ -174,23 +195,32 @@ python -m cryopit.ops restore /backups/cryopit-2026-08-05-1800.zip
 
 ## Pits from field laptops
 
-Make a transfer file on the laptop, in its CryoPit folder. It holds every pit, with
-photographs and history. (Each ZIP in a laptop's [backup folder](STRUCTURE.md) is one
-too, for one pit.)
+The USB drive the laptops [back up to](BACKUP_RESTORE.md) has all that is needed: in
+**CryoPit backup** there is a folder for each laptop. Copy it to the server:
 
 ```bash
-.venv/bin/python -m cryopit.transfer export --output ~/Desktop/laptop-A.zip
+scp -r "/Volumes/KINGSTON/CryoPit backup" SERVER:/tmp/field
 ```
 
-On the server, back up. Then see what would happen, without changing anything, and
-if it looks right run it again without `--dry-run`:
+On the server, back up. Then take in one laptop at a time. With `--dry-run` nothing
+changes, and you see what would happen; if it looks right, run it again without:
 
 ```bash
-python -m cryopit.transfer import laptop-A.zip --owner SIGN-IN-NAME --dry-run
+python -m cryopit.transfer --data-dir /var/lib/cryopit import "/tmp/field/Ben's laptop" --owner SIGN-IN-NAME --dry-run
+python -m cryopit.transfer --data-dir /var/lib/cryopit import "/tmp/field/Ben's laptop" --owner SIGN-IN-NAME
 ```
 
-`--owner` is the sign-in name of the person whose pits these are. Each pit gets one
-of these words:
+`--data-dir` is the server's data folder: every pit goes into the database there, and its
+files into `exports`. With Docker, bring the folder in with `docker cp FOLDER
+cryopit:/tmp/field` and put `docker exec cryopit` before the command, without `--data-dir`.
+
+**`--owner` decides who sees the pits:** it is the identity your proxy passes on for that
+person, and [nobody else sees them](SECURITY.md#behind-single-sign-on) in CryoPit. For one
+person to look after all pits, give theirs for every laptop. A pit keeps its first owner
+and is refused under another name, so with an owner for each laptop, take the laptops
+in before they add each other's pits.
+
+Each pit gets one of these words:
 
 | Word | Meaning |
 |---|---|
@@ -201,11 +231,16 @@ of these words:
 | `resume` | An earlier import was interrupted. It is finished. |
 | `imported` | Done. |
 | `conflict` | Left as it is, and it says why ([what to do](MERGING.md#when-a-pit-is-left-out)). The laptop's version is kept in `exports/.transfer-conflicts/`. |
-| `error` | Did not work, and it says why. Fix that and import the file again. |
+| `error` | Did not work, and it says why. Fix that and run the command again. |
 
-Importing a file twice does no harm. To send only some pits, add `--site-id` and the
-pit's id for each to the export; the id is in `.cryopit-archive.json` in the pit's
-folder. `--report result.json` saves a record of the import.
+- Taking in the same folder again does no harm: only what is new or changed is added.
+- CryoPit can stay open. Changes wait while a pit is taken in, are refused after 15
+  seconds, and `/readyz` answers `503`. Behind a load balancer, drain the node first.
+- `--report result.json` saves a record. Keep it with the laptop's folder.
+- Without a USB drive, make one file on the laptop, in its CryoPit folder, and import
+  that: `.venv/bin/python -m cryopit.transfer export --output ~/Desktop/laptop-A.zip`.
+  `--site-id`, once for each pit, sends only some. The id is in
+  `.cryopit-archive.json` in the pit's folder.
 
 ## Sizing the server
 
@@ -243,14 +278,6 @@ unexpected server error gives a request ID, which is also in the log.
 
 Before going live, complete [RELEASE_CHECKLIST.md](developer/RELEASE_CHECKLIST.md), run
 `bash tests/run_all.sh`, and practise a restore.
-
-## Importing records from field laptops
-
-Follow [MERGING.md](MERGING.md), as the account that runs CryoPit. `--owner`
-is the SSO identity of the person whose pits they are. While an import runs,
-CryoPit keeps changes waiting, refuses them after 15 seconds, and `/readyz`
-returns `503`; in a load-balanced deployment, drain the node first. Keep each transfer file and its `--report`
-for audit.
 
 ## Troubleshooting
 

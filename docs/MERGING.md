@@ -22,6 +22,11 @@ computer.
    Press **Add** on both. Ana now has all 6 pits, with their photographs and
    history. Ben and Cleo keep their own.
 
+**Add** writes each pit into the database on Ana's laptop and puts its files in
+`exports` there, as if it had been typed in on that laptop. So this is also the way to a
+central computer in the lab that has everyone's pits. If the central computer is a
+server where people sign in, see [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
+
 **All 6 on every laptop?** On Ana's, press **Back up** and choose the drive as well.
 Then plug it into Ben's and Cleo's once more and press **Add**.
 
@@ -62,5 +67,3 @@ can open and compare. Once the cause is gone, the pit is offered again.
 - A pit you deleted for good is not offered again.
 - Keep the laptops' pits until the main computer has them and is backed up itself.
 - Never copy or combine the `cryopit.db` files themselves.
-- A server where people sign in takes pits
-  [with a command](DEPLOYMENT.md#pits-from-field-laptops).

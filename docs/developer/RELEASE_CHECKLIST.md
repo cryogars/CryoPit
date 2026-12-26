@@ -56,6 +56,8 @@
 - [ ] Imported attachments and pending expected-photo records are sampled against the bundle.
 - [ ] Original transfer ZIP, SHA-256, dry-run plan, and result report are retained for audit.
 - [ ] A post-import central backup verifies.
+- [ ] A laptop's folder from the USB drive is taken in with one command, photographs included.
+- [ ] The nightly line runs from cron itself, and a night without a backup raises an alarm.
 
 ## Backup folder
 

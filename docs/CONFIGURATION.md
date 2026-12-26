@@ -131,4 +131,4 @@ python -m cryopit.transfer --data-dir /Volumes/USB/CryoPit-data \
   export --owner local --output ~/Desktop/laptop-A.zip
 ```
 
-How to export and import: [MERGING.md](MERGING.md).
+How to export and import: [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
