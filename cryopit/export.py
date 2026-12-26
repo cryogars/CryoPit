@@ -23,6 +23,7 @@ when nothing in it was measured: both are SnowEx conventions.
 """
 import csv
 import io
+import json
 import os
 import zipfile
 
@@ -33,6 +34,9 @@ from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
 from .config import NO_DATA, campaign_for
 from .fileutil import safe_name
 from .lwc import LWC_FORMULAS, lwc_value
+
+MANIFEST = "cryopit.json"           # a pit's record, in its own file (transfer.py)
+DRAFT = "cryopit-pit-draft"         # what it says in the download of a pit that is not archived
 
 PROFILES = (("a", "A"), ("b", "B"), ("c", "Extra"))
 # One name per density column, the same in the measured and gap-filled files.
@@ -379,8 +383,8 @@ def export_from_payload(payload):
     return _build_csvs(payload)
 
 
-def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
-    """Write one browser-download ZIP directly to ``output_path``.
+def write_zip_to_path(csvs, output_path, extras=None, uploads=None):
+    """Write the ZIP of a pit that is not archived directly to ``output_path``.
 
     The member layout intentionally mirrors the archive folder: CSVs under
     ``csv/``, binary extras (profile PNG/PDF) under their supplied names, and
@@ -388,18 +392,17 @@ def write_zip_to_path(csvs, m, output_path, extras=None, uploads=None):
     BOM so Excel opens degree signs correctly.
 
     Writing to a file path rather than ``io.BytesIO`` keeps ZIP payload size
-    from becoming Python-process memory usage. Returns ``(zipname, byte_size)``.
+    from becoming Python-process memory usage. Where a pit's own file has its
+    record, this one only says that it is a draft.
     """
-    camp = safe_name(campaign_for(m), "campaign")
-    pid = safe_name((m or {}).get("pit_id"), "pit")
     with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(MANIFEST, json.dumps({"format": DRAFT}) + "\n")
         for name, text in csvs.items():
             z.writestr(f"csv/{name}", text.encode("utf-8-sig"))
         for name, blob in (extras or {}).items():
             z.writestr(name, blob)
         for arcname, path in (uploads or {}).items():
             z.write(path, arcname)
-    return f"{camp}_{pid}.zip", os.path.getsize(output_path)
 
 
 def save_csvs_at_folder(csvs, folder):

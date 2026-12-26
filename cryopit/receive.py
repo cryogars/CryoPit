@@ -28,6 +28,8 @@ from pathlib import Path, PurePosixPath
 from . import transfer
 from .backup_files import INDEX, line_of
 from .config import DB_PATH, EXPORT_DIR
+from .db import get_conn
+from .differences import differences
 from .fileutil import DAMAGED, DISK_FULL, is_desktop_file, stop_reason
 from .storage_lifecycle import MaintenanceBusy, scratch
 from .transfer import MANIFEST, TransferError
@@ -35,6 +37,7 @@ from .transfer import MANIFEST, TransferError
 DEEP = 3                            # ZIPs in ZIPs that are opened
 NAMES = 20_000                      # in one file or folder
 SPARE = 500 * 1024 * 1024           # bytes left free on the disk with the pits
+SHOWN = 8                           # differences between two versions
 WAIT = 15                           # seconds for a backup to end
 IDLE = 3600                         # before what was sent and left is removed
 NONE = "There are no pits from CryoPit in it."
@@ -214,8 +217,9 @@ def look(path, work: Path):
 
 def add(file, owner, keep=None, *, db_path=DB_PATH, export_dir=EXPORT_DIR):
     """Add one pit, and say what became of it: it was "added", "updated", or
-    "already" here; "both" were changed, and ``keep`` can say which one counts; or
-    it was "left" out. Never an error: the others have to go on."""
+    "already" here; "both" were changed, and then how they differ, for ``keep``
+    to say which one counts; or it was "left" out. Never an error: the others
+    have to go on."""
     data, give_up = Path(export_dir).resolve().parent, time.monotonic() + WAIT
     while True:
         try:
@@ -233,7 +237,22 @@ def add(file, owner, keep=None, *, db_path=DB_PATH, export_dir=EXPORT_DIR):
             return {"result": "left", "message": why or "CryoPit could not add it."}
     result = {"imported": "added" if item.get("was") in ("new", "resume") else "updated",
               "already": "already", "both": "both"}.get(item["result"], "left")
-    return {"result": result, "message": item["message"], "photos_left_out": item["photos_left_out"]}
+    return {"result": result, "message": item["message"], "photos_left_out": item["photos_left_out"],
+            **(_choice(file, item["site_id"], db_path) if result == "both" else {})}
+
+
+def _choice(file, site_id, db_path):
+    """The two versions: when each was archived, and where they differ."""
+    with zipfile.ZipFile(file) as zf:
+        there = transfer.read_record(zf)["revisions"][-1]
+    with contextlib.closing(get_conn(db_path)) as conn:
+        when, raw = conn.execute(
+            """SELECT r.created_at,r.raw_json FROM sites s
+                 JOIN site_revisions r ON r.revision_id=s.current_revision_id
+                WHERE s.site_id=?""", (site_id,)).fetchone()
+    lines = differences(json.loads(raw), there["payload"])
+    return {"here": when, "there": there["created_at"], "differs": lines[:SHOWN],
+            "more": max(0, len(lines) - SHOWN)}
 
 
 class _Arrival:
@@ -313,6 +332,17 @@ class Arrivals:
                 search.unread.append({"name": PurePosixPath(next(iter(files))).parts[0], "message": NONE})
             return {"pits": [_told(pit) for pit in arrival.pits], "left_out": search.unread,
                     "deleted": len(search.deleted)}
+
+    def put(self, owner, file):
+        """A pit's file that is on this computer already, as if it had arrived."""
+        key = self.open(owner)
+        arrival = self._get(owner, key)
+        try:
+            shutil.copyfile(file, arrival.file)
+            return key, self.look(owner, key, [[Path(file).name, arrival.file.stat().st_size]])
+        except BaseException:
+            self.close(owner, key)
+            raise
 
     def add(self, owner, key, number, keep=None):
         arrival = self._get(owner, key)

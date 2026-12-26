@@ -139,7 +139,7 @@ class Parcel:
             name = self.pits[0]["folder"]
         else:
             count = f"{len(self.inside)} pit{'' if len(self.inside) == 1 else 's'}"
-            name = " ".join(filter(None, (self._made_on, count, date.today().isoformat())))
+            name = f"{self._made_on or 'CryoPit'} {count} {date.today().isoformat()}"
         return {"name": f"{name}.zip", "size": self.output.stat().st_size,
                 "pits": [pit["site_id"] for pit in self.inside], "left_out": self.left_out}
 

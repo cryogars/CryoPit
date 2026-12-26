@@ -247,7 +247,8 @@ def main():
         started = time.perf_counter()
         path = create_staged_zip_path(export)
         uploads = {f"uploads/pitwall/{p.name}": str(p) for p in sorted(photos.glob("*.jpg"))}
-        _, size = write_zip_to_path(export_from_payload(small), small["meta"], path, uploads=uploads)
+        write_zip_to_path(export_from_payload(small), path, uploads=uploads)
+        size = path.stat().st_size
         cleanup_staged_zip(path)
         return {"job": f"download-{download_mib}MiB", "seconds": time.perf_counter() - started,
                 "output_bytes": size}
@@ -320,7 +321,7 @@ def main():
 
             staged_zip = create_staged_zip_path(export)
             small_uploads = {f"uploads/pitwall/{p.name}": str(p) for p in soak_photos}
-            write_zip_to_path(export_from_payload(small), small["meta"], staged_zip,
+            write_zip_to_path(export_from_payload(small), staged_zip,
                               uploads=small_uploads)
             cleanup_staged_zip(staged_zip)
 

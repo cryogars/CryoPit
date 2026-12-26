@@ -46,6 +46,7 @@ from .attachment_storage import (IMPORT_STAGING, check_files, clear_import_stagi
 from .auth import normalize_identity
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
+from .export import DRAFT, MANIFEST
 from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_reason,
                        zip_member_digest)
 from .repository import _site_values, _validate_payload, _write_children
@@ -55,8 +56,6 @@ from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, d
                                 storage_lock, sync_tree)
 
 FORMAT = "cryopit-pit-v1"
-DRAFT = "cryopit-pit-draft"         # downloaded with changes that were not archived
-MANIFEST = "cryopit.json"
 MAX_MEMBERS = 10_000
 MAX_UNCOMPRESSED = 20 * 1024 * 1024 * 1024
 MAX_RECORD = 64 * 1024 * 1024       # cryopit.json itself

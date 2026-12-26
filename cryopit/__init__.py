@@ -164,7 +164,9 @@ def make_app():
                     from flask import abort
                     abort(403, description="Missing or invalid CryoPit CSRF token.")
 
-                if request.path.startswith("/api/attach/"):
+                # A file from someone comes in pieces, and one to send goes a pit
+                # at a time, as photographs do.
+                if request.path.startswith(("/api/attach/", "/api/add", "/api/send")):
                     bucket, limit = "upload", RATE_LIMIT_UPLOADS_PER_MINUTE
                 elif request.path == "/api/profile":
                     bucket, limit = "preview", RATE_LIMIT_PREVIEWS_PER_MINUTE

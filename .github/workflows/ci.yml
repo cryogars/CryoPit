@@ -142,7 +142,8 @@ jobs:
         run: |
           PY=.venv/bin/python; [ -x "$PY" ] || PY=.venv/Scripts/python.exe
           for t in test_smoke test_archive_integration test_backup_restore test_field_transfer \
-                   test_backup_folder test_backup_places test_backup_api; do
+                   test_send_receive test_mail_api test_backup_folder test_backup_places \
+                   test_backup_api; do
             echo "── $t"; "$PY" tests/$t.py || exit 1
           done
       - name: A real server under load

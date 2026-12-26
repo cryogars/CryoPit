@@ -43,6 +43,7 @@ flask_stub.Response = lambda body=None, **kwargs: (body, kwargs)
 flask_stub.abort = lambda code, description=None: (_ for _ in ()).throw(RuntimeError(f"{code}: {description}"))
 flask_stub.jsonify = lambda obj=None, **kwargs: obj if obj is not None else kwargs
 flask_stub.request = request
+flask_stub.send_file = lambda path, **kwargs: (path, kwargs)
 flask_stub.has_request_context = lambda: False
 sys.modules["flask"] = flask_stub
 

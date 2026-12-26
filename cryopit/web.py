@@ -12,7 +12,7 @@ import os
 import re
 import socket
 
-from flask import Blueprint, Response, abort, jsonify, request
+from flask import Blueprint, Response, abort, jsonify, request, send_file
 
 from .auth import current_user
 from .config import (ALLOWED_HOSTS, ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED,
@@ -23,11 +23,11 @@ from .density import DensityValidationError
 from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
                                stream_staged_zip)
 from .export import export_from_payload, write_zip_to_path, _fname
-from .fileutil import disk_problem, safe_name
+from .fileutil import DISK_FULL, disk_problem, safe_name
 from . import grains
 from .archive_lifecycle import (ArchiveConflict, ArchiveIntegrityError, archive_payload,
-                                recover_pending)
-from . import backup_folder, backup_places, thumbnails, trash
+                                derive_export_folder, recover_pending)
+from . import backup_folder, backup_places, receive, send, thumbnails, transfer, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
@@ -37,12 +37,13 @@ from .security import issue_csrf_token
 from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
-from .repository import (PIT_PAGE, _validate_payload, attachment_upload_summary,
+from .repository import (NOT_RECORD, PIT_PAGE, _validate_payload, attachment_upload_summary,
                          drop_unmeasured_rows,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, load_pit, normalize_queue_id,
                          payload_shape_error, search_pits, workspace_summary,
                          known_locations, last_pit)
+from .revisions import record_hash
 
 bp = Blueprint("cryopit", __name__)
 
@@ -462,11 +463,118 @@ def api_backup_hide():
     return _backup_call(lambda keeper: keeper.hide(source))
 
 
+@bp.post("/api/backup/compare")
+def api_backup_compare():
+    """A pit that was changed here and on another computer: its copy, for
+    /api/add to say how the two differ and to take the choice."""
+    body = _json_or_400()
+
+    def fetch(keeper):
+        try:
+            key, found = _arrivals.put(current_user(), keeper.file_of(body.get("source"), body.get("site_id")))
+        except (OSError, transfer.TransferError) as exc:
+            full = disk_problem(exc, EXPORT_DIR) == DISK_FULL
+            raise backup_folder.PlaceError(DISK_FULL if full else backup_folder.UNREAD) from exc
+        return {"id": key, **found}
+    return _backup_call(fetch)
+
+
+# Pits by email: the file to send (send.py), and what someone was sent
+# (receive.py). Each step is a request of its own, so that a large file gets
+# through a proxy, and the page can say how far it is.
+_outbox, _arrivals = send.Outbox(), receive.Arrivals()
+
+
+def _mail_call(fn):
+    if not ENABLE_EDIT:
+        return jsonify({"ok": False, "msg": "Pits can’t be sent or added on this server."}), 403
+    try:
+        return jsonify({"ok": True, **(fn() or {})})
+    except transfer.TransferError as exc:
+        return jsonify({"ok": False, "msg": str(exc)}), 409
+
+
+def _made_on():
+    """The computer a file is from. A server for several people is nobody's."""
+    return backup_places.computer_name() if backup_folder.keeper else ""
+
+
+@bp.get("/api/send")
+def api_send_overview():
+    return _mail_call(lambda: {"pits": send.overview(current_user())})
+
+
+@bp.post("/api/send")
+def api_send():
+    body = _json_or_400()
+    ids = body.get("site_ids")
+    if not isinstance(ids, list) or not all(isinstance(s, str) for s in ids):
+        abort(400, description="Expected site_ids, a list")
+    return _mail_call(lambda: _outbox.open(current_user(), ids, photos=body.get("photos") is not False,
+                                           made_on=_made_on()))
+
+
+@bp.post("/api/send/<key>/pit/<int:number>")
+def api_send_pit(key, number):
+    return _mail_call(lambda: _outbox.add(current_user(), key, number))
+
+
+@bp.post("/api/send/<key>/done")
+def api_send_done(key):
+    return _mail_call(lambda: _outbox.finish(current_user(), key))
+
+
+@bp.post("/api/send/<key>/cancel")
+def api_send_cancel(key):
+    return _mail_call(lambda: _outbox.drop(current_user(), key))
+
+
+@bp.get("/api/send/<key>")
+def api_send_file(key):
+    try:
+        path, name = _outbox.find(current_user(), key)
+    except transfer.TransferError as exc:
+        return jsonify({"ok": False, "msg": str(exc)}), 404
+    return send_file(path, mimetype="application/zip", as_attachment=True, download_name=name)
+
+
+@bp.post("/api/add")
+def api_add():
+    return _mail_call(lambda: {"id": _arrivals.open(current_user())})
+
+
+@bp.post("/api/add/<key>/piece")
+def api_add_piece(key):
+    at = request.args.get("at", type=int)
+    if at is None or at < 0:
+        abort(400, description="Expected at, where the piece goes")
+    return _mail_call(lambda: _arrivals.take(current_user(), key, at, request.stream))
+
+
+@bp.post("/api/add/<key>/look")
+def api_add_look(key):
+    files = _json_or_400().get("files")
+    if not isinstance(files, list) or not all(isinstance(f, list) and len(f) == 2 for f in files):
+        abort(400, description="Expected files, a list of [name, size]")
+    return _mail_call(lambda: _arrivals.look(current_user(), key, files))
+
+
+@bp.post("/api/add/<key>/pit/<int:number>")
+def api_add_pit(key, number):
+    keep = _json_or_400().get("keep")
+    return _mail_call(lambda: _arrivals.add(current_user(), key, number, keep))
+
+
+@bp.post("/api/add/<key>/done")
+def api_add_done(key):
+    return _mail_call(lambda: _arrivals.close(current_user(), key))
+
+
 @bp.after_request
 def _tell_backup(response):
     """A request that may have changed a pit: its copy is due."""
     if (backup_folder.keeper and request.method == "POST" and response.status_code == 200
-            and not request.path.startswith(("/api/backup", "/api/profile", "/api/download"))):
+            and not request.path.startswith(("/api/backup", "/api/profile", "/api/download", "/api/send"))):
         backup_folder.keeper.changed()
     return response
 
@@ -505,7 +613,11 @@ def api_recover(site_id):
 
 @bp.post("/api/download")
 def api_download():
-    """Build the seven CSVs and stream them as a disk-backed ZIP.
+    """Build the pit's files and stream them as a disk-backed ZIP.
+
+    A pit that is archived as the form has it goes as its own file (transfer.py),
+    which another CryoPit can add. Any other is a draft: the same folders, and a
+    note in it for Add from file, which says why it cannot be added.
 
     Downloads are pure file delivery: they do not archive the pit or modify the
     database. The ZIP is assembled beneath ``EXPORT_DIR/.download-staging``
@@ -525,23 +637,24 @@ def api_download():
     if err:
         return jsonify({"ok": False, "msg": err}), 400
     drop_unmeasured_rows(payload)
-    m = payload.get("meta") or {}
+    m = payload["meta"]
+    m["campaign"] = campaign_for(m)     # as Archive files it
+    archived, name = _as_archived(payload), derive_export_folder(payload)
     staged_zip = None
     try:
-        csvs = export_from_payload(payload)
-        png, pdf = _render_figures(payload)
-        stem = _fname(m, "profile").replace(".csv", "")
-        extras = {}
-        if png:
-            extras[f"figures/{stem}.png"] = png
-        if pdf:
-            extras[f"figures/{stem}.pdf"] = pdf
-        uploads = _existing_uploads(payload.get("site_id"))
-
         staged_zip = create_staged_zip_path()
-        zipname, zip_size = write_zip_to_path(
-            csvs, m, staged_zip, extras=extras, uploads=uploads
-        )
+        if not (archived and _own_file(payload["site_id"], staged_zip)):
+            csvs = export_from_payload(payload)
+            png, pdf = _render_figures(payload)
+            stem = _fname(m, "profile").replace(".csv", "")
+            extras = {}
+            if png:
+                extras[f"figures/{stem}.png"] = png
+            if pdf:
+                extras[f"figures/{stem}.pdf"] = pdf
+            uploads = _existing_uploads(payload.get("site_id"))
+            write_zip_to_path(csvs, staged_zip, extras=extras, uploads=uploads)
+        zipname, zip_size = f"{name}{'' if archived else ' draft'}.zip", os.path.getsize(staged_zip)
         response = Response(
             stream_staged_zip(staged_zip),
             mimetype="application/zip",
@@ -569,6 +682,30 @@ def api_download():
         logging.getLogger(__name__).exception("download export failed")
         return jsonify({"ok": False, "msg": disk_problem(e, EXPORT_DIR) or
                         "Download generation failed. Use the request ID when contacting support."}), 500
+
+
+def _as_archived(payload):
+    """True when the form has the pit as it is archived, to the last value."""
+    conn = get_conn()
+    try:
+        return conn.execute(
+            """SELECT 1 FROM sites s JOIN site_revisions r ON r.revision_id=s.current_revision_id
+                WHERE s.site_id=? AND s.owner=? AND s.pending_export_folder IS NULL AND r.record_hash=?""",
+            (payload.get("site_id"), current_user(),
+             record_hash({k: v for k, v in payload.items() if k not in NOT_RECORD}))).fetchone() is not None
+    finally:
+        conn.close()
+
+
+def _own_file(site_id, path):
+    """The pit's own file, as the backup keeps it. False when something is wrong
+    with its folder: the form still has all that Download needs."""
+    try:
+        send.write(path, [site_id], owner=current_user(), made_on=_made_on())
+        return True
+    except transfer.TransferError as exc:
+        logging.getLogger(__name__).warning("download of a pit's own file: %s", exc)
+        return False
 
 
 @bp.post("/api/archive")

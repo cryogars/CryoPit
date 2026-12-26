@@ -25,23 +25,20 @@ def _fixture():
         "WY2026_TEST_20260210_siteDetails_v01_0.csv": "# PitID,TEST\r\n",
         "WY2026_TEST_20260210_temperature_v01_0.csv": "# Height (cm),Temperature (C)\r\n",
     }
-    meta = {"campaign": "WY2026", "pit_id": "TEST"}
     extras = {
         "figures/WY2026_TEST_profile.png": b"PNG-BYTES",
         "figures/WY2026_TEST_profile.pdf": b"%PDF-1.4\nPDF-BYTES",
     }
     uploads = {"uploads/field/field-photo.jpg": str(upload)}
-    return csvs, meta, extras, uploads
+    return csvs, extras, uploads
 
 
 def test_zip_is_written_to_private_staging_and_has_expected_members():
-    csvs, meta, extras, uploads = _fixture()
+    csvs, extras, uploads = _fixture()
     path = create_staged_zip_path()
     assert path.parent == staging_dir()
     assert path.name.endswith(".zip.part")
-    zipname, size = write_zip_to_path(csvs, meta, path, extras=extras, uploads=uploads)
-    assert zipname == "WY2026_TEST.zip"
-    assert size == path.stat().st_size > 0
+    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
     with zipfile.ZipFile(path) as zf:
         names = set(zf.namelist())
         assert "csv/WY2026_TEST_20260210_siteDetails_v01_0.csv" in names
@@ -54,9 +51,10 @@ def test_zip_is_written_to_private_staging_and_has_expected_members():
 
 
 def test_stream_removes_zip_after_normal_completion():
-    csvs, meta, extras, uploads = _fixture()
+    csvs, extras, uploads = _fixture()
     path = create_staged_zip_path()
-    _, expected_size = write_zip_to_path(csvs, meta, path, extras=extras, uploads=uploads)
+    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
+    expected_size = path.stat().st_size
     payload = b"".join(stream_staged_zip(path, chunk_size=97))
     assert len(payload) == expected_size
     assert payload.startswith(b"PK")
@@ -64,9 +62,9 @@ def test_stream_removes_zip_after_normal_completion():
 
 
 def test_stream_close_removes_zip_after_interrupted_download():
-    csvs, meta, extras, uploads = _fixture()
+    csvs, extras, uploads = _fixture()
     path = create_staged_zip_path()
-    write_zip_to_path(csvs, meta, path, extras=extras, uploads=uploads)
+    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
     stream = stream_staged_zip(path, chunk_size=64)
     first = next(stream)
     assert first

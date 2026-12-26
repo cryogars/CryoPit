@@ -88,6 +88,11 @@ class PlaceError(RuntimeError):
     """Why something cannot be done with a place, in the user's words."""
 
 
+def _source(folder):
+    """What the page calls a computer's folder."""
+    return hashlib.sha256(str(folder).encode()).hexdigest()[:16]
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -107,7 +112,7 @@ class BackupFolder:
         self._wishes = []                   # the sources someone pressed Add for
         self._saves = 0                     # how often something was saved or added here
         self._failed = {}                   # site_id -> (what was tried, why, when)
-        self._sources, self._offers = [], {}
+        self._sources, self._offers, self._both = [], {}, {}
         self._adding = self._added = None
         saved = read_json(self.data / SETTINGS) or {}
         place = saved.get("place")
@@ -176,6 +181,14 @@ class BackupFolder:
             if source not in self._wishes:
                 self._wishes.append(source)
         self._ring()
+
+    def file_of(self, source, site_id):
+        """The copy of a pit that was changed here and on that computer."""
+        with self._lock:
+            path = self._both.get((source, site_id))
+        if path is None:
+            raise PlaceError("That copy is not there any more. Is the drive connected?")
+        return path
 
     def hide(self, source):
         """Leave a computer's pits out of Home until it has something newer."""
@@ -585,7 +598,7 @@ class BackupFolder:
                         found[folder] = (place["name"], holds)
         self._reader.keep_only(found)
 
-        best, blocked = {}, {folder: [] for folder in found}
+        best, blocked, both = {}, {folder: [] for folder in found}, {}
         with contextlib.closing(get_conn(str(self.db))) as conn:
             for folder, (_, holds) in found.items():
                 mine = holds["writer"] == self._settings["writer"]
@@ -594,8 +607,12 @@ class BackupFolder:
                         continue
                     word, why = self._compare(conn, line, pits.get(site_id))
                     if word in ("conflict", "both"):
-                        blocked[folder].append({"site": line["site"] or line["pit_id"],
-                                                "date": line["date"], "message": why})
+                        # Someone can choose between two versions, once the copy is there.
+                        choice = word == "both" and line["here"]
+                        blocked[folder].append({"site": line["site"] or line["pit_id"], "date": line["date"],
+                                                "message": why, **({"site_id": site_id} if choice else {})})
+                        if choice:
+                            both[_source(folder), site_id] = folder / line["file"]
                     elif word != "already":
                         # One pit can be in several folders. The latest version
                         # counts, then this computer's own backup, then the
@@ -611,7 +628,7 @@ class BackupFolder:
             ready = [line for _, line in offered if line["here"]]
             if mine and not offered:
                 continue
-            source = hashlib.sha256(str(folder).encode()).hexdigest()[:16]
+            source = _source(folder)
             offers[source] = (folder, sorted(ready, key=lambda line: line["date"]), place_name, mine)
             sources.append({
                 "id": source, "name": folder.name, "mine": mine, "place": place_name,
@@ -623,7 +640,7 @@ class BackupFolder:
                               for line in ready)})
         with self._lock:
             self._sources = sorted(sources, key=lambda s: (not s["mine"], s["name"].lower()))
-            self._offers = offers
+            self._offers, self._both = offers, both
 
     def _compare(self, conn, line, here):
         """transfer.compare(), without a question for what is plainly here."""
