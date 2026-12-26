@@ -34,6 +34,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import threading
@@ -43,8 +44,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, backup_places, transfer
-from .backup_files import (TEMP, Reader, as_record, file_name, line_from_zip, put, put_json,
-                           read_json, write_index)
+from .backup_files import (TEMP, Reader, Unread, as_record, file_name, line_from_zip, put,
+                           put_json, read_json, write_index)
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .fileutil import DAMAGED, DISK_FULL, disk_problem, sha256_file, stop_reason
@@ -52,6 +53,8 @@ from .revisions import PAYLOAD_VERSION, ensure_installation_id
 from .storage_lifecycle import MaintenanceBusy, fsync_directory, scratch
 
 FOLDER = "CryoPit backup"
+# When two laptops make it before they see each other's, a cloud service can keep both.
+TWIN = re.compile(rf"{FOLDER}( \(.+\)| \d)?")      # "CryoPit backup (1)"
 SETTINGS = "backup.json"        # in the data folder: the place, and what is safe there
 
 LOOK = 3                        # seconds between looks at which drives are connected
@@ -150,9 +153,9 @@ class BackupFolder:
         place = self._usable(path)
         try:
             folder = self._my_folder(place) or self._new_folder(place)
+            lines = (self._reader.read(folder) or {"pits": {}})["pits"]
         except OSError as exc:
             raise PlaceError(self._why(exc, place)) from exc
-        lines = (self._reader.read(folder) or {"pits": {}})["pits"]
         with self._lock:
             self._settings.update(place=place, folder=folder.name,
                                   saved={s: line["fingerprint"] for s, line in lines.items()})
@@ -284,7 +287,7 @@ class BackupFolder:
         if not path.is_absolute() or not path.is_dir():
             raise PlaceError("That folder is not there any more.")
         for folder in (path, path.parent):      # the backup itself was picked, or a folder in it
-            if folder.name == FOLDER:
+            if TWIN.fullmatch(folder.name):
                 path = folder.parent
         real, data = Path(os.path.realpath(path)), Path(os.path.realpath(self.data))
         if data in (real, *real.parents):
@@ -295,23 +298,35 @@ class BackupFolder:
         return place
 
     @staticmethod
-    def _computers(root):
+    def _computers(place):
         """The computers' folders at a place."""
-        try:
-            with os.scandir(Path(root) / FOLDER) as entries:
-                return sorted(Path(e.path) for e in entries
-                              if not e.name.startswith((".", "~")) and e.is_dir())
-        except OSError:
-            return []
+        def folders(path):
+            try:
+                with os.scandir(path) as entries:
+                    return sorted(Path(e.path) for e in entries
+                                  if not e.name.startswith((".", "~")) and e.is_dir())
+            except OSError:
+                return []
+        root = Path(place["path"])
+        backups = [root / FOLDER]
+        if place["kind"] == "cloud":        # on a drive there is one, and nothing else is looked at
+            backups += [f for f in folders(root) if f.name != FOLDER and TWIN.fullmatch(f.name)]
+        return [computer for backup in backups for computer in folders(backup)]
 
     def _my_folder(self, place):
         """This computer's own folder at a place, or None. Its mark is in the
         index; when that is damaged, the pits' files say who made them."""
-        base, name = Path(place["path"]) / FOLDER, self._settings["folder"]
-        for folder in sorted(self._computers(place["path"]), key=lambda f: f.name != name):
-            holds = self._reader.read(folder)
+        base, name, unread = Path(place["path"]) / FOLDER, self._settings["folder"], None
+        for folder in sorted(self._computers(place), key=lambda f: f.name != name):
+            try:
+                holds = self._reader.read(folder)
+            except Unread as exc:
+                unread = unread or (exc if folder.name == name else None)
+                continue
             if holds and holds["writer"] == self._settings["writer"]:
                 return folder
+        if unread:
+            raise unread            # it can be this computer's: no second one beside it
         holds = self._reader.read(base / name) if name else None
         if holds and not holds["writer"]:
             self._read_pits()
@@ -351,6 +366,8 @@ class BackupFolder:
     def _why(exc, place):
         """What a person can do about an error at a place."""
         name, known = place["name"], disk_problem(exc, place["path"])
+        if isinstance(exc, Unread) and place["kind"] == "cloud":
+            return f"{name} could not be read. Go online, then choose it again."
         if known == DISK_FULL:
             return f"{name} is full. Make room on it, or choose another place."
         if sys.platform == "darwin" and getattr(exc, "errno", None) == errno.EPERM:
@@ -398,7 +415,8 @@ class BackupFolder:
                 self._due = 0.0
                 self._stand(place, "copying", pits)
         except OSError as exc:
-            if self._gone(folder or place["path"]):     # pulled out in the middle
+            offline = isinstance(exc, Unread) and place["kind"] == "cloud"
+            if offline or self._gone(folder or place["path"]):      # or pulled out in the middle
                 self._stand(place, "away", pits)
             else:
                 _LOG.warning("backup folder: %s", exc)
@@ -531,15 +549,16 @@ class BackupFolder:
         are connected, and what it has that is not here."""
         pits, deleted, forgotten = self._read_pits()
         chosen = self._settings["place"]
-        roots = {d["path"]: d["name"] for d in backup_places.drives()}
+        places = {d["path"]: d for d in backup_places.drives()}
         if chosen:
-            roots.setdefault(chosen["path"], chosen["name"])
+            places.setdefault(chosen["path"], chosen)
         found = {}
-        for root, name in roots.items():
-            for folder in self._computers(root):
-                holds = self._reader.read(folder)
-                if holds:
-                    found[folder] = (name, holds)
+        for place in places.values():
+            for folder in self._computers(place):
+                with contextlib.suppress(Unread):
+                    holds = self._reader.read(folder)
+                    if holds:
+                        found[folder] = (place["name"], holds)
         self._reader.keep_only(found)
 
         best, blocked = {}, {folder: [] for folder in found}

@@ -19,6 +19,7 @@ from pathlib import Path
 
 _CLOUDS = {"OneDrive": "OneDrive", "Dropbox": "Dropbox", "GoogleDrive": "Google Drive",
            "Box": "Box", "iCloudDrive": "iCloud Drive", "Nextcloud": "Nextcloud"}
+_MIRRORED = re.compile(r"My Drive( \(.+\))?")     # what Google Drive calls its folder when it mirrors
 
 
 def _entries(folder):
@@ -40,6 +41,17 @@ def _is_dir(entry):
 
 def _place(path, name, kind, writable=True, inside=""):
     return {"path": str(path), "name": name, "kind": kind, "writable": writable, "in": inside}
+
+
+def _google(root, name):
+    """Google Drive's own folder takes no files. My Drive in it does, and so do
+    the shared drives beside it."""
+    mine = os.path.join(root, "My Drive")
+    return {**_place(mine, name, "cloud", os.path.isdir(mine)), "root": str(root)}
+
+
+def _root(place):
+    return place.get("root") or place["path"]
 
 
 def drives():
@@ -92,8 +104,8 @@ def _windows_drives():
         label, flags = ctypes.create_unicode_buffer(261), ctypes.c_ulong()
         if not kernel.GetVolumeInformationW(root, label, 261, None, None, ctypes.byref(flags), None, 0):
             continue             # nothing in it
-        if os.path.isdir(root + "My Drive"):
-            found.append(_place(root + "My Drive", "Google Drive", "cloud"))
+        if os.path.isdir(root + "My Drive") or label.value.startswith("Google Drive"):
+            found.append(_google(root, f"Google Drive ({letter}:)"))
         else:
             found.append(_place(root, f"{label.value or 'Drive'} ({letter}:)", "drive",
                                 not flags.value & 0x80000))   # read-only
@@ -115,20 +127,20 @@ def clouds():
         if icloud.is_dir():
             found.append(_place(icloud, "iCloud Drive", "cloud"))
         for entry in _entries(home / "Library" / "CloudStorage"):
-            path = Path(entry.path)
-            if entry.name.startswith("iCloudDrive"):
-                continue                       # what macOS set aside when iCloud was turned off
+            name = _cloud_name(entry.name)
             if entry.name.startswith("GoogleDrive"):
-                path = path / "My Drive"       # its root takes no files
-                if not path.is_dir():
-                    continue
-            found.append(_place(path, _cloud_name(entry.name), "cloud"))
+                found.append(_google(entry.path, name))
+            elif not entry.name.startswith("iCloudDrive"):  # set aside when iCloud was turned off
+                found.append(_place(entry.path, name, "cloud"))
+    if sys.platform == "win32":
+        found += [d for d in _windows_drives() if d["kind"] == "cloud"]
+    streams = any("root" in p and p["writable"] for p in found)
     known = "|".join(_CLOUDS)
     for entry in _entries(home):
         if re.match(rf"({known}|Google Drive)( ?-|$)", entry.name):
             found.append(_place(entry.path, _cloud_name(entry.name), "cloud"))
-    if sys.platform == "win32":
-        found += [d for d in _windows_drives() if d["kind"] == "cloud"]
+        elif _MIRRORED.fullmatch(entry.name) and not streams:   # else it can be from before
+            found.append(_place(entry.path, entry.name.replace("My", "Google", 1), "cloud"))
     seen, unique = set(), []
     for place in found:
         real = os.path.realpath(place["path"])     # ~/Dropbox can be a link to the other
@@ -151,8 +163,8 @@ def describe(path):
     inside a drive or a cloud folder also says where in there ("sub")."""
     path = Path(path)
     for place in clouds() + drives():
-        root, real = os.path.realpath(place["path"]), os.path.realpath(path)
-        if real == root:
+        root, real = os.path.realpath(_root(place)), os.path.realpath(path)
+        if real in (root, os.path.realpath(place["path"])):
             return place
         if _inside(real, root):
             return {**place, "path": str(path), "name": path.name, "in": place["name"],
@@ -173,14 +185,15 @@ def folders(path=None):
     if not path:
         return {"path": "", "name": "", "up": None,
                 "folders": [{"path": str(Path.home()), "name": Path.home().name}]
-                + [{"path": p["path"], "name": p["name"]} for p in clouds() + drives() if p["writable"]]}
+                + [{"path": _root(p), "name": p["name"]} for p in clouds() + drives()
+                   if p["writable"] or "root" in p]}
     here = Path(path)
     if not here.is_absolute():
         raise ValueError("not a whole path")
     os.listdir(here)     # says why, when it may not be read
-    top = {p["path"] for p in clouds() + drives()} | {str(Path.home()), here.anchor}
-    return {"path": str(here), "name": here.name or str(here),
-            "up": "" if str(here) in top else str(here.parent),
+    top = {_root(p): p["name"] for p in clouds() + drives()}
+    return {"path": str(here), "name": top.get(str(here)) or here.name or str(here),
+            "up": "" if str(here) in (*top, str(Path.home()), here.anchor) else str(here.parent),
             "folders": [{"path": e.path, "name": e.name} for e in _entries(here) if not _hidden(e)]}
 
 

@@ -112,6 +112,15 @@ id, the place and what is already copied are in `backup.json` in the data folder
 because a Mac asks the user before a program may. `backup_files.py` reads and
 writes one computer's folder and trusts nothing it finds there.
 
+Cloud folders need three things that drives do not:
+
+- Two laptops can make **CryoPit backup** before either sees the other's, and the
+  service then keeps both, one as **CryoPit backup (1)**. All of them are read (`TWIN`).
+- The service can take a file off the disk. An index that cannot be read offline
+  is waited for (`Unread`), never taken for missing.
+- Google Drive's own folder takes no files. **My Drive** in it stands for it, and
+  its shared drives are reached through **Another folder…** (`_google()`).
+
 ## Density
 
 `density.py` is the authority. The live panel repeats its rules in JavaScript,

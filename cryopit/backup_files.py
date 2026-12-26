@@ -65,12 +65,27 @@ def put_json(target: Path, data):
     put(target, lambda fh: fh.write(text.encode("utf-8")))
 
 
+class Unread(OSError):
+    """An index that is there and cannot be read now. In a cloud folder it can
+    be with the service only, and this computer offline."""
+
+
 def read_json(path):
     """The JSON object in a file, or None when it is missing or damaged."""
-    with contextlib.suppress(OSError, ValueError, RecursionError):
+    with contextlib.suppress(Unread):
+        return _json(path)
+    return None
+
+
+def _json(path):
+    try:
         if os.stat(path).st_size <= MAX_JSON:
             data = json.loads(Path(path).read_text("utf-8"))
             return data if isinstance(data, dict) else None
+    except OSError as exc:
+        raise Unread(exc.errno, exc.strerror, str(path)) from exc
+    except (ValueError, RecursionError):
+        pass
     return None
 
 
@@ -164,7 +179,8 @@ class Reader:
         """{"writer", "installation", "pits": {site_id: line}, "strays": [line],
         "whole": the index was right}, or None when it is not a computer's
         folder. ``here`` in a line says its file has arrived. Strays are files
-        that a newer one took the place of."""
+        that a newer one took the place of. Raises Unread, and asks again the
+        next time."""
         folder, files, index = Path(folder), {}, None
         try:
             with os.scandir(folder) as entries:
@@ -185,7 +201,7 @@ class Reader:
 
     @staticmethod
     def _holds(folder, files, index):
-        data = read_json(folder / INDEX) if index else None
+        data = _json(folder / INDEX) if index else None
         if data is not None and data.get("format") != FORMAT:
             return None                 # a newer CryoPit's, or somebody else's
         whole, data = data is not None, data or {}

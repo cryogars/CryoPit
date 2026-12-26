@@ -327,6 +327,77 @@ def test_a_cloud_folder_that_was_emptied_is_filled_again():
     assert len(zips(mac.shelf(cloud["path"]))) == 1, "a single file that went missing, too"
 
 
+def test_a_cloud_service_that_kept_two_backup_folders():
+    """Two laptops choose a shared folder before either sees the other's: Google
+    Drive keeps both backup folders, and calls one of them "CryoPit backup (1)"."""
+    a, b, lab = setup("Laptop A", "Laptop B", "Lab")
+    cloud = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "Shared", "cloud")
+    CLOUDS.append(cloud)
+    main, twin = Path(cloud["path"]) / "CryoPit backup", Path(cloud["path"]) / "CryoPit backup (1)"
+    a.archive("Skyway")
+    a.keeper.choose(cloud["path"])
+    a.round()
+    os.rename(main, twin)                   # what laptop B sees, before and after
+    b.archive("County Line")
+    os.rename(twin, Path(cloud["path"]) / "on its way")
+    b.keeper.choose(cloud["path"])
+    b.round()
+    os.rename(Path(cloud["path"]) / "on its way", twin)
+    assert offers(a.round()) == {"Laptop B": 1} and offers(b.round()) == {"Laptop A": 1}
+    a.archive("Upper Meadow")
+    assert (a.round()["state"], b.round()["state"]) == ("done", "done")
+    assert len(zips(twin / "Laptop A")) == 2 and len(zips(main / "Laptop B")) == 1
+    assert not (main / "Laptop A").exists() and not (twin / "Laptop B").exists(), "each stays in its own"
+    lab.keeper.choose(str(twin))            # and picking one of them is picking the place
+    assert offers(lab.round()) == {"Laptop A": 2, "Laptop B": 1}
+    assert lab.keeper.status()["place"]["path"] == cloud["path"]
+    for name in ("Laptop A", "Laptop B"):
+        add_all(lab, name)
+    assert lab.pits() == ["County Line", "Skyway", "Upper Meadow"]
+
+
+def test_a_cloud_folder_that_cannot_be_read_offline():
+    """The service took the index off this disk, and the laptop is offline."""
+    a, b = setup("Laptop A", "Laptop B")
+    cloud = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "OneDrive", "cloud")
+    CLOUDS.append(cloud)
+    for laptop, site in ((a, "Skyway"), (b, "County Line")):
+        laptop.archive(site)
+        laptop.keeper.choose(cloud["path"])
+        laptop.round()
+    read, shelves = Path.read_text, Path(cloud["path"]) / "CryoPit backup"
+
+    def offline(path, *args, **kw):
+        if path.name == "pits.json":
+            raise OSError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT))
+        return read(path, *args, **kw)
+
+    a.start()                               # CryoPit opens in the field
+    a.archive("Upper Meadow")
+    with patch.object(Path, "read_text", offline):
+        status = a.round()
+        assert (status["state"], status["waiting"], status["sources"]) == ("away", 1, []), status
+        for keeps in (cloud["path"], str(shelves / "Laptop A")):
+            try:
+                a.keeper.choose(keeps)
+                raise AssertionError("not while it cannot be read")
+            except a.backup_folder.PlaceError as exc:
+                assert str(exc) == "OneDrive could not be read. Go online, then choose it again.", exc
+    assert sorted(p.name for p in shelves.iterdir() if p.is_dir()) == ["Laptop A", "Laptop B"], "no second folder"
+    status = a.round()
+    assert (status["state"], status["waiting"], offers(status)) == ("done", 0, {"Laptop B": 1}), (
+        "online again: it goes on by itself", status)
+    # A stick is another matter: there the reason is the stick.
+    drive = stick("KINGSTON")
+    a.keeper.choose(drive["path"])
+    a.round()
+    a.start()
+    with patch.object(Path, "read_text", offline):
+        status = a.round()
+    assert status["state"] == "problem" and status["message"].startswith("KINGSTON could not be used ("), status
+    assert a.round()["state"] == "done"
+
+
 def test_two_laptops_of_one_name_and_a_renamed_folder():
     one, two = setup("MacBook Pro", "MacBook Pro")
     drive = stick("KINGSTON")
