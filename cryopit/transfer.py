@@ -49,7 +49,7 @@ from .db import get_conn, init_db, open_readonly
 from .export import DRAFT, MANIFEST
 from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_reason,
                        zip_member_digest)
-from .layer_photos import depths, filed_here, filed_there, followed, refile, refiled
+from .layer_photos import depths, filed_as, filed_here, filed_there, followed, refile, refiled
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, durable_replace,
@@ -743,7 +743,7 @@ def compare(conn, record, owner, export_dir: Path):
     grown = not known and here <= {r["revision_id"] for r in record["revisions"]}
 
     record, moved = _filed_alike(conn, record, theirs=grown)
-    deleted = deleted_photos(conn, site_id)
+    deleted = filed_as(deleted_photos(conn, site_id), moved)
     has_upload_updates = False
     for upload in record.get("attachment_uploads") or []:
         destination_upload = conn.execute(
@@ -791,7 +791,8 @@ def compare(conn, record, owner, export_dir: Path):
         if not (export_dir / (export_folder or desired)).is_dir():
             return "attachments", "Its folder is not in exports here any more, and comes back."
         incoming = {_attachment_key(a) for a in record.get("attachments") or []} - deleted
-        if incoming - _attachments_here(conn, site_id, export_dir / export_folder) or has_upload_updates:
+        here = _attachments_here(conn, site_id, export_dir / export_folder)
+        if incoming - filed_as(here, moved) or has_upload_updates:
             return "attachments", "The copy has more photographs."
         return "already", ("Here already." if destination_revision == tip
                            else "Here already, and changed since.")
@@ -805,17 +806,21 @@ def _filed_alike(conn, record, theirs):
     """The layer photographs of both sides under the depths of the version that
     counts, the copy's (``theirs``) or the one here: (the record, {photograph
     here: its new depths})."""
-    here, there = filed_here(conn, record["site_id"]), filed_there(record)
-    if here == there:
+    site_id = record["site_id"]
+    here, there, deleted = filed_here(conn, site_id), filed_there(record), deleted_photos(conn, site_id)
+    if here == there and not (theirs and deleted):
         return record, {}
     versions = [depths(r["payload"]) for r in record["revisions"] if "payload" in r]
     versions += [depths(json.loads(raw)) for raw, in conn.execute(
-        "SELECT raw_json FROM site_revisions WHERE site_id=?", (record["site_id"],))]
+        "SELECT raw_json FROM site_revisions WHERE site_id=?", (site_id,))]
     if theirs:
         layers = record.get("layers") or depths(record["revisions"][-1].get("payload") or {})
-        return record, followed(there, here, layers, versions)
-    [raw] = conn.execute("SELECT raw_json FROM sites WHERE site_id=?", (record["site_id"],)).fetchone()
-    return refiled(record, followed(here, there, depths(json.loads(raw or "{}")), versions)), {}
+        there_now, here_now = followed(there, here, layers, versions, others_deleted=deleted)
+    else:
+        [raw] = conn.execute("SELECT raw_json FROM sites WHERE site_id=?", (site_id,)).fetchone()
+        here_now, there_now = followed(here, there, depths(json.loads(raw or "{}")), versions,
+                                       counted_deleted=deleted)
+    return refiled(record, there_now), here_now
 
 
 def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,

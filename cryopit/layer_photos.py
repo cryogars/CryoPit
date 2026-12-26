@@ -7,8 +7,8 @@ So a layer of 62-45 cm that becomes 62-40 cm takes its photographs along:
 - In the pit itself the form knows which row became which, and says so with
   Archive (moves_for()).
 - Between two computers nothing says it. For a photograph that is filed under no
-  layer of the version that counts, the pit's versions say where its layer is now,
-  and if they do not, the photographs that both have (followed()).
+  layer of the version that counts, the photographs that both have say where its
+  layer is now, and if they do not, the pit's versions (followed()).
 
 The rows change in the transaction that saves the pit (refile()). The files come
 after them: attachment_storage.check_files(), at the end of every archive and
@@ -81,53 +81,80 @@ def _now_at(at, layers, versions):
     return None
 
 
-def followed(counted, others, layers, versions):
-    """Where the layer photographs of the side whose version does not count belong
-    now: {photograph: its depths}, for those whose layer was corrected.
+def followed(counted, others, layers, versions, counted_deleted=(), others_deleted=()):
+    """Where the layer photographs of two sides belong, for those that are under no
+    layer of the version that counts: ({photograph of the side that counts: its
+    depths}, {photograph of the other side: its depths}).
 
-    ``counted`` and ``others`` are the photographs of the two sides, as
-    (category, sha256, top, bottom), ``layers`` the depths of the version that
+    ``counted`` and ``others`` are what the two sides have, as (category, sha256,
+    top, bottom), and what each deleted, ``layers`` the depths of the version that
     counts, and ``versions`` those of the others there are.
 
     First the photographs that both have say it: one that each has once is the
     same one, before the correction and after, and the rest of its layer went
-    along. Then the versions do."""
+    along. Then the versions do. One that was deleted follows its layer, and says
+    nothing about it: it may have been on the wrong one.
+
+    What both have under the same old depth stays there. One of the side that
+    counts moves only to a layer where the other side has it: it is there once."""
     order, versions = _from_the_top(layers), [_from_the_top(v) for v in versions]
-    have, now = set(map(tuple, others)), {}
-    for at in order:
-        for category, digest, *there in map(tuple, counted):
-            if category == LAYER and tuple(there) == at:
-                now.setdefault(digest, []).append(at)
-    lost = sorted((p for p in have if p[0] == LAYER and p[2:] not in order),
-                  key=lambda p: (p[2] is None, -(p[2] or 0), -(p[3] or 0), p[1]))
+    counted, others, counted_deleted, others_deleted = (
+        {tuple(p) for p in photos if p[0] == LAYER}
+        for photos in (counted, others, counted_deleted, others_deleted))
 
-    def free(digest):       # where the version that counts has it, and the other side not
-        return [at for at in now.get(digest, ()) if (LAYER, digest, *at) not in have]
+    def loose(photos):
+        return sorted((p for p in photos if p[2:] not in order),
+                      key=lambda p: (p[2] is None, -(p[2] or 0), -(p[3] or 0), p[1]))
 
+    def free(photo, there, known):      # the layers where it is there, and not known of here
+        places = [(LAYER, photo[1], *at) for at in order]
+        return [p[2:] for p in places if p in there and p not in known]
+
+    lost, known = loose(others - counted), others | others_deleted
     times, became = Counter(p[1] for p in lost), {}
     for photo in lost:
-        places = free(photo[1])
+        places = free(photo, counted, known)
         if times[photo[1]] == len(places) == 1:
             became.setdefault(photo[2:], set()).add(places[0])
-    out = {}
+
+    def layer_of(photo):
+        places = became.get(photo[2:], ())
+        return min(places) if len(places) == 1 else _now_at(photo[2:], order, versions)
+
+    went, back = {}, {}
+
+    def put(photo, at, moves, *there):
+        moves[photo] = at
+        for photos in there:
+            photos.add((LAYER, photo[1], *at))
+
+    for photo in lost:                  # one on two layers: first where its layer is
+        if layer_of(photo) in free(photo, counted, known):
+            put(photo, layer_of(photo), went, known, others)
     for photo in lost:
-        places, layer = free(photo[1]), became.get(photo[2:], ())
-        place = min(layer) if len(layer) == 1 else _now_at(photo[2:], order, versions)
-        if places and place not in places:
-            place = places[0]
-        if place:
-            out[photo] = place
-            have.add((LAYER, photo[1], *place))
-    return out
+        if photo not in went:
+            at = [*free(photo, counted, known), layer_of(photo), *free(photo, counted_deleted, known)]
+            if any(at):
+                put(photo, next(filter(None, at)), went, known, others)
+    known = counted | counted_deleted
+    for photo in loose(counted - others):
+        at = free(photo, others, known)
+        if at:
+            put(photo, layer_of(photo) if layer_of(photo) in at else at[0], back, known)
+    for photo in loose(others_deleted):
+        at = [layer_of(photo), *free(photo, counted, others)]
+        if any(at):
+            put(photo, next(filter(None, at)), went)
+    return back, went
 
 
 def filed_here(conn, site_id):
-    """Every photograph that a pit here knows of, as (category, sha256, top,
-    bottom): stored, still to arrive, or deleted."""
+    """The photographs of a pit here, stored or still to arrive, as (category,
+    sha256, top, bottom)."""
     return {tuple(row) for row in conn.execute(
         """SELECT category,sha256,top_cm,bottom_cm FROM attachments WHERE site_id=?1
             UNION SELECT category,COALESCE(server_sha256,client_sha256),top_cm,bottom_cm
-                    FROM attachment_uploads WHERE site_id=?1""", (site_id,))}
+                    FROM attachment_uploads WHERE site_id=?1 AND status='pending'""", (site_id,))}
 
 
 def filed_there(record):
@@ -135,7 +162,12 @@ def filed_there(record):
     return {(a["category"], a["sha256"], a.get("top_cm"), a.get("bottom_cm"))
             for a in record.get("attachments") or []} | {
            (u["category"], u.get("client_sha256"), u.get("top_cm"), u.get("bottom_cm"))
-            for u in record.get("attachment_uploads") or [] if not u.get("attachment_key")}
+            for u in record.get("attachment_uploads") or [] if u.get("status") == "pending"}
+
+
+def filed_as(photos, where):
+    """Photographs under the depths that ``where`` says, from followed()."""
+    return {(*p[:2], *where.get(p, p[2:])) for p in photos}
 
 
 def refiled(record, where):

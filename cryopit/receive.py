@@ -31,7 +31,7 @@ from .config import DB_PATH, EXPORT_DIR
 from .db import get_conn
 from .differences import differences
 from .fileutil import DAMAGED, DISK_FULL, is_desktop_file, stop_reason
-from .layer_photos import followed
+from .layer_photos import filed_as, followed
 from .storage_lifecycle import MaintenanceBusy, scratch
 from .transfer import MANIFEST, TransferError
 
@@ -178,9 +178,9 @@ class Search:
         """Each pit once, in its latest version, unless the versions are two."""
         def within(one, other):
             one, other = one["line"], other["line"]
-            moved = followed(other["photos"], one["photos"], other["layers"], [one["layers"]])
+            _, moved = followed(other["photos"], one["photos"], other["layers"], [one["layers"]])
             return (one["revisions"][-1] in other["revisions"]
-                    and {(*p[:2], *moved.get(p, p[2:])) for p in one["photos"]} <= set(other["photos"]))
+                    and filed_as(one["photos"], moved) <= set(other["photos"]))
         found, kept = [p for p in self.pits if p["line"]["site_id"] not in self.deleted], []
         self.deleted &= {p["line"]["site_id"] for p in self.pits}
         for number, pit in enumerate(found):

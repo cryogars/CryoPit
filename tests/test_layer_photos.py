@@ -378,6 +378,72 @@ def test_a_photo_on_two_layers_that_were_both_corrected():
     assert filed(ben, pit) == {(62, 40): ["two"], (40, 20): ["ben's", "two"]}
 
 
+def test_a_photo_that_both_have_under_an_old_depth_comes_once():
+    for turn in ("same version", "Ana corrects again", "Ben's is newer"):
+        ana, ben, pit = ana_and_ben(photos=())
+        archive(ana, [(62, 40), (40, 30.5), C], pit)
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        photo(ana, pit, A, "old"), photo(ben, pit, A, "old"), photo(ana, pit, C, "deep")
+        if turn == "Ana corrects again":
+            archive(ana, [(62, 41), (41, 30.5), C], pit, was=[(62, 40), (40, 30.5), C])
+        if turn == "Ben's is newer":
+            archive(ben, [(62, 40), (40, 30.5), C], pit, note="ben")
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}, turn
+        assert filed(ben, pit) == filed(ana, pit) == {A: ["old"], C: ["deep"]}, turn
+        assert add(ben, own(ana, pit))[0] == {"already": 1}, turn
+
+
+def test_a_photo_that_one_of_them_has_under_an_old_depth_joins_its_layer():
+    def half_way():
+        ana, ben, pit = ana_and_ben(photos=())
+        archive(ana, [(62, 40), (40, 30.5), C], pit)
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        photo(ana, pit, A, "p"), photo(ben, pit, (62, 40), "p")
+        return ana, ben, pit
+    ana, ben, pit = half_way()      # the same version, and Ben's photograph is where it belongs
+    drive = stick("KINGSTON")
+    for laptop in (ana, ben):
+        laptop.keeper.choose(drive["path"])
+        laptop.round()
+    assert offers(ana.round()) == {"Ben": 0} and offers(ben.round()) == {"Ana": 0}
+    photo(ben, pit, C, "deep")
+    assert add(ana, own(ben, pit))[0] == {"updated": 1}
+    assert filed(ana, pit) == filed(ben, pit) == {(62, 40): ["p"], C: ["deep"]}
+    ana, ben, pit = half_way()      # Ana's version is the newer one
+    archive(ana, [(62, 40), (40, 30.5), C], pit, note="ana")
+    assert add(ben, own(ana, pit))[0] == {"updated": 1} and filed(ben, pit) == {(62, 40): ["p"]}
+    assert add(ana, own(ben, pit))[0] == {"updated": 1} and filed(ana, pit) == {(62, 40): ["p"]}
+
+
+def test_a_photo_on_two_layers_keeps_both():
+    # Ana's is on the second layer, as Ben's is, and on the first one too
+    ana, ben, pit = ana_and_ben(photos=((B, "two"),))
+    archive(ana, [(62, 40), (40, 30.5), C], pit, was=[A, B, C], note="ana")
+    photo(ana, pit, (62, 40), "two", "again.jpg"), photo(ana, pit, (62, 40), "one")
+    archive(ben, [(62, 38), (38, 30.5), C], pit, was=[A, B, C], note="ben")
+    assert add(ana, own(ben, pit), keep="there")[0] == {"updated": 1}
+    assert filed(ana, pit) == {(62, 38): ["one", "two"], (38, 30.5): ["two"]}
+    assert add(ben, own(ana, pit))[0] == {"updated": 1} and filed(ben, pit) == filed(ana, pit)
+    assert add(ana, own(ben, pit))[0] == {"already": 1}
+
+
+def test_a_photo_deleted_from_the_wrong_layer_says_nothing_of_the_others():
+    ana, ben, pit = ana_and_ben(photos=())
+    photo(ana, pit, A, "p"), photo(ana, pit, A, "a")
+    delete(ana, pit, "p", A)                    # it shows the second layer, where Ben has it
+    photo(ben, pit, B, "p")
+    archive(ben, [(62, 40), (40, 30.5), C], pit, was=[A, B, C])
+    assert add(ana, own(ben, pit))[0] == {"updated": 1}
+    assert filed(ana, pit) == {(62, 40): ["a"], (40, 30.5): ["p"]}
+    # and when Ana took that layer out altogether
+    ana, ben, pit = ana_and_ben(photos=())
+    photo(ana, pit, A, "p")
+    delete(ana, pit, "p", A)
+    photo(ben, pit, B, "p")
+    archive(ana, [B, C], pit, was=[B, C])
+    assert add(ana, own(ben, pit))[0] == {"updated": 1} and filed(ana, pit) == {B: ["p"]}
+
+
 def test_the_same_photo_on_two_layers():
     # It was on A and C. Ben took it off C, so for Ben it is A's alone, and stays so.
     ana, ben, pit = ana_and_ben(photos=((A, "two"), (C, "two"), (B, "b")))
@@ -451,6 +517,14 @@ def test_a_pit_with_many_photos_is_not_counted_twice():
     assert offers(ben.round()) == {"Ana": 1}, "the pit would have 180 photographs, and 150 is the most"
     assert add_all(ben, "Ana")["updated"] == 1
     assert filed(ben, pit) == filed(ana, pit) and len(filed(ben, pit)) == 9
+    # nor are those that Ben deleted, under the depth that they have at Ana's now
+    ana, ben, pit = ana_and_ben(layers, [(layer, f"{layer[0]}-{n}") for layer in layers for n in range(16)])
+    for layer in layers:
+        delete(ben, pit, f"{layer[0]}-0", layer), delete(ben, pit, f"{layer[0]}-1", layer)
+        photo(ben, pit, layer, f"ben's {layer[0]}")
+    archive(ana, shifted, pit, was=layers)
+    assert add(ben, own(ana, pit))[0] == {"updated": 1}, "144 of Ana's and 9 of Ben's, less 18"
+    assert {len(names) for names in filed(ben, pit).values()} == {15}
 
 
 def test_an_import_that_was_cut_off():
