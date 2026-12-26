@@ -46,6 +46,13 @@ def test_each_template_is_written_by_its_own_installer():
         assert name in text and f"{name}.template" in templates, (installer.name, name)
 
 
+def test_installers_load_the_figure_too():
+    # The first time Matplotlib is loaded it lists the computer's fonts: 20 s on
+    # some Macs. That is part of installing, not of saving the first pit.
+    for installer in (MAC_INSTALLER, LINUX_INSTALLER, WIN_INSTALLER):
+        assert '-c "import cryopit.web, cryopit.plot; ' in installer.read_text(), installer.name
+
+
 def test_posix_installers_are_executable_lf_scripts():
     for f in (MAC_INSTALLER, LINUX_INSTALLER, *POSIX_TEMPLATES):
         assert b"\r\n" not in f.read_bytes(), f"{f.name} must use LF line endings"

@@ -94,7 +94,9 @@ echo "Installing packages (this needs internet the first time)..."
 "$APP/.venv/bin/python" -m pip install -q --upgrade pip || fail "could not update pip; check the internet connection."
 "$APP/.venv/bin/python" -m pip install -q -r "$APP/requirements.lock" || fail "could not install the packages; check the internet connection."
 # Loading the app is the final check; it also says where the data will be.
-DATA="$(cd "$APP" && "$APP/.venv/bin/python" -c "import cryopit.web; from cryopit.config import DATA_DIR; print(DATA_DIR)")" ||
+# The figure is loaded too: the first time, Matplotlib lists the computer's
+# fonts, 20 s on some Macs, and the first pit would have to wait for that.
+DATA="$(cd "$APP" && "$APP/.venv/bin/python" -c "import cryopit.web, cryopit.plot; from cryopit.config import DATA_DIR; print(DATA_DIR)")" ||
   fail "CryoPit does not load; see the messages above."
 
 # 3. Start, written from cryopit/launchers/<its name>.template. It runs CryoPit

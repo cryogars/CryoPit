@@ -62,7 +62,9 @@ echo Installing packages (this needs internet the first time)...
 "%APP%\.venv\Scripts\python.exe" -m pip install -q --upgrade pip || goto failed
 "%APP%\.venv\Scripts\python.exe" -m pip install -q -r "%APP%\requirements.lock" || goto failed
 rem Loading the app is the final check; it also says where the data will be.
-pushd "%APP%" & "%APP%\.venv\Scripts\python.exe" -c "import cryopit.web; from cryopit.config import DATA_DIR; print(DATA_DIR)" > "%TEMP%\cryopit-data-dir.txt" & set "RC=!errorlevel!" & popd
+rem The figure is loaded too: the first time, Matplotlib lists the computer's
+rem fonts, 20 s on some Macs, and the first pit would have to wait for that.
+pushd "%APP%" & "%APP%\.venv\Scripts\python.exe" -c "import cryopit.web, cryopit.plot; from cryopit.config import DATA_DIR; print(DATA_DIR)" > "%TEMP%\cryopit-data-dir.txt" & set "RC=!errorlevel!" & popd
 if not "!RC!"=="0" goto failed
 set /p DATA=<"%TEMP%\cryopit-data-dir.txt"
 del "%TEMP%\cryopit-data-dir.txt" >nul 2>&1
