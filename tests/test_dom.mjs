@@ -612,7 +612,7 @@ if (window.collect) {
   check(entry.hidden, "Home has no Recently Deleted row when it is empty");
   window.renderTrashEntry(2);
   check(!entry.hidden && document.getElementById("lib-trash-count").textContent === "2", "and shows it, with its count, when not");
-  check(document.querySelector(".trash-note").textContent.includes("deleted for good 30 days after"), "its page says how long");
+  check(document.querySelector(".page-note").textContent.includes("deleted for good 30 days after"), "its page says how long");
 
   window.renderTrash([
     { site_id: "a", pit_id: "SKYWAY20261002", site: "Skyway", location: "Grand Mesa, CO", date: "2026-10-02", days_left: 30 },

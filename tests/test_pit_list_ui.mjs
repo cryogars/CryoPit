@@ -334,7 +334,7 @@ check(["tb-st", "archive-btn"].every(id => document.getElementById(id).classList
   check((await window._trashPost("/api/deleted/d2/restore")).msg === "CryoPit is not answering.",
     "and a server that is off is said the way the rest of the app says it");
   window.fetch = answer;
-  document.querySelector(".trash-back").click();
+  document.querySelector(".page-back").click();
   check(!workspace.classList.contains("in-trash"), "‹ Pits goes back to the list");
 }
 

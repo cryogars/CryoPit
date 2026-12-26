@@ -164,7 +164,7 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   p.refuse = null;
 
   // Back, and the ways out
-  p.$("#backup-view .trash-back").click();
+  p.$("#backup-view .page-back").click();
   check(p.shown(p.$("#lib-list")) && !p.shown(p.$("#backup-view")) && p.d.activeElement.id === "backup-btn", "‹ Pits goes back to the list");
   p.$("#backup-btn").click(); p.$("#tb-home").click();
   check(p.shown(p.$("#lib-list")) && !p.shown(p.$("#backup-view")), "so does CryoPit in the top bar");
@@ -224,7 +224,7 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   check(!p.shown(p.$("#lib-offers")), "from Home");
   p.$("#backup-btn").click(); await settle();
   same(p.rows("#backup-others-list"), ["Maria’s MacBook / 3 new pits, 1 changed / Add"], "the Backup page still has it");
-  p.$("#backup-view .trash-back").click();
+  p.$("#backup-view .page-back").click();
 
   await p.now({ sources: [maria] });
   p.posts.length = 0;

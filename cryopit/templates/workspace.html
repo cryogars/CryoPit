@@ -70,18 +70,18 @@
     </section>
 
     <section class="home-page" id="trash-view" hidden aria-labelledby="trash-title">
-      <button type="button" class="trash-back" onclick="closeTrash()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
+      <button type="button" class="page-back" onclick="closeTrash()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
       <header class="lib-head"><h1 id="trash-title" tabindex="-1">Recently Deleted</h1></header>
-      <p class="trash-note">Pits are deleted for good __TRASH_DAYS__ days after you delete them. Until then, Restore puts one back as it was, with its photos and files.</p>
+      <p class="page-note">Pits are deleted for good __TRASH_DAYS__ days after you delete them. Until then, Restore puts one back as it was, with its photos and files.</p>
       <div class="lib-card" id="trash-list"></div>
       <p class="lib-status" id="trash-status" role="status" aria-live="polite"></p>
     </section>
 
     <section class="home-page" id="backup-view" hidden aria-labelledby="backup-title">
-      <button type="button" class="trash-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
+      <button type="button" class="page-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
       <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1></header>
-      <p class="trash-note" id="backup-note">Choose a place once. CryoPit keeps a copy of every pit there, and any computer with CryoPit can add them.</p>
-      <p class="trash-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
+      <p class="page-note" id="backup-note">Choose a place once. CryoPit keeps a copy of every pit there, and any computer with CryoPit can add them.</p>
+      <p class="page-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
       <div class="lib-card" id="backup-places" role="group" aria-label="Where to keep the copies" hidden></div>
       <div class="lib-card" id="backup-picker" role="group" aria-label="Choose a folder" hidden></div>
       <section class="lib-section" id="backup-left" hidden aria-labelledby="backup-left-title">
