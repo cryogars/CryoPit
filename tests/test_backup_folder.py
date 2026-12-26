@@ -555,6 +555,46 @@ def test_deleting_a_pit_and_its_copy():
     assert lab.pits() == ["Away", "Keep"]
 
 
+def test_a_pit_deleted_for_good_and_sent_again():
+    """Someone deleted it by mistake, and has the version that a colleague still had."""
+    mac, ben = setup("Mac", "Ben")
+    drive = stick("KINGSTON")
+    pit = mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    ben.round()
+    add_all(ben, "Mac")
+    mac.archive("Skyway", density=400, site_id=pit)
+    mac.archive("County Line")
+    mac.round()
+    base = Path(drive["path"]) / "CryoPit backup"
+    DRIVES.clear()
+    os.rename(drive["path"], drive["path"] + "-bag")
+    mac.trash.move_to_trash(pit)
+    mac.trash.delete_now(pit)
+    ben.transfer.create_transfer(TMP / "from ben.zip", pit, owner="local")
+    assert mac.transfer.import_transfer(TMP / "from ben.zip", destination_owner="local")["summary"] == {"imported": 1}
+    mac.keeper.changed()
+    mac.round()
+    os.rename(drive["path"] + "-bag", drive["path"])
+    DRIVES.append(drive)
+    status = mac.round()
+    assert [p.name for p in base.iterdir() if p.is_dir()] == ["Mac"], "a second folder"
+    assert offers(status) == {} and (status["state"], status["waiting"]) == ("done", 0)
+    assert {n["site_id"]: len(n["revisions"]) for n in mac.index(drive["path"])["pits"]}[pit] == 1
+    # From then on it is a pit like any other: what is newer in the folder is not replaced.
+    mac.round()
+    assert mac.sql("SELECT * FROM forgotten_pits") == []
+    # and its copy stays while it is in Recently Deleted
+    mac.trash.move_to_trash(pit)
+    mac.trash.delete_now(pit)
+    mac.transfer.import_transfer(TMP / "from ben.zip", destination_owner="local")
+    mac.trash.move_to_trash(pit)
+    mac.keeper.changed()
+    mac.round()
+    assert {n["site_id"]: n["deleted"] for n in mac.index(drive["path"])["pits"]}[pit] is True
+
+
 def test_a_database_that_was_lost_comes_back_from_this_laptops_own_folder():
     [mac] = setup("Mac")
     drive = stick("KINGSTON")

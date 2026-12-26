@@ -282,11 +282,12 @@ class BackupFolder:
             deleted = {r[0] for r in conn.execute("SELECT site_id FROM deleted_pits")}
             forgotten = {r[0] for r in conn.execute("SELECT site_id FROM forgotten_pits")}
             self._me = ensure_installation_id(conn)
-        for pit in pits.values():
+        for site_id, pit in pits.items():
+            pit["again"] = site_id in forgotten     # deleted for good, and added again since
             pit["fingerprint"] = hashlib.sha256(json.dumps(
                 [transfer.FORMAT, pit["folder"], pit["revisions"][-1:], pit.pop("files")]
             ).encode()).hexdigest()[:20]
-        return pits, deleted, forgotten - set(pits)
+        return pits, deleted, forgotten - set(pits) - deleted
 
     def _waiting(self, pits):
         saved = self._settings["saved"]
@@ -477,8 +478,11 @@ class BackupFolder:
         lines = {s: {**line, "fingerprint": line["fingerprint"] or saved.get(s, "")}
                  for s, line in holds["pits"].items()}
         strays = holds["strays"]
-        if any(s in pits and line["revisions"][-1] not in pits[s]["revisions"]
-               for s, line in lines.items()):
+        newer = {s for s, line in lines.items()
+                 if s in pits and line["revisions"][-1] not in pits[s]["revisions"]}
+        again = {s for s, pit in pits.items() if pit["again"]}
+        self._forget_no_more(again - newer)
+        if newer - again:       # what was deleted for good is no newer version
             # Something in there is newer than what is here: an older backup was
             # restored on this computer, or a copy of this computer writes there
             # too. That folder stays as it is, and its pits are offered on Home.
@@ -517,6 +521,13 @@ class BackupFolder:
         finally:
             if behind:                              # also when the drive is full now
                 self._note(place, folder, lines)
+
+    def _forget_no_more(self, site_ids):
+        """These were deleted for good here, are here again, and the folder has no
+        older copy of them any more: they are pits like any other."""
+        if site_ids:
+            with contextlib.closing(get_conn(str(self.db))) as conn:
+                conn.executemany("DELETE FROM forgotten_pits WHERE site_id=?", [(s,) for s in site_ids])
 
     def _note(self, place, folder, lines):
         """Write down what is copied, there and here."""

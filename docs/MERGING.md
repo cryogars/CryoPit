@@ -108,7 +108,7 @@ Then add it again.
   Is that a server where people sign in? See
   [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
 - Deleting a pit, or a photograph, on a laptop does not delete it on the main computer.
-- What you deleted yourself does not come back: not a pit that you deleted for good,
-  and not a photograph.
+- What you deleted does not come back by itself: not a photograph, and not a pit that you
+  deleted for good. Was it a mistake? Ask someone for the pit's file, and add it.
 - Keep the laptops' pits until the main computer has them and is backed up itself.
 - Never copy or combine the `cryopit.db` files themselves.

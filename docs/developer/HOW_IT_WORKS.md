@@ -149,7 +149,8 @@ id, the place and what is already copied are in `backup.json` in the data folder
   several folders is offered once: its latest version, from this computer's own
   backup if that has it, or else from the computer it was recorded on.
 - **Deleting** a pit for good notes it in `forgotten_pits`. Its copy goes, now or when
-  the drive is back, and other computers' copies of it are not offered.
+  the drive is back, and other computers' copies of it are not offered. Added again
+  from a file, it takes the place of the old copy, and the note goes.
 
 `backup_places.py` finds the drives and cloud folders. It opens nothing on them,
 because a Mac asks the user before a program may. `backup_files.py` reads and
