@@ -155,6 +155,26 @@ def test_send_and_add_through_the_page():
     forget(first, second)
 
 
+def test_the_command_answers_in_a_sentence():
+    """As someone types it. Python then has transfer.py twice, as the program and as
+    the module that the others import, each with errors of its own."""
+    archive("Skyway")
+    file = TMP / "everyone.zip"
+
+    def command(*words, data=TMP / "data"):
+        r = subprocess.run([sys.executable, "-m", "cryopit.transfer", "--data-dir", str(data), *words,
+                            "--output", str(file)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        said = [line for line in r.stderr.splitlines() if " is unavailable" not in line]    # what Windows lacks
+        return r.returncode, r.stdout.strip(), "\n".join(said)
+    assert command("export", "--everyone") == (0, f"Created {file} with 1 pit(s).", "")
+    assert command("export", "--owner", "nobody") == (2, "", "NOT DONE: There are no archived pits of nobody here.")
+    wrong = (TMP / "wrong").resolve()
+    wrong.mkdir()
+    assert command("export", "--everyone", data=wrong) == (
+        2, "", f"NOT DONE: There are no pits in {wrong}. Is that the CryoPit data folder?")
+    assert not list(wrong.iterdir()), "and it leaves nothing there"
+
+
 def test_a_server_for_several_people_is_nobodys_computer():
     keeper, backup_folder.keeper = backup_folder.keeper, None
     try:

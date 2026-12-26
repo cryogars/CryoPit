@@ -1353,6 +1353,8 @@ def main(argv=None):
     try:
         if args.command == "export":
             from . import send
+            if not Path(here["db_path"]).is_file():
+                raise TransferError(f"There are no pits in {data}. Is that the CryoPit data folder?")
             if Path(here["export_dir"]) in Path(args.output).resolve().parents:
                 raise TransferError(f"Choose a place outside {here['export_dir']}.")
             made = send.write(args.output, args.site_id or None,
@@ -1382,4 +1384,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    from cryopit.transfer import main       # not this copy of the file: send.py raises the errors of that one
     raise SystemExit(main())
