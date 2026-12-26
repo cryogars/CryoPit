@@ -179,9 +179,7 @@ def _build_nav(section_parts):
             f'{dot}</button>')
     return "\n  ".join(items)
 
-_SSO_SCOPE_NOTE = ('    <p class="workspace-scope"><span aria-hidden="true">◆</span> '
-                   "Hosted CryoPit is designed to use your institution’s SSO identity. "
-                   "Only pits owned by that authenticated identity appear here.</p>")
+_SSO_SCOPE_NOTE = '    <p class="workspace-scope">Only your own pits are shown.</p>'
 
 
 def _page(code_changed=False):

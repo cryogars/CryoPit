@@ -131,7 +131,6 @@ body.workspace-open .tb-form-only{display:none}
 
 .workspace-scope{display:flex;align-items:center;justify-content:center;gap:8px;margin:20px auto 0;max-width:760px;
   text-align:center;font:11.5px/1.55 var(--sans);color:var(--ink3)}
-.workspace-scope span{color:var(--acc2)}
 /* Authorship credit: who designed CryoPit, as the page's footer. */
 .workspace-credit{margin:auto auto 0;padding-top:44px;text-align:center;font:11.5px var(--sans);color:var(--ink3)}
 .workspace-credit a{color:inherit;text-decoration:underline;text-underline-offset:3px}

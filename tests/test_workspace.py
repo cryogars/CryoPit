@@ -148,13 +148,13 @@ def test_workspace_page_is_the_initial_operational_view():
     assert 'id="app-shell" hidden' in html
     assert 'initWorkspace();' in html
     # The sign-in note is only true behind institutional sign-in.
-    assert 'Hosted CryoPit is designed to use your institution’s SSO identity' not in html
+    assert 'Only your own pits are shown.' not in html
     assert '__SSO_SCOPE_NOTE__' not in html
     saved = web.TRUST_PROXY_AUTH
     try:
         web.TRUST_PROXY_AUTH = True
         web._page_cache["stamp"] = None
-        assert 'Hosted CryoPit is designed to use your institution’s SSO identity' in web._render_form()
+        assert 'Only your own pits are shown.' in web._render_form()
     finally:
         web.TRUST_PROXY_AUTH = saved
         web._page_cache["stamp"] = None
