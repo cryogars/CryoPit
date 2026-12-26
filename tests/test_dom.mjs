@@ -523,9 +523,10 @@ if (window.collect) {
   const ids = ["utme", "utmn", "utmz", "lat", "lon"], before = ids.map(id => document.getElementById(id).value);
   const el = id => document.getElementById(id), note = id => el(id + "-note").textContent;
   const fire = id => el(id).dispatchEvent(new window.Event("input", { bubbles: true }));
-  // key by key, with no pause at all: faster than anyone types
-  const type = (id, text) => { el(id).value = ""; fire(id); for (const ch of text) { el(id).value += ch; fire(id); } };
-  const erase = id => { while (el(id).value) { el(id).value = el(id).value.slice(0, -1); fire(id); } };
+  // key by key, with no pause at all: faster than anyone types. A number field
+  // reads as empty while it holds only a minus, so the text is kept here.
+  const type = (id, text) => { for (let n = 0; n <= text.length; n++) { el(id).value = text.slice(0, n); fire(id); } };
+  const erase = id => { for (let n = el(id).value.length, text = el(id).value; n-- > 0;) { el(id).value = text.slice(0, n); fire(id); } };
   const clear = () => { ids.forEach(id => { el(id).value = ""; }); window.eval("[...LATLON,...UTM].forEach(id=>_coordNote(id,''))"); };
   const utm = () => { const m = window.collect().meta; return `${m.utm_easting}, ${m.utm_northing}, ${m.utm_zone_number}${m.utm_hemisphere}`; };
   for (const [lat, lon, want] of [["39.03", "-108.06", "754495.6, 4324219.5, 12N"], ["-43.5312", "172.6362", ""], ["44.3042", "-115.2341", ""]]) {
@@ -1269,7 +1270,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 // A table too wide for its card scrolls by itself: its buttons used to scroll
 // off with it, leaving a blank strip where they had been. It is the last resort:
 // a table follows the room its card has, and on a phone a layer or an SSA
-// reading becomes a small form, its fields in the table's order.
+// reading becomes a card of its own, its fields in the table's order.
 {
   const boxes = [...document.querySelectorAll(".pw")].filter(pw => pw.querySelector(".table-actions"));
   check(boxes.length === 5 && boxes.every(pw =>
@@ -1282,14 +1283,14 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(/\.pw\{container:card\/inline-size/.test(css) && /@container card \(max-width:690px\)\{\.by-row,/.test(css)
         && !/\.pt\{[^}]*min-width:\d/.test(css), "a table is laid out by the room its card has, with no fixed width");
   check([...document.querySelectorAll(".pt.by-row tbody")].map(b => b.id).join() === "sb,ssab",
-        "the two wide tables, §7 and §8, become a form for each row");
+        "the two wide tables, §7 and §8, become a card for each row");
   check([...document.querySelectorAll("#s7 th.rest,#s8 th.rest")].map(h => h.textContent).join() === "Comments,Comments"
         && ["s7", "s8"].every(id => css.includes(`#${id} .pt th:not(.rest,.x){width:`)),
         "their numbers take the room they need, and Comments the rest");
   const labels = (t, id) => { const tr = window.eval(`addRow('${t}',false)`);
     return new Promise(r => setTimeout(() => { const l = [...tr.cells].map(c => c.dataset.h ?? "-"); tr.remove(); r(l.join("|")); }, 20)); };
   if (window.eval("_layerDensityOn")) window.eval("toggleLayerDensity()");
-  check(await labels("s") === "Top (cm)|Bottom (cm)|Grain min|max|avg (mm)|Grain type|Hardness|Wetness|Comments||-",
+  check(await labels("s") === "Top (cm)|Bottom (cm)|Grain min (mm)|Grain max (mm)|Grain avg (mm)|Grain type|Hardness|Wetness|Comments|Photos|-",
         `each field of a layer carries its label (${await labels("s")})`);
   check(await labels("sa") === "Height (cm)|Signal (V)|Reflectance (%)|SSA (m²/kg)|Grain type|Comments|-",
         `and each field of a reading (${await labels("sa")})`);
@@ -2850,6 +2851,58 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   sb.innerHTML = "";
   document.getElementById("ssab").innerHTML = "";
   window.densityWarnings();
+}
+
+// Numbers only: Latitude and Longitude took letters. And both coordinates,
+// copied from a map in one piece, go where they belong.
+{
+  const el = id => document.getElementById(id), ids = ["lat", "lon", "utme", "utmn", "utmz"], before = ids.map(id => el(id).value);
+  let put = [];
+  document.execCommand = (_c, _u, text) => { put.push(text); return true; };
+  // what the browser would put in, or what goes in instead
+  const typed = (id, data) => { put = []; const e = new window.InputEvent("beforeinput", { data, inputType: "insertText", bubbles: true, cancelable: true });
+    el(id).dispatchEvent(e); return e.defaultPrevented ? put.join("") : data; };
+  check(["lat", "lon", "elev", "depth", "utme", "utmn"].every(id => ["a", "W", "e", "+", "°", " "].every(ch => typed(id, ch) === "")),
+        "no number field takes a letter, a sign that is no minus, or a space");
+  el("lat").value = "43";
+  check(["4", ".", "-"].every(ch => typed("lon", ch) === ch) && typed("lat", ",") === "." && typed("lon", "\u2212") === "-" && typed("lat", "43.6° N") === "43.6",
+        "digits, a point and a minus go in, and a comma and a long minus become them");
+  check(typed("site", "a") === "a" && typed("utmz", "N") === "N", "text fields and the UTM zone still take letters");
+  delete document.execCommand;
+
+  const paste = (id, text) => { ["lat", "lon"].forEach(x => { el(x).value = ""; }); const e = new window.Event("paste", { bubbles: true, cancelable: true });
+    e.clipboardData = { getData: () => text }; el(id).dispatchEvent(e); return e.defaultPrevented ? `${el("lat").value}, ${el("lon").value}` : "browser"; };
+  for (const [text, want] of [["43.615, -116.202", "43.615, -116.202"], ["43.61500° N, 116.20200° W", "43.615, -116.202"], ["-43.5312 172.6362", "-43.5312, 172.6362"],
+                              ["N 43° 36.9' W 116° 12.12'", "43.615, -116.202"], ["43°36′54″N 116°12′7.2″W", "43.615, -116.202"]])
+    check(paste("lat", text) === want && paste("lon", text) === want, `"${text}" pasted in either box fills both (got ${paste("lat", text)})`);
+  check(paste("lat", "43.615") === "browser" && paste("lon", " -116.202\n") === "browser", "a single number is pasted as anywhere");
+  check(["Grand Mesa", "1, 2, 3", "143.6, -116.2", "43.6, -216.2"].every(text => paste("lat", text) === ", "), "what is no pair of coordinates changes nothing");
+  ids.forEach((id, i) => { el(id).value = before[i]; });
+  window.eval("[...LATLON,...UTM].forEach(id=>_coordNote(id,''));zoneHint();refreshPlace();tick()");
+}
+
+// A phone's keyboard covers half the form. Its own key puts it away, or goes a
+// row down where there is one, and so does a tap beside the fields.
+{
+  const el = id => document.getElementById(id), realMM = window.matchMedia, kept = el("tb").innerHTML;
+  el("tb").innerHTML = ""; window.addRow("t", false); window.addRow("t", false);
+  await new Promise(r => setTimeout(r, 0));
+  const hint = x => x.getAttribute("enterkeyhint"), rows = [...el("tb").rows].map(tr => [...tr.querySelectorAll("input")].map(hint).join());
+  check(rows.join(" ") === "next,next done,done" && ["depth", "site", "lat"].every(id => hint(el(id)) === "done"),
+        `the key says next where there is a row below, else done (got ${rows.join(" ")})`);
+  const away = (id, act) => { el(id).focus(); act(); return document.activeElement !== el(id); };
+  const enter = id => () => el(id).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  const tap = (target, moved = 0) => () => { for (const [type, y] of [["pointerdown", 100], ["pointerup", 100 + moved]])
+    target.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: 50, clientY: y })); };
+  const beside = el("s1").querySelector(".sec-body");
+  check(!away("depth", enter("depth")) && !away("site", tap(beside)), "with a mouse and a keyboard nothing changes");
+  window.matchMedia = q => ({ matches: /pointer:coarse/.test(q), addEventListener() {}, removeEventListener() {} });
+  check(away("depth", enter("depth")) && away("site", enter("site")), "Done puts it away");
+  check(away("site", tap(beside)) && away("comments", tap(beside)), "a tap beside the fields does too, also from the comments");
+  check(!away("comments", enter("comments")), "Return in the comments is a new line");
+  check(!away("site", tap(beside, 60)), "scrolling with a finger leaves it");
+  check(!away("site", tap(el("lat"))) && !away("site", tap(el("lat").closest(".ri").querySelector("input"))), "a tap on another field is that field's");
+  window.matchMedia = realMM; el("tb").innerHTML = kept; document.activeElement.blur();
 }
 
 // Pasting copied cells, the last pit's crew, a Location typed again, a sample

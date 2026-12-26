@@ -26,7 +26,9 @@ class Body{
 let active=null;
 const listeners={};
 const document={addEventListener(type,fn){listeners[type]=listeners[type]||fn;}};
-const context={document,console,globalThis:null};context.globalThis=context;
+let phone=false;
+const window={matchMedia:q=>({matches:phone&&/pointer:coarse/.test(q)})};
+const context={document,window,console,globalThis:null};context.globalThis=context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(new URL('../cryopit/static/js/20_tables.js',import.meta.url),'utf8'),context,{filename:'20_tables.js'});
 
@@ -71,6 +73,9 @@ for(const id of ['tb','db','lb','sb']){
   b2.focus();
   const lastPrevented=key(b2);
   check(lastPrevented&&active===b2,`${id}: final-row Enter stays in the current cell`);
+  let away=0;b2.blur=()=>away++;a2.blur=()=>away++;document.activeElement=b2;
+  key(b2);phone=true;key(b2);document.activeElement=a2;key(a2);phone=false;
+  check(away===1&&active===b2,`${id}: on a phone it puts the keyboard away, and only there`);
 }
 
 {

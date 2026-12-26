@@ -23,7 +23,7 @@ function handleTableEnter(e){
   if(!row||!cell)return;
   const rows=[...(body.rows||[])].filter(tr=>!tr.classList||!tr.classList.contains('lp-row'));   // past an open photo list
   const next=rows[rows.indexOf(row)+(e.key==='ArrowUp'?-1:1)];
-  if(!next)return;  // first or final existing row: stay put
+  if(!next){if(e.key==='Enter')keyboardAway();return;}  // first or final existing row: stay put
   const nextCell=next.cells&&next.cells[cell.cellIndex];
   if(!nextCell)return;
   const target=[...nextCell.querySelectorAll('input')].find(_isTableEnterInput);
@@ -34,6 +34,37 @@ function initTableEnterNavigation(){
   if(_tableEnterNavReady)return;
   document.addEventListener('keydown',handleTableEnter);
   _tableEnterNavReady=true;
+}
+
+// A PHONE'S KEYBOARD ----------------------------------------------------
+// It covers half the form, and the number pad has no key to put it away. Done
+// does it (its Return key, but in a table's last row only: before that it goes
+// down a row), a tap beside the fields, and scrolling the field off the screen.
+const _touchScreen=()=>!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+const _typedIn=el=>!!el&&(el.tagName==='TEXTAREA'||el.isContentEditable||_isTableEnterInput(el));
+function keyboardAway(){
+  const el=document.activeElement;
+  if(_typedIn(el)&&_touchScreen())el.blur();
+}
+function initKeyboardAway(){
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.defaultPrevented&&!e.isComposing&&_isTableEnterInput(e.target))keyboardAway();
+  });
+  let from=null;
+  document.addEventListener('pointerdown',e=>{from=[e.clientX,e.clientY];},true);
+  document.addEventListener('pointerup',e=>{
+    const tap=from&&Math.hypot(e.clientX-from[0],e.clientY-from[1])<10;
+    if(tap&&!e.target.closest?.('input,select,textarea,button,a,label,summary,[contenteditable="true"]'))keyboardAway();
+  },true);
+  if(typeof IntersectionObserver!=='function')return;
+  let seen=false;   // a field may be off the screen as it takes focus: it is scrolled to then
+  const watch=new IntersectionObserver(all=>{
+    const last=all[all.length-1];
+    if(last.target!==document.activeElement)return;
+    if(seen&&!last.isIntersecting)keyboardAway();
+    seen=last.isIntersecting;
+  });
+  document.addEventListener('focusin',e=>{watch.disconnect();seen=false;if(_typedIn(e.target))watch.observe(e.target);});
 }
 
 // NUMBER FIELDS --------------------------------------------------------
@@ -48,6 +79,9 @@ function initTableEnterNavigation(){
 // THOUSANDS holds the most digits that can come before one ("3,050" m), and
 // there it is left out. A browser set to a language that writes decimals with
 // a comma reads them in number fields itself.
+//
+// Nothing else gets in: not a letter, which Latitude and Longitude used to take,
+// and not the e of 1e3.
 const THOUSANDS={elev:2,utme:3,utmn:4};
 const _COMMA_BROWSER=(()=>{try{return(1.5).toLocaleString().includes(',');}catch(e){return false;}})();
 const _isNumberField=el=>!!el&&el.tagName==='INPUT'&&(el.type==='number'||'coord' in el.dataset);
@@ -70,9 +104,9 @@ function initNumberFields(){
   });
   document.addEventListener('beforeinput',e=>{
     const el=e.target;
-    if(typeof e.data!=='string'||!_isNumberField(el))return;
-    if(el.type==='number'&&_COMMA_BROWSER)return;
-    const t=plainNumber(e.data,el.value,THOUSANDS[el.id]);
+    if(typeof e.data!=='string'||!_isNumberField(el)||!e.cancelable)return;
+    const own=el.type==='number'&&_COMMA_BROWSER;
+    const t=own?e.data.replace(/[^\d.,\u2212-]/g,''):plainNumber(e.data,el.value,THOUSANDS[el.id]).replace(/[^\d.-]/g,'');
     if(t===e.data)return;
     e.preventDefault();
     if(t)document.execCommand('insertText',false,t);   // as typed: undoable, and fires input

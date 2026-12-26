@@ -83,6 +83,33 @@ function _fillCoords(from,to,values,note){
   from.forEach(id=>_coordNote(id,''));
   zoneHint();
 }
+// Coordinates as a map or a compass copies them, pasted in either box, fill both:
+//   43.615, -116.202  ·  43.61500° N, 116.20200° W  ·  43°36′54″ N  116°12′9″ W
+// Gives {lat, lon}, {lat} or {lon}, and null for any other text.
+const _DEG=String.raw`([-\u2212\u2013]?\d+(?:[.,]\d+)?)\s*°?(?:\s*(\d+(?:[.,]\d+)?)\s*['′’](?!'))?(?:\s*(\d+(?:[.,]\d+)?)\s*(?:["″”]|''))?`;
+const _COORD=new RegExp(String.raw`\b([NSEW])\s*${_DEG}|${_DEG}(?:\s*([NSEW])(?:orth|outh|ast|est)?\b)?`,'gi');
+function readCoords(text,box){
+  const found=[...text.matchAll(_COORD)].map(m=>{
+    const [deg,min,sec]=(m[1]?m.slice(2,5):m.slice(5,8)).map(x=>num((x||'0').replace(',','.').replace(/^\D/,'')));
+    const letter=(m[1]||m[8]||'').toUpperCase(),minus=/^\D/.test(m[1]?m[2]:m[5])||letter==='S'||letter==='W';
+    return{letter,value:Math.round((deg+min/60+sec/3600)*1e6)/1e6*(minus?-1:1)};
+  });
+  if(found.length!==1&&found.length!==2)return null;
+  const out={};
+  found.forEach(({letter,value},k)=>{out[letter?'NS'.includes(letter)?'lat':'lon':found.length===1?box:LATLON[k]]=value;});
+  return Object.keys(out).length===found.length&&Math.abs(out.lat??0)<=90&&Math.abs(out.lon??0)<=180?out:null;
+}
+function initCoordPaste(){
+  document.addEventListener('paste',e=>{
+    if(!LATLON.includes(e.target.id))return;
+    const text=(e.clipboardData&&e.clipboardData.getData('text/plain')||'').trim();
+    if(/^[-\u2212\u2013]?\d*[.,]?\d*$/.test(text))return;   // one plain number: the browser's own paste
+    e.preventDefault();
+    Object.entries(readCoords(text,e.target.id)||{}).forEach(([id,v])=>{
+      const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+  });
+}
 function onUTM(){
   zoneHint();
   const e=num(gv('utme')),n=num(gv('utmn')),z=parseZone(gv('utmz'));

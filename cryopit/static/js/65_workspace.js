@@ -397,8 +397,9 @@ function initPitList(){
   q.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'){const first=_libRows()[0];if(first){e.preventDefault();first.focus();}}
     else if(e.key==='Escape'&&q.value){e.preventDefault();q.value='';clearTimeout(_libTimer);loadPitList();}
-    else if(e.key==='Enter'&&q.value.trim()){
-      // Opens the first match, once the list matches what was typed.
+    else if(e.key==='Enter'&&q.value.trim()&&!_touchScreen()){
+      // Opens the first match, once the list matches what was typed. On a phone
+      // it puts the keyboard away instead, which hid the matches.
       e.preventDefault();clearTimeout(_libTimer);
       loadPitList().then(()=>{const first=_libRows()[0];if(first)first.click();});
     }

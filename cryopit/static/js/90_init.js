@@ -2,6 +2,6 @@
 // definitions; this is the only top-level execution block.
 try{if(localStorage.getItem('cryopit-index-collapsed')==='1')toggleIndex(true);}catch(e){}
 _syncSectionsButton();   // a phone opens with the drawer closed
-initTableEnterNavigation(); initNumberFields(); initTablePaste(); initGrainPicker();
+initTableEnterNavigation(); initKeyboardAway(); initNumberFields(); initTablePaste(); initCoordPaste(); initGrainPicker();
 buildInst(); initCollapse(); initFormAutosave(); initDraftWatch(); initPitId(); initProfileAutoDraw(); initTempChart(); initPhotoView(); initSectionSpy(); tick(); restoreDraft(); initWorkspace(); loadEarlierPits(); drawMini(); refreshAttachUI();
 if(typeof initAttachmentOutbox==='function')initAttachmentOutbox();

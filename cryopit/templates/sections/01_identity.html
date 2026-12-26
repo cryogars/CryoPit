@@ -51,8 +51,8 @@
       <div class="ri half"><div class="rl">Elevation (m)</div><input type="number" id="elev"></div>
     </div>
     <div class="row coords" title="WGS84">
-      <div class="ri"><div class="rl">Latitude (°N)</div><input id="lat" data-coord oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lat-note"></div></div>
-      <div class="ri"><div class="rl">Longitude (°E)</div><input id="lon" data-coord oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lon-note"></div></div>
+      <div class="ri"><div class="rl">Latitude (°N)</div><input type="number" step="any" id="lat" oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lat-note"></div></div>
+      <div class="ri"><div class="rl">Longitude (°E)</div><input type="number" step="any" id="lon" oninput="onLatLon();refreshPlace();tick()"><div class="coord-note" id="lon-note"></div></div>
       <div class="coord-or">or</div>
       <div class="ri"><div class="rl">UTM Easting</div><input id="utme" data-coord inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utme-note"></div></div>
       <div class="ri"><div class="rl">UTM Northing</div><input id="utmn" data-coord inputmode="decimal" oninput="onUTM();refreshPlace();tick()"><div class="coord-note" id="utmn-note"></div></div>

@@ -525,39 +525,64 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 }
 @container card (max-width:330px){#s5 .pt{--cell:2px}#s5 .pt th:nth-child(6){width:49px}}
 @container card (max-width:318px){#s5 .pt{--cell:3px;table-layout:auto}#s5 .pt td input{min-width:calc(var(--fit) + var(--cell))}}
-/* What is still too wide, §7's layers and §8's readings, becomes a small form
-   for each row: the same fields in the same order, each under its heading
-   (data-h, set by labelTableControls()). §7 with its three density columns
-   needs 80 px more: padding the card, and taking it back below, is how to tell
-   the queries, which measure the room inside the padding. */
+/* What is still too wide, §7's layers and §8's readings, becomes a card for each
+   row, ruled like the cards of fields above: the same fields in the same order,
+   three to a line, each under its heading (data-h, set by labelTableControls()).
+   The camera stands beside the depths, and the × at the end of the comments. §7 with
+   its three density columns needs 80 px more: padding the card, and taking it back
+   below, is how to tell the queries, which measure the room inside the padding. */
 .pw:has(td.s-den){padding-inline:40px}
 .pw:has(td.s-den)>*{margin-inline:-40px}
 @container card (max-width:690px){
   .by-row,.by-row tbody{display:block}
   .by-row thead{display:none}
-  .by-row tbody tr{display:flex;flex-wrap:wrap;padding:6px 6px 4px;border-bottom:1px solid var(--rule2)}
-  .by-row tbody tr:last-child{border-bottom:0}
-  .pt.by-row tbody tr td:nth-child(n){position:relative;flex:1 1 var(--part,31%);min-width:0;border:0;background:none;box-shadow:none}
+  .by-row tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;position:relative;overflow:hidden;
+    margin-bottom:14px;border:1px solid var(--rule);border-radius:var(--r);background:var(--rule)}
+  .pt.by-row tbody tr td:nth-child(n){position:relative;min-width:0;border:0;background:var(--w);box-shadow:none}
   .by-row td[data-h]::before{content:attr(data-h);position:absolute;left:var(--cell);top:9px;
     font:500 11px/1 var(--sans);color:var(--ink3);white-space:nowrap;pointer-events:none}
   .pt.by-row td input,.pt.by-row td select{height:48px;min-width:0;padding:22px 0 5px var(--cell);border-radius:var(--r-sm)}
-  .pt.by-row td select{background-position:right 10px bottom 10px}
-  .by-row tbody tr.row-warn{box-shadow:inset 3px 0 0 var(--amber)}
+  .pt.by-row td select{background-position:right 12px bottom 10px}
+  #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:12px}
+  #s7 td:nth-child(-n+2) input{font-weight:600}
+  #s7 td.s-cam{grid-area:1/3;display:flex}   /* all of it is the button */
+  #s7 .cam{flex:1;height:48px;justify-content:flex-start;align-items:flex-end;padding:0 0 6px calc(var(--cell) - 1px);border-radius:var(--r-sm)}
+  #s7 .cam-n{line-height:18px}
+  #s7 .lp-toggle{height:48px;padding:15px 6px 0 9px}
+  #s8 td:nth-child(5){grid-column:span 2}
+  .by-row td:has(>input[type=text]){grid-column:1/-1}
+  .pt.by-row td input[type=text]{padding-right:46px}
+  .pt.by-row tbody tr td.s-den-avg{background:var(--surface-soft)}
+  .pt.by-row tbody tr:not(.lp-row) td:last-child{position:absolute;right:-1px;bottom:0;display:grid;place-items:center;height:48px;background:none}
+  /* what needs something, and where the typing is: a bar down the whole card */
+  .by-row tbody tr:is(.row-warn,:focus-within)::after{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:3px;background:var(--amber)}
+  .by-row tbody tr:focus-within::after{background:var(--acc)}
   .pt.by-row tbody tr.row-warn td:nth-child(n){box-shadow:none}
-  .by-row tbody tr:focus-within{background:color-mix(in srgb,var(--acc) 7%,var(--w));box-shadow:inset 3px 0 0 var(--acc)}
-  #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:8px}
-  #s7 td:nth-child(1){--part:17%} #s7 td:nth-child(2){--part:24%} #s7 td:nth-child(3){--part:20%}
-  #s7 td:nth-child(4){--part:14%} #s7 td:nth-child(5){--part:20%} #s7 td.s-note{--part:45%}
-  #s8 td:nth-child(1){--part:22%} #s8 td:nth-child(2){--part:19%} #s8 td:nth-child(3){--part:30%}
-  #s8 td:nth-child(4){--part:25%} #s8 td:nth-child(5){--part:30%} #s8 td:nth-child(6){--part:50%}
-  .pt.by-row tbody tr td:is(.s-cam,:last-child){flex:0 0 auto;align-self:center}
-  .pt.by-row tbody tr.lp-row td:last-child{flex:1 1 100%;align-self:auto;padding:4px 8px 10px}
+  .pt.by-row tbody tr:focus-within td:nth-child(n){background:color-mix(in srgb,var(--acc) 7%,var(--w))}
+  /* a layer's photos stay with it */
+  .by-row tbody tr:has(+.lp-row){margin-bottom:0;border-bottom:0;border-radius:var(--r) var(--r) 0 0}
+  .by-row tbody tr.lp-row{border-radius:0 0 var(--r) var(--r)}
+  .pt.by-row tbody tr.lp-row td:last-child{grid-column:1/-1;padding:10px 12px 12px;background:color-mix(in srgb,var(--acc) 6%,var(--w))}
+  .pw-scroll:has(.by-row)~.table-actions{overflow:hidden;border:1px solid var(--rule);border-radius:var(--r);background:var(--w)}
+  .pw-scroll:has(.by-row)~.live:not([hidden]){border:1px solid var(--rule);border-bottom:0;border-radius:var(--r) var(--r) 0 0}
+  .pw-scroll:has(.by-row)~.live:not([hidden])+.table-actions{border-radius:0 0 var(--r) var(--r)}
 }
-@container card (max-width:300px){   /* the smallest phones, and larger ones zoomed */
-  #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:4px}
+@container card (min-width:580px) and (max-width:690px){   /* a small phone on its side: two lines, not four */
+  .by-row tbody tr{grid-template-columns:repeat(6,minmax(0,1fr))}
+  #s7 tr:not(:has(td.s-den)) td.s-note{grid-column:4/-1}
+}
+/* The card around the table goes then. It cannot ask for its own width, so its section does. */
+#s7 .sec-body,#s8 .sec-body{container:sheet/inline-size}
+@container sheet (max-width:692px){.pw:has(.by-row){border:0;border-radius:0;background:none;overflow:visible}}
+@container sheet (max-width:772px){.pw:has(td.s-den){border:0;border-radius:0;background:none;overflow:visible}}
+/* the smallest phones, and larger ones zoomed */
+@container sheet (max-width:302px){
+  #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:6px}
+  .by-row td[data-h]::before{font-size:10px;letter-spacing:-.01em}
+}
+@container card (max-width:300px){
   #s4 .pt th{font-size:11px;letter-spacing:-.02em}
   #s6 .pt th{padding-left:4px;font-size:10px;letter-spacing:-.03em}
-  .by-row td[data-h]::before{font-size:10px;letter-spacing:-.01em}
 }
 
 .del{width:28px;height:28px;border:none;background:transparent;color:var(--ink3);

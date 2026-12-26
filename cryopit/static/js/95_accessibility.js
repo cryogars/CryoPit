@@ -26,11 +26,11 @@
   function labelTableControls(){
     document.querySelectorAll('table').forEach(table=>{
       // a hidden heading (density per layer, when it is off) has no cell under it
-      const shown=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none'),headers=shown.map(h=>cleanLabel(h.textContent));
+      const headers=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none').map(h=>cleanLabel(h.textContent));
       table.querySelectorAll('tbody tr').forEach((row,rowIndex)=>{
         [...row.children].forEach((cell,colIndex)=>{
           const heading=headers[colIndex];if(!heading)return;
-          if(!cell.dataset.h&&!row.classList.contains('lp-row'))cell.dataset.h=shown[colIndex].dataset.short??heading;   // its label when the row is a small form
+          if(!cell.dataset.h&&!row.classList.contains('lp-row'))cell.dataset.h=heading;   // its label when the row is a card
           cell.querySelectorAll('input,select,textarea,button').forEach(control=>{
             // its own row's number still, after rows are removed or sorted
             const name=`${heading}, row ${rowIndex+1}`,had=control.getAttribute('aria-label');
@@ -64,6 +64,14 @@
     document.querySelectorAll('.pt input[type=number]:not([inputmode]),input[type=number][min="0"]:not([inputmode])')
       .forEach(el=>{if(!el.closest('#tb'))el.setAttribute('inputmode','decimal');});
   }
+  // Its Return key says what it does: a row down in a table, else Done (keyboardAway()).
+  function returnKey(){
+    document.querySelectorAll('.sec input').forEach(el=>{
+      const row=el.closest('.pt tbody tr');let next=row&&row.nextElementSibling;
+      if(next&&next.classList.contains('lp-row'))next=next.nextElementSibling;
+      el.setAttribute('enterkeyhint',next?'next':'done');
+    });
+  }
   function syncLifecycleBanners(){
     const record=document.getElementById('record-mode');
     const recordOpen=!!record&&!record.hidden;
@@ -87,14 +95,14 @@
       .forEach(el=>el.setAttribute('tabindex','0'));
   }
   function enhanceCryoPitUI(){
-    reachByTab();labelFieldCards();labelTableControls();numberPad();syncLifecycleBanners();
+    reachByTab();labelFieldCards();labelTableControls();numberPad();returnKey();syncLifecycleBanners();
     document.body.classList.add('ui-ready');
     // Dynamic table rows are added after startup; refresh their accessible
     // names when the DOM changes, but batch work into one microtask.
     let queued=false;
     const observer=new MutationObserver(()=>{
       if(queued)return;queued=true;
-      queueMicrotask(()=>{queued=false;labelFieldCards();labelTableControls();numberPad();});
+      queueMicrotask(()=>{queued=false;labelFieldCards();labelTableControls();numberPad();returnKey();});
     });
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
     new MutationObserver(reachByTab).observe(page.body,{childList:true,subtree:true});   // rows, pits and photos come later
