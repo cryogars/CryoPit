@@ -44,8 +44,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, backup_places, transfer
-from .backup_files import (TEMP, Reader, Unread, as_record, file_name, line_from_zip, put,
-                           put_json, read_json, write_index)
+from .backup_files import (INDEX, TEMP, Reader, Unread, as_record, fetch, file_name,
+                           line_from_zip, put, put_json, read_json, write_index)
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .fileutil import DAMAGED, DISK_FULL, disk_problem, sha256_file, stop_reason
@@ -75,6 +75,9 @@ photographs. A ZIP opens on any computer, with or without CryoPit.
 To bring pits back, or to put the pits of several computers together: open
 CryoPit, press the backup button at the top right of Home, choose the place this
 folder is in, and press Add.
+
+Did someone send you pits by email? Save them in this folder, and CryoPit offers
+them on Home too.
 
 Please leave the files in here as they are. A computer's folder may be renamed.
 """
@@ -298,20 +301,33 @@ class BackupFolder:
         return place
 
     @staticmethod
-    def _computers(place):
-        """The computers' folders at a place."""
-        def folders(path):
-            try:
-                with os.scandir(path) as entries:
-                    return sorted(Path(e.path) for e in entries
-                                  if not e.name.startswith((".", "~")) and e.is_dir())
-            except OSError:
-                return []
+    def _folders(path):
+        try:
+            with os.scandir(path) as entries:
+                return sorted(Path(e.path) for e in entries
+                              if not e.name.startswith((".", "~")) and e.is_dir())
+        except OSError:
+            return []
+
+    def _backups(self, place):
         root = Path(place["path"])
         backups = [root / FOLDER]
         if place["kind"] == "cloud":        # on a drive there is one, and nothing else is looked at
-            backups += [f for f in folders(root) if f.name != FOLDER and TWIN.fullmatch(f.name)]
-        return [computer for backup in backups for computer in folders(backup)]
+            backups += [f for f in self._folders(root) if f.name != FOLDER and TWIN.fullmatch(f.name)]
+        return backups
+
+    def _computers(self, place):
+        """The computers' folders at a place."""
+        return [computer for backup in self._backups(place) for computer in self._folders(backup)]
+
+    def _with_pits(self, place):
+        """Those, and where people put pits that were sent to them: in CryoPit
+        backup itself, or in a folder in a folder, as Windows unpacks a ZIP.
+        They are only read. This computer's own folder is one of _computers()."""
+        computers = self._computers(place)
+        return [*self._backups(place), *computers,
+                *(inner for folder in computers if not os.path.exists(folder / INDEX)
+                  for inner in self._folders(folder))]
 
     def _my_folder(self, place):
         """This computer's own folder at a place, or None. Its mark is in the
@@ -554,7 +570,7 @@ class BackupFolder:
             places.setdefault(chosen["path"], chosen)
         found = {}
         for place in places.values():
-            for folder in self._computers(place):
+            for folder in self._with_pits(place):
                 with contextlib.suppress(Unread):
                     holds = self._reader.read(folder)
                     if holds:
@@ -644,7 +660,7 @@ class BackupFolder:
                     return DISK_FULL
                 here = Path(tmp) / "pit.zip"        # first, so a slow drive keeps nobody waiting
                 try:
-                    shutil.copyfile(folder / line["file"], here)
+                    fetch(folder / line["file"], here)
                 except OSError as exc:
                     return DISK_FULL if disk_problem(exc, self.data) == DISK_FULL else UNREAD
                 report = transfer.import_transfer(here, destination_owner=self.owner,

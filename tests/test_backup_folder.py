@@ -23,6 +23,7 @@ import tempfile
 import threading
 import types
 import uuid
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -175,7 +176,8 @@ def test_choosing_a_drive_copies_every_pit_and_then_only_what_changed():
     shelf = mac.shelf(drive["path"])
     assert shelf.name == "Maria's MacBook"
     assert zips(shelf) == ["WY2026_CountyLine20260210_20260210.zip", "WY2026_Skyway20260210_20260210.zip"]
-    assert "press Add" in (shelf.parent / "Read me.txt").read_text("utf-8")
+    read_me = (shelf.parent / "Read me.txt").read_text("utf-8")
+    assert "press Add" in read_me and "by email" in read_me
     for name in zips(shelf):
         mac.transfer.verify_transfer(shelf / name)
     before = {name: (shelf / name).stat().st_mtime_ns for name in zips(shelf)}
@@ -297,12 +299,101 @@ def test_a_server_takes_a_laptops_folder_with_one_command():
     code, said = take(ben.shelf(drive["path"]), "--owner", "ben")
     assert code == 0 and "1 already, 1 imported" in said and len(here()) == 3, said
 
+    # A pit whose ZIP someone unpacked on the way.
+    ben.archive("Pine Flat", "2026-02-12", density=300, site_id=ben.sql(
+        "SELECT site_id FROM sites WHERE site='Pine Flat'")[0][0])
+    ben.round()
+    with zipfile.ZipFile(next(ben.shelf(drive["path"]).glob("*PineFlat*.zip"))) as zf:
+        zf.extractall(TMP / "by email" / "unpacked")
+    code, said = take(TMP / "by email" / "unpacked", "--owner", "ben")
+    assert code == 0 and "In all: 1 imported" in said, said
+    assert server.sql("SELECT COUNT(*) FROM site_revisions r JOIN sites s USING(site_id)"
+                      " WHERE site='Pine Flat'") == [(2,)]
+
     # The pits on a stick can be several people's, so one laptop is named.
     code, said = take(top, "--owner", "ana")
     assert code == 2 and said.strip().endswith(": Ana's laptop, Ben's laptop."), said
     code, said = take(TMP, "--owner", "ana")
     assert code == 2 and "There are no pits from CryoPit in" in said, said
     assert len(here()) == 3
+
+
+def test_pits_that_were_sent_are_found_wherever_they_were_put():
+    """From an evening with internet and no drive: a laptop's folder or a pit's
+    ZIP comes by email, and someone moves it into the main computer's backup."""
+    ben, lab = setup("Ben", "Lab")
+    desk = place(TMP / f"desk-{uuid.uuid4().hex[:6]}" / "Desktop", "folder")
+    site_id = ben.archive("Pine Flat")
+    ben.photo(site_id)
+    ben.keeper.choose(desk["path"])
+    ben.round()
+    sent = ben.shelf(desk["path"])
+    [zipped] = sent.glob("*.zip")
+    lab.keeper.choose(stick("LAB DISK")["path"])
+    lab.round()
+    backup = Path(DRIVES[0]["path"]) / "CryoPit backup"
+
+    def one(name):
+        (backup / name).parent.mkdir(exist_ok=True)
+        shutil.copy(zipped, backup / name)
+
+    def unpacked(name):
+        with zipfile.ZipFile(zipped) as zf:
+            zf.extractall(backup / name)
+        (backup / name / ".DS_Store").write_bytes(b"a Mac's")
+
+    def tree():
+        return sorted(str(p.relative_to(backup)) for p in backup.rglob("*") if "Lab" not in p.parts)
+    for put, where, name in (
+            (one, zipped.name, "CryoPit backup"),
+            (one, f"From email/{zipped.stem} (1).zip", "From email"),       # downloaded twice
+            (one, f"Lab/{zipped.name}", "Lab"),
+            (lambda to: shutil.copytree(sent, backup / to), "Ben", "Ben"),
+            (lambda to: shutil.copytree(sent, backup / to), "Ben/Ben", "Ben"),      # Windows, "Extract all"
+            (unpacked, zipped.stem, zipped.stem),                           # Safari does that by itself
+            (unpacked, f"From email/{zipped.stem}", zipped.stem)):
+        put(where)
+        assert offers(lab.round()) == {name: 1}, where
+        if put is not unpacked:
+            top = backup / (where if where.startswith("Lab/") else where.split("/")[0])
+            shutil.rmtree(top) if top.is_dir() else top.unlink()
+        elif "/" not in where:
+            before = tree()
+            added = add_all(lab, name)
+            assert (added["added"], added["left_out"]) == (1, []), added
+            assert lab.sql("SELECT sha256 FROM attachments") == ben.sql("SELECT sha256 FROM attachments")
+            assert lab.sql("SELECT revision_id FROM site_revisions") == ben.sql("SELECT revision_id FROM site_revisions")
+            assert tree() == before, "nothing is written in what someone put there"
+            assert offers(lab.round()) == {name: 0}
+            shutil.rmtree(backup / where)
+            ben.archive("Pine Flat", density=300, site_id=site_id)
+            ben.round()                     # a newer version, for the last one
+    assert add_all(lab, zipped.stem)["updated"] == 1
+    # Half of it is missing: that is said, and what is here stays.
+    ben.archive("Pine Flat", density=350, site_id=site_id)
+    ben.round()
+    unpacked("Half")
+    next((backup / "Half").rglob("*.csv")).unlink()
+    assert offers(lab.round())["Half"] == 1
+    assert len(add_all(lab, "Half")["left_out"]) == 1
+    assert lab.sql("SELECT COUNT(*) FROM site_revisions") == [(2,)]
+
+
+def test_a_copy_of_its_own_folder_further_in_is_never_written_to():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    mac.archive("Skyway")
+    mac.keeper.choose(drive["path"])
+    mac.round()
+    backup = Path(drive["path"]) / "CryoPit backup"
+    (backup / "Mac").rename(backup / "moved")
+    (backup / "Old").mkdir()
+    (backup / "moved").rename(backup / "Old" / "Mac")
+    mac.archive("County Line")
+    assert mac.round(2)["state"] == "strange"       # as with another drive of the same name
+    mac.keeper.choose(drive["path"])
+    assert mac.round()["state"] == "done"
+    assert len(zips(backup / "Mac")) == 2 and len(zips(backup / "Old" / "Mac")) == 1
 
 
 def test_a_drive_that_is_away_is_waited_for():
@@ -734,6 +825,28 @@ def test_nothing_in_a_folder_from_elsewhere_is_taken_on_trust():
     assert mac.pits() == []
     (shelf / "pits.json").write_text(json.dumps({"format": "cryopit-backup-folder-v9", "pits": [good]}), "utf-8")
     assert mac.round()["sources"] == [], "a newer CryoPit's folder is left alone"
+    # An unpacked pit is only what is in its own folder, whatever it names.
+    shutil.rmtree(shelf)
+    other = place(TMP / f"other-{uuid.uuid4().hex[:6]}", "folder")
+    mac.archive("Skyway")
+    mac.keeper.choose(other["path"])
+    mac.round()
+    with zipfile.ZipFile(next(mac.shelf(other["path"]).glob("*.zip"))) as zf:
+        zf.extractall(shelf / "Pit")
+    manifest = json.loads((shelf / "Pit" / "manifest.json").read_text("utf-8"))
+    [pit] = manifest["pits"]
+    outside = TMP / "outside.json"
+    (shelf / "Pit" / pit["record_path"]).rename(outside)
+    for path in (str(outside), os.path.relpath(outside, shelf / "Pit")):
+        manifest["pits"] = [{**pit, "record_path": path}]
+        manifest["files"] = [{**f, "path": path} if f["path"] == pit["record_path"] else f
+                             for f in manifest["files"]]
+        (shelf / "Pit" / "manifest.json").write_text(json.dumps(manifest), "utf-8")
+        assert "Pit" not in offers(mac.round()), path
+        mac.backup_files.fetch(shelf / "Pit" / "manifest.json", TMP / "again.zip")
+        with zipfile.ZipFile(TMP / "again.zip") as zf:
+            assert not [n for n in zf.namelist() if "outside" in n or ".." in n]
+        pit["record_path"] = path
 
 
 def test_pits_that_cannot_be_added_say_why():

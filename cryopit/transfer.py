@@ -21,6 +21,7 @@ import contextlib
 import json
 import shutil
 import sys
+import tempfile
 import uuid
 import zipfile
 from collections import Counter
@@ -1407,13 +1408,19 @@ def _laptop_folder(path: Path):
 def _take_all(folder: Path, take, data):
     """One report on every pit in a laptop's folder. What stops one pit does not
     stop the others. As with Add on Home, what the laptop deleted stays out."""
+    from .backup_files import fetch
     items, deleted = [], 0
     for line in _laptop_folder(folder):
         if line["deleted"]:
             deleted += 1
             continue
         try:
-            items += take(folder / line["file"])["items"]
+            with tempfile.TemporaryDirectory(prefix="cryopit-") as tmp:
+                file = folder / line["file"]
+                if file.name == MANIFEST:           # someone unpacked the pit's ZIP
+                    fetch(file, Path(tmp) / "pit.zip")
+                    file = Path(tmp) / "pit.zip"
+                items += take(file)["items"]
         except Exception as exc:
             reason = _why_not(exc, data)
             if reason is None:

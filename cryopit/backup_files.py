@@ -17,6 +17,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import time
 import uuid
 import zipfile
@@ -30,7 +31,7 @@ INDEX = "pits.json"
 FORMAT = "cryopit-backup-folder-v1"
 TEMP = "~cryopit-"              # OneDrive and Dropbox leave ~names.tmp alone
 MAX_JSON = 64 * 1024 * 1024     # an index, or the record in a pit's file
-_PIT_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ -]{0,120}\.zip")
+_PIT_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ ()-]{0,120}\.zip")    # "(1)": downloaded twice
 _TEXTS = ("pit_id", "folder", "site", "location", "date", "origin", "made_by", "fingerprint")
 
 
@@ -103,7 +104,8 @@ def _line(raw):
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
     line.update((name, str(raw.get(name) or "")[:300]) for name in _TEXTS)
-    proper = (line["revisions"] and line["pit_id"] and _PIT_FILE.fullmatch(line["file"])
+    proper = (line["revisions"] and line["pit_id"]
+              and (_PIT_FILE.fullmatch(line["file"]) or line["file"] == transfer.MANIFEST)
               and safe_name(line["folder"], "") == line["folder"] != ""
               and all(isinstance(cm, (int, float, type(None)))
                       for photo in line["photos"] for cm in photo[2:]))
@@ -111,16 +113,21 @@ def _line(raw):
 
 
 def line_from_zip(path):
-    """The same line, read from the pit's file itself."""
+    """The same line, read from the pit's file itself. Safari and Windows unpack
+    a ZIP that came by email: then it is the manifest in the pit's folder."""
+    path = Path(path)
+    unpacked = path.name == transfer.MANIFEST
+
     def member(name):
-        if zf.getinfo(name).file_size > MAX_JSON:
+        file = path.parent / name
+        if (file.stat().st_size if unpacked else zf.getinfo(name).file_size) > MAX_JSON:
             raise ValueError("too large")
-        return json.loads(zf.read(name))
+        return json.loads(file.read_bytes() if unpacked else zf.read(name))
     try:
-        with zipfile.ZipFile(path) as zf:
+        with contextlib.nullcontext() if unpacked else zipfile.ZipFile(path) as zf:
             manifest = member(transfer.MANIFEST)
             [pit] = manifest["pits"]
-            record = member(pit["record_path"])
+            record = member(f"pits/{uuid.UUID(pit['site_id'])}/record.json")    # not a path it names
         meta = record["revisions"][-1]["payload"]["meta"]
         return _line({
             "site_id": record["site_id"], "pit_id": record["pit_id"],
@@ -131,10 +138,25 @@ def line_from_zip(path):
                        for a in record["attachments"]],
             "origin": record["revisions"][0]["source_installation_id"],
             "made_by": manifest["source_installation_id"], "payload": manifest["payload_version"],
-            "file": Path(path).name, "size": Path(path).stat().st_size,
+            "file": path.name, "size": sum(int(f["size"]) for f in manifest["files"]) if unpacked
+            else path.stat().st_size,
         })
     except (*DAMAGED, OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError):
         return None
+
+
+def fetch(file: Path, here: Path):
+    """Copy a pit's file to this computer. An unpacked one is a ZIP again there."""
+    if file.name != transfer.MANIFEST:
+        shutil.copyfile(file, here)
+        return
+    declared = (_json(file) or {}).get("files")
+    names = {f.get("path") for f in declared if isinstance(f, dict)} if isinstance(declared, list) else set()
+    with zipfile.ZipFile(here, "w", strict_timestamps=False) as zf:
+        for path in file.parent.rglob("*"):         # not what a Mac adds, such as .DS_Store
+            name = path.relative_to(file.parent).as_posix()
+            if name in names | {transfer.MANIFEST} and path.is_file():
+                zf.write(path, name)
 
 
 def as_record(line):
@@ -185,7 +207,7 @@ class Reader:
         try:
             with os.scandir(folder) as entries:
                 for entry in entries:
-                    if entry.name == INDEX or _PIT_FILE.fullmatch(entry.name):
+                    if entry.name in (INDEX, transfer.MANIFEST) or _PIT_FILE.fullmatch(entry.name):
                         look = entry.stat()
                         if entry.name == INDEX:
                             index = (look.st_size, look.st_mtime_ns)
