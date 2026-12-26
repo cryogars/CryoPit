@@ -192,6 +192,21 @@ def test_a_full_or_locked_disk_is_said_in_plain_words():
             locked.chmod(0o700)
 
 
+def test_a_copy_that_is_done_just_then_stops_no_other():
+    """Each task clears its own folder away, also while another one looks for
+    what a crash left behind."""
+    here, listing = TMP / "busy", Path.glob
+    (here / ".cryopit-copy-another").mkdir(parents=True)
+
+    def glob(folder, pattern):
+        for path in listing(folder, pattern):
+            path.rmdir()
+            yield path
+    with mock.patch.object(Path, "glob", glob), lifecycle.scratch(here) as mine:
+        assert Path(mine).is_dir()
+    assert not any(here.iterdir())
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

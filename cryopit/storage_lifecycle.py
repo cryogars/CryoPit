@@ -265,10 +265,11 @@ def scratch_file(folder: str | os.PathLike[str], suffix: str) -> Path:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob(_SCRATCH + "*"):
-        if time.time() - old.stat().st_mtime > _SCRATCH_SECONDS:
-            shutil.rmtree(old, ignore_errors=True)
-            if old.is_file():
-                old.unlink()
+        with contextlib.suppress(OSError):      # another task's, which was done with it just then
+            if time.time() - old.stat().st_mtime > _SCRATCH_SECONDS:
+                shutil.rmtree(old, ignore_errors=True)
+                if old.is_file():
+                    old.unlink()
     return folder / f"{_SCRATCH}{uuid.uuid4().hex[:8]}{suffix}"
 
 
