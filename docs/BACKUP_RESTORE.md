@@ -27,6 +27,9 @@ new laptop gets your pits back, and how
 [several laptops bring theirs together](MERGING.md). Nothing is added by itself:
 Home shows what is there, and you press **Add**.
 
+CryoPit finds a **CryoPit backup** folder by itself on any drive you plug in. It looks
+nowhere else on the computer, only in the place you chose.
+
 ## Turn it on
 
 Press **Back up** at the top right of Home and choose a place from the list.
