@@ -7,8 +7,8 @@ So a layer of 62-45 cm that becomes 62-40 cm takes its photographs along:
 - In the pit itself the form knows which row became which, and says so with
   Archive (moves_for()).
 - Between two computers nothing says it. For a photograph that is filed under no
-  layer of the version that counts, the photographs that both have say where its
-  layer is now, and if they do not, the pit's versions (followed()).
+  layer of the version that counts, the pit's versions say where its layer is now,
+  and if they do not, the photographs that both have (followed()).
 
 The rows change in the transaction that saves the pit (refile()). The files come
 after them: attachment_storage.check_files(), at the end of every archive and
@@ -26,6 +26,7 @@ from .attachment_limits import STRAT_PER_LAYER
 from .attachment_storage import target_relpath
 
 LAYER = "stratigraphy"
+ONE_MORE = 10       # cm: what a joint more, or one less, counts for in _same()
 
 
 def depths(payload):
@@ -68,17 +69,45 @@ def _from_the_top(layers):
     return sorted((tuple(at) for at in layers if None not in at), reverse=True)
 
 
-def _now_at(at, layers, versions):
-    """Where the layer is that was at these depths in another version: at the same
-    place among as many layers, unless one of the others covers more of it."""
-    places = {v.index(at) for v in versions if at in v and len(v) == len(layers)}
-    if len(places) == 1:
-        def shared(layer):
-            return min(at[0], layer[0]) - max(at[1], layer[1])
-        [place] = places
-        if 0 < shared(layers[place]) == max(map(shared, layers)):
-            return layers[place]
-    return None
+def _joints(layers):
+    """Where the layers meet, from the top: [(the end of one, the top of the next)].
+    Mostly it is one depth, unless a layer was forgotten there."""
+    return list(zip([layers[0][0], *(bottom for _, bottom in layers)],
+                    [*(top for top, _ in layers), layers[-1][1]])) if layers else []
+
+
+def _same(old, new):
+    """{a joint of one version: the same one in another}, as numbers: the way that
+    changes least. A depth that was corrected moved one, however far, and a layer
+    that was split in two has one more."""
+    def moved(i, j):
+        return min(sum(abs(a - b) for a, b in zip(old[i - 1], new[j - 1])) / 2, 2 * ONE_MORE - 1)
+    cost = [[ONE_MORE * (i + j) for j in range(len(new) + 1)] for i in range(len(old) + 1)]
+    for i in range(1, len(old) + 1):
+        for j in range(1, len(new) + 1):
+            cost[i][j] = min(cost[i - 1][j - 1] + moved(i, j),
+                             cost[i - 1][j] + ONE_MORE, cost[i][j - 1] + ONE_MORE)
+    same, i, j = {}, len(old), len(new)
+    while i and j:
+        if cost[i][j] == cost[i - 1][j - 1] + moved(i, j):
+            i, j = i - 1, j - 1
+            same[i] = j
+        elif cost[i][j] == cost[i - 1][j] + ONE_MORE:
+            i -= 1
+        else:
+            j -= 1
+    return same
+
+
+def _became(version, layers):
+    """{a layer of another version: the same one here}: the one between the same
+    joints. Seen from the top and from the bottom: where that differs, nobody can
+    know."""
+    old, new = _joints(version), _joints(layers)
+    up, down = _same(old, new), _same(old[::-1], new[::-1])
+    same = {i: j for i, j in up.items() if down.get(len(old) - 1 - i) == len(new) - 1 - j}
+    return {at: layers[same[n]] for n, at in enumerate(version)
+            if n in same and same.get(n + 1) == same[n] + 1}
 
 
 def followed(counted, others, layers, versions, counted_deleted=(), others_deleted=()):
@@ -90,14 +119,15 @@ def followed(counted, others, layers, versions, counted_deleted=(), others_delet
     top, bottom), and what each deleted, ``layers`` the depths of the version that
     counts, and ``versions`` those of the others there are.
 
-    First the photographs that both have say it: one that each has once is the
-    same one, before the correction and after, and the rest of its layer went
-    along. Then the versions do. One that was deleted follows its layer, and says
-    nothing about it: it may have been on the wrong one.
+    The versions say it first. Where they do not, or when two layers changed
+    places, the photographs that both have do: one that each has once is the same
+    one, before the correction and after, and the rest of its layer went along.
+    One that was deleted follows its layer, and says nothing about it: it was on
+    the wrong one, and may be on another now.
 
     What both have under the same old depth stays there. One of the side that
     counts moves only to a layer where the other side has it: it is there once."""
-    order, versions = _from_the_top(layers), [_from_the_top(v) for v in versions]
+    order, versions = _from_the_top(layers), {tuple(_from_the_top(v)) for v in versions}
     counted, others, counted_deleted, others_deleted = (
         {tuple(p) for p in photos if p[0] == LAYER}
         for photos in (counted, others, counted_deleted, others_deleted))
@@ -111,15 +141,23 @@ def followed(counted, others, layers, versions, counted_deleted=(), others_delet
         return [p[2:] for p in places if p in there and p not in known]
 
     lost, known = loose(others - counted), others | others_deleted
-    times, became = Counter(p[1] for p in lost), {}
+    old = {p[2:] for p in lost} | {p[2:] for p in loose(counted - others)} | {
+        p[2:] for p in loose(others_deleted)}
+    became = [_became(version, order) for version in versions if old & set(version)]
+    by_versions = {at: {now[at] for now in became if at in now} for at in old}
+    by_photos, times = {at: set() for at in old}, Counter(p[1] for p in lost)
+    by_hand = {p[1] for p in counted_deleted | others_deleted}
     for photo in lost:
         places = free(photo, counted, known)
-        if times[photo[1]] == len(places) == 1:
-            became.setdefault(photo[2:], set()).add(places[0])
+        if times[photo[1]] == len(places) == 1 and photo[1] not in by_hand:
+            by_photos[photo[2:]].add(places[0])
 
     def layer_of(photo):
-        places = became.get(photo[2:], ())
-        return min(places) if len(places) == 1 else _now_at(photo[2:], order, versions)
+        said, seen = by_versions[photo[2:]], by_photos[photo[2:]]
+        changed_places = said in [by_photos[at] for at in old - {photo[2:]}]
+        [at] = seen if len(seen) == 1 and (len(said) != 1 or changed_places) else \
+            said if len(said) == 1 else [None]
+        return at
 
     went, back = {}, {}
 
@@ -128,6 +166,9 @@ def followed(counted, others, layers, versions, counted_deleted=(), others_delet
         for photos in there:
             photos.add((LAYER, photo[1], *at))
 
+    for photo in loose(others_deleted):
+        if layer_of(photo):
+            put(photo, layer_of(photo), went, known)
     for photo in lost:                  # one on two layers: first where its layer is
         if layer_of(photo) in free(photo, counted, known):
             put(photo, layer_of(photo), went, known, others)
@@ -142,9 +183,9 @@ def followed(counted, others, layers, versions, counted_deleted=(), others_delet
         if at:
             put(photo, layer_of(photo) if layer_of(photo) in at else at[0], back, known)
     for photo in loose(others_deleted):
-        at = [layer_of(photo), *free(photo, counted, others)]
-        if any(at):
-            put(photo, next(filter(None, at)), went)
+        at = free(photo, counted, others)
+        if at and photo not in went:
+            put(photo, at[0], went)
     return back, went
 
 

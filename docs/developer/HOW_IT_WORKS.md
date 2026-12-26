@@ -73,11 +73,11 @@ layer is inserted. Depths get corrected, though, and the photographs go along:
   over or restored from a draft. Archive sends `photo_moves`: which layer has other
   depths now, since which revision. Sent twice, or after the pit was archived elsewhere,
   it does nothing the second time.
-- **Between computers** there is no such list (`layer_photos.followed()`). A photograph
-  that both have says where its layer is now, and the others of that layer go along. Where
-  there is none, the pit's versions do: the layer at the same place among as many, unless
-  another one covers more of the old depths. What nothing says stays under its old depth,
-  visible in Attachments.
+- **Between computers** there is no such list (`layer_photos.followed()`). The pit's
+  versions say which layer became which. They are compared where their layers meet, for
+  the way that changes least: a corrected depth moved such a place, a split layer has one
+  more. Where they do not say it, a photograph that both have does, and the others of its
+  layer go along. What nothing says stays under its old depth, visible in Attachments.
 - **The files follow the database.** `check_files()` finds a file that is not where its
   row says elsewhere in `uploads/`, by its fingerprint, and puts it there. So a crash
   between the two needs no journal, and a photo moved by hand comes back too.

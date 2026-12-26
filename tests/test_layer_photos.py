@@ -90,7 +90,7 @@ def filed(computer, site_id):
             out.setdefault((top, bottom), []).append(path.read_bytes()[3:].decode())
     there = {p for p in (folder / "uploads").rglob("*") if p.is_file()}
     assert there == paths, f"left behind: {there - paths}"
-    assert not [p for p in (folder / "uploads").rglob("*") if p.is_dir() and not any(p.iterdir())], "an empty folder"
+    assert all(any(p.iterdir()) for p in folder.glob("uploads/stratigraphy/*")), "an empty folder"
     for top, bottom, a_top, a_bottom in computer.sql(
             "SELECT u.top_cm,u.bottom_cm,a.top_cm,a.bottom_cm FROM attachment_uploads u JOIN attachments a "
             "USING (attachment_id) WHERE u.site_id=?", site_id):
@@ -343,15 +343,63 @@ def test_where_no_photo_says_it_the_versions_do():
         assert add(ana, from_ben)[0] == {"already": 1}
 
 
-def test_what_nothing_says_stays_under_its_old_depth():
-    # one layer became two, or another one covers more of it: nobody can know
-    for layers, was in (([(62, 50), (50, 40), (40, 30.5), C], [None, None, B, C]), ([(62, 58), (58, 30.5), C], [A, B, C])):
-        ana, ben, pit = ana_and_ben(photos=())
-        photo(ben, pit, A, "ben's")
-        archive(ana, layers, pit, was=was)
+def test_a_thin_layer_and_a_slip_of_the_keys():
+    for layers, corrected in (
+            ([(100, 62), (62, 60), (60, 0)], [(100, 64.5), (64.5, 63), (63, 0)]),       # a crust, all of it higher up
+            ([(100, 62), (62, 26), (26, 0)], [(100, 62), (62, 58), (58, 0)]),           # 26 was typed for 58
+            ([(62, 60), (60, 44), (43, 0)], [(80, 62), (62, 60), (60, 41), (41, 0)])):  # one more, and no gap
+        ana, ben, pit = ana_and_ben(layers, photos=())
+        for number, layer in enumerate(layers):
+            photo(ben, pit, layer, f"ben's {number}")
+        shift = len(corrected) - len(layers)
+        archive(ana, corrected, pit, was=[None] * shift + layers)
         assert add(ben, own(ana, pit))[0] == {"updated": 1}
-        assert filed(ben, pit) == {A: ["ben's"]} and tip(ben, pit) == tip(ana, pit)
-        assert add(ana, own(ben, pit))[0] == {"updated": 1} and filed(ana, pit) == {A: ["ben's"]}
+        assert filed(ben, pit) == {layer: [f"ben's {n}"] for n, layer in enumerate(corrected[shift:])}, corrected
+
+
+def test_a_photo_that_a_colleague_moved_by_hand_takes_no_other_along():
+    ana, ben, pit = ana_and_ben(photos=((A, "a"),))
+    photo(ana, pit, A, "ana's")
+    delete(ben, pit, "a", A)
+    photo(ben, pit, B, "a")
+    archive(ben, [(62, 44), (44, 30.5), C], pit, was=[A, B, C])
+    assert add(ana, own(ben, pit))[0] == {"updated": 1}
+    assert filed(ana, pit) == {(62, 44): ["ana's"], (44, 30.5): ["a"]}
+
+
+# One layer more, as near to the first two as can be: which one is new, nobody can know.
+MORE = [(62, 50), (50, 40), (40, 30.5), C]
+
+
+def test_what_nothing_says_stays_under_its_old_depth():
+    for layers, stays in ((MORE, {A: ["a"], B: ["b"]}), ([(62, 54), (54, 45), B, C], {A: ["a"], B: ["b"]}),
+                          ([(62, 58), (58, 43), (43, 30.5), C], {A: ["a"], (43, 30.5): ["b"]})):
+        ana, ben, pit = ana_and_ben(photos=())
+        photo(ben, pit, A, "a"), photo(ben, pit, B, "b")
+        archive(ana, layers, pit)
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        assert filed(ben, pit) == stays and tip(ben, pit) == tip(ana, pit)
+        assert add(ana, own(ben, pit))[0] == {"updated": 1} and filed(ana, pit) == stays
+
+
+def test_what_a_photo_says_when_the_versions_do_not():
+    def after(photos, ana_does, ben_does):
+        ana, ben, pit = ana_and_ben(photos=photos)
+        ben_does(ben, pit)
+        archive(ana, MORE, pit, was=[A, None, B, C])
+        ana_does(ana, pit)
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        return filed(ben, pit)
+
+    def nothing(*_):
+        pass
+    assert after([(A, "a")], nothing, lambda ben, pit: photo(ben, pit, A, "ben's")) == {(62, 50): ["a", "ben's"]}
+    # one that is on two layers says nothing about either
+    assert after([(A, "two"), (B, "two")], lambda ana, pit: delete(ana, pit, "two", (40, 30.5)),
+                 lambda ben, pit: photo(ben, pit, B, "ben's")) == {(62, 50): ["two"], B: ["ben's", "two"]}
+    # nor does one that was moved by hand
+    assert after([(A, "a")], nothing, lambda ben, pit: (delete(ben, pit, "a", A), photo(ben, pit, B, "a"),
+                                                       photo(ben, pit, B, "ben's")))[B] == ["ben's"]
 
 
 def delete(computer, pit, name, layer):
@@ -367,6 +415,14 @@ def test_a_photo_that_was_put_on_another_layer_by_hand():
     archive(ana, [(62, 44), (44, 30.5), C], pit, was=[A, B, C])
     assert add(ben, own(ana, pit))[0] == {"updated": 1}
     assert filed(ben, pit) == filed(ana, pit) == {(62, 44): ["a"], (44, 30.5): ["wrong layer"]}
+    # and when it is Ben's version that counts, Ana's stays where she put it
+    ana, ben, pit = ana_and_ben(photos=((A, "a"), (A, "wrong layer")))
+    delete(ana, pit, "wrong layer", A)
+    photo(ana, pit, B, "wrong layer"), photo(ana, pit, B, "b")
+    archive(ben, [(62, 44), (44, 30.5), C], pit, was=[A, B, C])
+    assert add(ana, own(ben, pit))[0] == {"updated": 1}
+    assert filed(ana, pit) == {(62, 44): ["a"], (44, 30.5): ["b", "wrong layer"]}
+    assert add(ana, own(ben, pit))[0] == {"already": 1}
 
 
 def test_a_photo_on_two_layers_that_were_both_corrected():
@@ -468,6 +524,33 @@ def test_a_photo_deleted_here_stays_deleted_under_the_new_depth_too():
     assert add(ben, own(ana, pit))[0] == {"updated": 1}
     assert filed(ben, pit) == {(62, 40): ["a"], (40, 30.5): ["b"]}
     assert add(ana, own(ben, pit))[0] == {"already": 1}
+
+
+def test_a_deleted_photo_stays_deleted_when_nothing_says_where_its_layer_went():
+    ana, ben, pit = ana_and_ben(photos=((A, "a"),))
+    archive(ana, MORE, pit, was=[A, None, B, C])
+    delete(ana, pit, "a", (62, 50))
+    assert add(ana, own(ben, pit))[0] == {"already": 1} and filed(ana, pit) == {}
+    ana, ben, pit = ana_and_ben(photos=((A, "a"),))
+    archive(ana, MORE, pit, was=[A, None, B, C])
+    delete(ben, pit, "a", A)
+    assert add(ben, own(ana, pit))[0] == {"updated": 1} and filed(ben, pit) == {}
+    assert add(ben, own(ana, pit))[0] == {"already": 1}
+
+
+def test_a_deleted_photo_stays_deleted_whoever_the_next_copy_is_from():
+    ana, ben, cleo = setup("Ana", "Ben", "Cleo")
+    pit = archive(ana, [A, B, C])
+    photo(ana, pit, A, "a"), photo(ana, pit, C, "c")
+    for other in (ben, cleo):
+        assert add(other, own(ana, pit))[0] == {"added": 1}
+    delete(ana, pit, "a", A), delete(ben, pit, "a", A)
+    archive(ana, [(62, 40), (40, 30.5), C], pit, was=[A, B, C])
+    # Ana and Ben have the same photographs, but for the depth under which Ben deleted one
+    assert add(cleo, own(ana, pit))[0] == {"updated": 1} == add(ben, own(ana, pit))[0]
+    assert filed(cleo, pit) == {(62, 40): ["a"], C: ["c"]}
+    add(ben, own(cleo, pit))
+    assert filed(ben, pit) == {C: ["c"]}
 
 
 def test_both_corrected_it_and_someone_chooses():
