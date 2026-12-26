@@ -6,6 +6,7 @@ Run:  python3 tests/test_send_receive.py
 from __future__ import annotations
 
 import contextlib
+import errno
 import io
 import json
 import os
@@ -434,6 +435,29 @@ def test_a_pit_that_cannot_be_sent_says_why_and_stops_no_other():
             assert str(exc).startswith(says), exc
         else:
             raise AssertionError(sites)
+
+
+def test_a_disk_that_fills_up_while_the_file_is_made():
+    ben, = setup("Ben")
+    for n in range(3):
+        ben.archive(f"Pit {n}", f"2026-02-1{n}")
+    usage, whole = shutil.disk_usage(TMP), zipfile.ZipFile.write
+
+    def full(zf, path, name, *how):         # another program took the rest just then
+        zf.writestr(name, Path(path).read_bytes()[:100])
+        zf.close = lambda: zf.fp.close()    # no room for its list of contents either
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+    second = [whole, full, whole]
+    for what in (patch.object(ben.send.shutil, "disk_usage", lambda _: usage._replace(free=1000)),
+                 patch.object(zipfile.ZipFile, "write", lambda zf, path, name, *how: (
+                     second.pop(0) if name.startswith("WY") else whole)(zf, path, name, *how))):
+        with what:
+            try:
+                send(ben)
+            except ben.transfer.TransferError as exc:
+                assert str(exc) == "The disk with your pits is full. Make room, then try again.", exc
+            else:
+                raise AssertionError("a file that is not whole")
 
 
 def test_without_photographs_and_later_with_them():

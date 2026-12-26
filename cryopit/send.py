@@ -33,7 +33,7 @@ from .attachment_storage import target_relpath
 from .config import DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .download_staging import cleanup_staged_zip, create_staged_zip_path
-from .fileutil import DISK_FULL, disk_problem, stop_reason
+from .fileutil import DAMAGED, DISK_FULL, disk_problem, stop_reason
 from .revisions import ensure_installation_id
 from .storage_lifecycle import durable_replace, scratch, scratch_file
 from .transfer import TransferError
@@ -140,9 +140,16 @@ class Parcel:
     def finish(self):
         """{"name", "size", "pits": those in it, "left_out": the others, and why}"""
         if not self.inside:
-            raise TransferError(self.left_out[0]["message"] if len(self.left_out) == 1 else
-                                f"None of these {len(self.left_out)} pits could be copied. The first: "
-                                f"{self.left_out[0]['message']}")
+            first, *others = dict.fromkeys(pit["message"] for pit in self.left_out)
+            raise TransferError(first if not others else
+                                f"None of these {len(self.left_out)} pits could be copied. The first: {first}")
+        try:                # a disk that filled up just then left half a file
+            with zipfile.ZipFile(self.output) as whole:
+                complete = len(whole.namelist()) == len(self.inside) + 1    # with the Read me
+        except DAMAGED:
+            complete = False
+        if not complete:
+            raise TransferError(DISK_FULL)
         count = f"{len(self.inside)} pit{'' if len(self.inside) == 1 else 's'}"
         return {"name": f"{self._made_on or 'CryoPit'} {count} {date.today().isoformat()}.zip",
                 "size": self.output.stat().st_size,
