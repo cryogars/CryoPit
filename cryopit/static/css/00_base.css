@@ -528,9 +528,9 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 /* What is still too wide, §7's layers and §8's readings, becomes a card for each
    row, ruled like the cards of fields above: the same fields in the same order,
    three to a line, each under its heading (data-h, set by labelTableControls()).
-   The camera stands beside the depths, and the × at the end of the comments. §7 with
-   its three density columns needs 80 px more: padding the card, and taking it back
-   below, is how to tell the queries, which measure the room inside the padding. */
+   Only the × leaves its place, for the card's corner. §7 with its three density
+   columns needs 80 px more: padding the card, and taking it back below, is how to
+   tell the queries, which measure the room inside the padding. */
 .pw:has(td.s-den){padding-inline:40px}
 .pw:has(td.s-den)>*{margin-inline:-40px}
 @container card (max-width:690px){
@@ -545,15 +545,16 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
   .pt.by-row td select{background-position:right 12px bottom 10px}
   #s7 .pt,#s7 .pt:has(td.s-den),#s8 .pt{--cell:12px}
   #s7 td:nth-child(-n+2) input{font-weight:600}
-  #s7 td.s-cam{grid-area:1/3;display:flex}   /* all of it is the button */
+  #s7 td.s-note{grid-column:span 2}
+  #s7 td.s-cam{display:flex}   /* all of it is the button */
   #s7 .cam{flex:1;height:48px;justify-content:flex-start;align-items:flex-end;padding:0 0 6px calc(var(--cell) - 1px);border-radius:var(--r-sm)}
   #s7 .cam-n{line-height:18px}
   #s7 .lp-toggle{height:48px;padding:15px 6px 0 9px}
-  #s8 td:nth-child(5){grid-column:span 2}
-  .by-row td:has(>input[type=text]){grid-column:1/-1}
-  .pt.by-row td input[type=text]{padding-right:46px}
+  #s8 td:nth-child(6){grid-column:1/-1}
+  .pt.by-row td input[type=text]{padding-right:var(--cell)}
   .pt.by-row tbody tr td.s-den-avg{background:var(--surface-soft)}
-  .pt.by-row tbody tr:not(.lp-row) td:last-child{position:absolute;right:-1px;bottom:0;display:grid;place-items:center;height:48px;background:none}
+  .pt.by-row tbody tr:not(.lp-row) td:last-child{grid-area:1/-2;display:grid;place-items:center end}
+  .by-row .del{margin:0}
   /* what needs something, and where the typing is: a bar down the whole card */
   .by-row tbody tr:is(.row-warn,:focus-within)::after{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:3px;background:var(--amber)}
   .by-row tbody tr:focus-within::after{background:var(--acc)}
@@ -569,7 +570,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 }
 @container card (min-width:580px) and (max-width:690px){   /* a small phone on its side: two lines, not four */
   .by-row tbody tr{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #s7 tr:not(:has(td.s-den)) td.s-note{grid-column:4/-1}
+  #s7 tr:has(td.s-den) td.s-note{grid-column:span 5}
 }
 /* The card around the table goes then. It cannot ask for its own width, so its section does. */
 #s7 .sec-body,#s8 .sec-body{container:sheet/inline-size}

@@ -39,9 +39,9 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Tables** follow the room their card has, by container queries (`00_base.css`), so the same
   rules serve a phone, an iPad and a laptop with both side panels open. Headings wrap, then
   cells draw closer, then each layer or SSA reading becomes a card of its own (`.by-row`), ruled
-  like the other cards: a cell's label is its heading, Top and Bottom stand out, the whole
-  Photos box is the camera. Columns of numbers take what they need, and Comments (`th.rest`)
-  the rest. A typed number is never cut.
+  like the other cards and in the table's order, only the × in the corner: a cell's label is its
+  heading, Top and Bottom stand out, the whole Photos box is the camera. Columns of numbers take
+  what they need, and Comments (`th.rest`) the rest. A typed number is never cut.
 - **The checklist** in Instruments is the same list on every screen: the name, its serial
   number once it is used, and Y/N at the right edge. No headings.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.

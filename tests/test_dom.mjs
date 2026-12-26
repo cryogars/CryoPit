@@ -1284,6 +1284,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         && !/\.pt\{[^}]*min-width:\d/.test(css), "a table is laid out by the room its card has, with no fixed width");
   check([...document.querySelectorAll(".pt.by-row tbody")].map(b => b.id).join() === "sb,ssab",
         "the two wide tables, §7 and §8, become a card for each row");
+  check(!/\.s-cam\{[^}]*(?:grid-|order:)/.test(css) && /\.by-row tbody tr:not\(\.lp-row\) td:last-child\{grid-area:1\/-2/.test(css),
+        "Photos comes last in a card, as in the table; only the × moves, to the corner");
   check([...document.querySelectorAll("#s7 th.rest,#s8 th.rest")].map(h => h.textContent).join() === "Comments,Comments"
         && ["s7", "s8"].every(id => css.includes(`#${id} .pt th:not(.rest,.x){width:`)),
         "their numbers take the room they need, and Comments the rest");
