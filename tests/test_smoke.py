@@ -262,6 +262,7 @@ check(r.status_code == 200 and r.headers.get("Content-Type") == "application/zip
 check("attachment;" in (r.headers.get("Content-Disposition") or ""),
       "and sets Content-Disposition so the browser saves it")
 whole = zipfile.ZipFile(io.BytesIO(r.data))
+r.close()           # sent, as to a browser: Windows deletes no file that is open
 [own] = [n for n in whole.namelist() if n != "Read me.txt"]
 names = zipfile.ZipFile(io.BytesIO(whole.read(own))).namelist()
 check(done["pits"] == [site_id("SMOKE20260210")] and own == "WY2026_SMOKE20260210_20260210.zip",

@@ -86,6 +86,7 @@ def make(ids, **how):
     done = ok(f"/api/send/{said['id']}/done")
     r = client.get(f"/api/send/{said['id']}")
     assert r.status_code == 200 and len(r.data) == done["size"] and r.mimetype == "application/zip"
+    r.close()       # it has gone out: Windows deletes no file that is open
     return r, done, said["id"]
 
 
