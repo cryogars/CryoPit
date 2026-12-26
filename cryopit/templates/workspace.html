@@ -1,10 +1,16 @@
 <section class="workspace" id="workspace" tabindex="-1" aria-labelledby="workspace-title">
   <div class="workspace-inner">
-    <header class="lib-head">
+    <header class="lib-head" id="lib-head">
       <h1 id="workspace-title">Pits</h1>
       <button type="button" class="lib-new" id="workspace-new" onclick="workspaceStartNewPit()">
         <i class="ic ic-plus" aria-hidden="true"></i>New pit
       </button>
+    </header>
+
+    <header class="lib-head" id="send-head" hidden>
+      <h1 id="send-title" tabindex="-1">Send a copy</h1>
+      <button type="button" class="lib-plain" id="send-all" onclick="sendAll()">Select all</button>
+      <button type="button" class="lib-plain" onclick="closeSend()">Cancel</button>
     </header>
 
     <div class="lib-search" id="lib-search" role="search">
@@ -53,7 +59,7 @@
         <li><strong>Archive</strong> saves the pit, its photos and a folder of CSV files. It then appears here, and you can open and change it.</li>
       </ol>
       <button type="button" class="lib-new" onclick="workspaceStartNewPit()">New pit</button>
-      <button type="button" class="lib-restore" id="lib-restore" onclick="openBackup()" hidden>Restore from a backup</button>
+      <button type="button" class="lib-plain" id="lib-restore" onclick="openBackup()" hidden>Restore from a backup</button>
     </section>
     <p id="lib-status" class="lib-status" role="status" aria-live="polite"></p>
     <div id="lib-more" aria-hidden="true"></div>
@@ -80,7 +86,7 @@
     <section class="home-page" id="backup-view" hidden aria-labelledby="backup-title">
       <button type="button" class="page-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
       <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1></header>
-      <p class="page-note" id="backup-note">Choose a place once. CryoPit then copies every pit there by itself. Other computers with CryoPit can add them from there.</p>
+      <p class="page-note" id="backup-note">Choose a place once. CryoPit then copies every pit there by itself.</p>
       <p class="page-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
       <div class="lib-card" id="backup-places" role="group" aria-label="Where to keep the copies" hidden></div>
       <div class="lib-card" id="backup-picker" role="group" aria-label="Choose a folder" hidden></div>
@@ -98,3 +104,33 @@ __SSO_SCOPE_NOTE__
     <p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>
   </div>
 </section>
+
+<!-- Send a copy (68_send.js): what goes, and how -->
+<div class="send-bar" id="send-bar" role="group" aria-label="The copy" hidden>
+  <p class="send-say" role="status"><strong id="send-count"></strong><span id="send-note"></span></p>
+  <label class="send-photos" id="send-photos">Photos<input type="checkbox" role="switch" id="send-switch" checked onchange="sendPhotos(this.checked)"></label>
+  <button type="button" class="bk-btn" id="send-stop" onclick="stopSend()" hidden>Cancel</button>
+  <button type="button" class="lib-new" id="send-down" onclick="sendCopy()">Download</button>
+  <button type="button" class="lib-new" id="send-share" onclick="sendCopy(true)" hidden>Share…</button>
+</div>
+
+<!-- Add from file (69_add.js) -->
+<input type="file" id="add-file" accept=".zip,.json" multiple hidden onchange="filesChosen(this)">
+<div class="drop-here" aria-hidden="true">Drop to add</div>
+<dialog class="ask keep" id="keep" aria-labelledby="keep-title" aria-describedby="keep-ask">
+  <form method="dialog">
+    <h2 id="keep-title" tabindex="-1"></h2>
+    <p id="keep-ask">Changed on two computers. Which one counts?</p>
+    <div class="keep-scroll"><table>
+      <thead><tr><td></td>
+        <th scope="col">This computer<span id="keep-here-when"></span></th>
+        <th scope="col"><b id="keep-there-name"></b><span id="keep-there-when"></span></th></tr></thead>
+      <tbody id="keep-rows"></tbody>
+    </table><p id="keep-more" hidden></p></div>
+    <div class="keep-acts"><span>Photos of both are kept.</span>
+      <button value="here" class="bk-btn bk-main" aria-label="Keep the one on this computer">Keep this one</button>
+      <button value="there" class="bk-btn bk-main" aria-label="Keep the one in the copy">Keep this one</button></div>
+    <button value="" class="lib-plain keep-later">Not now</button>
+  </form>
+</dialog>
+

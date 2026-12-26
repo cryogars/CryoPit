@@ -71,6 +71,7 @@ const context={
   toggleNav:v=>{navForce=v;},
   recoverPit:(id,pid)=>{recovered={id,pid};return Promise.resolve({ok:true});},
   newPit:async()=>{newPitCalls++;},
+  _send:null,closeSend(){},   // 68_send.js
   attachmentOutboxAllSummary:async()=>({total:3,contexts:2,available:true,persistence:'persistent'}),
   fetch:async url=>({ok:url==='/api/workspace',status:200,json:async()=>response}),
 };

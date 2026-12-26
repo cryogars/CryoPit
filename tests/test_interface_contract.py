@@ -401,7 +401,9 @@ def test_welcome_page_credits_cryogars_in_its_footer():
     credit = ('<p class="workspace-credit">Designed by the <a href="https://www.cryogars.com/" target="_blank" '
               'rel="noopener noreferrer">CryoGARS</a> group at Boise State University</p>')
     assert credit in ws
-    assert re.sub(r"\s+", "", ws.split(credit, 1)[1]) == "</div></section>", "credit is not last"
+    # after the page itself come only what floats above it: the bar of Send a
+    # copy, and the choice between two versions
+    assert re.sub(r"\s+", "", ws.split(credit, 1)[1]).startswith("</div></section>"), "credit is not last"
     flat = re.sub(r"/\*[\s\S]*?\*/", "", CSS_HOME)
     inner = re.search(r"\.workspace-inner\{([^}]*)\}", flat).group(1)
     assert all(d in inner for d in ("min-height:100%", "display:flex", "flex-direction:column"))

@@ -6,9 +6,10 @@
       WY2027_Skyway_20261225.zip
       ...
 
-One pit goes as its own file. Several go in a ZIP as they are, so that each stays
-whole: a pit's ZIP can be passed on, opened or added by itself. The Read me says
-what the file is to someone who does not expect it.
+Each pit's ZIP goes in as it is, so that it stays whole: it can be passed on,
+opened or added by itself. The Read me says what the file is to someone who does
+not expect it. It is also why a single pit gets a file around it: Safari unpacks
+what it downloads, and then a ZIP is left to choose, not a folder of loose files.
 
 Whoever gets it adds the pits with Add from file on Home (receive.py).
 """
@@ -33,6 +34,7 @@ from .config import DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .download_staging import cleanup_staged_zip, create_staged_zip_path
 from .fileutil import DISK_FULL, disk_problem, stop_reason
+from .revisions import ensure_installation_id
 from .storage_lifecycle import durable_replace, scratch, scratch_file
 from .transfer import TransferError
 
@@ -61,15 +63,24 @@ def _pits(conn, owner):
 
 def overview(owner, *, db_path=DB_PATH, export_dir=EXPORT_DIR):
     """Each pit there is to send: how many photographs it has, the bytes of those
-    and of the rest, and a mark that changes when its copy would."""
+    and of the rest, and a mark that changes when its copy would. ``received`` is
+    True for one that someone else sent, and that nobody here has added to."""
     with contextlib.closing(get_conn(db_path)) as conn:
-        pits = {p["site_id"]: {**p, "photos": 0, "photo_bytes": 0, "bytes": 0, "mark": [p["revision"]]}
+        came = dict(conn.execute(
+            """SELECT site_id,imported_at FROM site_revisions
+                WHERE revision_id IN (SELECT current_revision_id FROM sites)
+                  AND imported_at IS NOT NULL AND source_installation_id<>?""",
+            (ensure_installation_id(conn),)))
+        pits = {p["site_id"]: {**p, "photos": 0, "photo_bytes": 0, "bytes": 0, "mark": [p["revision"]],
+                               "received": p["site_id"] in came}
                 for p in _pits(conn, owner)}
-        photos = conn.execute("""SELECT site_id,sha256,category,top_cm,bottom_cm,filename
+        photos = conn.execute("""SELECT site_id,uploaded_at,sha256,category,top_cm,bottom_cm,filename
                                    FROM attachments WHERE pending_delete=0 ORDER BY attachment_id""")
-        for site_id, digest, *place in photos:
+        for site_id, added_at, digest, *place in photos:
             if site_id in pits:
                 pit = pits[site_id]
+                if pit["received"] and (added_at or "") > came[site_id]:
+                    pit["received"] = False
                 with contextlib.suppress(OSError):      # its file is gone: it does not go along
                     pit["photo_bytes"] += os.stat(
                         Path(export_dir) / pit["folder"] / target_relpath(*place)).st_size
@@ -80,7 +91,7 @@ def overview(owner, *, db_path=DB_PATH, export_dir=EXPORT_DIR):
             with contextlib.suppress(OSError), os.scandir(Path(export_dir) / pit["folder"] / part) as files:
                 pit["bytes"] += sum(entry.stat().st_size for entry in files if entry.is_file())
         pit["mark"] = hashlib.sha256(json.dumps(pit["mark"]).encode()).hexdigest()[:16]
-    return [{k: pit[k] for k in ("site_id", "photos", "photo_bytes", "bytes", "mark")}
+    return [{k: pit[k] for k in ("site_id", "photos", "photo_bytes", "bytes", "mark", "received")}
             for pit in pits.values()]
 
 
@@ -106,18 +117,15 @@ class Parcel:
         """Put one pit in. What stops it is noted, and stops no other."""
         pit = self.pits[number]
         try:
-            if len(self.pits) == 1:
-                transfer.create_transfer(self.output, pit["site_id"], **self._how)
-            else:
-                with scratch(self._data) as tmp:
-                    made = Path(tmp) / "pit.zip"
-                    transfer.create_transfer(made, pit["site_id"], **self._how)
-                    if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
-                        raise TransferError(DISK_FULL)
-                    with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:
-                        if not self.inside:
-                            whole.writestr("Read me.txt", READ_ME.replace("\n", "\r\n"))
-                        whole.write(made, f"{pit['folder']}.zip")   # stored: it is a ZIP already
+            with scratch(self._data) as tmp:
+                made = Path(tmp) / "pit.zip"
+                transfer.create_transfer(made, pit["site_id"], **self._how)
+                if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
+                    raise TransferError(DISK_FULL)
+                with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:
+                    if not self.inside:
+                        whole.writestr("Read me.txt", READ_ME.replace("\n", "\r\n"))
+                    whole.write(made, f"{pit['folder']}.zip")   # stored: it is a ZIP already
         except Exception as exc:
             why = str(exc) if isinstance(exc, TransferError) else (
                 disk_problem(exc, self._data) or stop_reason(exc, self._data))
@@ -135,12 +143,9 @@ class Parcel:
             raise TransferError(self.left_out[0]["message"] if len(self.left_out) == 1 else
                                 f"None of these {len(self.left_out)} pits could be copied. The first: "
                                 f"{self.left_out[0]['message']}")
-        if len(self.pits) == 1:
-            name = self.pits[0]["folder"]
-        else:
-            count = f"{len(self.inside)} pit{'' if len(self.inside) == 1 else 's'}"
-            name = f"{self._made_on or 'CryoPit'} {count} {date.today().isoformat()}"
-        return {"name": f"{name}.zip", "size": self.output.stat().st_size,
+        count = f"{len(self.inside)} pit{'' if len(self.inside) == 1 else 's'}"
+        return {"name": f"{self._made_on or 'CryoPit'} {count} {date.today().isoformat()}.zip",
+                "size": self.output.stat().st_size,
                 "pits": [pit["site_id"] for pit in self.inside], "left_out": self.left_out}
 
 

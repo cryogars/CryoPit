@@ -42,6 +42,13 @@ def outbox(computer):
     return {"db_path": computer.keeper.db, "export_dir": computer.keeper.exports}
 
 
+def own(computer, site_id):
+    """What Download in a pit gives: the pit's own file."""
+    path = folder(f"{computer.folder_of(site_id).name}.zip")
+    computer.transfer.create_transfer(path, site_id, owner="local", made_on=computer.name, **outbox(computer))
+    return path
+
+
 def arrive(computer, files, owner="local"):
     """What the browser does with what was chosen or dropped: {name: bytes}."""
     if isinstance(files, Path):
@@ -108,6 +115,29 @@ def zipped_again(path):
     return zip_of({**files, f"__MACOSX/{path.name}/._cryopit.json": b"x"}, f"{path.name}.zip")
 
 
+def test_what_someone_else_sent_is_known_until_it_is_changed_here():
+    """Send a copy starts with this laptop's own pits."""
+    ben, ana, cleo = setup("Ben", "Ana", "Cleo")
+    own = ana.archive("Ridge")
+    sites = [ben.archive(site) for site in ("Skyway", "County Line", "Pine Flat")]
+    ben.photo(sites[0])
+    add(ana, send(ben)[0])
+
+    def received(computer=ana):
+        return {p["site_id"] for p in computer.send.overview("local", **outbox(computer)) if p["received"]}
+    assert received() == set(sites) and own not in received() and not received(ben)
+    ana.archive("Skyway", density=300, site_id=sites[0])
+    ana.sql("UPDATE site_revisions SET imported_at=datetime('now','-1 hour') WHERE imported_at IS NOT NULL")
+    ana.photo(sites[1], b"\xff\xd8\xffAna's")
+    assert received() == {sites[2]}
+    add(cleo, send(ana)[0])
+    assert received(cleo) == {own, *sites}
+    # changed on two laptops, and Ana says which one counts: Ben has to hear of it
+    ben.archive("Skyway", density=400, site_id=sites[0])
+    assert add(ana, send(ben, sites[0])[0], keep="there")[0] == {"updated": 1}
+    assert received() == {sites[2]}
+
+
 def test_an_evening_with_internet_and_no_drive():
     ben, ana = setup("Ben's MacBook", "Ana's MacBook")
     sites = [ben.archive(site, date) for site, date in (
@@ -133,10 +163,12 @@ def test_an_evening_with_internet_and_no_drive():
     path, made = send(ben, sites[0], new)
     assert add(ana, path)[0] == {"updated": 1, "added": 1}
     assert tips(ana) == tips(ben) and density(ana, sites[0]) == 300
-    # one pit goes as its own file, named as its folder
+    # one pit has the Read me beside it too: Safari unpacks what it downloads,
+    # and then the pit's own ZIP is still there to choose
     path, made = send(ben, new)
-    assert path.name == "WY2026_CinderRidge20260213_20260213.zip" == made["name"]
-    ben.transfer.verify_transfer(path)
+    assert path.name.startswith("Ben's MacBook 1 pit 20"), made
+    with zipfile.ZipFile(path) as zf:
+        assert zf.namelist() == ["Read me.txt", "WY2026_CinderRidge20260213_20260213.zip"]
 
 
 def test_however_it_arrives():
@@ -145,8 +177,7 @@ def test_however_it_arrives():
     ben, = setup("Ben")
     one, two = ben.archive("Skyway"), ben.archive("County Line", "2026-02-11")
     ben.photo(one)
-    single, _ = send(ben, one)
-    both, _ = send(ben)
+    single, sent_one, both = own(ben, one), send(ben, one)[0], send(ben)[0]
     drive = stick("KINGSTON")
     ben.keeper.choose(drive["path"]), ben.round()
     shelf, opened, all_open = ben.shelf(drive["path"]), unpacked(single), unpacked(both)
@@ -157,7 +188,8 @@ def test_however_it_arrives():
     shutil.copytree(opened, everything / opened.name)
     (everything / "photo of us.jpg").write_bytes(JPG)
     ways = {
-        "the pit's file": (single, 1), "the file with both": (both, 2),
+        "the pit's file": (single, 1), "the file with both": (both, 2), "the file with one": (sent_one, 1),
+        "that unpacked": (unpacked(sent_one), 1),
         "downloaded twice": ({"WY2026_Skyway (1).zip": single.read_bytes()}, 1),
         "its folder": (opened, 1), "what is in its folder": ({
             p.relative_to(opened).as_posix(): p.read_bytes() for p in opened.rglob("*") if p.is_file()}, 1),
@@ -185,7 +217,7 @@ def test_what_is_not_a_pit_says_so_and_stops_no_other():
     ben, ana = setup("Ben", "Ana")
     site_id = ben.archive("Skyway")
     ben.photo(site_id)
-    good, _ = send(ben)
+    good = own(ben, site_id)
     whole = good.read_bytes()
     none = "There are no pits from CryoPit in it."
     damaged = "This ZIP is damaged or not complete. Copy it again from where it was made."
@@ -224,18 +256,18 @@ def test_half_of_an_unpacked_pit_changes_nothing():
     before = tips(ana)
     ben.archive("Skyway", density=300, site_id=site_id)
     for lost in ("csv/*density*", "uploads/*/*.jpg", "figures/*"):
-        opened = unpacked(send(ben)[0])
+        opened = unpacked(own(ben, site_id))
         next(opened.glob(lost)).unlink()
         count, found = add(ana, opened)
         assert count == {"left": 1} and "a file is missing or was added" in found["said"][0], (lost, found)
         assert tips(ana) == before and density(ana, site_id) == 250
     # one that a program changed, or that someone added, too
-    opened = unpacked(send(ben)[0])
+    opened = unpacked(own(ben, site_id))
     table = next(opened.glob("csv/*density*"))
     table.write_bytes(table.read_bytes() + b"\n")
     count, found = add(ana, opened)
     assert count == {"left": 1} and "checksum of csv/" in found["said"][0], found
-    opened = unpacked(send(ben)[0])
+    opened = unpacked(own(ben, site_id))
     (opened / "figures" / "my own.png").write_bytes(b"x")
     assert add(ana, opened)[0] == {"updated": 1}, "a file beside those of the pit stays out"
     assert not list(ana.folder_of(site_id).rglob("my own.png"))
@@ -243,8 +275,7 @@ def test_half_of_an_unpacked_pit_changes_nothing():
 
 def test_nothing_that_arrives_gets_out_of_its_folder():
     ben, ana = setup("Ben", "Ana")
-    ben.archive("Skyway")
-    opened = unpacked(send(ben)[0])
+    opened = unpacked(own(ben, ben.archive("Skyway")))
     record = json.loads((opened / "cryopit.json").read_text("utf-8"))
     victim = record["files"][0]
     outside = TMP / "outside.csv"

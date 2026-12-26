@@ -214,13 +214,96 @@ body.workspace-open .tb-form-only{display:none}
 .bk-main{border-color:transparent;background:color-mix(in srgb,var(--acc) 12%,var(--w));color:color-mix(in srgb,var(--acc) 82%,var(--ink))}
 .bk-btn:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 8%,var(--w))}
 .bk-main:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 20%,var(--w))}
-.bk-btn:focus-visible,.bk-x:focus-visible,.lib-restore:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bk-btn:focus-visible,.bk-x:focus-visible,.lib-plain:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .bk-main:disabled{background:none;color:var(--ink2);cursor:default}
 .bk-x{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0 -8px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink3);cursor:pointer}
 .bk-x:hover{color:var(--ink)}
 .bk-why{flex:1 0 100%;padding:4px 0 2px}
 .bk-why p{margin:4px 0 0;font:13px/1.45 var(--sans);color:var(--ink2)}
 .bk-why strong{color:var(--ink)}
-.lib-restore{height:38px;margin-left:6px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--acc);font:600 14.5px var(--sans);cursor:pointer}
-.lib-restore[hidden]{display:none}
-@media(pointer:coarse){.bk-btn,.lib-restore{min-height:44px}.bk-x{width:44px;height:44px}}
+.lib-plain{height:38px;margin-left:6px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--acc);font:600 14.5px var(--sans);cursor:pointer}
+.lib-plain[hidden]{display:none}
+@media(pointer:coarse){.bk-btn,.lib-plain{min-height:44px}.bk-x{width:44px;height:44px}}
+
+/* Send a copy (68_send.js): the list with a circle on each pit, and a bar at the
+   foot of the window with what goes. */
+.sending #lib-head,.sending #workspace-attention-card,.sending #workspace-photo-card,.sending #lib-offers,
+.sending #lib-trash,.sending .workspace-discard,.sending .workspace-credit,.sending .workspace-scope,
+#send-head[hidden],.send-bar[hidden],.send-bar [hidden]{display:none}
+.workspace.sending{padding-bottom:calc(130px + var(--safe-b))}
+#send-head h1{flex:1}
+#send-head h1:focus,.keep h2:focus{outline:none}
+#send-head .lib-plain{margin:0 -8px 0 0;padding-inline:8px;white-space:nowrap}
+.sending .lib-row{grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"tick title date" "tick sub goes" "tick why flag"}
+.sending .lib-row+.lib-row::before{left:52px}
+.sending .lib-row :is(.lib-depth,.lib-chev){display:none}
+.sending .lib-row:disabled{opacity:.45;cursor:default}
+.send-tick{grid-area:tick;align-self:center;display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;
+  border:1.5px solid color-mix(in srgb,var(--ink3) 70%,transparent);border-radius:50%;color:var(--accent-ink);transition:background .12s,border-color .12s}
+.send-tick .ic{width:14px;height:14px;opacity:0}
+[aria-checked=true]>.send-tick{background:var(--acc);border-color:var(--acc)}
+[aria-checked=true]>.send-tick .ic{opacity:1}
+.send-goes{grid-area:goes;justify-self:end;margin-top:2px;font:13px/1.35 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}
+.send-bar{position:fixed;z-index:30;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);
+  display:flex;align-items:center;gap:10px 18px;box-sizing:border-box;width:min(820px,calc(100% - 32px));min-height:64px;padding:12px 12px 12px 20px;
+  border-radius:20px;background:color-mix(in srgb,var(--w) 78%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:0 0 0 1px var(--rule),0 14px 40px -14px rgba(6,20,32,.38)}
+[data-theme=dark] .send-bar{background:color-mix(in srgb,color-mix(in srgb,var(--ink) 11%,var(--w)) 84%,transparent);box-shadow:0 0 0 1px var(--rule2),0 16px 44px -10px rgba(0,0,0,.75)}
+.send-say{flex:1;min-width:0;margin:0;font:13px/1.35 var(--sans);color:var(--ink2)}
+.send-say strong{display:block;font:600 15px/1.3 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.send-photos{display:inline-flex;align-items:center;gap:9px;font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.send-photos input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:42px;height:26px;margin:0;border-radius:999px;
+  background:color-mix(in srgb,var(--ink3) 45%,transparent);cursor:pointer;transition:background .18s}
+.send-photos input::before{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .18s cubic-bezier(.3,.9,.4,1)}
+.send-photos input:checked{background:var(--acc)}
+.send-photos input:checked::before{transform:translateX(16px)}
+.send-photos input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.send-bar .lib-new{padding-inline:20px;box-shadow:none}
+.send-bar .lib-new:disabled{background:color-mix(in srgb,var(--ink3) 22%,transparent);color:var(--ink3);cursor:default;filter:none}
+/* where Safari can share it, that is the one button the eye goes to */
+.can-share #send-down{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
+body:has(.sending) #toasts{bottom:calc(92px + var(--safe-b))}
+@media(max-width:560px){
+  .send-bar{flex-wrap:wrap;padding:14px 16px}
+  .send-bar .lib-new,.send-bar .bk-btn{flex:1 1 30%;justify-content:center}
+  .send-say{flex:1 1 calc(100% - 130px)}
+  .workspace.sending{padding-bottom:calc(170px + var(--safe-b))}
+  .sending .lib-row{grid-template-areas:"tick title date" "tick sub sub" "tick goes goes" "tick flag flag" "tick why why"}
+  .send-goes{justify-self:start}
+}
+
+/* Add from file (69_add.js) */
+.drop-here{position:fixed;z-index:40;inset:calc(var(--nav) + 10px) 10px 10px;display:none;place-items:center;border:2.5px dashed var(--acc);border-radius:22px;
+  background:color-mix(in srgb,var(--acc) 9%,color-mix(in srgb,var(--w) 72%,transparent));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  color:var(--acc);font:700 24px var(--sans);letter-spacing:-.01em;pointer-events:none}
+.dropping .drop-here{display:grid}
+.bk-pick{padding:4px 6px;margin:-4px 0;border:0;border-radius:6px;background:none;color:var(--acc);font:600 13px var(--sans);cursor:pointer}
+.bk-pick:hover{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.bk-pick:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+/* which of two versions counts */
+.keep{width:min(620px,calc(100vw - 32px))}
+.keep-scroll{max-height:46vh;margin:18px -22px 0;padding:0 22px;overflow-y:auto}
+.keep table{width:100%;border-collapse:collapse;table-layout:fixed;font:14px/1.4 var(--sans)}
+.keep :is(th,td){padding:9px 0 9px 16px;border-top:1px solid var(--rule);text-align:left;vertical-align:top}
+.keep :is(th,td):first-child{width:30%;padding-left:0}
+.keep thead :is(th,td){position:sticky;top:0;padding-top:0;border-top:0;background:var(--w);font-weight:600;overflow-wrap:anywhere}
+.keep thead b{font-weight:600}
+.keep thead span{display:block;margin-top:1px;font-weight:400;font-size:13px;color:var(--ink2)}
+.keep tbody th{font-weight:400;color:var(--ink2)}
+.keep-value{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.keep #keep-more{margin:0;padding:9px 0 0;border-top:1px solid var(--rule);font-size:13px}
+.keep-acts{display:grid;grid-template-columns:30% 1fr 1fr;align-items:center;padding-top:16px;border-top:1px solid var(--rule)}
+.keep-acts span{font:13px/1.4 var(--sans);color:var(--ink2)}
+.keep-acts .bk-btn{min-height:44px;margin-left:16px;padding-inline:8px}
+.keep-later{display:block;margin:12px auto -8px}
+@media(max-width:560px){
+  .keep :is(thead,tbody) tr{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;border-top:1px solid var(--rule);padding:9px 0}
+  .keep thead tr{position:sticky;top:0;border-top:0;padding-top:0;background:var(--w)}
+  .keep :is(th,td),.keep :is(th,td):first-child{width:auto;padding:0;border:0}
+  .keep thead td{display:none}
+  .keep tbody th{grid-column:1/-1;margin-bottom:2px;font-size:13px}
+  .keep-acts{grid-template-columns:1fr 1fr;gap:12px 16px}
+  .keep-acts span{grid-column:1/-1;order:3;text-align:center}
+  .keep-acts .bk-btn{margin:0}
+}

@@ -230,7 +230,12 @@ function _renderLeftOut(box,s){
   box.dataset.shows=shows;box.hidden=!pits.length;box.innerHTML='';
   pits.forEach(p=>{
     const line=_bkNew('p',''),name=document.createElement('strong');name.textContent=_bkTitle(p);
-    line.append(name,' '+p.message);box.append(line);
+    line.append(name,' '+p.message);
+    if(p.site_id){
+      const pick=_bkNew('button','bk-pick','Choose…');pick.setAttribute('aria-label',`Choose which ${_bkTitle(p)} counts`);
+      pick.onclick=()=>chooseVersion(s.id,p.site_id);line.append(' ',pick);
+    }
+    box.append(line);
   });
 }
 function _renderOffers(){

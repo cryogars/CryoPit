@@ -25,7 +25,7 @@ os.environ.update({"CRYOPIT_DATA_DIR": str(TMP / "data"), "CRYOPIT_RATE_LIMIT_UP
                    "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "1000", "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000"})
 
 from cryopit import backup_folder, backup_places, make_app, web                      # noqa: E402
-from cryopit.config import DB_PATH, EXPORT_DIR                                       # noqa: E402
+from cryopit.config import EXPORT_DIR                                                # noqa: E402
 
 web._render_figures = lambda payload: (b"\x89PNG\r\n\x1a\nPNG", b"%PDF-1.4\nPDF")
 backup_places.drives = lambda: [backup_places._place(TMP / "STICK", "STICK", "drive")] if (TMP / "STICK").is_dir() else []
@@ -220,8 +220,9 @@ def test_the_choice_between_two_versions():
     site_id = archive("Skyway")["site_id"]
     [ben] = elsewhere.setup("Ben")
     outbox = {"owner": "local", "db_path": ben.keeper.db, "export_dir": ben.keeper.exports}
-    Path(TMP / "from-ana.zip").write_bytes(make([site_id])[0].data)
-    ben.receive.add(TMP / "from-ana.zip", **outbox)
+    with zipfile.ZipFile(io.BytesIO(make([site_id])[0].data)) as zf:
+        (TMP / "from-ana.zip").write_bytes(zf.read(zf.namelist()[1]))
+    assert ben.receive.add(TMP / "from-ana.zip", **outbox)["result"] == "added"
     ben.archive("Skyway", density=400, site_id=site_id)
     held = client.get(f"/api/load/{site_id}").get_json()
     changed = pit("Skyway", 300, site_id=site_id, base_revision_id=held["revision_id"], attachment_manifest=[])

@@ -45,7 +45,16 @@ html[data-theme="dark"]{
 .tb-save{min-height:36px;display:inline-grid;place-items:center}
 .tb-csv{gap:6px;font-weight:600;white-space:nowrap}
 .tb-theme{width:36px;padding:0}
-.tb-new[hidden]{display:none}
+.tb-new[hidden],.tb-mail[hidden],body:not(.workspace-open) .tb-mail{display:none}
+/* as quiet as what stands beside them: on Home, New pit is the one that is filled */
+.tb-mail{background:none}
+.tb-mail+.tb-mail{margin-left:-6px}
+body:has(.sending) .tb-mail{visibility:hidden}
+@media(max-width:760px){
+  .tb-mail{width:40px;padding:0}
+  .tb-mail .ic{width:20px;height:20px}
+  .tb-mail span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 /* three choices, so not the browser's OK/Cancel box */
 .ask{width:min(440px,calc(100vw - 32px));margin:auto;padding:22px;border:1px solid var(--rule2);border-radius:var(--r);
   background:var(--w);color:var(--ink);box-shadow:var(--shadow-float)}

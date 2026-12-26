@@ -86,6 +86,7 @@ run "Recently Deleted"     "$PYTHON_BIN" tests/test_trash.py
 run "backup folder"        "$PYTHON_BIN" tests/test_backup_folder.py
 run "send and receive"     "$PYTHON_BIN" tests/test_send_receive.py
 run "pits by email" "$PYTHON_BIN" tests/test_mail_api.py
+run "pits by email UI" "$NODE_BIN" tests/test_mail_ui.mjs
 run "backup places"        "$PYTHON_BIN" tests/test_backup_places.py
 run "backup API"           "$PYTHON_BIN" tests/test_backup_api.py
 run "backup UI"            "$NODE_BIN"   tests/test_backup_ui.mjs

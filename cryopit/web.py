@@ -701,7 +701,7 @@ def _own_file(site_id, path):
     """The pit's own file, as the backup keeps it. False when something is wrong
     with its folder: the form still has all that Download needs."""
     try:
-        send.write(path, [site_id], owner=current_user(), made_on=_made_on())
+        transfer.create_transfer(path, site_id, owner=current_user(), made_on=_made_on())
         return True
     except transfer.TransferError as exc:
         logging.getLogger(__name__).warning("download of a pit's own file: %s", exc)

@@ -66,11 +66,11 @@ function openWorkspace(opts={}){
   if(opts.focus!==false){try{workspace.focus({preventScroll:true});}catch(e){workspace.focus();}}
 }
 // CryoPit in the top bar: Home, and its list.
-function goHome(){closeHomePage();openWorkspace();}
+function goHome(){closeSend();closeHomePage();openWorkspace();}
 // A page of its own within Home, in place of the list: Recently Deleted, Backup.
 function openHomePage(id,name){
   const ws=_workspaceEl('workspace');if(!ws)return;
-  closeHomePage();
+  closeSend();closeHomePage();
   _libScroll=ws.scrollTop;
   ws.classList.add('in-page',name);
   const page=_workspaceEl(id);page.hidden=false;
@@ -86,7 +86,7 @@ function closeHomePage(){
 function openRecord(opts={}){
   const workspace=_workspaceEl('workspace'),shell=_workspaceEl('app-shell');
   if(!workspace||!shell)return;
-  closeHomePage();
+  closeSend();closeHomePage();
   if(!workspace.hidden)_libScroll=workspace.scrollTop;
   workspace.hidden=true;shell.hidden=false;
   document.body.classList.remove('workspace-open');
@@ -301,7 +301,7 @@ function _libRow(p,q){
   row.dataset.site=p.site_id;
   row.setAttribute('aria-label',[p.site||p.pit_id,p.location,p.date,snow,flag,
     ...why.map(([label,value])=>label+' '+value)].filter(Boolean).join(', '));
-  row.addEventListener('click',()=>loadPit(p.site_id,p.pit_id));
+  row.addEventListener('click',e=>_send?sendTick(row,e.shiftKey):loadPit(p.site_id,p.pit_id));
   return row;
 }
 // The row of the pit the form holds: where Done lands, and the current one to a
@@ -312,6 +312,7 @@ function _libMarkOpen(){
     row.classList.toggle('is-open',open);
     if(open)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');
   });
+  if(_send){sendRows();_sendSay();}
 }
 function _libGroup(list,name,q){
   const section=document.createElement('section');section.className='lib-section';
@@ -338,6 +339,7 @@ function _libRender(pits,append){
     else status.textContent=q?`${_libTotal} ${_libTotal===1?'pit matches':'pits match'}`:`${_libTotal} pit${_libTotal===1?'':'s'}`;
     status.classList.toggle('empty',!_libTotal);
     const first=_workspaceEl('lib-first');if(first)first.hidden=!!_libTotal||!!q;
+    _workspaceEl('send-btn').hidden=!_libTotal&&!q;
     const search=_workspaceEl('lib-search');if(search)search.hidden=!_libTotal&&!q;
   }
 }
@@ -390,6 +392,7 @@ function initPitList(){
     list.setAttribute('aria-busy','false');
     return;
   }
+  _workspaceEl('add-btn').hidden=false;
   q.addEventListener('input',()=>{clearTimeout(_libTimer);_libTimer=setTimeout(()=>loadPitList(),180);});
   q.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'){const first=_libRows()[0];if(first){e.preventDefault();first.focus();}}
