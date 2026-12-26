@@ -23,7 +23,7 @@ async function refreshBackup(){
   if(!_bkOn())return;
   const busy=_bk.state==='copying'||(_bk.wishes||[]).length;
   clearTimeout(_bkTimer);
-  _bkTimer=setTimeout(_bkAgain,busy?500:_bkOpen()?1500:15000);
+  _bkTimer=setTimeout(_bkAgain,busy?500:_bkOpen()?1500:3000);   // a drive just plugged in shows in seconds
 }
 function _bkAgain(){if(!document.hidden&&document.body.classList.contains('workspace-open'))refreshBackup();}
 document.addEventListener('visibilitychange',_bkAgain);

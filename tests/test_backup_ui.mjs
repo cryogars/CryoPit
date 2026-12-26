@@ -85,6 +85,16 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   await p.close();
 }
 
+// ---------- how often Home asks
+{
+  const p = await open({ state: "done", place: place("KINGSTON") });
+  const later = p.w.setTimeout, waits = [];
+  p.w.setTimeout = (fn, ms, ...rest) => { if (fn === p.w._bkAgain) waits.push(ms); return later(fn, ms, ...rest); };
+  await p.w.refreshBackup();
+  check(waits.length === 1 && waits[0] <= 3000, `a drive that is plugged in shows in seconds: Home asks again after ${waits} ms`);
+  await p.close();
+}
+
 // ---------- choosing a place, and what is said from then on
 {
   const both = [place("KINGSTON"), place("OneDrive (BoiseState)", "cloud")];
