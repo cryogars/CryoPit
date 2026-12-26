@@ -153,7 +153,7 @@ class Search:
                 there = {path: files[names[at]] for path in sorted(wanted)
                          if (at := unicodedata.normalize("NFC", home + path)) in names}
                 if not there:
-                    raise TransferError("This is only a part of the pit. Drop its whole folder here.")
+                    raise TransferError("This is only a part of the pit. Choose its whole folder.")
                 whole = self._new(sum(size for size, _ in there.values()))
                 with zipfile.ZipFile(whole, "w") as out:
                     out.writestr(MANIFEST, raw)

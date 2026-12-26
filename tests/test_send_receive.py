@@ -232,7 +232,7 @@ def test_what_is_not_a_pit_says_so_and_stops_no_other():
             ({"IMG_1.jpg": JPG}, none), ({"table.csv": b"a,b"}, none), ({"empty.zip": b""}, damaged),
             ({"half.zip": whole[:len(whole) // 2]}, damaged), (zip_of({"holiday.txt": b"x"}), none),
             ({"secret.zip": bytes(data)}, "It has a password. Unpack it, then add what was in it."),
-            ({"cryopit.json": record}, "This is only a part of the pit. Drop its whole folder here."),
+            ({"cryopit.json": record}, "This is only a part of the pit. Choose its whole folder."),
             ({"cryopit.json": b"{"}, "This ZIP was changed after CryoPit made it (its record is not whole). "
                                      "Copy it again from where it was made."),
             ({"cryopit.json": record.replace(b"cryopit-pit-v1", b"cryopit-pit-v2"), "csv/a.csv": b""},

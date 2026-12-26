@@ -48,8 +48,8 @@ READ_ME = """Snow pits from CryoPit
 Each ZIP in here is one pit: its measurements as CSV files, its figures and its
 photographs. It opens on any computer.
 
-To add the pits to your CryoPit, press Add from file on Home and choose the file
-you got. There is no need to unpack it.
+To add the pits to your CryoPit, open it, press Add from file at the top right and
+choose the file you got. There is no need to unpack it.
 """
 
 

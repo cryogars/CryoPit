@@ -73,10 +73,10 @@ folder, with one ZIP for each pit: its measurements, CSV files, figures and
 photographs. A ZIP opens on any computer, with or without CryoPit.
 
 To bring pits back, or to put the pits of several computers together: open
-CryoPit, press the backup button at the top right of Home, choose the place this
-folder is in, and press Add.
+CryoPit, press the backup button at the top right, choose the place this folder
+is in, and press Add.
 
-Did someone send you pits by email? Press Add from file on Home instead.
+Did someone send you pits by email? Press Add from file, beside it, instead.
 
 Please leave the files in here as they are. A computer's folder may be renamed.
 """
