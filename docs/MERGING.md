@@ -27,7 +27,7 @@ Ben has 3 pits. Ana collects everyone's.
 Ana now has all 3, with their photographs and history. Ben's laptop keeps them too.
 
 **The next day** only what is new or changed is ticked: Ben's CryoPit notes what has
-gone. What has to go once more, to someone else for example, he ticks himself.
+gone. To send a pit once more, to someone else for example, tick it yourself.
 
 - **Share…** in Safari hands the file straight to Mail, Messages or AirDrop.
 - **Too large?** Most email takes about 20 MB. CryoPit tells you when a copy is larger.

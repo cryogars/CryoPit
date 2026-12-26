@@ -78,13 +78,13 @@ docker run -d --name cryopit -p 8502:8502 \
 ## Behind institutional sign-in
 
 Ben opens `https://cryopit.example.edu`. The university's own sign-in page comes
-first, as for his email. Then he sees CryoPit, with his pits and nobody else's:
+first, as it does for email. Then comes CryoPit, with Ben's pits and nobody else's:
 
 ```text
 Ben's browser  →  sign-in proxy  →  CryoPit
-                  asks the           is told only his ID,
-                  university         shows Ben's pits
-                  who he is
+                  asks the           is told only an ID,
+                  university         shows the pits
+                  who this is        of that ID
 ```
 
 CryoPit never handles passwords. An authenticating reverse proxy signs people
