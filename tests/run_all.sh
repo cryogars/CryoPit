@@ -5,11 +5,19 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+# Everything the suites create goes into one folder, removed at the end. Its name
+# is short because Chrome keeps a socket in there, and macOS allows a socket's
+# path 103 characters.
+TMPDIR="${TMPDIR:-/tmp}"
+TMPDIR="$(mktemp -d "${TMPDIR%/}/cp.XXXXXX")" || exit 1
+export TMPDIR
+trap 'rm -rf "$TMPDIR"' EXIT
+
 # Each suite sets its own scratch data folder. This catch-all means one that
 # forgets still gets a scratch folder and never reaches real field data in
 # ~/CryoPit-data (CryoPit's default).
-CRYOPIT_DATA_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cryopit-tests-XXXXXX")"
-export CRYOPIT_DATA_DIR
+export CRYOPIT_DATA_DIR="$TMPDIR/data"
+mkdir "$CRYOPIT_DATA_DIR"
 
 fail=0
 PYTHON_BIN="${PYTHON:-python3}"
