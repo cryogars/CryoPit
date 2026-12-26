@@ -597,13 +597,15 @@ def test_a_record_that_does_not_agree_with_itself_is_refused():
             ("not whole", change(["format"], "something-else"))):
         rewrite_bundle_record(clean, bad, mutate)
         assert says in refused(bad), (says, refused(bad))
+    # On Windows Python reads the \ in a ZIP as /, so there it is a file of the csv folder.
+    backslash = "missing or was added" if os.sep == "\\" else "a file called"
     for name, data, says in (("uploads/pitwall/extra.jpg", b"x", "missing or was added"),
                              ("../outside.txt", b"x", "a file called"),
-                             ("/etc/x", b"x", "a file called"), ("csv\\x.csv", b"x", "a file called")):
+                             ("/etc/x", b"x", "a file called"), ("csv\\x.csv", b"x", backslash)):
         shutil.copyfile(clean, bad)
         with zipfile.ZipFile(bad, "a") as zf:
             zf.writestr(name, data)
-        assert says in refused(bad), name
+        assert says in refused(bad), (name, refused(bad))
     with zipfile.ZipFile(bad, "w") as zf:
         zf.writestr("holiday.txt", "x")
     assert refused(bad) == "There are no pits from CryoPit in this ZIP."
