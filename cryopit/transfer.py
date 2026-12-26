@@ -12,6 +12,7 @@ CLI examples::
     python -m cryopit.transfer inspect field-day.zip --owner <sso-subject>
     python -m cryopit.transfer import field-day.zip --owner <sso-subject> --dry-run
     python -m cryopit.transfer import field-day.zip --owner <sso-subject>
+    python -m cryopit.transfer import "CryoPit backup/Ben's laptop" --owner <sso-subject>
 """
 from __future__ import annotations
 
@@ -1391,10 +1392,50 @@ def import_transfer(bundle, *, destination_owner, db_path=DB_PATH,
             db_path, root, report_path=report_path)
 
 
+def _laptop_folder(path: Path):
+    """The pits in one laptop's folder in "CryoPit backup" (backup_files.py)."""
+    from .backup_files import Reader            # it needs this module
+    holds = Reader().read(path)
+    if holds is None:
+        laptops = [d.name for d in sorted(path.iterdir()) if d.is_dir() and Reader().read(d)]
+        raise TransferError(
+            f"Name one laptop's folder in {path}: {', '.join(laptops)}." if laptops
+            else f"There are no pits from CryoPit in {path}.")
+    return holds["pits"].values()
+
+
+def _take_all(folder: Path, take, data):
+    """One report on every pit in a laptop's folder. What stops one pit does not
+    stop the others. As with Add on Home, what the laptop deleted stays out."""
+    items, deleted = [], 0
+    for line in _laptop_folder(folder):
+        if line["deleted"]:
+            deleted += 1
+            continue
+        try:
+            items += take(folder / line["file"])["items"]
+        except Exception as exc:
+            reason = _why_not(exc, data)
+            if reason is None:
+                raise
+            items.append({"site_id": line["site_id"], "pit_id": line["pit_id"],
+                          "result": "error", "message": reason})
+    return {"format": FORMAT, "folder": str(folder), "items": items, "deleted_there": deleted,
+            "summary": dict(Counter(item["result"] for item in items))}
+
+
+def _why_not(exc, data):
+    """What to tell the person, or None for a fault in CryoPit itself."""
+    return str(exc) if isinstance(exc, (TransferError, MaintenanceBusy)) else stop_reason(exc, data)
+
+
 def _print_report(report):
     for item in report["items"]:
         print(f"{item['result']:>12}  {item['pit_id']}  {item['message']}")
-    print("In all: " + ", ".join(f"{n} {word}" for word, n in sorted(report["summary"].items())))
+    print("In all: " + (", ".join(f"{n} {word}" for word, n in sorted(report["summary"].items()))
+                        or "no pits"))
+    if report.get("deleted_there"):
+        print(f"Left out, because the laptop deleted them: {report['deleted_there']}")
 
 
 def main(argv=None):
@@ -1409,12 +1450,12 @@ def main(argv=None):
     exp.add_argument("--site-id", action="append", default=[])
 
     inspect = sub.add_parser("inspect", help="Verify and optionally classify a transfer bundle")
-    inspect.add_argument("bundle")
+    inspect.add_argument("bundle", help="transfer file, or a laptop's folder in CryoPit backup")
     inspect.add_argument("--owner", help="Destination institutional owner for classification")
     inspect.add_argument("--json", dest="json_path")
 
     imp = sub.add_parser("import", help="Import safe new or fast-forward revisions")
-    imp.add_argument("bundle")
+    imp.add_argument("bundle", help="transfer file, or a laptop's folder in CryoPit backup")
     imp.add_argument("--owner", required=True, help="Trusted destination institutional owner")
     imp.add_argument("--dry-run", action="store_true")
     imp.add_argument("--report")
@@ -1433,21 +1474,31 @@ def main(argv=None):
                 print(f"Not every photograph of {', '.join(waiting)} is in CryoPit yet. Open the pit "
                       "to see which, then make the file again.")
             return 0
+        folder = Path(args.bundle) if Path(args.bundle).is_dir() else None
         if args.command == "inspect":
-            report = inspect_transfer(args.bundle, destination_owner=args.owner,
-                                      db_path=args.db, export_dir=args.exports)
+            def look(bundle):
+                return inspect_transfer(bundle, destination_owner=args.owner,
+                                        db_path=args.db, export_dir=args.exports)
+            report = _take_all(folder, look, data) if folder else look(args.bundle)
             if args.json_path:
                 Path(args.json_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
             _print_report(report)
             return 1 if report["summary"].get("conflict") else 0
-        report = import_transfer(args.bundle, destination_owner=args.owner,
-                                 db_path=args.db, export_dir=args.exports,
-                                 dry_run=args.dry_run, report_path=args.report)
+
+        def take(bundle, report_path=None):
+            return import_transfer(bundle, destination_owner=args.owner,
+                                   db_path=args.db, export_dir=args.exports,
+                                   dry_run=args.dry_run, report_path=report_path)
+        if folder:
+            report = _take_all(folder, take, data)
+            if args.report:
+                Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
+        else:
+            report = take(args.bundle, args.report)
         _print_report(report)
         return 1 if any(k in report["summary"] for k in ("conflict", "error")) else 0
     except Exception as exc:
-        reason = (str(exc) if isinstance(exc, (TransferError, MaintenanceBusy))
-                  else stop_reason(exc, data))
+        reason = _why_not(exc, data)
         if reason is None:
             raise
         print(f"NOT DONE: {reason}", file=sys.stderr)

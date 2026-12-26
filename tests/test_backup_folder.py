@@ -9,9 +9,11 @@ Run:  python3 tests/test_backup_folder.py
 """
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import importlib
+import io
 import json
 import os
 import shutil
@@ -248,6 +250,59 @@ def test_several_laptops_join_through_one_folder():
     add_all(lab, "Laptop A")
     assert lab.sql("SELECT COUNT(*) FROM site_revisions WHERE site_id=?", site_id) == [(2,)]
     assert len(lab.pits()) == 6
+
+
+def test_a_server_takes_a_laptops_folder_with_one_command():
+    ana, ben, server = setup("Ana's laptop", "Ben's laptop", "Server")
+    drive = stick("KINGSTON")
+    skyway, gone = ana.archive("Skyway"), ana.archive("Thrown away", "2026-02-11")
+    ana.photo(skyway)
+    ben.archive("Pine Flat", "2026-02-12")
+    damaged = ben.archive("Cinder Ridge", "2026-02-13")
+    for laptop in (ana, ben):
+        laptop.keeper.choose(drive["path"])
+        laptop.round()
+    ana.trash.move_to_trash(gone)       # its copy stays on the drive for now
+    ana.keeper.changed()
+    ana.round()
+    top = Path(drive["path"]) / "CryoPit backup"
+
+    def take(folder, *more, command="import"):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = server.transfer.main(["--data-dir", str(server.data), command, str(folder), *more])
+        return code, said.getvalue()
+
+    def here():
+        return server.sql("SELECT site,owner FROM sites ORDER BY site")
+
+    # First only to see. What Ana deleted stays out, as with Add on Home.
+    code, said = take(ana.shelf(drive["path"]), "--owner", "ana", "--dry-run")
+    assert code == 0 and "In all: 1 new" in said and "the laptop deleted them: 1" in said, said
+    assert take(ana.shelf(drive["path"]), command="inspect")[0] == 0 and here() == []
+    report = TMP / "ana.json"
+    code, said = take(ana.shelf(drive["path"]), "--owner", "ana", "--report", str(report))
+    assert code == 0 and "In all: 1 imported" in said and here() == [("Skyway", "ana")], said
+    assert json.loads(report.read_text("utf-8"))["summary"] == {"imported": 1}
+    assert [p.name for p in server.folder_of(skyway).rglob("*.jpg")] == ["wall.jpg"]
+
+    # One damaged file does not stop the others, and what went wrong is said.
+    [bad] = [n["file"] for n in ben.index(drive["path"])["pits"] if n["site_id"] == damaged]
+    whole = (ben.shelf(drive["path"]) / bad).read_bytes()
+    (ben.shelf(drive["path"]) / bad).write_bytes(whole[:200] + bytes(len(whole) - 200))
+    code, said = take(ben.shelf(drive["path"]), "--owner", "ben")
+    assert code == 1 and "1 error, 1 imported" in said and "damaged" in said, said
+    assert here() == [("Pine Flat", "ben"), ("Skyway", "ana")]
+    (ben.shelf(drive["path"]) / bad).write_bytes(whole)
+    code, said = take(ben.shelf(drive["path"]), "--owner", "ben")
+    assert code == 0 and "1 already, 1 imported" in said and len(here()) == 3, said
+
+    # The pits on a stick can be several people's, so one laptop is named.
+    code, said = take(top, "--owner", "ana")
+    assert code == 2 and said.strip().endswith(": Ana's laptop, Ben's laptop."), said
+    code, said = take(TMP, "--owner", "ana")
+    assert code == 2 and "There are no pits from CryoPit in" in said, said
+    assert len(here()) == 3
 
 
 def test_a_drive_that_is_away_is_waited_for():
