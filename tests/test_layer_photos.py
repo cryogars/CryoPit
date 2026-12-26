@@ -223,6 +223,27 @@ def test_a_crash_between_the_record_and_the_files_loses_nothing():
     assert filed(mac, pit) == {B: ["a"], (30.5, 10): ["b"], A: ["c"]}
 
 
+def test_a_crash_before_the_old_folder_is_gone():
+    [mac] = setup("Mac")
+    pit = archive(mac, [A, B])
+    photo(mac, pit, A, "a")
+    was_there = mac.folder_of(pit) / "uploads/stratigraphy/062-045cm"
+    with patch.object(mac.attachment_storage, "_drop_if_empty", side_effect=KeyboardInterrupt):
+        try:
+            archive(mac, [(62, 40), B], pit, was=[A, B])
+        except KeyboardInterrupt:       # the power went
+            pass
+    assert was_there.is_dir() and not any(was_there.iterdir())
+    mac.start()
+    mac.archive_lifecycle.recover_pending(pit, lambda _: (b"\x89PNG\r\n\x1a\nPNG", b"%PDF-1.4\nPDF"))
+    assert filed(mac, pit) == {(62, 40): ["a"]}
+    # an empty folder of someone's own is none of CryoPit's
+    own_folder = was_there.with_name("to sort")
+    own_folder.mkdir(), was_there.mkdir()
+    mac.attachment_storage.reconcile_site(pit, "local", full=False)
+    assert own_folder.is_dir() and not was_there.exists()
+
+
 def test_a_photo_that_someone_moved_or_that_is_open_elsewhere():
     [mac] = setup("Mac")
     pit = archive(mac, [A, B])

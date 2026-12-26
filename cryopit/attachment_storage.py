@@ -440,6 +440,9 @@ def check_files(conn, site_id, folder):
     missing = [rel for rel in expected if not (folder / rel).is_file()]
     if missing:
         _put_in_place(folder, {rel: row[2] for rel, row in expected.items()}, missing)
+    for layer in (folder / "uploads/stratigraphy").glob("[0-9]*cm"):
+        with contextlib.suppress(OSError):      # the power went before it was gone
+            _drop_if_empty(layer)
     for rel, (att_id, status, _digest) in expected.items():
         there = rel not in missing
         if there != (status == "stored"):
