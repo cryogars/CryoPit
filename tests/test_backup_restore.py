@@ -9,10 +9,12 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from cryopit import ops
 from cryopit.ops import BackupError, create_backup, restore_backup, verify_backup
 from cryopit.storage_lifecycle import in_maintenance
 
@@ -135,6 +137,37 @@ def test_idle_wal_backup_ignores_transient_sidecars():
     create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
     assert bundle.is_file()
     verify_backup(bundle)
+
+
+def test_someone_reading_is_not_a_change_and_someone_writing_is():
+    """On a Mac's folder in Docker, the time of cryopit.db-shm moves when the
+    database is only read. A pit written meanwhile must still stop the backup."""
+    _root, db, exports = _idle_wal_dataset("read-meanwhile")
+    check = ops._validate_db        # runs after the database was copied, before the second look
+
+    def someone_reads(path):
+        check(path)
+        shm = Path(f"{db}-shm")
+        shm.touch()
+        os.utime(shm, (1, 1))
+
+    def someone_writes(path):
+        check(path)
+        conn = sqlite3.connect(db)
+        conn.execute("INSERT INTO sites VALUES('site-2','WRITTEN-MEANWHILE')")
+        conn.commit()
+        conn.close()
+    bundle = TMP / "read-meanwhile.zip"
+    with patch.object(ops, "_validate_db", someone_reads):
+        create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+    verify_backup(bundle)
+    try:
+        with patch.object(ops, "_validate_db", someone_writes):
+            create_backup(TMP / "written-meanwhile.zip", db_path=db, export_dir=exports, quiesce_seconds=0)
+        raise AssertionError("a change during the copy went unseen")
+    except BackupError as exc:
+        assert "changed while the backup was being copied" in str(exc)
+    assert not (TMP / "written-meanwhile.zip").exists()
 
 
 def test_open_readonly_reads_without_sidecars_and_cannot_write():

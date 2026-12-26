@@ -68,9 +68,11 @@ def _safe_members(zf: zipfile.ZipFile):
 
 def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int, int]]:
     result: dict[str, tuple[int, int]] = {}
+    # The database and its log. Not the -shm beside them: it holds no data, and
+    # whoever only reads leaves a mark in it. On a Mac's folder in Docker that
+    # moves its time, and every backup of an idle CryoPit would fail.
     for path, key in ((db_path, "database"),
-                      (Path(str(db_path) + "-wal"), "database-wal"),
-                      (Path(str(db_path) + "-shm"), "database-shm")):
+                      (Path(str(db_path) + "-wal"), "database-wal")):
         if path.exists():
             stat = path.stat()
             result[key] = (stat.st_size, stat.st_mtime_ns)
@@ -192,11 +194,10 @@ def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
     (stage / "database").mkdir()
     db_copy = stage / DB_ARCHIVE_NAME
     # Open the source BEFORE fingerprinting and keep it open through the
-    # after-check. On an idle WAL database this connection may create
-    # -wal/-shm sidecars; measuring only after it opens makes those transient
-    # files part of a stable baseline rather than a false "data changed"
-    # signal. Keeping them in the fingerprint still detects a genuine
-    # concurrent WAL write.
+    # after-check. On an idle WAL database this connection may create the
+    # -wal; measuring only after it opens makes that transient file part of a
+    # stable baseline rather than a false "data changed" signal. A genuine
+    # concurrent write still shows in it.
     src = open_readonly(db_path)
     try:
         before = _source_fingerprint(db_path, export_dir)
