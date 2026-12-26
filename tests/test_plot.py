@@ -325,6 +325,31 @@ def test_unrecorded_hardness_is_an_outline_not_an_f():
     assert "Hardness not recorded" not in keys, keys
 
 
+def test_the_key_names_only_what_the_figure_shows():
+    pit = _stack(12, thin=1.0)
+    pit["density"] = [{"top": 100, "bottom": 0, "a": 250, "b": 260, "c": None}]
+    pit["temperature"] = [{"height": 100, "temp": -5}, {"height": 0, "temp": -1}]
+    def key():
+        return {t.get_text().split(" (")[0] for leg in _figure_of(pit).legends for t in leg.get_texts()}
+    assert {"Density", "Temperature"} <= key(), key()
+    pit["density"] = []
+    assert "Density" not in key() and "Temperature" in key(), key()
+    pit["temperature"] = []
+    assert not key() & {"Density", "Temperature"}, key()
+
+
+def test_f_and_4f_do_not_run_together_beside_ice():
+    """The scale goes to 26 with ice in the pit, and F and 4F are one apart."""
+    pit = _stack(6, thin=1.0)
+    for r, hardness in zip(pit["stratigraphy"], ["F", "4F", "1F", "P", "K", "I"]):
+        r["hardness"] = hardness
+    fig = _figure_of(pit)
+    fig.canvas.draw()
+    boxes = [t.get_window_extent() for ax in fig.axes for t in ax.get_xticklabels()
+             if t.get_text() in ("F", "4F")]
+    assert len(boxes) == 2 and boxes[0].x0 - boxes[1].x1 >= 1, boxes
+
+
 def test_a_layer_above_the_surface_stays_in_the_frame():
     """A layer may start up to 10 cm above the total depth (an uneven pit
     wall); the figure draws it where it was recorded, inside the frame."""

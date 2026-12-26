@@ -555,6 +555,16 @@ def _render_profile(payload, dpi, fmt):
         ax3.set_xlim(_need, strip_l + strip_w - 0.2)
         _hh_label.set_x(_need / 2)      # keep "Hand Hardness" centred under it
 
+    # F and 4F are one unit apart. With ice in the pit the axis reaches 26, and
+    # their names ran together as "4FF": then each stands beside its own line.
+    fig.canvas.draw()
+    _soft = [t for t in ax3.get_xticklabels() if t.get_text() in ("F", "4F")]
+    if len(_soft) == 2:
+        _f, _4f = (t.get_window_extent(_rend) for t in _soft)
+        if _f.x0 - _4f.x1 < 3 * _px:
+            _soft[0].set_ha("left")
+            _soft[1].set_ha("right")
+
     # ---- density + temperature panel ---------------------------------------
     measured_like = (SRC_MEASURED, SRC_CLIPPED, SRC_EXT_TOP, SRC_EXT_BOTTOM)
     for r in den["column"]:
@@ -606,17 +616,21 @@ def _render_profile(payload, dpi, fmt):
                if any((r.get("wetness") or "").strip() == w for r in strat)]
     wet_leg = [Patch(facecolor=WET_COLOR[w], edgecolor="black",
                      label=f"{w} — {WET_LABEL[w]}") for w in present]
+    # The key names what the figure shows, and nothing else.
     any_filled = any(
         (not r["source"].startswith("measured"))
         or r.get("meas_top", r["top"]) != r["top"]
         or r.get("meas_bottom", r["bottom"]) != r["bottom"]
         for r in den["column"])
-    den_leg = [Patch(facecolor="white", edgecolor="black", hatch="//",
-                     label="Density (measured, mean ± half-range)")]
-    if any_filled:   # only claim gap-filling when the figure actually shows some
+    den_leg = []
+    if any(r["source"].startswith("measured") for r in den["column"]):
+        den_leg.append(Patch(facecolor="white", edgecolor="black", hatch="//",
+                             label="Density (measured, mean ± half-range)"))
+    if any_filled:
         den_leg.append(Patch(facecolor=GAPFILL_FC, edgecolor=GAPFILL_EC, ls="--",
                              label="Gap-filled / extended interval"))
-    den_leg.append(Line2D([], [], color="red", marker="o", ms=4, label="Temperature"))
+    if temp:
+        den_leg.append(Line2D([], [], color="red", marker="o", ms=4, label="Temperature"))
     if any((r.get("wetness") or "").strip() in ("M", "W", "V", "S") for r in strat):
         den_leg.append(Patch(facecolor=WET_COLOR["W"], alpha=0.25,
                              label="Moist+ layer"))
@@ -627,8 +641,9 @@ def _render_profile(payload, dpi, fmt):
         fig.legend(handles=wet_leg, loc="lower left", bbox_to_anchor=(0.02, -0.25 / fig_h),
                    ncol=len(wet_leg), fontsize=8, title="Wetness (strip)",
                    title_fontsize=8, frameon=False)
-    fig.legend(handles=den_leg, loc="lower right", bbox_to_anchor=(0.99, -0.40 / fig_h),
-               ncol=1, fontsize=8, frameon=False)
+    if den_leg:
+        fig.legend(handles=den_leg, loc="lower right", bbox_to_anchor=(0.99, -0.40 / fig_h),
+                   ncol=1, fontsize=8, frameon=False)
     fig.tight_layout(rect=[0, 0.15 / fig_h, 1, 1])
 
     def _save_pdf():
