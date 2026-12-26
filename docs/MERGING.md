@@ -26,12 +26,13 @@ Ben has 3 pits. Ana collects everyone's.
 
 Ana now has all 3, with their photographs and history. Ben's laptop keeps them too.
 
-**The next day** Ben's laptop ticks only what is new or changed. A pit that has to go
-once more, to someone else for example, he ticks himself.
+**The next day** only what is new or changed is ticked: Ben's CryoPit notes what has
+gone. What has to go once more, to someone else for example, he ticks himself.
 
 - **Share…** in Safari hands the file straight to Mail, Messages or AirDrop.
 - **Too large?** Most email takes about 20 MB. CryoPit tells you when a copy is larger.
-  Send it as a link, from Google Drive for example, or turn **Photos** off.
+  Send it as a link, from Google Drive for example, or turn **Photos** off. A pit whose
+  photos stayed behind is ticked again the next time.
 - **Unpacked by itself?** Safari does that with what it downloads. Drag the folder onto
   the page instead.
 - **No CryoPit?** The file opens on any computer. Each pit in it is a ZIP with its CSV

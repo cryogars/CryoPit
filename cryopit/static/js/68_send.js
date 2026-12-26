@@ -1,13 +1,11 @@
 // SEND A COPY
 // Home's list with a circle to tick on each pit. The ticked ones go in one file
-// for an email (send.py). At first those are ticked that are new or changed since
-// they last went into one here, but not the ones someone else sent.
+// for an email (send.py). At first those are ticked of which something has not gone
+// yet, but not the ones someone else sent.
 let _send=null;               // the pits there are and the ones ticked; null when the list is just the list
-const _SENT_KEY='cp-sent';    // {site_id: [its mark, the day]}: what went into a file, in this browser
 const _SEND_BIG=18e6;         // most email takes 20 to 25 MB, and an attachment grows by a third on its way
 
 const _sendEl=id=>document.getElementById(id);
-function _sentBefore(){try{return JSON.parse(localStorage.getItem(_SENT_KEY))||{};}catch(e){return {};}}
 function _sizeText(bytes){    // as Finder and an email program count
   const mb=bytes/1e6;
   return mb<1?`${Math.max(1,Math.round(bytes/1e3))} KB`:mb<9.95?`${mb.toFixed(1)} MB`
@@ -37,9 +35,8 @@ async function openSend(){
   try{({pits}=await mailStep('/api/send'));}catch(e){mailErr(e);return;}
   if(_send||!document.body.classList.contains('workspace-open'))return;   // pressed twice, or a pit was opened meanwhile
   closeHomePage();
-  const sent=_sentBefore();
   _send={pits:new Map(pits.map(p=>[p.site_id,p])),photos:true,making:null,made:null,last:null,
-    on:new Set(pits.filter(p=>!p.received&&(sent[p.site_id]||[])[0]!==p.mark).map(p=>p.site_id))};
+    on:new Set(pits.filter(p=>!p.whole&&!p.received).map(p=>p.site_id))};
   _sendEl('workspace').classList.add('sending');
   _sendEl('send-head').hidden=_sendEl('send-bar').hidden=false;
   _sendEl('send-switch').checked=true;_sendEl('send-bar').classList.toggle('can-share',!!_canShare());
@@ -65,23 +62,16 @@ function _sendForget(){
 }
 
 // ---- the list
-function _sendDay(day){
-  const [today,before]=[0,1].map(ago=>{const d=new Date();d.setDate(d.getDate()-ago);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;});
-  return day===today?'today':day===before?'yesterday':day;
-}
 const _sendBytes=p=>p.bytes+(_send.photos?p.photo_bytes:0);
 // A circle on each row, and what goes with it in place of the snow depth.
 function sendRows(){
-  const sent=_send?_sentBefore():{};
   _libRows().forEach(row=>{
     row.querySelectorAll('.send-tick,.send-goes').forEach(el=>el.remove());
     const p=_send&&_send.pits.get(row.dataset.site);
     row.disabled=!!_send&&!p;             // archived in another window meanwhile, or not to the end
     if(!p){row.removeAttribute('role');row.removeAttribute('aria-checked');return;}
-    const [mark,day]=sent[p.site_id]||[];
-    const says=[mark===p.mark?`Sent ${_sendDay(day)}`:p.received?'Received':'',_sizeText(_sendBytes(p))].filter(Boolean).join(' · ');
-    row.append(_libSpan('send-goes',says));
+    const says=p.whole?`Sent ${_bkDay(p.sent)}`:p.sent?'Sent without photos':p.received?'Received':'';
+    row.append(_libSpan('send-goes',[says,_sizeText(_sendBytes(p))].filter(Boolean).join(' · ')));
     row.insertAdjacentHTML('afterbegin','<span class="send-tick"><i class="ic ic-tick" aria-hidden="true"></i></span>');
     row.setAttribute('role','checkbox');row.setAttribute('aria-checked',String(_send.on.has(p.site_id)));
   });
@@ -151,9 +141,7 @@ async function sendCopy(share){
     const a=document.createElement('a');a.href=`/api/send/${id}`;a.download=name;
     document.body.append(a);a.click();a.remove();
   }
-  const sent=_sentBefore(),today=todayISO();
-  pits.forEach(site=>{sent[site]=[mine.pits.get(site).mark,today];});
-  try{localStorage.setItem(_SENT_KEY,JSON.stringify(sent));}catch(e){}
+  mailStep(`/api/send/${id}/sent`,{}).catch(()=>{});    // the next time these are not ticked
   mine.made=null;               // it stays for the browser to fetch
   closeSend();
   // Without .zip: Safari has unpacked it by now, and Finder does not show it.

@@ -101,12 +101,12 @@ function _renderBackupPage(){
   _bkEl('backup-others').hidden=!sources.length;
   _renderSources(_bkEl('backup-others-list'),sources,true);
 }
-function _bkWhen(iso){
+function _bkDay(iso){
   const at=new Date(iso),day=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()),pad=n=>String(n).padStart(2,'0');
   const ago=Math.round((day(new Date())-day(at))/864e5);
-  return (ago===0?'today':ago===1?'yesterday':`${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())}`)
-    +` at ${at.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;
+  return ago===0?'today':ago===1?'yesterday':`${at.getFullYear()}-${pad(at.getMonth()+1)}-${pad(at.getDate())}`;
 }
+function _bkWhen(iso){return `${_bkDay(iso)} at ${new Date(iso).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;}
 // What the chosen place's row says under its name, and at its end.
 function _placeSays(){
   const {state,pits,waiting,place,saved_at:at,message}=_bk,all=_bkPits(pits)+(at?`, ${_bkWhen(at)}`:'');

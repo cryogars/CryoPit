@@ -519,6 +519,11 @@ def api_send_done(key):
     return _mail_call(lambda: _outbox.finish(current_user(), key))
 
 
+@bp.post("/api/send/<key>/sent")
+def api_send_sent(key):
+    return _mail_call(lambda: _outbox.sent(current_user(), key))
+
+
 @bp.post("/api/send/<key>/cancel")
 def api_send_cancel(key):
     return _mail_call(lambda: _outbox.drop(current_user(), key))

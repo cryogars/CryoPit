@@ -133,6 +133,11 @@ def test_send_and_add_through_the_page():
     assert done["name"].startswith("Zoë’s laptop 2 pits 20") and done["left_out"] == []
     assert "filename*=UTF-8''Zo%C3%AB%E2%80%99s%20laptop%202%20pits" in r.headers["Content-Disposition"], r.headers
     assert client.get(f"/api/send/{key}").data == r.data, "asked for twice, as Safari does"
+    assert [p["sent"] for p in pits.values()] == [None, None]
+    assert client.post(f"/api/send/{key}/sent", json={}).status_code == 403, "without its token"
+    ok(f"/api/send/{key}/sent")
+    again = client.get("/api/send").get_json()["pits"]
+    assert all(p["whole"] and re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", p["sent"]) for p in again), again
     small, less, _ = make([first, second], photos=False)
     assert len(small.data) < 60_000 < len(r.data)
     ok(f"/api/send/{key}/cancel")
@@ -171,7 +176,8 @@ def test_what_a_browser_can_get_wrong():
     for path, body, status in (
             ("/api/send", {}, 400), ("/api/send", {"site_ids": "x"}, 400), ("/api/send", {"site_ids": [5]}, 400),
             ("/api/send", {"site_ids": []}, 409), ("/api/send/nope/pit/0", {}, 409), ("/api/send/nope/done", {}, 409),
-            ("/api/send/nope/cancel", {}, 409), ("/api/add/nope/look", {"files": []}, 409),
+            ("/api/send/nope/cancel", {}, 409), ("/api/send/nope/sent", {}, 409),
+            ("/api/add/nope/look", {"files": []}, 409),
             ("/api/add/nope/look", {}, 400), ("/api/add/nope/look", {"files": ["x"]}, 400),
             ("/api/add/nope/pit/0", {}, 409), ("/api/add/nope/done", {}, 409)):
         assert post(path, body)[0] == status, (path, body, post(path, body))

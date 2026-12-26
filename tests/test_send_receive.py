@@ -399,7 +399,8 @@ def test_the_outbox_makes_a_file_a_pit_at_a_time():
     assert boxes.find("local", made["id"])[0] == path, "Safari asks a second time to share it"
     for call in (lambda: boxes.find("eve", made["id"]), lambda: boxes.add("eve", made["id"], 0),
                  lambda: boxes.finish("eve", made["id"]), lambda: boxes.add("local", made["id"], 0),
-                 lambda: boxes.drop("eve", made["id"]), lambda: boxes.find("local", "nope"),
+                 lambda: boxes.drop("eve", made["id"]), lambda: boxes.sent("eve", made["id"]),
+                 lambda: boxes.find("local", "nope"),
                  lambda: boxes.open("local", [], **how)):
         try:
             call()
@@ -407,13 +408,60 @@ def test_the_outbox_makes_a_file_a_pit_at_a_time():
             continue
         raise AssertionError("let through")
     boxes.drop("local", made["id"])
-    assert not path.exists()
-    # the mark changes with the pit and with its photographs, and with nothing else
-    marks = {p["site_id"]: p["mark"] for p in ben.send.overview("local", **outbox(ben))}
-    assert marks == {p["site_id"]: p["mark"] for p in (first, second, third)}
+    assert not path.exists() and ben.sql("SELECT * FROM sent_pits") == []
+
+
+def test_what_has_gone_is_known_until_it_changes():
+    """The next time only the rest is ticked. CryoPit notes it, not the browser."""
+    [ben] = setup("Ben")
+    sites = [ben.archive(f"Pit {n}", f"2026-02-1{n}") for n in range(4)]
+    ben.photo(sites[1])
+    boxes = ben.send.Outbox()
+
+    def goes(*which, photos=True, on_its_way=True):
+        made = boxes.open("local", [sites[n] for n in which], photos=photos, **outbox(ben))
+        for n in range(made["of"]):
+            boxes.add("local", made["id"], n)
+        if on_its_way == "too early":
+            boxes.sent("local", made["id"])
+        boxes.finish("local", made["id"])
+        if on_its_way is True:
+            boxes.sent("local", made["id"])
+        return made["id"]
+
+    def says():
+        pits = {p["site_id"]: p for p in ben.send.overview("local", **outbox(ben))}
+        return ["all" if pits[s]["whole"] else "no photos" if pits[s]["sent"] else "" for s in sites]
+    assert says() == ["", "", "", ""]
+    goes(0, 1, on_its_way=False), goes(0, 1, on_its_way="too early")
+    assert says() == ["", "", "", ""], "a file that was made is not yet one that went"
+    goes(0, 1, photos=False)
+    assert says() == ["all", "no photos", "", ""], "of a pit without photographs, all has gone"
+    goes(1)
+    assert says() == ["all", "all", "", ""]
+    # Without photographs this time: they went before. The day is the one all of it went.
+    ben.sql("UPDATE sent_pits SET sent_at='2026-02-12 23:30:00'")
+    goes(0, 1, photos=False)
+    days = {p["site_id"]: p["sent"] for p in ben.send.overview("local", **outbox(ben))}
+    assert says() == ["all", "all", "", ""] and days[sites[1]] == "2026-02-12T23:30:00Z" != days[sites[0]]
+    # what changes it, and what does not
+    goes(2)
+    ben.archive("Pit 1", "2026-02-11", site_id=sites[1])
+    assert says() == ["all", "all", "all", ""], "archived again as it was"
     ben.archive("Pit 0", "2026-02-10", density=300, site_id=sites[0]), ben.photo(sites[2])
-    later = {p["site_id"]: p["mark"] for p in ben.send.overview("local", **outbox(ben))}
-    assert [marks[s] == later[s] for s in sites] == [False, True, False]
+    assert says() == ["", "all", "no photos", ""]
+    # changed while its file waited to be shared
+    waits = goes(3, on_its_way=False)
+    ben.archive("Pit 3", "2026-02-13", density=300, site_id=sites[3])
+    boxes.sent("local", waits)
+    assert says()[3] == ""
+    # one that could not go, and one that was deleted meanwhile
+    shutil.rmtree(ben.folder_of(sites[3]) / "csv")
+    goes(0, 3), ben.trash.move_to_trash(sites[0]), goes(1)
+    waits = goes(2, on_its_way=False)
+    ben.trash.move_to_trash(sites[2]), boxes.sent("local", waits)
+    ben.trash.restore(sites[0]), ben.trash.restore(sites[2])
+    assert says() == ["all", "all", "no photos", ""], "Recently Deleted kept what was noted"
 
 
 def test_a_pit_that_cannot_be_sent_says_why_and_stops_no_other():

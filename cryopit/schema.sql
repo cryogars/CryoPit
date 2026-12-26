@@ -136,6 +136,14 @@ CREATE TABLE IF NOT EXISTS forgotten_pits (
     forgotten_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- What Send a copy put in a file (send.py): the pit as it was then, as one mark,
+-- and when. The next time only what is new or changed is ticked.
+CREATE TABLE IF NOT EXISTS sent_pits (
+    site_id TEXT PRIMARY KEY REFERENCES sites(site_id) ON DELETE CASCADE,
+    mark TEXT NOT NULL,
+    sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- People, deduplicated by name across pits.
 CREATE TABLE IF NOT EXISTS observers (
     observer_id INTEGER PRIMARY KEY AUTOINCREMENT,

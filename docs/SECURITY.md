@@ -40,7 +40,7 @@ With `CRYOPIT_TRUST_PROXY_AUTH=false`, every request is `CRYOPIT_DEV_USER`
 (`local`), and an identity header is ignored. Anyone who can reach a laptop
 opened to the network (`CRYOPIT_HOST=0.0.0.0`) can reach every pit on it, and
 CryoPit warns of this when it starts. `CRYOPIT_ENABLE_EDIT=false` hides the
-pit list and stops anyone reopening, changing or deleting an archived pit.
+pit list and stops anyone reopening, changing, deleting or sending an archived pit.
 
 **The backup folder** runs only here, never on a server where people sign in. Its
 place can be chosen only in a browser on the laptop itself; other devices see

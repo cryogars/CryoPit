@@ -33,7 +33,7 @@ TRASH = ".deleted"
 # order. Each references sites(site_id) ON DELETE CASCADE, so deleting the
 # sites row removes them all.
 PIT_TABLES = ("sites", "site_revisions", "site_observers", "site_instruments", "layers",
-              "ssa_calibration", "attachments", "attachment_uploads", "swe_samples")
+              "ssa_calibration", "attachments", "attachment_uploads", "swe_samples", "sent_pits")
 _ORDER = {"site_revisions": "revision_number", "attachments": "attachment_id"}
 _log = logging.getLogger(__name__)
 

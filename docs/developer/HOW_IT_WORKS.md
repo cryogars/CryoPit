@@ -109,7 +109,10 @@ a SHA-256 of every file. **Send a copy**, the backup folder and the command all 
 with `transfer.create_transfer()`, and all read it with `import_transfer()`, one pit at a
 time.
 
-- **Sending** (`send.py`) puts the ZIPs of several pits in one file, as they are.
+- **Sending** (`send.py`) puts the ZIPs of several pits in one file, as they are. What went
+  is noted in `sent_pits` as a mark of its revision and photographs, once the browser took
+  the file or shared it. While the mark fits, the pit is not ticked. A pit that went without
+  its photographs has another mark, and is.
 - **Adding** (`receive.py`) takes that file, a pit's own ZIP, a computer's folder from
   **CryoPit backup**, or what Safari made of them when it unpacked. The page sends it in
   pieces, each a request of its own, so no proxy has to allow a large one.

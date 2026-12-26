@@ -24,16 +24,16 @@ const NAMES = ["Skyway", "County Line", "Pine Flat", "Cinder Ridge"];
 const PITS = NAMES.map((site, n) => ({ site_id: "s" + n, pit_id: site.toUpperCase(), site, location: "Grand Mesa",
   date: `2026-12-2${n}`, campaign: "WY2027", total_depth: 100, missing_attachments: 0 }));
 const GOES = [["s0", 2, 4e6], ["s1", 0, 0], ["s2", 6, 3e7], ["s3", 1, 2e6]].map(([site_id, photos, photo_bytes]) =>
-  ({ site_id, photos, photo_bytes, bytes: 2e5, mark: "m-" + site_id, received: site_id === "s3" }));
+  ({ site_id, photos, photo_bytes, bytes: 2e5, sent: null, whole: false, received: site_id === "s3" }));
 
-async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before = () => {} } = {}) {
+async function open({ pits = PITS, goes = GOES, sent = {}, edit = true, before = () => {} } = {}) {
+  goes = goes.map(p => ({ ...p, ...sent[p.site_id] }));
   const page = { calls: [], pieces: [], clicks: [], errors: [], answers: {}, wait: {} };
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => page.errors.push(e.message));
   const dom = new JSDOM(edit ? html : html.replace("const ENABLE_EDIT = true", "const ENABLE_EDIT = false"), {
     runScripts: "dangerously", url: "http://localhost:8502/", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
-      if (sent) w.localStorage.setItem("cp-sent", JSON.stringify(sent));
       w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
       w.HTMLDialogElement.prototype.close = function (v) { if (v !== undefined) this.returnValue = v; this.open = false; this.dispatchEvent(new w.Event("close")); };
@@ -54,6 +54,10 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
           if (said) return answer(said, said.status || 200, said.headers);
           if (key === "/api/send" && !post) return answer({ ok: true, pits: goes });
           if (key === "/api/send") return answer({ ok: true, id: "file", of: JSON.parse(options.body).site_ids.length });
+          if (key === "/api/send/file/sent") {    // the server notes it: another browser knows it too
+            const made = page.calls.findLast(([w, b]) => w === "/api/send" && b)[1];
+            goes = goes.map(p => made.site_ids.includes(p.site_id) ? { ...p, sent: new Date().toISOString(), whole: made.photos || !p.photos } : p);
+          }
           if (key === "/api/send/file/done") {
             const made = page.calls.findLast(([w, b]) => w === "/api/send" && b)[1].site_ids;
             return answer({ ok: true, name: `Ben ${made.length} pits 2026-12-26.zip`, size: 1.5e6, pits: made, left_out: [] });
@@ -89,6 +93,7 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   page.key = async (key, more = {}) => { page.d.activeElement.dispatchEvent(new page.w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more })); await settle(); };
   page.send = async () => { await page.press("#send-btn"); };
   page.posted = path => page.calls.filter(([w, b]) => w === path && b).map(([, b]) => b);
+  page.went = () => page.posted("/api/send/file/sent").length;
   page.file = (name, size = 3) => new page.w.File([new Uint8Array(size)], name.split("/").pop());
   page.add = async (...names) => { page.w.addFiles(names.map(n => ({ name: n, file: page.file(n) }))); await settle(60); };
   page.finds = (pits, more = {}) => { page.answers["/api/add/came/look"] = { ok: true, left_out: [], deleted: 0, pits: pits.map(([site_id, made_on = "Ben"]) =>
@@ -115,8 +120,13 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
 
 // ---------- what is ticked at first, and choosing
 {
-  const today = new Date(), day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const p = await open({ sent: { s0: ["m-s0", day], s1: ["older", "2026-12-01"] } });
+  const now = new Date(), ago = (days, h = 12) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, h).toISOString();
+  const all = await open({ sent: { s0: { sent: ago(1, 0), whole: true }, s1: { sent: "2026-02-12T12:00:00Z", whole: true }, s2: { sent: ago(0), whole: false } } });
+  await all.send();
+  same(all.goes(), ["Sent yesterday · 4.2 MB", "Sent 2026-02-12 · 200 KB", "Sent without photos · 30 MB", "Received · 2.2 MB"], "each row says when it went, also one whose photos did not");
+  same(all.on(), ["s2"], "and that one is still ticked");
+  await all.close();
+  const p = await open({ sent: { s0: { sent: now.toISOString(), whole: true } } });
   await p.send();
   same(p.on(), ["s1", "s2"], "ticked are those new or changed since they were last sent, and not one that someone else sent");
   same(p.goes(), ["Sent today · 4.2 MB", "200 KB", "30 MB", "Received · 2.2 MB"], "each row says so, and how much it adds");
@@ -152,14 +162,15 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   const p = await open();
   await p.send();
   await p.press("#send-switch"); await p.press("#send-down"); await settle(80);
-  same(p.calls.slice(1).map(([w]) => w), ["/api/send", "/api/send/file/pit/0", "/api/send/file/pit/1", "/api/send/file/pit/2", "/api/send/file/done"],
-    "the file is made a pit at a time");
+  same(p.calls.slice(1).map(([w]) => w), ["/api/send", "/api/send/file/pit/0", "/api/send/file/pit/1", "/api/send/file/pit/2", "/api/send/file/done", "/api/send/file/sent"],
+    "the file is made a pit at a time, and CryoPit hears that it went");
   same(p.posted("/api/send"), [{ site_ids: ["s0", "s1", "s2"], photos: false }], "with what was ticked, and without photos");
   same(p.clicks, [["/api/send/file", "Ben 3 pits 2026-12-26.zip"]], "the browser downloads it");
   same(p.toasts(), ["Downloaded Ben 3 pits 2026-12-26. Attach it to your email."], "and the next step is said");
-  same(Object.keys(JSON.parse(p.w.localStorage.getItem("cp-sent"))), ["s0", "s1", "s2"], "these count as sent from now on");
   await p.send();
-  same([p.on(), p.goes()[0]], [[], "Sent today · 4.2 MB"], "so the next time they are not ticked");
+  same([p.on(), p.goes()], [["s0", "s2"], ["Sent without photos · 4.2 MB", "Sent today · 200 KB", "Sent without photos · 30 MB", "Received · 2.2 MB"]], "the next time those are ticked whose photos have not gone");
+  await p.press("#send-down"); await settle(80); await p.send();
+  same([p.on(), p.goes()[0]], [[], "Sent today · 4.2 MB"], "and once they have, none is");
   // one could not go
   p.answers["/api/send/file/done"] = { ok: true, name: "Ben 1 pit 2026-12-26.zip", size: 1e5, pits: ["s3"],
     left_out: [{ site: "Pine Flat", date: "2026-12-22", message: "Its photo is gone." }] };
@@ -173,8 +184,8 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   const q = await open();
   q.answers["/api/send/file/done"] = { status: 409, ok: false, msg: "The disk is full." };
   await q.send(); await q.press("#send-down"); await settle(60);
-  same([q.toasts(), !!q.w.eval("_send"), q.shown("#send-down"), q.clicks, q.w.localStorage.getItem("cp-sent")],
-    [["The disk is full."], true, true, [], null], "a file that could not be made says why, and the choice is still there");
+  same([q.toasts(), !!q.w.eval("_send"), q.shown("#send-down"), q.clicks, q.went()],
+    [["The disk is full."], true, true, [], 0], "a file that could not be made says why, and the choice is still there");
   await q.close();
 }
 
@@ -223,12 +234,12 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   p.$("#send-share").focus(); await p.press("#send-share"); await settle(80);
   same([p.bar().split(" |")[0], p.d.activeElement.id], ["Ready to share", "send-share"], "after a long wait it needs one more press");
   await p.press("#send-share"); await settle(40);
-  check(!!p.w.eval("_send") && !p.w.localStorage.getItem("cp-sent"), "a share sheet that was closed sent nothing");
+  check(!!p.w.eval("_send") && !p.went(), "a share sheet that was closed sent nothing");
   await p.press(p.row("s3")); await p.press(p.row("s3")); p.$("#send-share").focus();   // the file is made anew
   shared.length = 1; await p.press("#send-share"); await settle(80);
   same(p.d.activeElement.id, "send-share", "and the keyboard is where it was");
   await p.press("#send-share"); await settle(40);
-  same([p.posted("/api/send").length, shared.length, p.w.eval("_send"), p.toasts(), p.clicks], [2, 3, null, ["3 pits shared."], []],
+  same([p.posted("/api/send").length, shared.length, p.went(), p.w.eval("_send"), p.toasts(), p.clicks], [2, 3, 1, null, ["3 pits shared."], []],
     "the file is made once for a choice, shared, and not downloaded too");
   await p.close();
   const q = await open({ before(w) { w.navigator.canShare = () => true; } });

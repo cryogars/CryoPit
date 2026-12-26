@@ -37,6 +37,20 @@ digraph cryopit_schema {
       <TR><TD ALIGN="LEFT">a deleted pit's rows, kept 30 days</TD></TR>
     </TABLE>>];
 
+  forgotten_pits [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#5c4b7d">
+      <TR><TD BGCOLOR="#6d5a8c"><FONT COLOR="white"><B>forgotten_pits</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><B>site_id</B> TEXT PK</TD></TR>
+      <TR><TD ALIGN="LEFT">deleted for good, and when</TD></TR>
+    </TABLE>>];
+
+  sent_pits [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#5c4b7d">
+      <TR><TD BGCOLOR="#6d5a8c"><FONT COLOR="white"><B>sent_pits</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><B>site_id</B> FK</TD></TR>
+      <TR><TD ALIGN="LEFT">what of it was sent, and when</TD></TR>
+    </TABLE>>];
+
   site_revisions [label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#5c4b7d">
       <TR><TD BGCOLOR="#6d5a8c"><FONT COLOR="white"><B>site_revisions</B></FONT></TD></TR>
@@ -150,6 +164,7 @@ digraph cryopit_schema {
   site_revisions -> site_revisions [style=dashed, label="parent"];
   transfer_imports -> transfer_import_items;
   sites -> transfer_import_items;
+  sites -> sent_pits;
   sites -> site_observers;
   observers -> site_observers;
   sites -> attachments;
@@ -163,6 +178,6 @@ digraph cryopit_schema {
   instruments -> layers [style=dashed];
   instruments -> ssa_calibration [style=dashed];
 
-  {rank=same; observers; sites; instruments; app_metadata; deleted_pits}
-  {rank=same; site_observers; attachments; attachment_uploads; swe_samples; layers; site_instruments; ssa_calibration; site_revisions; transfer_imports; transfer_import_items}
+  {rank=same; observers; sites; instruments; app_metadata; deleted_pits; forgotten_pits}
+  {rank=same; site_observers; attachments; attachment_uploads; swe_samples; layers; site_instruments; ssa_calibration; site_revisions; transfer_imports; transfer_import_items; sent_pits}
 }
