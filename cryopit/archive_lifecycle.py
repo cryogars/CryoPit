@@ -15,8 +15,9 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .attachment_storage import clear_import_staging, finish_imported_photos
+from .attachment_storage import check_files, clear_import_staging, finish_imported_photos
 from .config import EXPORT_DIR, campaign_for
+from .db import get_conn
 from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import disk_problem, safe_name
 from .repository import (NOT_RECORD, _validate_payload, attachment_upload_summary,
@@ -204,8 +205,6 @@ def _resolve_rearchive_folder(site_id, old_name, desired):
     old = _path(old_name)
     new = _path(desired)
     if old_name == desired:
-        if not old.is_dir():
-            raise ArchiveIntegrityError(f"Recorded pit folder is missing: {old}")
         return old
     old_exists, new_exists = old.is_dir(), new.is_dir()
     if old_exists and not new_exists:
@@ -220,13 +219,11 @@ def _resolve_rearchive_folder(site_id, old_name, desired):
         # It is valid for the marker still to name the old folder here: the
         # directory rename may have completed before generated output/marker.
         if marker and marker.get("site_id") not in (None, site_id):
-            raise ArchiveConflict(f"Destination folder belongs to another pit: {new}")
+            raise ArchiveConflict(f"The folder {new.name} in exports belongs to another pit. "
+                                  "Move it out of exports, then try again.")
         return new
-    if old_exists and new_exists:
-        raise ArchiveConflict(
-            f"Both recorded and desired pit folders exist: {old.name}, {new.name}")
-    raise ArchiveIntegrityError(
-        f"Neither recorded nor desired pit folder exists: {old.name}, {new.name}")
+    raise ArchiveConflict(f"The folders {old.name} and {new.name} are both in exports, and this "
+                          "pit can have one. Move the wrong one out of exports, then try again.")
 
 
 def _finish(site_id, desired, final):
@@ -235,6 +232,8 @@ def _finish(site_id, desired, final):
     finish_imported_photos(site_id, final)
     if not finalize_export(site_id, desired):
         raise ArchiveIntegrityError("Filesystem published, but SQLite finalization failed.")
+    with contextlib.closing(get_conn()) as conn:
+        check_files(conn, site_id, final)
     clear_import_staging(_root())
 
 
@@ -247,8 +246,11 @@ def publish_pending(site_id, payload, render_figures):
     if not desired:
         return {"folder": str(_path(state["export_folder"])), "recovered": False}
     old_name = state["export_folder"]
-    first = not old_name
     final = _path(desired)
+    # A folder that was moved or deleted by hand is made again, as at first: what
+    # is in it comes from the database, and the photographs that were in it are
+    # marked as missing (check_files).
+    first = not old_name or not (_path(old_name).is_dir() or final.is_dir())
 
     # A completed final marker means the filesystem side already finished; only
     # SQLite finalization remains.
@@ -261,9 +263,10 @@ def publish_pending(site_id, payload, render_figures):
         if final.exists():
             marker = _read_marker(final)
             if not marker or marker.get("site_id") != site_id:
-                raise ArchiveConflict(f"Export folder already exists: {final.name}")
-            raise ArchiveConflict(
-                f"Incomplete first archive already occupies {final.name}; manual review required.")
+                raise ArchiveConflict(f"A folder named {final.name} is in exports already, and no "
+                                      "pit has it. Move it out of exports, then try again.")
+            raise ArchiveConflict(f"The folder {final.name} in exports is not complete. "
+                                  "Move it out of exports, then try again.")
         final.parent.mkdir(parents=True, exist_ok=True)
         durable_rename(stage, final)
     else:
@@ -330,6 +333,9 @@ def archive_payload(payload, site_id, render_figures):
         err = _validate_payload(payload)
         if err:
             return {"ok": False, "msg": err}
+        # A pit records the campaign it is filed under. Left to CRYOPIT_CAMPAIGN,
+        # its folder would be called something else on another laptop.
+        payload["meta"]["campaign"] = campaign_for(payload["meta"])
         # Archived elsewhere since this form opened the pit (another tab, a
         # phone on the same Wi-Fi): say so rather than replace it unseen.
         if site_id and "base_revision_id" in payload:

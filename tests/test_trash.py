@@ -253,6 +253,21 @@ def test_restore_refuses_when_its_pit_id_or_folder_was_taken_since():
     assert code == 200, out
 
 
+def test_a_pit_whose_folder_was_moved_away_is_restored_all_the_same():
+    """Its record is in the database. Restore refused it for good."""
+    r = new_pit("MOVED01"); sid = r["site_id"]
+    attach_photo(sid)
+    shutil.rmtree(r["folder"])
+    assert post(f"/api/pit/{sid}/delete")[0] == 200
+    code, out = post(f"/api/deleted/{sid}/restore")
+    assert code == 200, out
+    [photo] = client.get(f"/api/attachments/{sid}").get_json()["attachments"]
+    assert photo["storage_status"] == "missing"
+    again = client.get(f"/api/load/{sid}").get_json()
+    again["pit"]["attachment_manifest"] = []
+    assert archive(again["pit"], sid, again["revision_id"])["ok"] and Path(r["folder"], "csv").is_dir()
+
+
 def test_what_cannot_be_deleted():
     r = new_pit()
     sid = r["site_id"]

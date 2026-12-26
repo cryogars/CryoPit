@@ -23,8 +23,10 @@ The folder name comes from campaign, Pit ID and date, with only letters, digits,
   the whole folder is renamed, and then the record is updated.
 - A pending name means the work was interrupted. The pit is listed under **Needs
   attention**, and recovery looks at which folder exists before going on. It
-  never guesses when both or neither do. A missing folder is reported, not
-  recreated, since its photographs would be lost without a word.
+  never guesses when both do.
+- When neither does, someone moved or deleted the folder. It is made again: all
+  that is in it comes from the database, but for the photographs, which are marked
+  as missing.
 
 ## Revisions
 
@@ -51,8 +53,16 @@ The type is read from the file's first bytes, not its name. HEIC becomes JPEG at
 quality 95 with no chroma subsampling, or is stored as it is if `pillow-heif` is
 missing. A photo is a duplicate when its bytes, pit, category and layer match.
 Layer folders are named by depth, because layer numbers change when one is
-inserted. Deleted files wait in `.attachment-trash/`, and files the database does
-not know go to `.attachment-orphans/`.
+inserted. Files the database does not know are left out of every copy;
+`POST /api/attachments/<site_id>/reconcile` moves them to `.attachment-orphans/`.
+
+- **A file that is gone** is marked `missing` by `check_files()`: when CryoPit starts,
+  and when the pit is opened or archived. Home and the pit say so, and a backup that
+  has the file offers it. The mark goes when the file is back.
+- **A photo that is deleted** waits in `.attachment-trash/` until the database has
+  forgotten it. Its row in `attachment_uploads` stays, as `cancelled` and with the
+  file's fingerprint, so that adding another laptop's copy of the pit does not bring
+  the photo back (`transfer.deleted_photos()`).
 
 ## Deleting
 
@@ -92,7 +102,8 @@ id, the place and what is already copied are in `backup.json` in the data folder
 
 - **One file per pit**, a transfer file of that pit, so a change copies one pit.
   A pit is copied again when its fingerprint changes: its revision, its
-  photographs, its folder name.
+  photographs, its folder name. One that could not be copied is tried again when
+  anything is saved, or after 5 minutes.
 - **One thread** does the work. It looks every 3 seconds at which drives are there
   and at least once a minute at the rest. Requests read its last status and leave
   word (`/api/backup`), so none waits for a drive.

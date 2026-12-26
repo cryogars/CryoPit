@@ -108,13 +108,30 @@ class Computer:
 
     def photo(self, site_id, data=b"\xff\xd8\xffphoto", name="wall.jpg"):
         rel = self.attachment_storage.target_relpath("pitwall", None, None, name)
-        path = self.folder_of(site_id) / rel
+        path, digest = self.folder_of(site_id) / rel, hashlib.sha256(data).hexdigest()
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         self.sql("INSERT INTO attachments(site_id,category,filename,sha256,storage_status,pending_delete)"
-                 " VALUES (?,'pitwall',?,?,'stored',0)", site_id, name, hashlib.sha256(data).hexdigest())
+                 " VALUES (?,'pitwall',?,?,'stored',0)", site_id, name, digest)
+        self.sql("INSERT INTO attachment_uploads(queue_id,site_id,category,original_filename,status,"
+                 "attachment_id,server_sha256) SELECT ?,site_id,category,filename,'stored',attachment_id,"
+                 "sha256 FROM attachments WHERE site_id=? AND sha256=?", str(uuid.uuid4()), site_id, digest)
         self.keeper.changed()
         return path
+
+    def delete_photo(self, site_id, data=b"\xff\xd8\xffphoto"):
+        """The x on the photograph in the pit's Attachments."""
+        [[number]] = self.sql("SELECT attachment_id FROM attachments WHERE site_id=? AND sha256=?",
+                              site_id, hashlib.sha256(data).hexdigest())
+        assert self.attachment_storage.begin_delete(site_id, number, "local")["ok"]
+        self.keeper.changed()
+
+    def photos(self, site_id):
+        """What its folder has, and what the database says about each."""
+        said = dict(self.sql("SELECT filename,storage_status FROM attachments WHERE site_id=?", site_id))
+        files = {p.name for p in (self.folder_of(site_id) / "uploads").rglob("*.jpg")}
+        assert files == {n for n, status in said.items() if status == "stored"}, (files, said)
+        return said
 
     def pits(self):
         return sorted(r[0] for r in self.sql("SELECT site FROM sites"))
@@ -661,6 +678,127 @@ def test_a_lost_photograph_comes_back_from_the_copy():
     assert offers(mac.round()) == {}
 
 
+def test_a_photograph_deleted_here_stays_deleted_here_and_stops_nothing():
+    """The row that is left of a deleted photograph kept its pit out of the
+    backup for good, and out of every later version from another laptop."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id = ana.archive("Skyway")
+    ana.photo(site_id), ana.photo(site_id, b"\xff\xd8\xffblurred", "blurred.jpg")
+    ana.keeper.choose(drive["path"]), ana.round()
+    ben.keeper.choose(drive["path"]), ben.round()
+    add_all(ben, "Ana")
+
+    ana.delete_photo(site_id, b"\xff\xd8\xffblurred")
+    status = ana.round()
+    assert (status["state"], status["waiting"], status["not_copied"]) == ("done", 0, []), status
+    with zipfile.ZipFile(ana.shelf(drive["path"]) / zips(ana.shelf(drive["path"]))[0]) as zf:
+        assert [n.rsplit("/", 1)[1] for n in zf.namelist() if n.endswith(".jpg")] == ["wall.jpg"]
+    assert offers(status) == {"Ben": 0}, "Ben's copy does not bring it back"
+    assert ben.round() and ben.photos(site_id) == {"wall.jpg": "stored", "blurred.jpg": "stored"}
+
+    # What Ben does next still arrives, without the photograph
+    ben.archive("Skyway", density=300, site_id=site_id)
+    ben.photo(site_id, b"\xff\xd8\xffnew", "new.jpg")
+    ben.round()
+    assert offers(ana.round()) == {"Ben": 1}
+    assert add_all(ana, "Ben")["updated"] == 1
+    assert ana.photos(site_id) == {"wall.jpg": "stored", "new.jpg": "stored"}
+    assert offers(ana.round()) == {"Ben": 0} and ana.keeper.status()["state"] == "done"
+    # and added again by hand, it is a photograph like any other
+    ana.photo(site_id, b"\xff\xd8\xffblurred", "again.jpg")
+    assert ana.round()["state"] == "done" and ana.photos(site_id)["again.jpg"] == "stored"
+
+
+def test_a_folder_moved_away_in_finder_comes_back():
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id, other = ana.archive("Skyway"), ana.archive("County Line")
+    ana.photo(site_id)
+    ana.keeper.choose(drive["path"]), ana.round()
+    whole = sorted(p.name for p in ana.folder_of(site_id).rglob("*"))
+
+    def look():         # as when CryoPit starts, or the pit is opened
+        ana.attachment_storage.reconcile_site(site_id, "local", full=False)
+        return ana.round()
+
+    # nothing changed since: Add brings the whole folder
+    os.rename(ana.folder_of(site_id), TMP / "desktop-1")
+    status = look()
+    assert ana.photos(site_id) == {"wall.jpg": "missing"} and status["state"] == "done"
+    assert offers(status) == {"Ana": 1} and add_all(ana, "Ana")["updated"] == 1
+    assert sorted(p.name for p in ana.folder_of(site_id).rglob("*")) == whole
+    assert ana.photos(site_id) == {"wall.jpg": "stored"}
+
+    # archived without it: made again, and Add brings the photograph
+    os.rename(ana.folder_of(site_id), TMP / "desktop-2")
+    ana.archive("Skyway", density=300, site_id=site_id)
+    assert ana.photos(site_id) == {"wall.jpg": "missing"}
+    status = ana.round()
+    assert [n["message"] for n in status["not_copied"]] == [
+        "Skyway20260210 is missing a photo file. Open the pit and see Attachments."]
+    assert add_all(ana, "Ana")["updated"] == 1 and ana.photos(site_id) == {"wall.jpg": "stored"}
+    status = ana.round()
+    assert (status["state"], status["waiting"], status["sources"]) == ("done", 0, []), "at once"
+
+    # put back by hand: found, and as it was
+    os.rename(ana.folder_of(site_id), TMP / "desktop-3")
+    look()
+    os.rename(TMP / "desktop-3", ana.folder_of(site_id))
+    assert look()["sources"] == [] and ana.photos(site_id) == {"wall.jpg": "stored"}
+
+    # another laptop's newer version makes it again too
+    ben.keeper.choose(drive["path"]), ben.round(), add_all(ben, "Ana")
+    ben.archive("Skyway", density=400, site_id=site_id), ben.round()
+    os.rename(ana.folder_of(site_id), TMP / "desktop-4")
+    look()
+    assert add_all(ana, "Ben")["updated"] == 1 and ana.photos(site_id) == {"wall.jpg": "stored"}
+
+    # and all of exports, thrown away: no pit is stuck, and the photographs come back
+    shutil.rmtree(ana.data / "exports")
+    ana.archive("Skyway", density=500, site_id=site_id), ana.archive("County Line", density=500, site_id=other)
+    assert ana.photos(site_id) == {"wall.jpg": "missing"}
+    [has_it] = [name for name, pits in offers(ana.round()).items() if pits]
+    assert add_all(ana, has_it)["updated"] == 1 and ana.photos(site_id) == {"wall.jpg": "stored"}
+    assert ana.round()["state"] == "done"
+
+
+def test_a_recovered_pit_is_copied_at_once():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    site_id = mac.archive("Skyway")
+    mac.keeper.choose(drive["path"]), mac.round()
+    figures = lambda _: (b"\x89PNG\r\n\x1a\nPNG", b"%PDF-1.4\nPDF")
+    with patch.object(mac.archive_lifecycle, "publish_pending", side_effect=OSError("cut off")), \
+            patch.object(__import__("logging").getLogger(mac.archive_lifecycle.__name__), "exception"):
+        try:
+            mac.archive("Skyway", density=300, site_id=site_id)
+        except AssertionError:
+            pass
+    [left] = mac.round()["not_copied"]
+    assert "Recover it on Home" in left["message"]
+    assert mac.archive_lifecycle.recover_pending(site_id, figures)["ok"]
+    mac.keeper.changed()        # as after every request that saves something
+    status = mac.round()
+    assert (status["state"], status["not_copied"]) == ("done", []), "it said Recover for minutes after"
+
+
+def test_what_is_put_right_while_a_pit_is_copied_counts():
+    [ana] = setup("Ana")
+    drive = stick("KINGSTON")
+    ana.archive("Skyway"), ana.keeper.choose(drive["path"])
+    create = ana.transfer.create_transfer
+
+    def just_too_early(*args, **kwargs):
+        ana.transfer.create_transfer = create
+        ana.keeper.changed()        # Recover is pressed at this very moment
+        raise ana.transfer.TransferError("Its last change is not finished.")
+    ana.transfer.create_transfer = just_too_early
+    status = ana.round()
+    assert [p["message"] for p in status["not_copied"]] == ["Its last change is not finished."]
+    assert ana.round()["state"] == "done", "not five minutes later"
+
+
 def test_a_pit_that_cannot_be_copied_says_why_and_stops_no_other():
     [mac] = setup("Mac")
     drive = stick("KINGSTON")
@@ -976,6 +1114,89 @@ def test_a_renamed_pit_leaves_no_second_file():
     mac.archive("Skyway West", site_id=site_id)
     mac.round()
     assert zips(mac.shelf(drive["path"])) == ["WY2026_SkywayWest20260210_20260210.zip"]
+
+
+def test_a_pit_id_that_changes_only_its_capitals():
+    """On most disks of a Mac or a PC both names are one file: the new copy was
+    written, and then removed as the old one, while Home said it was backed up."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id = ana.archive("Skyway", pid="ridge")
+    ana.photo(site_id)
+    ana.keeper.choose(drive["path"]), ana.round()
+    ben.keeper.choose(drive["path"]), ben.round(), add_all(ben, "Ana")
+    ana.archive("Skyway", pid="RIDGE", site_id=site_id)
+    status, shelf = ana.round(), ana.shelf(drive["path"])
+    assert status["state"] == "done" and len(zips(shelf)) == 1, zips(shelf)
+    assert [p["file"] for p in ana.index(drive["path"])["pits"]] == zips(shelf)
+    assert offers(ben.round()) == {"Ana": 1} and add_all(ben, "Ana")["updated"] == 1
+    assert ben.sql("SELECT pit_id FROM sites") == [("RIDGE",)]
+    assert ben.photos(site_id) == {"wall.jpg": "stored"} and ben.round()["state"] == "done"
+    assert [p.name for p in (ben.data / "exports").iterdir() if not p.name.startswith(".")] == [
+        ben.folder_of(site_id).name]
+
+
+def test_two_photographs_whose_names_differ_only_in_capitals():
+    """A photograph is named after its pit. Ben had corrected ridge to RIDGE, and
+    its date, both added a first photograph, and on most disks of a Mac or a PC
+    one was written over the other."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id = ana.archive("Skyway", pid="ridge")
+    ana.keeper.choose(drive["path"]), ana.round()
+    ben.keeper.choose(drive["path"]), ben.round(), add_all(ben, "Ana")
+    ben.archive("Skyway", pid="RIDGE", date="2026-02-11", site_id=site_id)
+    ben.photo(site_id, b"\xff\xd8\xffof Ben", "RIDGE_pitwall_01.jpg"), ben.round()
+    ana.photo(site_id, b"\xff\xd8\xffof Ana", "ridge_pitwall_01.jpg"), ana.round()
+    assert add_all(ana, "Ben")["updated"] == 1
+    said = ana.photos(site_id)
+    assert len(said) == 2 and len({name.lower() for name in said}) == 2, said
+    kept = {p.read_bytes() for p in (ana.folder_of(site_id) / "uploads").rglob("*.jpg")}
+    assert kept == {b"\xff\xd8\xffof Ana", b"\xff\xd8\xffof Ben"}, kept
+    assert ana.round()["state"] == "done"
+
+
+def test_two_pit_ids_with_one_folder_name():
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    ana.archive("Skyway", pid="Pit 1"), ben.archive("County Line", pid="Pit_1")
+    for one in (ana, ben, ana):
+        one.keeper.choose(drive["path"]), one.round()
+    [source] = ana.keeper.status()["sources"]
+    assert [b["message"] for b in source["blocked"]] == [
+        "Its folder would have the same name as that of pit Pit 1 here. Change one of the two Pit IDs."]
+
+
+def test_only_the_database_was_lost():
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    site_id = mac.archive("Skyway")
+    mac.photo(site_id)
+    mac.keeper.choose(drive["path"]), mac.round()
+    for path in mac.data.glob("cryopit.db*"):
+        path.unlink()
+    mac.db.init_db(), mac.start(), mac.round()
+    assert add_all(mac, "Mac")["added"] == 1, "its own folder, still in exports, is no obstacle"
+    assert mac.photos(site_id) == {"wall.jpg": "stored"} and mac.round()["state"] == "done"
+
+
+def test_a_zip_that_is_not_one_of_cryopits_stops_no_other():
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    odd = ana.archive("Odd")
+    ana.archive("Skyway")
+    ana.keeper.choose(drive["path"]), ana.round()
+    [path] = [ana.shelf(drive["path"]) / p["file"] for p in ana.index(drive["path"])["pits"]
+              if p["site_id"] == odd]
+    with patch.object(ben.transfer, "_verify", side_effect=lambda bundle, real=ben.transfer._verify:
+                      real(bundle)["records"] and (_ for _ in ()).throw(KeyError("record"))
+                      if odd in str(zipfile.ZipFile(bundle).namelist()) else real(bundle)):
+        ben.keeper.choose(drive["path"]), ben.round()
+        added = add_all(ben, "Ana")
+    assert path.exists() and added["added"] == 1 and ben.pits() == ["Skyway"]
+    assert [x["message"] for x in added["left_out"]] == [
+        "This ZIP was changed after CryoPit made it. Copy it again from where it was made."]
+    assert ben.keeper.status()["wishes"] == [] and ben.keeper.status()["adding"] is None
 
 
 def test_the_thread_does_it_by_itself():

@@ -5,6 +5,7 @@ relative paths and no CORS is ever needed.
 """
 import gzip
 import hashlib
+import itertools
 import json
 import logging
 import os
@@ -24,7 +25,8 @@ from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
 from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import disk_problem, safe_name
 from . import grains
-from .archive_lifecycle import archive_payload, recover_pending
+from .archive_lifecycle import (ArchiveConflict, ArchiveIntegrityError, archive_payload,
+                                recover_pending)
 from . import backup_folder, backup_places, thumbnails, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
@@ -490,9 +492,13 @@ def api_recover(site_id):
             # its folder takes no photo until it is recovered, so none is arriving
             reconcile_site(site_id, current_user(), full=False, none_arriving=True)
         return jsonify(result)
-    except Exception:
+    except (ArchiveConflict, ArchiveIntegrityError) as exc:
+        logging.getLogger(__name__).warning("archive recovery of %s: %s", site_id, exc)
+        return jsonify({"ok": False, "msg": str(exc)}), 409
+    except Exception as exc:
         logging.getLogger(__name__).exception("archive recovery failed")
-        return jsonify({"ok": False, "msg": "Recovery could not be completed. Retry or review the server log."}), 409
+        return jsonify({"ok": False, "msg": disk_problem(exc, EXPORT_DIR)
+                        or "Recovery could not be completed. Retry or review the server log."}), 409
 
 
 @bp.post("/api/download")
@@ -1058,19 +1064,22 @@ def _api_attach_prepared_locked(site_id, category, top_cm, bottom_cm, queue_id,
                                    + ", so it was not added again."})
 
         sub = safe_name(_pit_subfolder(m), "pit")
-        used = {r[0] for r in conn.execute(
+        # But for capitals: on most disks of a Mac or a PC those are one name.
+        used = {r[0].lower() for r in conn.execute(
             "SELECT filename FROM attachments WHERE site_id=? AND category=?",
             (site_id, category))}
         for (rel,) in conn.execute(
             """SELECT target_relpath FROM attachment_uploads
                WHERE site_id=? AND status='pending' AND target_relpath IS NOT NULL""",
             (site_id,)):
-            used.add(os.path.basename(rel))
-        nn = counts.get(category, 0) + 1
-        while f"{sub}_{category}_{nn:02d}.{ext}" in used:
-            nn += 1
-        fname = f"{sub}_{category}_{nn:02d}.{ext}"
-        target_rel = target_relpath(category, top_cm, bottom_cm, fname)
+            used.add(os.path.basename(rel).lower())
+        for nn in itertools.count(counts.get(category, 0) + 1):
+            fname = f"{sub}_{category}_{nn:02d}.{ext}"
+            target_rel = target_relpath(category, top_cm, bottom_cm, fname)
+            # nor one that a file has which someone put there by hand
+            if fname.lower() not in used and not os.path.lexists(
+                    os.path.join(EXPORT_DIR, export_folder, target_rel)):
+                break
         cur = conn.execute(
             """UPDATE attachment_uploads SET publication_state='reserved',
                target_relpath=?,server_sha256=?,staged_relpath=NULL,last_error=NULL,

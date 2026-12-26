@@ -558,40 +558,47 @@ def test_semantic_identity_and_provenance_tampering_is_rejected():
 
 def test_a_refused_transfer_says_which_pit_and_what_to_do():
     reset_source(); first = archive_source()
-    half = Path(first["folder"]) / "uploads/mine.jpg"
-    half.parent.mkdir(exist_ok=True); half.write_bytes(b"x")
+    shutil.rmtree(Path(first["folder"]) / "csv")
     said = io.StringIO()
     with contextlib.redirect_stderr(said):
         code = SRC.transfer.main(["--data-dir", str(Path(SRC.db.DB_PATH).parent), "export",
                                   "--owner", "local", "--output", str(TMP / "no.zip")])
     assert code == 2 and not (TMP / "no.zip").exists()
-    assert said.getvalue().startswith("NOT DONE: FIELD-1 "), said.getvalue()
+    assert said.getvalue().strip() == ("NOT DONE: FIELD-1 is missing its CSV files or figures. "
+                                       "Open the pit and archive it again."), said.getvalue()
     assert first["site_id"] not in said.getvalue() and "usage:" not in said.getvalue()
 
 
 def test_a_folder_someone_looked_into_is_still_exportable():
-    """Finder and Windows Explorer leave their own files in a folder they show;
-    the transfer refused the pit for them."""
+    """Finder, Windows Explorer and Office leave files in a folder they show, and
+    people put theirs there; the transfer refused the pit for them. They are not
+    the pit's, so they stay where they are and out of the ZIP."""
     reset_source(); first = archive_source()
     folder = Path(first["folder"])
-    for rel in (".DS_Store", "csv/._data.csv", "uploads/.DS_Store", "uploads/Thumbs.db", "figures/desktop.ini"):
+    known = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+    others = (".DS_Store", "csv/._data.csv", "uploads/.DS_Store", "uploads/Thumbs.db", "figures/desktop.ini",
+              "csv/.~lock.density.csv#", "csv/~$density.xlsx", "uploads/mine.jpg", ".attachment-staging/x")
+    for rel in others:
         (folder / rel).parent.mkdir(exist_ok=True)
-        (folder / rel).write_bytes(b"desktop")
+        (folder / rel).write_bytes(b"someone else's")
     bundle = TMP / "looked-into.zip"
     bundle_for(bundle)
     with zipfile.ZipFile(bundle) as zf:
-        assert not [n for n in zf.namelist() if n.rsplit("/", 1)[-1] in (".DS_Store", "._data.csv", "Thumbs.db", "desktop.ini")]
-    # but not what CryoPit left unfinished, or a file nobody recorded
-    for rel, says in ((".attachment-staging/x", "unfinished"), ("uploads/mine.jpg", "untracked")):
-        (folder / rel).parent.mkdir(exist_ok=True)
-        (folder / rel).write_bytes(b"x")
-        try:
-            bundle_for(TMP / "refused.zip")
-        except SRC.transfer.TransferError as exc:
-            assert says in str(exc), exc
-        else:
-            raise AssertionError(f"{rel} was let through")
-        (folder / rel).unlink()
+        inside = sorted(n.split("/folder/", 1)[1] for n in zf.namelist() if "/folder/" in n)
+    assert inside == known, set(inside) ^ set(known)
+    assert all((folder / rel).exists() for rel in others)
+    # but not while a photo is still on its way in: the database knows
+    add_source_attachment(first["site_id"], pending=True)
+    conn = sqlite3.connect(SRC.db.DB_PATH)
+    with conn:
+        conn.execute("UPDATE attachment_uploads SET publication_state='staged',staged_relpath='.attachment-staging/x'")
+    conn.close()
+    try:
+        bundle_for(TMP / "refused.zip")
+    except SRC.transfer.TransferError as exc:
+        assert "still arriving" in str(exc), exc
+    else:
+        raise AssertionError("a pit with half a photo was let through")
 
 
 def test_source_pending_archive_is_not_exportable():

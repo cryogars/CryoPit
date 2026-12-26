@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import time
+import uuid
 from pathlib import Path
 
 from .config import DB_PATH, EXPORT_DIR
@@ -326,13 +327,14 @@ def recover_delete(site_id, attachment_id, owner=None):
         try:
             row = conn.execute(
                 """SELECT a.category,a.filename,a.top_cm,a.bottom_cm,a.pending_delete,
-                          a.trash_relpath,s.export_folder,s.owner
+                          a.trash_relpath,s.export_folder,s.owner,a.sha256
                    FROM attachments a JOIN sites s ON s.site_id=a.site_id
                    WHERE a.site_id=? AND a.attachment_id=?""",
                 (site_id, attachment_id)).fetchone()
             if row is None:
                 return {"ok": True, "already_deleted": True}
-            category, filename, top_cm, bottom_cm, pending, trash_rel, export_folder, row_owner = row
+            (category, filename, top_cm, bottom_cm, pending, trash_rel, export_folder,
+             row_owner, digest) = row
             if owner is not None and row_owner != owner:
                 return {"ok": False, "missing": True}
             if not pending or not trash_rel:
@@ -351,11 +353,22 @@ def recover_delete(site_id, attachment_id, owner=None):
             # metadata repairs a DB row that already pointed to no file.
             try:
                 conn.execute("BEGIN IMMEDIATE")
-                conn.execute(
+                # The cancelled row keeps the photograph's fingerprint: another
+                # laptop may still have it, and a merge leaves it out here
+                # (transfer.deleted_photos).
+                kept = conn.execute(
                     """UPDATE attachment_uploads SET status='cancelled',attachment_id=NULL,
                        publication_state=NULL,staged_relpath=NULL,target_relpath=NULL,
+                       server_sha256=?,
                        last_error='Attachment deleted by user',updated_at=datetime('now')
-                       WHERE attachment_id=?""", (attachment_id,))
+                       WHERE attachment_id=?""", (digest, attachment_id)).rowcount
+                if not kept:
+                    conn.execute(
+                        """INSERT INTO attachment_uploads
+                           (queue_id,site_id,category,original_filename,top_cm,bottom_cm,
+                            status,server_sha256,last_error)
+                           VALUES (?,?,?,?,?,?,'cancelled',?,'Attachment deleted by user')""",
+                        (str(uuid.uuid4()), site_id, category, filename, top_cm, bottom_cm, digest))
                 conn.execute("DELETE FROM attachments WHERE attachment_id=?", (attachment_id,))
                 conn.execute("COMMIT")
             except Exception:
@@ -409,6 +422,31 @@ def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
             report["removed_temps"].append(rel)
 
 
+def check_files(conn, site_id, folder):
+    """Mark the photographs whose file is gone, say because someone moved it in
+    Finder, and clear the mark of those whose file is back. Home and the pit's
+    Attachments show the mark, and a backup that has the file offers it. The
+    caller holds the storage lock.
+
+    Returns the paths there should be, and those that are missing."""
+    expected, missing = set(), []
+    for att_id, category, filename, top_cm, bottom_cm, status in conn.execute(
+            """SELECT attachment_id,category,filename,top_cm,bottom_cm,
+                      COALESCE(storage_status,'stored')
+               FROM attachments WHERE site_id=? AND pending_delete=0""", (site_id,)).fetchall():
+        rel = target_relpath(category, top_cm, bottom_cm, filename)
+        expected.add(rel)
+        there = (Path(folder) / rel).is_file()
+        if not there:
+            missing.append(rel)
+        if there != (status == "stored"):
+            conn.execute(
+                "UPDATE attachments SET storage_status=?,storage_error=? WHERE attachment_id=?",
+                ("stored", None, att_id) if there else
+                ("missing", "Its file is not in the pit's folder any more", att_id))
+    return expected, missing
+
+
 def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, none_arriving=False):
     """Implementation for ``reconcile_site``; caller holds the lifecycle lock."""
     report = {"site_id": site_id, "recovered_uploads": 0, "recovered_deletes": 0,
@@ -454,6 +492,8 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
             report["errors"].append(f"leftover photo files: {exc}")
         finally:
             conn.close()
+    with contextlib.closing(get_conn()) as conn:
+        expected, report["missing"] = check_files(conn, site_id, _pit_root(export_folder))
     if not full or report["errors"]:
         report["ok"] = not report["errors"]
         return report
@@ -461,31 +501,6 @@ def _reconcile_site_locked(site_id, owner=None, *, full=True, stale_seconds=24 *
     with attachment_lock():
         conn = get_conn()
         try:
-            rows = conn.execute(
-                """SELECT attachment_id,category,filename,top_cm,bottom_cm
-                   FROM attachments WHERE site_id=? AND pending_delete=0""", (site_id,)).fetchall()
-            expected = {}
-            for att_id, category, filename, top_cm, bottom_cm in rows:
-                rel = target_relpath(category, top_cm, bottom_cm, filename)
-                expected[rel] = att_id
-                path = _resolve(export_folder, rel)
-                if not path.is_file():
-                    report["missing"].append(rel)
-                    conn.execute(
-                        """UPDATE attachments SET storage_status='missing',
-                           storage_error='File missing during reconciliation'
-                           WHERE attachment_id=?""", (att_id,))
-                    conn.execute(
-                        """UPDATE attachment_uploads SET status='pending',
-                           publication_state=NULL,staged_relpath=NULL,target_relpath=NULL,
-                           server_sha256=NULL,
-                           last_error='Stored file is missing; reselect and upload it again',
-                           updated_at=datetime('now') WHERE attachment_id=?""", (att_id,))
-                else:
-                    conn.execute(
-                        """UPDATE attachments SET storage_status='stored',storage_error=NULL
-                           WHERE attachment_id=?""", (att_id,))
-
             uploads_dir = _pit_root(export_folder) / "uploads"
             if uploads_dir.is_dir():
                 stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())

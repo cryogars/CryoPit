@@ -102,9 +102,10 @@ def add_to_zip(zf, path, name):
 
 def is_desktop_file(name):
     """A file a desktop leaves in any folder it shows: Finder's .DS_Store and
-    ._name, Windows' Thumbs.db and desktop.ini. Nobody's data, so a pit folder
-    someone looked into still counts as CryoPit's own."""
-    return name.startswith("._") or name.lower() in {
+    ._name, Windows' Thumbs.db and desktop.ini; or that Office and LibreOffice
+    keep beside a file while it is open. Nobody's data, so a pit folder someone
+    looked into still counts as CryoPit's own."""
+    return name.startswith(("._", "~$", ".~lock.")) or name.lower() in {
         ".ds_store", "thumbs.db", "ehthumbs.db", "desktop.ini"}
 
 

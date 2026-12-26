@@ -100,10 +100,11 @@ def _line(raw):
                        for kind, digest, top, bottom in raw["photos"]],
             "file": str(raw["file"]), "size": int(raw["size"]),
             "payload": int(raw["payload"]), "deleted": raw.get("deleted") is True,
+            **{name: str(raw.get(name) or "")[:300] for name in _TEXTS},
         }
+        json.dumps(line, ensure_ascii=False).encode("utf-8")    # half a character is not text
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
-    line.update((name, str(raw.get(name) or "")[:300]) for name in _TEXTS)
     proper = (line["revisions"] and line["pit_id"]
               and (_PIT_FILE.fullmatch(line["file"]) or line["file"] == transfer.MANIFEST)
               and safe_name(line["folder"], "") == line["folder"] != ""
@@ -174,7 +175,10 @@ def file_name(line, lines):
     name = f"{stem}.zip"
     while name.lower() in taken:
         name, number = f"{stem} {number}.zip", number + 1
-    return name
+    # Only capitals changed: most disks have one file for both names, so the old
+    # one stays. Removing it would remove the new copy.
+    old = lines[line["site_id"]]["file"] if line["site_id"] in lines else ""
+    return old if old.lower() == name.lower() else name
 
 
 def write_index(folder: Path, writer, installation, lines, version):

@@ -453,11 +453,10 @@ n_files = sum(1 for d in pit_dirs
 check(n_files == 3, f"no orphan files created by re-archiving (got {n_files})")
 conn.close()
 
-# --- missing completed folder is detected, never silently recreated ----------
-# Once a pit is complete, sites.export_folder is authoritative. If an operator
-# deletes that directory, re-archiving must not quietly create a fresh folder
-# and conceal the missing photographs or other material that may have lived in
-# the original tree. The pit becomes pending and is surfaced for recovery.
+# --- a pit's folder that was moved or deleted by hand is made again ----------
+# Its measurements, CSV files and figures are all in the database. What is not are
+# its photographs: Home and the pit say that they are missing, so nothing is lost
+# without a word, and the backup brings them back (test_backup_folder.py).
 import shutil as _sh
 
 archive(pit("REGEN20260210"))
@@ -466,8 +465,14 @@ _folders = [d for d in os.listdir(_exp)
             if "REGEN20260210" in d and not d.startswith(".")]
 check(len(_folders) == 1, "the pit wrote exactly one export folder")
 _dir = os.path.join(_exp, _folders[0])
+_conn = sqlite3.connect(DB_FILE)
+with _conn:
+    _conn.execute("INSERT INTO attachments(site_id,category,filename,sha256,storage_status,pending_delete) "
+                  "VALUES (?,'pitwall','lost.jpg',?,'stored',0)", (site_id("REGEN20260210"), "0" * 64))
+_conn.close()
 _sh.rmtree(_dir)
 check(not os.path.isdir(_dir), "export folder deleted")
+_missing = c.get("/api/workspace").get_json()["missing_attachments"]
 
 def _folder_name(_p):
     """The export folder a pit should occupy, as the app names it."""
@@ -479,20 +484,16 @@ _loaded = load_saved("REGEN20260210").get_json()
 check(_loaded.get("ok"), "pit still loads from SQLite when its folder is missing")
 r = archive({**_loaded["pit"], "attachment_manifest": []})   # as the form re-archives it
 _body = r.get_json()
-check(r.status_code == 409 and not _body.get("ok") and _body.get("pending"),
-      "re-archive reports a recoverable storage-integrity failure")
-# The pit's campaign and date are unchanged here, so the recorded folder and the
-# desired one are the SAME path — and the message says exactly which path is
-# missing rather than the generic "neither exists", which is the wording for the
-# rename case where the two names differ. Asserting the generic phrase here was
-# asking for a less useful message than the code already produces.
-check("Recorded pit folder is missing" in (_body.get("msg") or ""),
-      f"the failure names the missing folder (got {_body.get('msg')!r})")
-check(_folder_name(_loaded["pit"]) in (_body.get("msg") or ""),
-      "and identifies it by path, so it can be restored from backup")
-_pending = c.get("/api/workspace").get_json().get("recovery", [])
-check(any(x.get("site_id") == site_id("REGEN20260210") for x in _pending),
-      "the interrupted pit appears under Needs attention on Home")
+check(r.status_code == 200 and _body.get("ok") and os.path.basename(_body["folder"]) == _folder_name(_loaded["pit"]),
+      f"the pit archives into its folder, made again (got {_body})")
+check(len(os.listdir(os.path.join(_dir, "csv"))) == 7 and os.listdir(os.path.join(_dir, "figures")),
+      "with its CSV files and figures")
+_home = c.get("/api/workspace").get_json()
+check(_home["missing_attachments"] == _missing + 1, "and its photograph is said to be missing on Home")
+check(not any(x.get("site_id") == site_id("REGEN20260210") for x in _home["recovery"]),
+      "nothing waits to be recovered")
+check([a["storage_status"] for a in c.get("/api/attachments/" + site_id("REGEN20260210")).get_json()["attachments"]]
+      == ["missing"], "and in the pit")
 
 # --- ground temperature: the one table where a negative height is real ------
 # The profile runs down the pack (40, 30, 20, 10, 0) and a crew may take a

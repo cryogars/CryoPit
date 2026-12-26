@@ -48,7 +48,7 @@ from .backup_files import (INDEX, TEMP, Reader, Unread, as_record, fetch, file_n
                            line_from_zip, put, put_json, read_json, write_index)
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
-from .fileutil import DAMAGED, DISK_FULL, disk_problem, sha256_file, stop_reason
+from .fileutil import DISK_FULL, disk_problem, sha256_file, stop_reason
 from .revisions import PAYLOAD_VERSION, ensure_installation_id
 from .storage_lifecycle import MaintenanceBusy, fsync_directory, scratch
 
@@ -105,7 +105,8 @@ class BackupFolder:
         self._on_it = False                 # that time came, and it is not copied yet
         self._last, self._drives = 0.0, None    # the last round, and the drives there were
         self._wishes = []                   # the sources someone pressed Add for
-        self._failed = {}                   # site_id -> (fingerprint, why, when)
+        self._saves = 0                     # how often something was saved or added here
+        self._failed = {}                   # site_id -> (what was tried, why, when)
         self._sources, self._offers = [], {}
         self._adding = self._added = None
         saved = read_json(self.data / SETTINGS) or {}
@@ -185,8 +186,10 @@ class BackupFolder:
             self._save_settings()
 
     def changed(self):
-        """A pit or a photograph was saved or deleted."""
+        """A pit or a photograph was saved or deleted. That can be what a pit that
+        was not copied needed, so each is tried again."""
         with self._lock:
+            self._saves += 1
             self._due = time.monotonic() + SETTLE
         self._bell.set()
 
@@ -522,23 +525,33 @@ class BackupFolder:
 
     def _needs_copy(self, site_id, pit, line):
         failed = self._failed.get(site_id)
-        if failed and failed[0] == pit["fingerprint"] and time.monotonic() - failed[2] < AGAIN:
+        if failed and failed[0] == self._tried(pit) and time.monotonic() - failed[2] < AGAIN:
             return False
         return (line is None or not line["here"]
                 or self._settings["saved"].get(site_id) != pit["fingerprint"]
                 or line["revisions"][-1] != pit["revisions"][-1])       # an older index came back
 
+    def _tried(self, pit):
+        """What a copy is tried of. Once anything was saved, or a photograph's file
+        is back, a pit that was not copied is worth another try."""
+        return self._saves, pit["fingerprint"], pit["photos"]
+
     def _copy(self, folder, site_id, pit, lines):
         """Copy one pit. False when it could not be copied, or changed just now."""
+        tried = self._tried(pit)        # now: what is saved while it is copied counts
         with scratch(self.data) as tmp:
             made = Path(tmp) / "pit.zip"
             try:
                 transfer.create_transfer(made, db_path=self.db, export_dir=self.exports, owner=self.owner,
                                          site_ids=[site_id], gate=contextlib.nullcontext)
-            except (transfer.TransferError, OSError) as exc:
-                self._failed[site_id] = (pit["fingerprint"], str(exc) if isinstance(
-                    exc, transfer.TransferError) else disk_problem(exc, self.data) or str(exc),
-                    time.monotonic())
+            except Exception as exc:        # of this pit alone: the others go on
+                if isinstance(exc, transfer.TransferError):
+                    why = str(exc)
+                else:
+                    _LOG.warning("backup folder: %s was not copied", pit["pit_id"], exc_info=True)
+                    why = disk_problem(exc, self.data) or stop_reason(exc, self.data) or (
+                        "CryoPit could not copy it. It tries again.")
+                self._failed[site_id] = (tried, why, time.monotonic())
                 return False
             self._failed.pop(site_id, None)
             line, old = line_from_zip(made), lines.get(site_id)
@@ -650,6 +663,7 @@ class BackupFolder:
                 self._added = {"id": uuid.uuid4().hex, "source": source,
                                "name": folder.name if folder else "", "of": len(lines),
                                **count, "gone": gone, "left_out": left_out}
+                self._saves += 1
                 self._due = 0.0         # they are pits of this computer now: copy them too
 
     def _add_one(self, folder, line):
@@ -667,8 +681,11 @@ class BackupFolder:
                                                   db_path=self.db, export_dir=self.exports)
         except (transfer.TransferError, MaintenanceBusy) as exc:
             return str(exc)
-        except (OSError, *DAMAGED) as exc:
-            return stop_reason(exc, self.data) or str(exc)
+        except Exception as exc:            # of this pit alone: the others go on
+            why = stop_reason(exc, self.data)
+            _LOG.warning("backup folder: %s was not added: %s", line["pit_id"], why or exc,
+                         exc_info=not why)
+            return why or "CryoPit could not add it."
         [item] = report["items"]
         return None if item["result"] in ("imported", "already") else item["message"]
 

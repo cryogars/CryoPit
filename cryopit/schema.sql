@@ -253,7 +253,7 @@ CREATE TABLE IF NOT EXISTS attachment_uploads (
     publication_state TEXT,
     staged_relpath TEXT,
     target_relpath TEXT,
-    server_sha256 TEXT,
+    server_sha256 TEXT,        -- the file as stored; on a cancelled row, the photo deleted here
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
 );

@@ -32,11 +32,12 @@ from . import __version__
 from .archive_lifecycle import (_read_marker, _replace_generated, derive_export_folder,
                                 payload_digest)
 from .attachment_limits import ATTACH_CATEGORIES, ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER
-from .attachment_storage import IMPORT_STAGING, clear_import_staging, target_relpath
+from .attachment_storage import (IMPORT_STAGING, check_files, clear_import_staging,
+                                 target_relpath)
 from .auth import normalize_identity
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
-from .fileutil import (add_to_zip, is_desktop_file, sha256_file, stop_reason,
+from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_reason,
                        zip_member_digest)
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
@@ -134,6 +135,7 @@ def _bundle_capacity_error(record):
 
 # Starting clears what a crash or a power cut left half done.
 _REOPEN = "Close CryoPit and open it again."
+_ARCHIVE_AGAIN = "Open the pit and archive it again."
 
 
 def _source_attachment_rows(conn, site_id, folder: Path):
@@ -145,7 +147,6 @@ def _source_attachment_rows(conn, site_id, folder: Path):
         (site_id,),
     ).fetchall()
     out = []
-    referenced = set()
     by_id = {}
     for row in rows:
         (attachment_id, category, filename, digest, top, bottom, uploaded_at,
@@ -161,38 +162,21 @@ def _source_attachment_rows(conn, site_id, folder: Path):
         rel = target_relpath(category, top, bottom, filename)
         path = folder / rel
         if not path.is_file():
-            raise TransferError(f"Pit {site_id} is missing stored attachment {rel}.")
-        actual = sha256_file(path)
-        if actual != digest:
-            raise TransferError(f"Pit {site_id} attachment checksum mismatch: {rel}.")
+            raise TransferError(
+                f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
+            )
+        if sha256_file(path) != digest:
+            raise TransferError(
+                f"Pit {site_id} has a photo that was changed outside CryoPit: {filename}. "
+                "Delete it in Attachments and add it again."
+            )
         item = {
             "category": category, "filename": filename, "sha256": digest,
             "top_cm": top, "bottom_cm": bottom, "uploaded_at": uploaded_at,
             "relpath": rel,
         }
         out.append(item)
-        referenced.add(rel)
         by_id[attachment_id] = _attachment_key(item)
-
-    uploads_root = folder / "uploads"
-    actual_files = set()
-    if uploads_root.exists():
-        for path in uploads_root.rglob("*"):
-            if path.is_symlink():
-                raise TransferError(f"Symlinks are not supported in pit folders: {path}")
-            if path.is_file() and not is_desktop_file(path.name):
-                actual_files.add(path.relative_to(folder).as_posix())
-    if actual_files != referenced:
-        extra = sorted(actual_files - referenced)
-        missing = sorted(referenced - actual_files)
-        details = []
-        if extra:
-            details.append("untracked files: " + ", ".join(extra[:3]))
-        if missing:
-            details.append("missing files: " + ", ".join(missing[:3]))
-        raise TransferError(
-            f"Pit {site_id} attachment folder does not match SQLite ({'; '.join(details)})."
-        )
     return out, by_id
 
 
@@ -210,8 +194,9 @@ def _source_upload_rows(conn, site_id, attachment_by_id):
         (queue_id, category, filename, mime, size, client_sha, top, bottom,
          status, attachment_id, last_error, publication_state, staged_rel,
          target_rel, server_sha, created_at, updated_at) = row
-        # A stored photo keeps server_sha, the fingerprint it arrived with.
-        if publication_state or staged_rel or target_rel or (server_sha and status != "stored"):
+        # A stored photo keeps server_sha, its fingerprint, and so does one that
+        # was deleted here. On its way in, a photo has it as well.
+        if status == "pending" and (publication_state or staged_rel or target_rel or server_sha):
             raise TransferError(
                 f"Pit {site_id} has a photo that was still arriving. {_REOPEN}"
             )
@@ -356,32 +341,22 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id)
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
         raise TransferError(f"Pit {site_id} has unreadable raw JSON.") from exc
     err = _validate_payload(payload)
-    if err:
-        raise TransferError(f"Pit {site_id} failed current validation: {err}")
-    desired = derive_export_folder(payload)
-    if export_folder != desired:
+    if err:     # archived before CryoPit checked for this
+        raise TransferError(f"Pit {site_id} has something to correct: {err} {_ARCHIVE_AGAIN}")
+    if export_folder != derive_export_folder(payload):
         raise TransferError(
-            f"Pit {site_id} recorded folder {export_folder!r} does not match its payload; re-archive first."
-        )
+            f"Pit {site_id} has a folder with another pit's name, {export_folder}. {_ARCHIVE_AGAIN}")
     folder = export_dir / export_folder
     if not folder.is_dir():
-        raise TransferError(f"Pit {site_id} recorded folder is missing: {folder}")
+        raise TransferError(f"Pit {site_id} has no folder in exports any more. Put {export_folder} "
+                            "back there, or open the pit and archive it again.")
     marker = _read_marker(folder)
     if not marker or marker.get("site_id") != site_id or \
             marker.get("payload_sha256") != payload_digest(payload):
-        raise TransferError(f"Pit {site_id} archive marker does not match its current record.")
-    for hidden in folder.rglob("*"):
-        rel = hidden.relative_to(folder)
-        if hidden.is_symlink():
-            raise TransferError(f"Symlinks are not supported in pit folders: {hidden}")
-        if hidden.is_file() and any(part.startswith(".") for part in rel.parts) \
-                and rel.as_posix() != ".cryopit-archive.json" \
-                and not is_desktop_file(hidden.name):
-            raise TransferError(
-                f"Pit {site_id} contains unfinished hidden storage state: {rel.as_posix()}"
-            )
+        raise TransferError(
+            f"Pit {site_id} has a folder in exports that is not of its latest version. {_ARCHIVE_AGAIN}")
     if not (folder / "csv").is_dir() or not (folder / "figures").is_dir():
-        raise TransferError(f"Pit {site_id} archive is missing generated output directories.")
+        raise TransferError(f"Pit {site_id} is missing its CSV files or figures. {_ARCHIVE_AGAIN}")
 
     attachments, attachment_by_id = _source_attachment_rows(conn, site_id, folder)
     uploads = _source_upload_rows(conn, site_id, attachment_by_id)
@@ -390,8 +365,7 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id)
         raise TransferError(f"Pit {site_id} raw JSON differs from its current revision.")
 
     prefix = f"pits/{site_id}/folder"
-    shutil.copytree(folder, stage / prefix, ignore=lambda _dir, names: [
-        n for n in names if is_desktop_file(n)])
+    _copy_folder(folder, stage / prefix, {item["relpath"] for item in attachments})
     record = {
         "format": "cryopit-pit-transfer-v1",
         "site_id": site_id, "pit_id": pit_id,
@@ -416,6 +390,23 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id)
         "attachments": len(attachments),
         "pending_uploads": sum(1 for u in uploads if u["status"] == "pending"),
     }
+
+
+def _copy_folder(folder: Path, target: Path, photos):
+    """The pit's folder, without what is not the pit's: a file put in uploads by
+    hand, which CryoPit does not know, and what is hidden, such as one it set
+    aside or another program's own. They stay where they are, and no longer keep
+    the whole pit out of the backup. What CryoPit itself has not finished is in
+    the database, and was refused before this."""
+    def others(where, names):
+        inside = Path(where).relative_to(folder)
+        for name in names:
+            path, rel = Path(where) / name, (inside / name).as_posix()
+            if (path.is_symlink() or is_desktop_file(name)
+                    or (name.startswith(".") and rel != ".cryopit-archive.json")
+                    or (rel.startswith("uploads/") and path.is_file() and rel not in photos)):
+                yield name
+    shutil.copytree(folder, target, ignore=lambda where, names: list(others(where, names)))
 
 
 def _write_bundle(stage: Path, output: Path, manifest):
@@ -446,6 +437,17 @@ def _write_bundle(stage: Path, output: Path, manifest):
 
 def verify_transfer(bundle):
     """Validate ZIP structure, every checksum, revision ancestry and payload."""
+    try:
+        return _verify(bundle)
+    except DAMAGED:
+        raise
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as exc:
+        # The checksums are right, so whatever wrote this was not CryoPit.
+        raise TransferError("This ZIP was changed after CryoPit made it. Copy it again from "
+                            "where it was made.") from exc
+
+
+def _verify(bundle):
     bundle = Path(bundle)
     if not bundle.is_file():
         raise TransferError(f"Transfer bundle does not exist: {bundle}")
@@ -681,7 +683,24 @@ def _attachments_here(conn, site_id, folder: Path):
     }
 
 
-def _capacity_error(conn, record):
+def deleted_photos(conn, site_id):
+    """The photographs that were deleted from a pit here, and not added again.
+    Another laptop may still have them. What someone deleted stays deleted:
+    adding that laptop's pit leaves them out, and nothing else of it."""
+    return {tuple(row) for row in conn.execute(
+        """SELECT u.category,u.server_sha256,u.top_cm,u.bottom_cm FROM attachment_uploads u
+            WHERE u.site_id=? AND u.status='cancelled' AND u.server_sha256 IS NOT NULL
+              AND NOT EXISTS (
+                  SELECT 1 FROM attachments a WHERE a.site_id=u.site_id
+                     AND a.category=u.category AND a.sha256=u.server_sha256
+                     AND a.top_cm IS u.top_cm AND a.bottom_cm IS u.bottom_cm)""", (site_id,))}
+
+
+_CATEGORY = {"sheet": "pit sheets", "pitwall": "photographs of the pit wall",
+             "stratigraphy": "photographs of its layers"}
+
+
+def _capacity_error(conn, record, deleted):
     """Return a merge-capacity conflict without changing destination state."""
     site_id = record["site_id"]
     stored = [
@@ -694,7 +713,7 @@ def _capacity_error(conn, record):
     ]
     stored_keys = {_attachment_key(item) for item in stored}
     for item in record.get("attachments") or []:
-        if _attachment_key(item) not in stored_keys:
+        if _attachment_key(item) not in stored_keys | deleted:
             stored.append(item)
             stored_keys.add(_attachment_key(item))
 
@@ -727,7 +746,7 @@ def _capacity_error(conn, record):
     for category, limit in ATTACH_PIT_LIMITS.items():
         count = sum(1 for item in stored + pending if item["category"] == category)
         if count > limit:
-            return f"{too_many} {limit} {category} files."
+            return f"{too_many} {limit} {_CATEGORY[category]}."
     intervals = Counter(
         (item.get("top_cm"), item.get("bottom_cm"))
         for item in stored + pending if item["category"] == "stratigraphy"
@@ -744,8 +763,31 @@ def _capacity_error(conn, record):
     return None
 
 
-def _folder_taken(desired):
-    return "conflict", f"The folder {desired} is already in exports here."
+def _same_folder(one: Path, other: Path):
+    """One folder under two names: only capitals differ, on a disk that ignores them."""
+    with contextlib.suppress(OSError):
+        return one.samefile(other)
+    return False
+
+
+def _folder_taken(conn, record, owner, export_dir: Path, current=None):
+    """Why a pit cannot have its folder here, or None. A folder's name keeps only
+    letters, digits, - and _, so "Pit 1" and "Pit_1" have the same."""
+    site_id, desired = record["site_id"], record["export_folder"]
+    holder = conn.execute(
+        "SELECT pit_id,owner FROM sites WHERE site_id<>? AND (lower(export_folder)=lower(?) "
+        "OR lower(pending_export_folder)=lower(?))", (site_id, desired, desired),
+    ).fetchone() if conn else None
+    if holder:
+        whose = f"pit {holder[0]}" if holder[1] == owner else "a pit of another account"
+        return (f"Its folder would have the same name as that of {whose} here. "
+                "Change one of the two Pit IDs.")
+    there = export_dir / desired
+    if not there.exists() or (current and _same_folder(there, export_dir / current)):
+        return None
+    if not current and (_read_marker(there) or {}).get("site_id") == site_id:
+        return None         # its own: the database was lost, and the folders were not
+    return f"The folder {desired} is in exports here, and no pit has it. Move it out of exports."
 
 
 def compare(conn, record, owner, export_dir: Path):
@@ -786,18 +828,13 @@ def compare(conn, record, owner, export_dir: Path):
              FROM sites WHERE site_id=?""", (site_id,)
     ).fetchone()
     if not row:
-        folder_owner = conn.execute(
-            "SELECT site_id FROM sites WHERE lower(export_folder)=lower(?) "
-            "OR lower(pending_export_folder)=lower(?)",
-            (desired, desired),
-        ).fetchone()
-        if folder_owner or (export_dir / desired).exists():
-            return _folder_taken(desired)
-        return "new", "New pit."
+        taken = _folder_taken(conn, record, owner, export_dir)
+        return ("conflict", taken) if taken else ("new", "New pit.")
     row_owner, destination_revision, export_folder, pending = row
     if row_owner != owner:
         return "conflict", "This pit belongs to another account here."
 
+    deleted = deleted_photos(conn, site_id)
     has_upload_updates = False
     for upload in record.get("attachment_uploads") or []:
         destination_upload = conn.execute(
@@ -808,7 +845,8 @@ def compare(conn, record, owner, export_dir: Path):
             (upload["queue_id"],),
         ).fetchone()
         if destination_upload is None:
-            has_upload_updates = True
+            if tuple(upload.get("attachment_key") or []) not in deleted:
+                has_upload_updates = True
             continue
         destination_status = destination_upload[0]
         incoming_status = upload["status"]
@@ -821,22 +859,13 @@ def compare(conn, record, owner, export_dir: Path):
                         f"Photo queue ID {upload['queue_id']} identifies different stored content."
                     )
             continue
-        if destination_status == "pending" and incoming_status in {"stored", "cancelled"}:
+        # Stored or cancelled, it is settled here: a photograph that is still
+        # expected there, or was deleted there, changes nothing. One that was
+        # deleted here stays deleted (deleted_photos).
+        if destination_status == "pending":
             has_upload_updates = True
-            continue
-        if destination_status in {"stored", "cancelled"} and incoming_status == "pending":
-            # The central workflow has already reached a terminal state; a
-            # stale field pending record must not reopen it.
-            continue
-        if destination_status == "stored" and incoming_status == "cancelled":
-            # Do not delete an already stored central photograph because an
-            # independently retained field queue was later cancelled.
-            continue
-        return "conflict", (
-            f"Photo queue ID {upload['queue_id']} has incompatible field and central states."
-        )
 
-    capacity_error = _capacity_error(conn, record)
+    capacity_error = _capacity_error(conn, record, deleted)
     if capacity_error:
         return "conflict", capacity_error
 
@@ -846,28 +875,26 @@ def compare(conn, record, owner, export_dir: Path):
             return "resume", "An earlier import stopped halfway."
         return "conflict", ("This pit is not finished here. Recover it on Home, under Needs "
                             "attention, then try again.")
-    if not export_folder or not (export_dir / export_folder).is_dir():
-        return "conflict", "This pit's folder is missing from exports here."
 
     # The laptop's version is the one here, or one this pit had before it was
     # changed here: either way only photographs can be new.
     changed_here = destination_revision != tip and conn.execute(
         "SELECT 1 FROM site_revisions WHERE revision_id=?", (tip,)).fetchone()
+    if not (export_dir / (export_folder or desired)).is_dir():      # moved or deleted by hand
+        if changed_here:
+            return "conflict", ("Its folder is not in exports here any more. Open the pit, press "
+                                "Archive Changes, then try again.")
+        if destination_revision == tip:
+            return "attachments", "Its folder is not in exports here any more, and comes back."
     if destination_revision == tip or changed_here:
-        incoming = {_attachment_key(a) for a in record.get("attachments") or []}
+        incoming = {_attachment_key(a) for a in record.get("attachments") or []} - deleted
         if incoming - _attachments_here(conn, site_id, export_dir / export_folder) or has_upload_updates:
             return "attachments", "The laptop has more photographs."
         return "already", ("Already imported, and changed here since." if changed_here
                            else "Already imported.")
     if destination_revision in [r["revision_id"] for r in record["revisions"][:-1]]:
-        folder_owner = conn.execute(
-            "SELECT site_id FROM sites WHERE site_id<>? AND (lower(export_folder)=lower(?) "
-            "OR lower(pending_export_folder)=lower(?))",
-            (site_id, desired, desired),
-        ).fetchone()
-        if folder_owner or ((export_dir / desired).exists() and desired != export_folder):
-            return _folder_taken(desired)
-        return "fast_forward", "Changed on the laptop since."
+        taken = _folder_taken(conn, record, owner, export_dir, export_folder)
+        return ("conflict", taken) if taken else ("fast_forward", "Changed on the laptop since.")
     return "conflict", "Changed both here and on the laptop."
 
 
@@ -901,16 +928,14 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
             raise TransferError("The database here is not one of this CryoPit's. "
                                 "Start CryoPit once, then import again.")
         for site_id, record in verified["records"].items():
-            desired = derive_export_folder(record["revisions"][-1]["payload"])
             if destination_owner is None:
                 result, message = "verified", "Bundle entry is internally valid."
             elif conn is not None:
                 result, message = compare(conn, record, destination_owner, root)
-            elif (root / desired).exists():
-                result, message = _folder_taken(desired)
             else:
                 # A dry run into a new CryoPit creates nothing, not even a database.
-                result, message = "new", "New pit."
+                taken = _folder_taken(None, record, destination_owner, root)
+                result, message = ("conflict", taken) if taken else ("new", "New pit.")
             report["items"].append({
                 "site_id": site_id, "pit_id": record.get("pit_id"),
                 "revision_id": record["current_revision_id"],
@@ -925,15 +950,24 @@ def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
     return report
 
 
-def _unique_attachment_filename(final: Path, item, reserved):
+def _other_file(path: Path, digest):
+    """True when something else than this photograph has its place."""
+    return path.exists() and not (path.is_file() and sha256_file(path) == digest)
+
+
+def _unique_attachment_filename(folders, item, reserved):
+    """A name that no other photograph of the pit has, but for capitals either:
+    most disks of a Mac or a PC ignore them, and one would be written over the
+    other. ``folders`` are the pit's as it is called now and as it will be."""
     filename = item["filename"]
     candidate = filename
     stem, suffix = Path(filename).stem, Path(filename).suffix
     for index in range(0, 10000):
         rel = target_relpath(item["category"], item.get("top_cm"),
                              item.get("bottom_cm"), candidate)
-        if rel not in reserved and not (final / rel).exists():
-            reserved.add(rel)
+        if rel.lower() not in reserved and not any(
+                _other_file(folder / rel, item["sha256"]) for folder in folders):
+            reserved.add(rel.lower())
             return candidate, rel
         candidate = f"{stem}-import-{index + 1}{suffix}"
     raise TransferError(f"Could not reserve a filename for attachment {filename!r}.")
@@ -947,7 +981,7 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
     ):
         existing[(row[1], row[2], row[3], row[4])] = (row[0], row[5])
     reserved = {
-        target_relpath(r[0], r[2], r[3], r[1])
+        target_relpath(r[0], r[2], r[3], r[1]).lower()
         for r in conn.execute(
             "SELECT category,filename,top_cm,bottom_cm FROM attachments WHERE site_id=?",
             (record["site_id"],),
@@ -957,10 +991,12 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
     for folder in (old_folder, desired):
         if folder and root / folder not in candidate_roots:
             candidate_roots.append(root / folder)
-    final = root / desired
+    deleted = deleted_photos(conn, record["site_id"])
     plan = []
     for item in record.get("attachments") or []:
         key = _attachment_key(item)
+        if key in deleted:
+            continue
         if key in existing:
             attachment_id, filename = existing[key]
             rel = target_relpath(item["category"], item.get("top_cm"),
@@ -970,17 +1006,17 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
                 path = base / rel
                 if not path.exists():
                     continue
-                if not path.is_file() or sha256_file(path) != item["sha256"]:
+                if _other_file(path, item["sha256"]):
                     raise TransferError(
-                        f"Destination attachment path contains different bytes: {rel}"
-                    )
+                        f"A photo here was changed outside CryoPit: {filename}. "
+                        "Delete it in Attachments, then try again.")
                 matches = True
                 break
             plan.append({"item": item, "existing_id": attachment_id,
                          "filename": filename, "relpath": rel,
                          "copy": not matches})
         else:
-            filename, rel = _unique_attachment_filename(final, item, reserved)
+            filename, rel = _unique_attachment_filename(candidate_roots, item, reserved)
             plan.append({"item": item, "existing_id": None,
                          "filename": filename, "relpath": rel, "copy": True})
     return plan
@@ -1075,47 +1111,37 @@ def _upsert_attachments(conn, record, attachment_plan):
         entry["attachment_id"] = cur.lastrowid
 
     for upload in record.get("attachment_uploads") or []:
-        attachment_id = None
-        if upload.get("attachment_key"):
-            attachment_id = key_to_id[tuple(upload["attachment_key"])]
+        key = tuple(upload.get("attachment_key") or [])
+        attachment_id, status = key_to_id.get(key), upload["status"]
+        if status == "stored" and attachment_id is None:
+            status = "cancelled"            # it was deleted here (deleted_photos)
+        digest = key[1] if key else None
         existing = conn.execute(
-            "SELECT site_id,status,attachment_id FROM attachment_uploads WHERE queue_id=?",
+            "SELECT site_id,status FROM attachment_uploads WHERE queue_id=?",
             (upload["queue_id"],),
         ).fetchone()
         if existing:
             if existing[0] != site_id:
                 raise TransferError(f"Photo queue collision: {upload['queue_id']}")
-            if existing[1] == "stored":
-                continue
-            if upload["status"] == "stored":
-                if existing[1] == "cancelled":
-                    raise TransferError(
-                        f"Cancelled central photo queue cannot be completed automatically: {upload['queue_id']}"
-                    )
+            if existing[1] == "pending" and status != "pending":
                 conn.execute(
-                    """UPDATE attachment_uploads SET status='stored',attachment_id=?,
-                       last_error=NULL,updated_at=datetime('now') WHERE queue_id=?""",
-                    (attachment_id, upload["queue_id"]),
-                )
-            elif upload["status"] == "cancelled" and existing[1] == "pending":
-                conn.execute(
-                    """UPDATE attachment_uploads SET status='cancelled',attachment_id=NULL,
+                    """UPDATE attachment_uploads SET status=?,attachment_id=?,server_sha256=?,
                        last_error=?,updated_at=datetime('now') WHERE queue_id=?""",
-                    (upload.get("last_error"), upload["queue_id"]),
+                    (status, attachment_id, digest, upload.get("last_error"), upload["queue_id"]),
                 )
             continue
         conn.execute(
             """INSERT INTO attachment_uploads
                (queue_id,site_id,category,original_filename,mime_type,size_bytes,
-                client_sha256,top_cm,bottom_cm,status,attachment_id,last_error,
-                created_at,updated_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?,datetime('now')),
+                client_sha256,top_cm,bottom_cm,status,attachment_id,server_sha256,
+                last_error,created_at,updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,COALESCE(?,datetime('now')),
                        COALESCE(?,datetime('now')))""",
             (upload["queue_id"], site_id, upload["category"],
              upload["original_filename"], upload.get("mime_type"),
              upload.get("size_bytes"), upload.get("client_sha256"),
-             upload.get("top_cm"), upload.get("bottom_cm"), upload["status"],
-             attachment_id, upload.get("last_error"), upload.get("created_at"),
+             upload.get("top_cm"), upload.get("bottom_cm"), status,
+             attachment_id, digest, upload.get("last_error"), upload.get("created_at"),
              upload.get("updated_at")),
         )
 
@@ -1127,15 +1153,15 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
         durable_rename(stage, final)
         return
     if old_folder is None:
-        # An earlier try got as far as this folder. Its photographs may be
-        # missing (Recover on Home was cut off as well): they follow below.
+        # An earlier try got as far as this folder, or the database was lost and
+        # the folder was not. What is missing in it follows below.
         marker = _read_marker(final)
         if not marker or marker.get("site_id") != record["site_id"]:
             raise TransferError(f"The folder {desired} here belongs to another pit.")
     else:
         old = root / old_folder
         if old_folder != desired:
-            if old.exists() and not final.exists():
+            if old.exists() and (not final.exists() or _same_folder(old, final)):
                 durable_rename(old, final)
             elif not old.exists() and final.exists():
                 marker = _read_marker(final)
@@ -1143,20 +1169,21 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
                     raise TransferError(f"The folder {desired} here belongs to another pit.")
             elif old.exists() and final.exists():
                 raise TransferError(f"Both folders are here: {old_folder} and {desired}.")
-            else:
-                raise TransferError(f"Neither folder is here: {old_folder} or {desired}.")
-        elif not final.is_dir():
-            raise TransferError(f"The folder {desired} is missing here.")
-        if action != "attachments":
-            _replace_generated(final, stage, "csv")
-            _replace_generated(final, stage, "figures")
-            durable_copy(stage / ".cryopit-archive.json", final / ".cryopit-archive.json")
+    gone = not final.is_dir()       # moved or deleted by hand: made again
+    if gone:
+        (final / "uploads").mkdir(parents=True)
+    if gone or action != "attachments":
+        _replace_generated(final, stage, "csv")
+        _replace_generated(final, stage, "figures")
+        durable_copy(stage / ".cryopit-archive.json", final / ".cryopit-archive.json")
     for entry in attachment_plan:
         if entry["copy"]:
-            source = stage / entry["item"]["relpath"]
+            source, target = stage / entry["item"]["relpath"], final / entry["relpath"]
             if not source.is_file() or sha256_file(source) != entry["item"]["sha256"]:
                 raise TransferError(f"Staged attachment is missing or damaged: {entry['item']['relpath']}")
-            durable_copy(source, final / entry["relpath"])
+            if _other_file(target, entry["item"]["sha256"]):    # never over another one
+                raise TransferError(f"Another file has the name {target.name} here.")
+            durable_copy(source, target)
 
 
 def _write_json_durable(path: Path, data):
@@ -1305,6 +1332,7 @@ def _apply_verified_import(bundle, verified, plan, destination_owner,
                     _publish_import(record, root, stage, old_folder, desired,
                                     attachment_plan, action)
                     conn.execute("BEGIN IMMEDIATE")
+                    check_files(conn, site_id, root / desired)
                     conn.execute(
                         """UPDATE sites SET export_folder=?,pending_export_folder=NULL,
                            updated_at=datetime('now') WHERE site_id=?""",

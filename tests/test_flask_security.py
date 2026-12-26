@@ -294,12 +294,12 @@ def test_cross_owner_recovery_is_denied_without_disclosure():
         conn.commit()
     finally:
         conn.close()
-    with patch.object(__import__("logging").getLogger(web.__name__), "exception") as expected_log:
-        response = client.post(f"/api/recover/{BOB_ID}",
-                               headers=headers("alice-subject", csrf=True))
-    expected_log.assert_called_once()
-    assert response.status_code == 409
-    assert "Bob Ridge" not in response.get_data(as_text=True)
+    with patch.object(__import__("logging").getLogger(web.__name__), "warning") as expected_log:
+        response, unknown = [client.post(f"/api/recover/{site_id}", headers=headers("alice-subject", csrf=True))
+                             for site_id in (BOB_ID, "00000000-0000-4000-8000-000000000000")]
+    assert expected_log.call_count == 2
+    assert response.status_code == unknown.status_code == 409
+    assert response.get_json() == unknown.get_json() == {"ok": False, "msg": "Pit not found."}
 
 
 def test_page_renderer_substitutes_owner_specific_csrf_before_return():

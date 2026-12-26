@@ -12,6 +12,7 @@ leaves a folder in the wrong place, which settle() moves on the next start.
 Deleting is editing: a deployment without CRYOPIT_ENABLE_EDIT refuses it
 (web.py), and each owner sees and restores only their own pits.
 """
+import contextlib
 import json
 import logging
 import shutil
@@ -20,6 +21,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from .archive_lifecycle import _path, _read_marker, _root, archive_lock
+from .attachment_storage import check_files
 from .auth import current_user
 from .db import get_conn
 from .repository import folder_holder
@@ -249,16 +251,13 @@ def restore(site_id):
                 other = f"pit {holder['pit_id']}" if holder["mine"] else "a pit of another account"
                 raise TrashError(f"Its folder, {folder}, is {other}'s now. Give that pit "
                                  "another Pit ID, then restore this one.")
-            trash, home = _trash_dir(site_id), _path(folder)
+            trash = _trash_dir(site_id)
             for entry in _root().iterdir():
                 if entry.name.lower() == folder.lower():
                     marker = _read_marker(entry)
                     if not (marker and marker.get("site_id") == site_id and not trash.exists()):
                         raise TrashError(f"A folder named {entry.name} is in the exports "
                                          "folder now. Move it out of exports, then restore.")
-            if not trash.is_dir() and not home.is_dir():
-                raise TrashError(f"{pit_id}'s files are missing from exports/{TRASH}, so it "
-                                 "cannot be restored.")
             conn.execute("BEGIN IMMEDIATE")
             try:
                 _insert_rows(conn, json.loads(rows_json))
@@ -274,6 +273,8 @@ def restore(site_id):
         finally:
             conn.close()
         settle(site_id)
+        with contextlib.closing(get_conn()) as conn:    # its folder may have been moved away by hand
+            check_files(conn, site_id, _path(folder))
     return {"pit_id": pit_id}
 
 

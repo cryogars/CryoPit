@@ -371,7 +371,7 @@ def test_archive_retry_returns_pending_conflict_instead_of_raising():
 
     retry = lifecycle.archive_payload(changed, sid, render_ok)
     assert retry["ok"] is False and retry["pending"] is True
-    assert "Both recorded and desired" in retry["msg"]
+    assert "are both in exports" in retry["msg"], retry["msg"]
 
 
 def test_density_resolution_method_is_required_validated_and_persists():

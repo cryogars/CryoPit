@@ -75,7 +75,10 @@ the Backup page says which pits were left out and why.
 |---|---|
 | Changed both here and on the laptop | Compare the two, and make the changes on the main computer. |
 | Pit ID … is already used here | Two different pits have the same Pit ID. Change one of them. |
-| The folder … is already in exports here | Move that folder out of `exports`. |
+| Its folder would have the same name as that of pit … here | The two Pit IDs differ only in a space, a sign or capitals, like **Pit 1** and **Pit_1**. Change one of them. |
+| The folder … is in exports here, and no pit has it | Move that folder out of `exports`. |
+| Its folder is not in exports here any more | Open the pit, press **Archive Changes**, then **Add**. |
+| With the laptop's photographs this pit would have more than … | Delete photographs you do not need, here or there. |
 | This pit is not finished here | Press **Recover** under Needs attention on Home. |
 | It was made with a newer CryoPit | Update CryoPit on the main computer. |
 
@@ -85,7 +88,8 @@ can open and compare. Once the cause is gone, the pit is offered again.
 ## Good to know
 
 - Do it as often as you like. Adding a pit twice does no harm.
-- Deleting a pit on a laptop does not delete it on the main computer.
-- A pit you deleted for good is not offered again.
+- Deleting a pit, or a photograph, on a laptop does not delete it on the main computer.
+- What you deleted yourself does not come back: not a pit that you deleted for good,
+  and not a photograph.
 - Keep the laptops' pits until the main computer has them and is backed up itself.
 - Never copy or combine the `cryopit.db` files themselves.

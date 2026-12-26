@@ -312,6 +312,24 @@ def test_reconciliation_quarantines_orphans_and_marks_missing():
     assert web._existing_uploads(site_id) == {}
 
 
+def test_a_photo_file_moved_away_is_noticed_and_so_is_its_return():
+    """Opening the pit looks for its files. Nothing did, so a photo deleted in
+    Finder was a grey square, and Home had no word for it."""
+    reset(); data = b"\xff\xd8\xffAWAY"; site_id, item = archive_one(data)
+    response, _ = call_attach(site_id, item, data)
+    path = site_folder(site_id) / "uploads" / "pitwall" / response["filename"]
+    by_hand = path.with_name("by-hand.jpg"); by_hand.write_bytes(b"mine")
+    def states():
+        assert storage.reconcile_site(site_id, "local", full=False)["ok"]
+        conn = sqlite3.connect(DB_FILE)
+        try: return conn.execute("SELECT a.storage_status,u.status FROM attachments a JOIN attachment_uploads u USING (attachment_id)").fetchone()
+        finally: conn.close()
+    path.rename(path.with_suffix(".away"))
+    assert states() == ("missing", "stored"), "gone, and not 'in another browser'"
+    path.with_suffix(".away").rename(path)
+    assert states() == ("stored", "stored") and by_hand.exists()
+
+
 def test_reconciliation_removes_only_unreferenced_stale_temp_files():
     reset(); site_id, _ = archive_one()
     root = site_folder(site_id); stage = root / ".attachment-staging"; stage.mkdir()
@@ -351,6 +369,36 @@ def test_delete_db_failure_leaves_recoverable_trash():
     finally: conn.close()
     result = storage.recover_delete(site_id, response["attachment_id"], "local")
     assert result["deleted"] and not (root / trash_rel).exists()
+
+
+def test_an_upload_is_never_written_over_another_file():
+    """Names that differ only in capitals are one file on most disks of a Mac or
+    a PC, and a file that was put there by hand is someone's too."""
+    reset(); first, second, third = (b"\xff\xd8\xff" + word for word in (b"FIRST", b"SECOND", b"THIRD"))
+    site_id, item = archive_one(first)
+    response, code = call_attach(site_id, item, first)
+    assert code == 200
+    [there] = (site_folder(site_id) / "uploads" / "pitwall").iterdir()
+    lower = there.with_name(there.name.replace("S9", "s9"))
+    assert lower.name != there.name
+    there.rename(lower)     # as it is called when the pit was s9 then
+    conn = sqlite3.connect(DB_FILE)
+    try: conn.execute("UPDATE attachments SET filename=?", (lower.name,)); conn.commit()
+    finally: conn.close()
+    by_hand = there.with_name(there.name.replace("_01", "_02"))
+    by_hand.write_bytes(b"put here in Finder")
+    for data in (second, third):
+        item = manifest(data)
+        assert lifecycle.archive_payload(payload(manifest=[item]), site_id, render_ok)["ok"]
+        response, code = call_attach(site_id, item, data)
+        assert code == 200, response
+    conn = sqlite3.connect(DB_FILE)
+    try: said = dict(conn.execute("SELECT filename,sha256 FROM attachments"))
+    finally: conn.close()
+    assert len(said) == len({name.lower() for name in said}) == 3, said
+    for name, digest in said.items():
+        assert hashlib.sha256((there.parent / name).read_bytes()).hexdigest() == digest, name
+    assert by_hand.read_bytes() == b"put here in Finder"
 
 
 def test_delete_enforces_owner():
