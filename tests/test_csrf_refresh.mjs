@@ -69,9 +69,10 @@ try {
   const dom = new JSDOM(html, { runScripts: "dangerously", url: base + "/", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       // the page's fetch goes to the real server, and every request is logged
+      // but its look at the backup every 3 s, which can come between two others
       w.fetch = async (url, opts = {}) => {
-        const r = await fetch(new URL(url, base), opts);
-        log.push(`${(opts.method || "GET").toUpperCase()} ${new URL(url, base).pathname} ${r.status}`);
+        const r = await fetch(new URL(url, base), opts), path = new URL(url, base).pathname;
+        if (path !== "/api/backup") log.push(`${(opts.method || "GET").toUpperCase()} ${path} ${r.status}`);
         return r;
       };
     } });

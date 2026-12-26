@@ -29,6 +29,10 @@ let html = execSync(`python3 -c "import sys; sys.path.insert(0,'.'); from cryopi
   { cwd: ROOT, maxBuffer: 1 << 24, env: { ...process.env, CRYOPIT_ENABLE_EDIT: "0" } }).toString()
   .replace(/__[A-Z0-9_]+__/g, "null");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The form checks itself 300 ms after the last change. On a busy computer Node may
+// run a timer of 450 ms before one of 300 that was due first, but never two of the
+// same length out of turn. So the wait for the form ends with one of 300.
+const checked = async () => { await sleep(150); await sleep(300); };
 // §1's place readout fetches its outlines; the page gets the real file.
 const PLACES = JSON.parse(readFileSync(ROOT + "cryopit/static/places.json", "utf8"));
 
@@ -239,7 +243,7 @@ async function runCase([id, sec, kind, desc, act, text]) {
   baseline(h);
   await sleep(100);
   await act(h);
-  await sleep(450);
+  await checked();
   // the map of places is fetched on the first coordinates; on a busy computer it
   // may still be on its way, or have come too late to be painted yet
   if (h.w.eval("!!_placesWait")) { await h.w.eval("_placesWait"); await sleep(300); }
@@ -312,12 +316,12 @@ results.forEach((r, i) => {
 // A time being typed is not flagged until the field is left.
 {
   const h = await open(); baseline(h);
-  h.typeAndStay("po", "08"); await sleep(400);
+  h.typeAndStay("po", "08"); await checked();
   check(!state(h, "s1").text.includes("Pit open"), "a part-typed time is not flagged while its field has focus");
   h.d.getElementById("po").blur(); h.d.getElementById("po").dispatchEvent(new h.w.FocusEvent("focusout", { bubbles: true }));
   await sleep(100);
   check(state(h, "s1").text.includes("Pit open (08)"), "it is flagged as soon as the field is left");
-  h.typeAndLeave("po", "0830"); await sleep(400);
+  h.typeAndLeave("po", "0830"); await checked();
   check(state(h, "s1").box === "none", "and the flag clears once it is corrected");
   h.close();
 }
