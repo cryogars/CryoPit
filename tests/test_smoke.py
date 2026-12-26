@@ -668,7 +668,7 @@ _paths += [x.replace("/csv/", "/.cryopit-prev-csv/").replace("/figures/", "/.cry
            for x in _files]
 _paths += [x.replace(_here, _staged) for x in _files + [_worst_photo]]
 _paths += [".cryopit-copy-xxxxxxxx/" + x for x in _files + [_worst_photo]]
-_paths += [x.replace(_here, f".cryopit-copy-xxxxxxxx/pits/{_id}/folder/") for x in _files + [_worst_photo]]
+_paths += [x.replace(_here, ".cryopit-copy-xxxxxxxx/pit/") for x in _files + [_worst_photo]]
 _paths += [x.replace(_here, f"exports/.deleted/{_id}/") for x in _files + [_worst_photo]]
 _paths.append(copy_name(Path(_worst_photo)).as_posix())
 _worst = max(_paths, key=len)
@@ -686,10 +686,11 @@ _db = sqlite3.connect(DB_FILE)
 _db.execute("UPDATE attachment_uploads SET status='cancelled' WHERE status='pending'")   # those refused above
 _db.commit(); _db.close()
 try:
-    create_transfer(_there / "all.zip", db_path=DB_FILE, export_dir=EXPORTS_DIR, owner=DEV_USER,
-                    site_ids=[site_id("SMOKE20260210"), _long_id])
-    _got = import_transfer(_there / "all.zip", destination_owner=DEV_USER,
-                           db_path=_there / "cryopit.db", export_dir=_there / "exports")["summary"]
+    _got = {}
+    for _id in (site_id("SMOKE20260210"), _long_id):
+        create_transfer(_there / "pit.zip", _id, db_path=DB_FILE, export_dir=EXPORTS_DIR, owner=DEV_USER)
+        _got.update(import_transfer(_there / "pit.zip", destination_owner=DEV_USER,
+                                    db_path=_there / "cryopit.db", export_dir=_there / "exports")["summary"])
     _sent = {f.relative_to(EXPORTS_DIR): f.read_bytes() for d in Path(EXPORTS_DIR).iterdir() if not d.name.startswith(".")
              for f in d.rglob("*") if f.is_file() and (_there / "exports" / d.name).is_dir()}
     _came = {f.relative_to(_there / "exports"): f.read_bytes() for d in (_there / "exports").iterdir() if not d.name.startswith(".")

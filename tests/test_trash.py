@@ -313,8 +313,8 @@ def test_a_transfer_import_does_not_bring_back_a_deleted_pit_beside_it():
     r = new_pit("CARRY01")
     sid = r["site_id"]
     b1, b2 = TMP / "carry-1.zip", TMP / "carry-2.zip"
-    transfer.create_transfer(b1, db_path=DB_FILE, export_dir=EXPORTS, site_ids=[sid])
-    transfer.create_transfer(b2, db_path=DB_FILE, export_dir=EXPORTS, site_ids=[sid])
+    transfer.create_transfer(b1, sid, db_path=DB_FILE, export_dir=EXPORTS)
+    transfer.create_transfer(b2, sid, db_path=DB_FILE, export_dir=EXPORTS)
     post(f"/api/pit/{sid}/delete")
     report = transfer.import_transfer(b1, destination_owner="local", db_path=DB_FILE, export_dir=EXPORTS)
     [item] = report["items"]

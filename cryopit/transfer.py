@@ -1,24 +1,33 @@
-"""One-way, revision-aware CryoPit field transfer bundles.
+"""A pit as one file, and what adding such a file to a CryoPit does.
 
-This module deliberately does not merge SQLite rows.  A bundle carries stable
-UUID identities, canonical scientific JSON, revision ancestry, attachment
-metadata, and checksum-verified files.  The destination rebuilds its local
-normalized rows and accepts updates only when they fast-forward the revision it
-already has.
+    WY2027_Ridge_20270112.zip
+      cryopit.json    the pit's record: all its versions, its photographs, who
+                      made the file, and the size and checksum of what follows
+      csv/            the pit's folder, as it is in exports
+      figures/
+      uploads/
 
-CLI examples::
+It is the one file CryoPit hands out: the backup folder keeps one for each pit
+(backup_folder.py), Download in a pit gives it, and a file to send by email holds
+several (send.py). Without CryoPit it is a ZIP like any other, with the CSV
+files, the figures and the photographs.
 
-    python -m cryopit.transfer export --output field-day.zip
-    python -m cryopit.transfer inspect field-day.zip --owner <sso-subject>
-    python -m cryopit.transfer import field-day.zip --owner <sso-subject> --dry-run
-    python -m cryopit.transfer import field-day.zip --owner <sso-subject>
-    python -m cryopit.transfer import "CryoPit backup/Ben's laptop" --owner <sso-subject>
+Adding one merges no rows. The file has the pit's identity and all its versions.
+A pit here is replaced only by a version that grew out of it, the photographs of
+both are kept, and a pit that was changed on both sides waits for someone to say
+which version counts (settled()).
+
+    python -m cryopit.transfer export --output pits.zip
+    python -m cryopit.transfer import pits.zip --owner NAME --dry-run
+    python -m cryopit.transfer import pits.zip --owner NAME
+    python -m cryopit.transfer import "CryoPit backup/Ben's laptop" --owner NAME
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -29,8 +38,8 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 from . import __version__
-from .archive_lifecycle import (_read_marker, _replace_generated, derive_export_folder,
-                                payload_digest)
+from .archive_lifecycle import (_marker_data, _read_marker, _replace_generated, _write_marker,
+                                derive_export_folder, payload_digest)
 from .attachment_limits import ATTACH_CATEGORIES, ATTACH_PIT_LIMITS, ATTACH_TOTAL, STRAT_PER_LAYER
 from .attachment_storage import (IMPORT_STAGING, check_files, clear_import_staging,
                                  target_relpath)
@@ -42,20 +51,36 @@ from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_r
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, durable_replace,
-                                durable_rmtree, ensure_directory, fsync_file, maintenance,
-                                scratch, scratch_file, storage_lock, sync_tree)
+                                durable_rmtree, fsync_file, maintenance, scratch, scratch_file,
+                                storage_lock, sync_tree)
 
-FORMAT = "cryopit-transfer-v1"
-MANIFEST = "manifest.json"
-MAX_MEMBERS = 200_000
-MAX_UNCOMPRESSED = 50 * 1024 * 1024 * 1024
+FORMAT = "cryopit-pit-v1"
+DRAFT = "cryopit-pit-draft"         # downloaded with changes that were not archived
+MANIFEST = "cryopit.json"
+MAX_MEMBERS = 10_000
+MAX_UNCOMPRESSED = 20 * 1024 * 1024 * 1024
+MAX_RECORD = 64 * 1024 * 1024       # cryopit.json itself
+FOLDERS = ("csv", "figures", "uploads")
+# A name that is one on Windows too, where "C:" is a disk, and not a hidden one.
+_NAME = re.compile(r'(?!\.)[^<>:"/\\|?*\x00-\x1f]+(?<![. ])')
 
 
 class TransferError(RuntimeError):
-    pass
+    """Why a pit was not written or not added, in the user's words."""
 
 
-def _safe_member(info: zipfile.ZipInfo) -> bool:
+NEWER = "It was made with a newer CryoPit. Update CryoPit here."
+NOT_ARCHIVED = ("It was downloaded before it was archived. Ask for it again: press Archive, "
+                "then Download.")
+
+
+def _changed(what):
+    """The checksums are right and the rest is not, or the other way round."""
+    return TransferError(f"This ZIP was changed after CryoPit made it ({what}). "
+                         "Copy it again from where it was made.")
+
+
+def safe_member(info: zipfile.ZipInfo) -> bool:
     name = info.filename
     p = PurePosixPath(name)
     if not name or name.startswith(("/", "\\")) or "\\" in name:
@@ -73,18 +98,18 @@ def _safe_member(info: zipfile.ZipInfo) -> bool:
 def _zip_members(zf: zipfile.ZipFile):
     infos = zf.infolist()
     if len(infos) > MAX_MEMBERS:
-        raise TransferError("Transfer bundle contains too many files.")
+        raise _changed("too many files")
     total = 0
     seen = set()
     for info in infos:
-        if not _safe_member(info):
-            raise TransferError(f"Unsafe transfer member: {info.filename!r}")
+        if not safe_member(info):
+            raise _changed(f"a file called {info.filename!r}")
         if info.filename in seen:
-            raise TransferError(f"Duplicate transfer member: {info.filename}")
+            raise _changed(f"{info.filename} is in it twice")
         seen.add(info.filename)
         total += info.file_size
         if total > MAX_UNCOMPRESSED:
-            raise TransferError("Transfer bundle expands beyond the supported size limit.")
+            raise _changed("too large")
         yield info
 
 
@@ -96,41 +121,28 @@ def _attachment_key(item):
 
 
 def _bundle_capacity_error(record):
-    """Validate one bundle's stored plus pending attachment inventory."""
-    stored = list(record.get("attachments") or [])
-    pending = [
-        {
-            "category": upload.get("category"),
-            "top_cm": upload.get("top_cm"),
-            "bottom_cm": upload.get("bottom_cm"),
-            "filename": upload.get("original_filename"),
-            "mime_type": upload.get("mime_type"),
-        }
-        for upload in (record.get("attachment_uploads") or [])
-        if upload.get("status") == "pending"
-    ]
-    items = stored + pending
+    """What is over a limit in one pit's photographs, stored and expected."""
+    items = record["attachments"] + [
+        {**upload, "filename": upload.get("original_filename")}
+        for upload in record["attachment_uploads"] if upload.get("status") == "pending"]
     if len(items) > ATTACH_TOTAL:
-        return f"Attachment manifest exceeds the {ATTACH_TOTAL}-file pit limit."
+        return f"more than {ATTACH_TOTAL} photographs"
+    kinds = Counter(item.get("category") for item in items)
     for category, limit in ATTACH_PIT_LIMITS.items():
-        count = sum(1 for item in items if item.get("category") == category)
-        if count > limit:
-            return f"Attachment manifest exceeds the {limit}-file {category} limit."
-    intervals = Counter(
-        (item.get("top_cm"), item.get("bottom_cm"))
-        for item in items if item.get("category") == "stratigraphy"
-    )
-    for interval, count in intervals.items():
-        if count > STRAT_PER_LAYER:
-            return (f"Attachment manifest exceeds the {STRAT_PER_LAYER}-file "
-                    f"stratigraphy limit for interval {interval}.")
-    sheets = [item for item in items if item.get("category") == "sheet"]
-    pdfs = [item for item in sheets if
-            item.get("mime_type") == "application/pdf" or
-            str(item.get("filename") or "").lower().endswith(".pdf")]
-    if pdfs and len(sheets) > 1:
-        return "Attachment manifest mixes a pit-sheet PDF with other sheet files."
+        if kinds[category] > limit:
+            return f"more than {limit} {_CATEGORY[category]}"
+    layers = Counter((item.get("top_cm"), item.get("bottom_cm"))
+                     for item in items if item.get("category") == "stratigraphy")
+    if any(count > STRAT_PER_LAYER for count in layers.values()):
+        return f"more than {STRAT_PER_LAYER} photographs of a layer"
+    if kinds["sheet"] > 1 and any(_is_pdf(item) for item in items if item.get("category") == "sheet"):
+        return "a PDF beside other pit sheets"
     return None
+
+
+def _is_pdf(item):
+    return (item.get("mime_type") == "application/pdf"
+            or str(item.get("filename") or "").lower().endswith(".pdf"))
 
 
 # Starting clears what a crash or a power cut left half done.
@@ -264,83 +276,59 @@ def _source_revisions(conn, site_id, current_revision_id):
     return out
 
 
-def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
-                    owner=DEV_USER, site_ids=None, gate=maintenance, replaces=None):
-    """Create one checksum-verified field-to-central transfer ZIP.
+def create_transfer(output, site_id, *, db_path=DB_PATH, export_dir=EXPORT_DIR, owner=DEV_USER,
+                    gate=maintenance, replaces=None, photos=True, made_on=""):
+    """Write one pit's file, read it back, and return its record.
 
-    ``gate`` keeps the changes of a CryoPit that is open out meanwhile. That
-    CryoPit's own backup folder needs no gate: the storage lock is enough.
+    ``gate`` keeps the changes of a CryoPit that is open out meanwhile. A CryoPit
+    needs none for its own pits: the storage lock is enough.
 
-    ``replaces``: the photographs in the older copy of a pit that this one will
-    replace. A photograph whose file is gone here is then left out, so that it
-    does not keep the rest of its pit out of the backup. But when the older copy
-    has it, that copy must stay, and so it is without ``replaces``."""
-    output = Path(output).resolve()
-    export_dir = Path(export_dir).resolve()
-    db_path = Path(db_path).resolve()
-    try:
-        owner = normalize_identity(owner)
-    except ValueError as exc:
-        raise TransferError("A valid source owner is required for transfer export.") from exc
+    A photograph whose file is gone stops this. With ``replaces``, the photographs
+    in the older copy of the pit that this one will replace, it is left out
+    instead, so that it does not keep the rest of its pit from being copied. But
+    when the older copy has it, that copy must stay, and so it is an error again.
+
+    ``photos`` False leaves out all of them, for a file that fits an email."""
+    output, export_dir, db_path = (Path(p).resolve() for p in (output, export_dir, db_path))
+    owner = _identity(owner)
     export_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        output.relative_to(export_dir)
-    except ValueError:
-        pass
-    else:
-        raise TransferError(f"Write transfer bundles outside {export_dir}.")
-
-    pit_ids = {}
+    pit_id = None
     try:
         with scratch(export_dir.parent) as tmp:
             stage = Path(tmp)
             with gate(export_dir), storage_lock(export_dir):
                 init_db(db_path)
                 with contextlib.closing(get_conn(db_path)) as conn:
-                    installation_id = ensure_installation_id(conn)
-                    sites = _wanted_sites(conn, owner, site_ids)
-                    pit_ids = {row[0]: row[1] for row in sites}
-                    pits = [_stage_pit(conn, row, export_dir, stage, owner, installation_id, replaces)
-                            for row in sites]
+                    row = _site(conn, owner, site_id)
+                    pit_id = row[1]
+                    record = _stage_pit(conn, row, export_dir, stage, owner, replaces, photos)
             return _write_bundle(stage, output, {
                 "format": FORMAT, "bundle_id": str(uuid.uuid4()),
-                "created_at": datetime.now(timezone.utc).isoformat(),
-                "cryopit_version": __version__,
-                "source_installation_id": installation_id,
-                "source_owner": owner, "payload_version": PAYLOAD_VERSION,
-                "pits": pits,
-            })
-    except TransferError as exc:
-        text = str(exc)
-        for site_id, pit_id in pit_ids.items():     # people know a pit by its Pit ID
-            text = text.replace(f"Pit {site_id}", pit_id)
-        raise TransferError(text) from exc
+                "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "made_on": made_on, "cryopit_version": __version__, **record})
+    except TransferError as exc:    # people know a pit by its Pit ID
+        raise TransferError(str(exc).replace(f"Pit {site_id}", pit_id or "This pit")) from exc
 
 
-def _wanted_sites(conn, owner, site_ids):
-    params = [owner]
-    sql = """SELECT site_id,pit_id,raw_json,current_revision_id,export_folder,
-                    pending_export_folder,created_at,updated_at
-               FROM sites WHERE owner=?"""
+def _identity(owner):
     try:
-        wanted = [str(uuid.UUID(str(x))) for x in (site_ids or [])]
-    except (ValueError, TypeError, AttributeError) as exc:
-        raise TransferError("Every --site-id must be a valid UUID.") from exc
-    if wanted:
-        sql += " AND site_id IN (%s)" % ",".join("?" for _ in wanted)
-        params.extend(wanted)
-    sites = conn.execute(sql + " ORDER BY date,pit_id", params).fetchall()
-    if wanted and len(sites) != len(set(wanted)):
-        missing = sorted(set(wanted) - {r[0] for r in sites})
-        raise TransferError("Requested pits were not found for this owner: " + ", ".join(missing))
-    if not sites:
-        raise TransferError(f"No archived pits found for owner {owner!r}.")
-    return sites
+        return normalize_identity(owner)
+    except ValueError as exc:
+        raise TransferError(f"{owner!r} is no name an account can have.") from exc
 
 
-def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id, replaces):
-    """Check one pit, copy its record and folder to stage, and return its line
-    in the manifest."""
+def _site(conn, owner, site_id):
+    row = conn.execute(
+        """SELECT site_id,pit_id,raw_json,current_revision_id,export_folder,
+                  pending_export_folder,created_at,updated_at
+             FROM sites WHERE owner=? AND site_id=?""", (owner, str(site_id))).fetchone()
+    if not row:
+        raise TransferError("This pit is not here any more.")
+    return row
+
+
+def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, replaces, photos):
+    """Check one pit, copy its folder to stage, and return its record."""
     (site_id, pit_id, raw_json, current_revision_id, export_folder,
      pending_export_folder, created_at, updated_at) = row
     if pending_export_folder or not export_folder:
@@ -372,73 +360,56 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id,
 
     if replaces is not None:
         check_files(conn, site_id, folder)      # Home says so, also of what is left out
-    attachments, attachment_by_id = _source_attachment_rows(conn, site_id, folder, replaces)
-    uploads = _source_upload_rows(conn, site_id, attachment_by_id)
+    if photos:
+        attachments, by_id = _source_attachment_rows(conn, site_id, folder, replaces)
+        uploads = _source_upload_rows(conn, site_id, by_id)
+    else:
+        attachments, uploads = [], []
+    [stored] = conn.execute("SELECT COUNT(*) FROM attachments WHERE site_id=?", (site_id,)).fetchone()
     revisions = _source_revisions(conn, site_id, current_revision_id)
     if canonical_json(revisions[-1]["payload"]) != canonical_json(payload):
         raise TransferError(f"Pit {site_id} raw JSON differs from its current revision.")
-
-    prefix = f"pits/{site_id}/folder"
-    _copy_folder(folder, stage / prefix, {item["relpath"] for item in attachments})
-    record = {
-        "format": "cryopit-pit-transfer-v1",
-        "site_id": site_id, "pit_id": pit_id,
-        "source_owner": owner, "source_installation_id": installation_id,
-        "export_folder": export_folder,
-        "created_at": created_at, "updated_at": updated_at,
-        "current_revision_id": current_revision_id,
-        "revisions": revisions,
-        "attachments": attachments,
-        "attachment_uploads": uploads,
-        "folder_prefix": prefix,
-    }
-    record_path = f"pits/{site_id}/record.json"
-    (stage / record_path).write_text(json.dumps(record, indent=2, sort_keys=True,
-                                                ensure_ascii=False) + "\n", "utf-8")
+    _copy_folder(folder, stage, {item["relpath"] for item in attachments})
     return {
-        "site_id": site_id, "pit_id": pit_id,
-        "current_revision_id": current_revision_id,
-        "record_hash": revisions[-1]["record_hash"],
-        "record_path": record_path,
-        "folder_prefix": prefix,
-        "attachments": len(attachments),
-        "pending_uploads": sum(1 for u in uploads if u["status"] == "pending"),
+        "site_id": site_id, "pit_id": pit_id, "export_folder": export_folder,
+        "source_owner": owner, "source_installation_id": ensure_installation_id(conn),
+        "created_at": created_at, "updated_at": updated_at,
+        "payload_version": PAYLOAD_VERSION, "current_revision_id": current_revision_id,
+        "revisions": revisions, "attachments": attachments, "attachment_uploads": uploads,
+        "photos_left_out": stored - len(attachments),
     }
 
 
 def _copy_folder(folder: Path, target: Path, photos):
-    """The pit's folder, without what is not the pit's: a file put in uploads by
-    hand, which CryoPit does not know, and what is hidden, such as one it set
-    aside or another program's own. They stay where they are, and no longer keep
-    the whole pit out of the backup. What CryoPit itself has not finished is in
-    the database, and was refused before this."""
+    """The pit's folder, without what is not the pit's: a file someone put there,
+    which CryoPit does not know, and what is hidden, such as one it set aside or
+    another program's own. They stay where they are, and no longer keep the whole
+    pit out of the backup. What CryoPit itself has not finished is in the
+    database, and was refused before this."""
     def others(where, names):
         inside = Path(where).relative_to(folder)
         for name in names:
             path, rel = Path(where) / name, (inside / name).as_posix()
-            if (path.is_symlink() or is_desktop_file(name)
-                    or (name.startswith(".") and rel != ".cryopit-archive.json")
+            if (path.is_symlink() or is_desktop_file(name) or not _NAME.fullmatch(name)
+                    or rel.split("/")[0] not in FOLDERS or (rel in FOLDERS and not path.is_dir())
                     or (rel.startswith("uploads/") and path.is_file() and rel not in photos)):
                 yield name
-    shutil.copytree(folder, target, ignore=lambda where, names: list(others(where, names)))
+    shutil.copytree(folder, target, ignore=lambda where, names: list(others(where, names)),
+                    dirs_exist_ok=True)
 
 
-def _write_bundle(stage: Path, output: Path, manifest):
-    files = []
-    for path in sorted(stage.rglob("*")):
-        if path.is_symlink():
-            raise TransferError(f"Symlinks are not supported in transfer bundles: {path}")
-        if path.is_file():
-            files.append({"path": path.relative_to(stage).as_posix(),
-                          "size": path.stat().st_size, "sha256": sha256_file(path)})
-    manifest = {**manifest, "files": files}
+def _write_bundle(stage: Path, output: Path, record):
+    files = [{"path": path.relative_to(stage).as_posix(), "size": path.stat().st_size,
+              "sha256": sha256_file(path)}
+             for path in sorted(stage.rglob("*")) if path.is_file()]
+    record = {**record, "files": files}
     temp_output = scratch_file(output.parent, ".zip")
     try:
-        with zipfile.ZipFile(temp_output, "w", compression=zipfile.ZIP_DEFLATED,
-                             compresslevel=6, allowZip64=True) as zf:
+        with zipfile.ZipFile(temp_output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6,
+                             strict_timestamps=False) as zf:
+            zf.writestr(MANIFEST, json.dumps(record, indent=1, ensure_ascii=False) + "\n")
             for item in files:
                 add_to_zip(zf, stage / item["path"], item["path"])
-            zf.writestr(MANIFEST, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         fsync_file(temp_output)
         # Read it back before giving it its name: this finds rows that do not
         # agree with each other as well as a ZIP that did not come out right.
@@ -446,243 +417,156 @@ def _write_bundle(stage: Path, output: Path, manifest):
         durable_replace(temp_output, output)
     finally:
         temp_output.unlink(missing_ok=True)
-    return manifest
+    return record
 
 
 def verify_transfer(bundle):
-    """Validate ZIP structure, every checksum, revision ancestry and payload."""
-    try:
-        return _verify(bundle)
-    except DAMAGED:
-        raise
-    except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as exc:
-        # The checksums are right, so whatever wrote this was not CryoPit.
-        raise TransferError("This ZIP was changed after CryoPit made it. Copy it again from "
-                            "where it was made.") from exc
-
-
-def _verify(bundle):
+    """Check a pit's file whole: the ZIP, every checksum, the pit's versions and
+    its record. Returns {"record", "bundle_sha256"}."""
     bundle = Path(bundle)
     if not bundle.is_file():
-        raise TransferError(f"Transfer bundle does not exist: {bundle}")
-    records = {}
-    with zipfile.ZipFile(bundle) as zf:
-        members = list(_zip_members(zf))
-        try:
-            manifest = json.loads(zf.read(MANIFEST))
-        except KeyError as exc:
-            raise TransferError("This ZIP is not a CryoPit transfer file.") from exc
-        except (ValueError, json.JSONDecodeError) as exc:
-            raise TransferError("Transfer manifest is invalid JSON.") from exc
-        if manifest.get("format") != FORMAT:
-            raise TransferError("Unsupported CryoPit transfer format.")
-        try:
-            str(uuid.UUID(manifest["bundle_id"]))
-            str(uuid.UUID(manifest["source_installation_id"]))
-            manifest_owner = normalize_identity(manifest["source_owner"])
-        except (KeyError, ValueError, TypeError, AttributeError) as exc:
-            raise TransferError("Transfer manifest has invalid bundle, installation, or owner identity.") from exc
-        if manifest_owner != manifest.get("source_owner"):
-            raise TransferError("Transfer manifest source owner is not canonical.")
-        if manifest.get("payload_version") != PAYLOAD_VERSION:
-            raise TransferError("Transfer manifest uses an unsupported payload version.")
-        files = manifest.get("files")
-        pits = manifest.get("pits")
-        if not isinstance(files, list) or not isinstance(pits, list) or not pits:
-            raise TransferError("Transfer manifest files and pits must be non-empty lists.")
-        declared = {}
-        for item in files:
-            if not isinstance(item, dict) or not isinstance(item.get("path"), str):
-                raise TransferError("Transfer file manifest contains an invalid entry.")
-            if item["path"] in declared:
-                raise TransferError(f"Transfer file manifest repeats {item['path']}.")
-            declared[item["path"]] = item
-        actual = {i.filename for i in members if not i.is_dir()}
-        if actual != set(declared) | {MANIFEST}:
-            raise TransferError("Transfer contains undeclared or missing files.")
-        for name, item in declared.items():
-            info = zf.getinfo(name)
-            size, digest = zip_member_digest(zf, info)
-            if size != item.get("size") or digest != item.get("sha256"):
-                raise TransferError(f"Transfer checksum mismatch: {name}")
+        raise TransferError(f"There is no file {bundle}.")
+    try:
+        with zipfile.ZipFile(bundle) as zf:
+            members = {info.filename for info in _zip_members(zf) if not info.is_dir()}
+            record = read_record(zf)
+            _check_identity(record)
+            _check_versions(record)
+            _check_photos(record)
+            _check_files(zf, members, record)
+    except DAMAGED:
+        raise
+    except (LookupError, TypeError, ValueError, AttributeError, RecursionError) as exc:
+        raise _changed("its record is not whole") from exc
+    return {"record": record, "bundle_sha256": sha256_file(bundle)}
 
-        seen_sites = set()
-        seen_pit_ids = set()
-        seen_export_folders = set()
-        seen_revision_ids = set()
-        seen_queue_ids = set()
-        for summary in pits:
-            if not isinstance(summary, dict):
-                raise TransferError("Transfer pit summary must be an object.")
-            try:
-                site_id = str(uuid.UUID(summary["site_id"]))
-            except (KeyError, ValueError, TypeError, AttributeError) as exc:
-                raise TransferError("Transfer contains an invalid site_id.") from exc
-            if site_id in seen_sites:
-                raise TransferError(f"Transfer repeats site_id {site_id}.")
-            seen_sites.add(site_id)
-            record_path = summary.get("record_path")
-            expected_record_path = f"pits/{site_id}/record.json"
-            if record_path != expected_record_path or record_path not in declared:
-                raise TransferError(f"Transfer record is missing or misplaced for site {site_id}.")
-            try:
-                record = json.loads(zf.read(record_path))
-            except (ValueError, json.JSONDecodeError) as exc:
-                raise TransferError(f"Pit record is invalid JSON: {record_path}") from exc
-            if record.get("format") != "cryopit-pit-transfer-v1" or record.get("site_id") != site_id:
-                raise TransferError(f"Pit record identity mismatch: {record_path}")
-            revisions = record.get("revisions")
-            if not isinstance(revisions, list) or not revisions:
-                raise TransferError(f"Pit {site_id} has no revision chain.")
-            previous = None
-            seen_revisions = set()
-            for index, revision in enumerate(revisions, 1):
-                try:
-                    rid = str(uuid.UUID(revision["revision_id"]))
-                    parent = revision.get("parent_revision_id")
-                    if parent is not None:
-                        parent = str(uuid.UUID(parent))
-                except (KeyError, ValueError, TypeError, AttributeError) as exc:
-                    raise TransferError(f"Pit {site_id} has an invalid revision identity.") from exc
-                if rid in seen_revisions or rid in seen_revision_ids or \
-                        revision.get("revision_number") != index or parent != previous:
-                    raise TransferError(f"Pit {site_id} revision chain is not continuous or globally unique.")
-                if revision.get("payload_version") != PAYLOAD_VERSION:
-                    raise TransferError(f"Pit {site_id} uses unsupported payload version.")
-                payload = revision.get("payload")
-                if not isinstance(payload, dict) or record_hash(payload) != revision.get("record_hash"):
-                    raise TransferError(f"Pit {site_id} revision {rid} failed its record hash.")
-                try:
-                    str(uuid.UUID(revision["source_installation_id"]))
-                    revision_owner = normalize_identity(revision["source_owner"])
-                except (KeyError, ValueError, TypeError, AttributeError) as exc:
-                    raise TransferError(
-                        f"Pit {site_id} revision {rid} has invalid source provenance."
-                    ) from exc
-                if revision_owner != revision.get("source_owner"):
-                    raise TransferError(
-                        f"Pit {site_id} revision {rid} has a non-canonical source owner."
-                    )
-                seen_revisions.add(rid)
-                seen_revision_ids.add(rid)
-                previous = rid
-            if record.get("current_revision_id") != revisions[-1]["revision_id"]:
-                raise TransferError(f"Pit {site_id} current revision is not the chain tip.")
-            if (summary.get("current_revision_id") != record["current_revision_id"] or
-                    summary.get("record_hash") != revisions[-1]["record_hash"]):
-                raise TransferError(f"Pit {site_id} summary does not match its current revision.")
-            if (record.get("source_owner") != manifest.get("source_owner") or
-                    record.get("source_installation_id") != manifest.get("source_installation_id")):
-                raise TransferError(f"Pit {site_id} source provenance does not match the bundle.")
-            payload = revisions[-1]["payload"]
-            payload_pit_id = (payload.get("meta") or {}).get("pit_id")
-            if not payload_pit_id or record.get("pit_id") != payload_pit_id or \
-                    summary.get("pit_id") != payload_pit_id:
-                raise TransferError(f"Pit {site_id} human Pit ID is inconsistent across the bundle.")
-            if payload_pit_id in seen_pit_ids:
-                raise TransferError(f"Transfer repeats human Pit ID {payload_pit_id!r}.")
-            seen_pit_ids.add(payload_pit_id)
-            err = _validate_payload(payload)
-            if err:
-                raise TransferError(f"Pit {site_id} failed current validation: {err}")
-            desired = derive_export_folder(payload)
-            if desired in seen_export_folders:
-                raise TransferError(f"Transfer repeats derived export folder {desired!r}.")
-            seen_export_folders.add(desired)
-            if record.get("export_folder") != desired:
-                raise TransferError(f"Pit {site_id} transfer folder does not match its payload.")
-            prefix = record.get("folder_prefix")
-            expected_prefix = f"pits/{site_id}/folder"
-            if prefix != expected_prefix or prefix != summary.get("folder_prefix"):
-                raise TransferError(f"Pit {site_id} folder prefix mismatch.")
-            marker_path = f"{prefix}/.cryopit-archive.json"
-            if marker_path not in declared:
-                raise TransferError(f"Pit {site_id} archive marker is missing.")
-            try:
-                marker = json.loads(zf.read(marker_path))
-            except (ValueError, json.JSONDecodeError) as exc:
-                raise TransferError(f"Pit {site_id} archive marker is invalid JSON.") from exc
-            if marker.get("site_id") != site_id or marker.get("payload_sha256") != payload_digest(payload):
-                raise TransferError(f"Pit {site_id} archive marker does not match its payload.")
-            folder_files = {name for name in declared if name.startswith(prefix + "/")}
-            if not any(name.startswith(prefix + "/csv/") for name in folder_files) or \
-                    not any(name.startswith(prefix + "/figures/") for name in folder_files):
-                raise TransferError(f"Pit {site_id} archive lacks generated CSV or figure files.")
-            hidden = [name for name in folder_files
-                      if any(part.startswith(".") for part in PurePosixPath(name).parts[len(PurePosixPath(prefix).parts):])
-                      and name != marker_path]
-            if hidden:
-                raise TransferError(f"Pit {site_id} contains unsupported hidden storage state.")
-            attachment_keys = set()
-            attachment_paths = set()
-            attachments = record.get("attachments") or []
-            if not isinstance(attachments, list) or summary.get("attachments") != len(attachments):
-                raise TransferError(f"Pit {site_id} attachment summary is inconsistent.")
-            for item in attachments:
-                if not isinstance(item, dict) or item.get("category") not in ATTACH_CATEGORIES:
-                    raise TransferError(f"Pit {site_id} has invalid attachment metadata.")
-                digest = item.get("sha256")
-                if not isinstance(digest, str) or len(digest) != 64 or \
-                        any(ch not in "0123456789abcdef" for ch in digest.lower()):
-                    raise TransferError(f"Pit {site_id} has an invalid attachment checksum.")
-                key = _attachment_key(item)
-                if key in attachment_keys:
-                    raise TransferError(f"Pit {site_id} repeats an attachment identity.")
-                attachment_keys.add(key)
-                rel = item.get("relpath")
-                if rel != target_relpath(item.get("category"), item.get("top_cm"),
-                                         item.get("bottom_cm"), item.get("filename")):
-                    raise TransferError(f"Pit {site_id} attachment path is inconsistent.")
-                full = f"{prefix}/{rel}"
-                if full not in declared or declared[full]["sha256"] != item.get("sha256"):
-                    raise TransferError(f"Pit {site_id} attachment bytes are missing or mismatched: {rel}")
-                attachment_paths.add(rel)
-            expected_upload_paths = {f"{prefix}/{rel}" for rel in attachment_paths}
-            actual_upload_paths = {name for name in folder_files
-                                   if name.startswith(prefix + "/uploads/")}
-            if actual_upload_paths != expected_upload_paths:
-                raise TransferError(f"Pit {site_id} upload folder does not match its attachment manifest.")
-            uploads = record.get("attachment_uploads") or []
-            if not isinstance(uploads, list):
-                raise TransferError(f"Pit {site_id} upload manifest must be a list.")
-            pending_count = 0
-            for upload in uploads:
-                if not isinstance(upload, dict):
-                    raise TransferError(f"Pit {site_id} has invalid upload metadata.")
-                try:
-                    queue_id = str(uuid.UUID(upload["queue_id"]))
-                except (KeyError, ValueError, TypeError, AttributeError) as exc:
-                    raise TransferError(f"Pit {site_id} has an invalid upload queue ID.") from exc
-                if queue_id in seen_queue_ids:
-                    raise TransferError(f"Transfer repeats upload queue ID {queue_id}.")
-                seen_queue_ids.add(queue_id)
-                if upload.get("status") == "stored":
-                    key = tuple(upload.get("attachment_key") or [])
-                    if key not in attachment_keys:
-                        raise TransferError(f"Pit {site_id} stored upload has no attachment identity.")
-                elif upload.get("status") not in {"pending", "cancelled"}:
-                    raise TransferError(f"Pit {site_id} has an invalid upload status.")
-                if upload.get("status") == "pending":
-                    pending_count += 1
-            if summary.get("pending_uploads") != pending_count:
-                raise TransferError(f"Pit {site_id} pending-upload summary is inconsistent.")
-            capacity_error = _bundle_capacity_error(record)
-            if capacity_error:
-                raise TransferError(f"Pit {site_id}: {capacity_error}")
-            records[site_id] = record
-        allowed = set()
-        for site_id, record in records.items():
-            allowed.add(f"pits/{site_id}/record.json")
-            prefix = record["folder_prefix"] + "/"
-            allowed.update(name for name in declared if name.startswith(prefix))
-        unsupported = set(declared) - allowed
-        if unsupported:
-            raise TransferError(
-                "Transfer contains files outside its declared pit records: "
-                + ", ".join(sorted(unsupported)[:3])
-            )
-    return {"manifest": manifest, "records": records,
-            "bundle_sha256": sha256_file(bundle)}
+
+def read_record(zf):
+    """The record in a pit's open ZIP. Only its format is checked."""
+    try:
+        info = zf.getinfo(MANIFEST)
+    except KeyError as exc:
+        raise TransferError("There are no pits from CryoPit in this ZIP.") from exc
+    if info.file_size > MAX_RECORD:
+        raise _changed("its record is too large")
+    return parse_record(zf.read(info))
+
+
+def parse_record(raw):
+    try:
+        record = json.loads(raw)
+        ours = str(record["format"]).startswith("cryopit-pit-")
+    except (LookupError, TypeError, ValueError, RecursionError) as exc:
+        raise _changed("its record is not whole") from exc
+    if not ours:
+        raise _changed("its record is not whole")
+    if record["format"] == DRAFT:
+        raise TransferError(NOT_ARCHIVED)
+    if record["format"] != FORMAT or record.get("payload_version") != PAYLOAD_VERSION:
+        raise TransferError(NEWER)
+    return record
+
+
+def _proper(value, what, as_written):
+    """The value, when it is written the way CryoPit writes it."""
+    with contextlib.suppress(ValueError, TypeError, AttributeError):
+        if as_written(value) == value:
+            return value
+    raise _changed(what)
+
+
+def _uuid(value, what):
+    return _proper(value, what, lambda v: str(uuid.UUID(v)))
+
+
+def _account(value, what):
+    return _proper(value, what, normalize_identity)
+
+
+def _check_identity(record):
+    """Who made it, and a pit that this CryoPit could have archived itself."""
+    _uuid(record["site_id"], "its site_id")
+    _uuid(record["bundle_id"], "its bundle_id")
+    _uuid(record["source_installation_id"], "its source provenance")
+    _account(record["source_owner"], "its source owner")
+    if not isinstance(record["made_on"], str) or not isinstance(record["photos_left_out"], int):
+        raise _changed("its record is not whole")
+    payload = record["revisions"][-1]["payload"]
+    if not record["pit_id"] or record["pit_id"] != payload["meta"]["pit_id"]:
+        raise _changed("its Pit ID")
+    err = _validate_payload(payload)
+    if err:
+        raise TransferError(f"It has something to correct where it was made: {err}")
+    if record["export_folder"] != derive_export_folder(payload):
+        raise _changed("its folder's name")
+
+
+def _check_versions(record):
+    """The versions follow each other from the first to the one that counts."""
+    before, seen = None, set()
+    for number, revision in enumerate(record["revisions"], 1):
+        rid = _uuid(revision["revision_id"], f"version {number}")
+        if (rid in seen or revision["revision_number"] != number
+                or revision["parent_revision_id"] != before):
+            raise _changed(f"version {number} does not follow the one before it")
+        if revision["payload_version"] != PAYLOAD_VERSION:
+            raise TransferError(NEWER)
+        if not isinstance(revision["payload"], dict) or \
+                record_hash(revision["payload"]) != revision["record_hash"]:
+            raise _changed(f"checksum of version {number}")
+        _uuid(revision["source_installation_id"], f"source provenance of version {number}")
+        _account(revision["source_owner"], f"source owner of version {number}")
+        seen.add(rid)
+        before = rid
+    if record["current_revision_id"] != before:
+        raise _changed("its latest version")
+
+
+def _check_photos(record):
+    """What the record says of its photographs is in order, within the limits."""
+    keys = set()
+    for item in record["attachments"]:
+        digest = item["sha256"]
+        if item["category"] not in ATTACH_CATEGORIES or len(digest) != 64 or \
+                set(digest) - set("0123456789abcdef"):
+            raise _changed("a photograph's record")
+        if _attachment_key(item) in keys:
+            raise _changed(f"{item['filename']} is in it twice")
+        keys.add(_attachment_key(item))
+        if item["relpath"] != target_relpath(item["category"], item["top_cm"], item["bottom_cm"],
+                                             item["filename"]):
+            raise _changed(f"the place of {item['filename']}")
+    queue_ids = set()
+    for upload in record["attachment_uploads"]:
+        queue_id = _uuid(upload["queue_id"], "a photograph's record")
+        if queue_id in queue_ids or upload["status"] not in ("pending", "stored", "cancelled"):
+            raise _changed("a photograph's record")
+        queue_ids.add(queue_id)
+        if upload["status"] == "stored" and tuple(upload["attachment_key"] or ()) not in keys:
+            raise _changed(f"{upload['original_filename']} is not in it")
+    over = _bundle_capacity_error(record)
+    if over:
+        raise _changed(over)
+
+
+def _check_files(zf, members, record):
+    """The ZIP has the files its record names, whole, and nothing else."""
+    declared = {item["path"]: item for item in record["files"]}
+    if len(declared) != len(record["files"]) or members != set(declared) | {MANIFEST}:
+        raise _changed("a file is missing or was added")
+    for name, item in declared.items():
+        top, *inside = name.split("/")
+        if top not in FOLDERS or not inside or not all(map(_NAME.fullmatch, inside)):
+            raise _changed(f"a file called {name!r}")
+        size, digest = zip_member_digest(zf, zf.getinfo(name))
+        if (size, digest) != (item["size"], item["sha256"]):
+            raise _changed(f"checksum of {name}")
+    if not {"csv", "figures"} <= {name.split("/")[0] for name in declared}:
+        raise _changed("no CSV files or figures")
+    photos = {item["relpath"]: item["sha256"] for item in record["attachments"]}
+    if len(photos) != len(record["attachments"]) or photos != {
+            name: item["sha256"] for name, item in declared.items() if name.startswith("uploads/")}:
+        raise _changed("its photographs")
 
 
 def _attachments_here(conn, site_id, folder: Path):
@@ -754,7 +638,7 @@ def _capacity_error(conn, record, deleted):
             })
             pending_ids.add(upload["queue_id"])
 
-    too_many = "With the laptop's photographs this pit would have more than"
+    too_many = "With the photographs in the copy this pit would have more than"
     if len(stored) + len(pending) > ATTACH_TOTAL:
         return f"{too_many} {ATTACH_TOTAL} files."
     for category, limit in ATTACH_PIT_LIMITS.items():
@@ -769,11 +653,8 @@ def _capacity_error(conn, record, deleted):
         if count > STRAT_PER_LAYER:
             return f"{too_many} {STRAT_PER_LAYER} photographs of the layer from {top} to {bottom} cm."
     sheets = [item for item in stored + pending if item["category"] == "sheet"]
-    sheet_pdfs = [item for item in sheets if
-                  item.get("mime_type") == "application/pdf" or
-                  str(item.get("filename") or "").lower().endswith(".pdf")]
-    if sheet_pdfs and len(sheets) > 1:
-        return "With the laptop's pit sheet this pit would have a PDF and another sheet too."
+    if len(sheets) > 1 and any(map(_is_pdf, sheets)):
+        return "With the pit sheet in the copy this pit would have a PDF and another sheet too."
     return None
 
 
@@ -805,10 +686,13 @@ def _folder_taken(conn, record, owner, export_dir: Path, current=None):
 
 
 def compare(conn, record, owner, export_dir: Path):
-    """What adding this pit would do here, in one word and one sentence.
+    """What adding this pit would do here, in one word and one sentence: it is
+    "new", "fast_forward" (a newer version), "attachments" (more photographs), or
+    "already" here; "both" were changed; "resume" an import that stopped halfway;
+    or a "conflict" that someone has to put right first.
 
-    ``record`` is a pit in a verified transfer file, or its line in a backup
-    folder's index (backup_folder.py): the same names without the contents."""
+    ``record`` is the record in a pit's file, or its line in a backup folder's
+    index (backup_folder.py): the same names without the contents."""
     site_id, pit_id, desired = record["site_id"], record["pit_id"], record["export_folder"]
 
     # A pit in Recently Deleted keeps its identity and revisions there; taking
@@ -830,7 +714,7 @@ def compare(conn, record, owner, export_dir: Path):
         if row and row[0] != site_id:
             return "conflict", f"Photo queue ID {upload['queue_id']} belongs to another pit."
 
-    # The laptop's version is the one here, or one this pit had before it was
+    # The copy has the version that is here, or one this pit had before it was
     # changed here: either way only photographs can be new, and the pit keeps
     # its name.
     tip = record["revisions"][-1]["revision_id"]
@@ -894,75 +778,59 @@ def compare(conn, record, owner, export_dir: Path):
         return "conflict", ("This pit is not finished here. Recover it on Home, under Needs "
                             "attention, then try again.")
 
-    changed_here = known and destination_revision != tip
-    if not (export_dir / (export_folder or desired)).is_dir():      # moved or deleted by hand
-        if changed_here:
-            return "conflict", ("Its folder is not in exports here any more. Open the pit, press "
-                                "Archive Changes, then try again.")
-        if destination_revision == tip:
+    # A version that grew out of the one here knows all there are here.
+    here = {r[0] for r in conn.execute("SELECT revision_id FROM site_revisions WHERE site_id=?",
+                                       (site_id,))}
+    grown = not known and here <= {r["revision_id"] for r in record["revisions"]}
+    if destination_revision != tip and not grown \
+            and not (export_dir / (export_folder or desired)).is_dir():     # moved or deleted by hand
+        return "conflict", ("Its folder is not in exports here any more. Open the pit, press "
+                            "Archive Changes, then try again.")
+    if known:
+        if not (export_dir / (export_folder or desired)).is_dir():
             return "attachments", "Its folder is not in exports here any more, and comes back."
-    if destination_revision == tip or changed_here:
         incoming = {_attachment_key(a) for a in record.get("attachments") or []} - deleted
         if incoming - _attachments_here(conn, site_id, export_dir / export_folder) or has_upload_updates:
-            return "attachments", "The laptop has more photographs."
-        return "already", ("Already imported, and changed here since." if changed_here
-                           else "Already imported.")
-    if destination_revision in [r["revision_id"] for r in record["revisions"][:-1]]:
+            return "attachments", "The copy has more photographs."
+        return "already", ("Here already." if destination_revision == tip
+                           else "Here already, and changed since.")
+    if grown:
         taken = _folder_taken(conn, record, owner, export_dir, export_folder)
-        return ("conflict", taken) if taken else ("fast_forward", "Changed on the laptop since.")
-    return "conflict", "Changed both here and on the laptop."
+        return ("conflict", taken) if taken else ("fast_forward", "The copy is newer.")
+    return "both", "Changed here and in the copy."
 
 
 def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
                      export_dir=EXPORT_DIR, _verified=None):
+    """What adding this file would do. Changes nothing, not even a new database."""
     if destination_owner is not None:
-        try:
-            destination_owner = normalize_identity(destination_owner)
-        except ValueError as exc:
-            raise TransferError(
-                "A valid trusted destination owner is required for classification."
-            ) from exc
+        destination_owner = _identity(destination_owner)
     verified = _verified or verify_transfer(bundle)
-    report = {
-        "format": FORMAT,
-        "bundle_id": verified["manifest"]["bundle_id"],
-        "source_installation_id": verified["manifest"]["source_installation_id"],
-        "source_owner": verified["manifest"].get("source_owner"),
-        "bundle_sha256": verified["bundle_sha256"],
-        "destination_owner": destination_owner,
-        "items": [],
-    }
-    root = Path(export_dir).resolve()
-    db_file = Path(db_path).resolve()
-    conn = None
-    if destination_owner is not None and db_file.exists():
-        conn = open_readonly(db_file)
-    try:
-        if conn is not None and not {"sites", "site_revisions", "attachments", "attachment_uploads"} <= {
-                r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
-            raise TransferError("The database here is not one of this CryoPit's. "
-                                "Start CryoPit once, then import again.")
-        for site_id, record in verified["records"].items():
-            if destination_owner is None:
-                result, message = "verified", "Bundle entry is internally valid."
-            elif conn is not None:
-                result, message = compare(conn, record, destination_owner, root)
-            else:
-                # A dry run into a new CryoPit creates nothing, not even a database.
-                taken = _folder_taken(None, record, destination_owner, root)
-                result, message = ("conflict", taken) if taken else ("new", "New pit.")
-            report["items"].append({
-                "site_id": site_id, "pit_id": record.get("pit_id"),
-                "revision_id": record["current_revision_id"],
-                "revision_number": record["revisions"][-1]["revision_number"],
-                "attachments": len(record.get("attachments") or []),
-                "result": result, "message": message,
-            })
-    finally:
-        if conn is not None:
-            conn.close()
-    report["summary"] = dict(Counter(item["result"] for item in report["items"]))
-    return report
+    record, root, db_file = verified["record"], Path(export_dir).resolve(), Path(db_path).resolve()
+    if destination_owner is None:
+        result, message = "verified", "The file is whole."
+    elif not db_file.exists():
+        taken = _folder_taken(None, record, destination_owner, root)
+        result, message = ("conflict", taken) if taken else ("new", "New pit.")
+    else:
+        with contextlib.closing(open_readonly(db_file)) as conn:
+            if not {"sites", "site_revisions", "attachments", "attachment_uploads"} <= {
+                    r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+                raise TransferError("The database here is not one of this CryoPit's. "
+                                    "Start CryoPit once, then try again.")
+            result, message = compare(conn, record, destination_owner, root)
+    return _report([{
+        "site_id": record["site_id"], "pit_id": record["pit_id"],
+        "revision_id": record["current_revision_id"],
+        "attachments": len(record["attachments"]), "photos_left_out": record["photos_left_out"],
+        "bundle_id": record["bundle_id"], "bundle_sha256": verified["bundle_sha256"],
+        "result": result, "message": message,
+    }], destination_owner)
+
+
+def _report(items, owner):
+    return {"format": FORMAT, "destination_owner": owner, "items": items,
+            "summary": dict(Counter(item["result"] for item in items))}
 
 
 def _other_file(path: Path, digest):
@@ -1038,14 +906,32 @@ def _prepare_attachment_plan(conn, record, root: Path, old_folder, desired):
 
 
 def _insert_revision_chain(conn, record, bundle_id):
+    """The pit's versions, in the order the record has them. One that is here
+    keeps its row. After someone chose between two versions (settled()), those of
+    both sides are in one line, and one here can have another place in it."""
+    site_id = record["site_id"]
+    here = {rid: tuple(row) for rid, *row in conn.execute(
+        """SELECT revision_id,record_hash,revision_number,parent_revision_id
+             FROM site_revisions WHERE site_id=?""", (site_id,))}
+    there = {r["revision_id"]: (r["record_hash"], r["revision_number"], r["parent_revision_id"])
+             for r in record["revisions"]}
+    if any(here[rid][0] != there[rid][0] for rid in here.keys() & there.keys()) or conn.execute(
+            f"""SELECT 1 FROM site_revisions WHERE site_id<>? AND revision_id IN
+                ({','.join('?' * len(there))})""", (site_id, *there)).fetchone():
+        raise TransferError("A version of it already identifies another one here.")
+    moved = any(here[rid] != there[rid] for rid in here.keys() & there.keys())
+    if moved:       # out of the way first: each place is taken once
+        if here.keys() - there.keys():
+            raise TransferError("The copy does not have every version that is here.")
+        conn.execute("""UPDATE site_revisions SET revision_number=-revision_number,
+                               parent_revision_id=NULL WHERE site_id=?""", (site_id,))
     for revision in record["revisions"]:
-        existing = conn.execute(
-            "SELECT site_id,record_hash FROM site_revisions WHERE revision_id=?",
-            (revision["revision_id"],),
-        ).fetchone()
-        if existing:
-            if existing != (record["site_id"], revision["record_hash"]):
-                raise TransferError(f"Revision collision: {revision['revision_id']}")
+        rid, number, parent = (revision[k] for k in
+                               ("revision_id", "revision_number", "parent_revision_id"))
+        if rid in here:
+            if moved:
+                conn.execute("""UPDATE site_revisions SET revision_number=?,parent_revision_id=?
+                                 WHERE revision_id=?""", (number, parent, rid))
             continue
         conn.execute(
             """INSERT INTO site_revisions
@@ -1053,18 +939,37 @@ def _insert_revision_chain(conn, record, bundle_id):
                 payload_version,record_hash,raw_json,source_installation_id,
                 source_owner,created_at,imported_at,import_bundle_id)
                VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'),?)""",
-            (revision["revision_id"], record["site_id"],
-             revision.get("parent_revision_id"), revision["revision_number"],
-             revision["payload_version"], revision["record_hash"],
+            (rid, site_id, parent, number, revision["payload_version"], revision["record_hash"],
              canonical_json(revision["payload"]),
              revision["source_installation_id"], revision["source_owner"],
              revision.get("created_at"), bundle_id),
         )
 
 
-def _upsert_import_db(conn, record, owner, desired, bundle_id, attachment_plan):
-    _upsert_record(conn, record, owner, desired, bundle_id)
-    _upsert_attachments(conn, record, attachment_plan)
+_SETTLED = uuid.UUID("6d1f0a52-3f0e-4b8e-9b6e-1c1a7f0b3a57")
+
+
+def settled(ours, record, keep, installation_id):
+    """The record of a pit that was changed here and in the copy, once someone
+    said which version counts: ``keep`` is "here" or "there". It has the versions
+    of both sides, and at the end the chosen one again.
+
+    That last one gets its identity from the two and the choice. So two people
+    who choose alike, each on their own computer, agree from then on, and two who
+    choose differently are asked once more."""
+    theirs, known = record["revisions"], {r["revision_id"] for r in ours}
+    chosen = (ours if keep == "here" else theirs)[-1]
+    name = "\n".join([*sorted((ours[-1]["revision_id"], theirs[-1]["revision_id"])),
+                      chosen["record_hash"]])
+    line = [*ours, *(r for r in theirs if r["revision_id"] not in known), {
+        **chosen, "revision_id": str(uuid.uuid5(_SETTLED, name)),
+        "source_installation_id": installation_id,
+        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")}]
+    before, revisions = None, []
+    for number, revision in enumerate(line, 1):
+        revisions.append({**revision, "revision_number": number, "parent_revision_id": before})
+        before = revision["revision_id"]
+    return {**record, "revisions": revisions, "current_revision_id": before}
 
 
 def _upsert_record(conn, record, owner, desired, bundle_id):
@@ -1201,277 +1106,168 @@ def _publish_import(record, root: Path, stage: Path, old_folder, desired,
             durable_copy(source, target)
 
 
-def _write_json_durable(path: Path, data):
-    ensure_directory(path.parent)
-    temp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    try:
-        temp.write_text(json.dumps(data, indent=2, sort_keys=True,
-                                   ensure_ascii=False) + "\n", "utf-8")
-        fsync_file(temp)
-        durable_replace(temp, path)
-    finally:
-        temp.unlink(missing_ok=True)
-
-
-def _quarantine_item(root: Path, verified, extracted: Path, item):
-    """Persist a small review record, never a second copy of the large photos."""
-    bundle_id = verified["manifest"]["bundle_id"]
-    site_id = item["site_id"]
-    qdir = root / ".transfer-conflicts" / bundle_id / site_id
-    ensure_directory(qdir)
-    record_source = extracted / f"pits/{site_id}/record.json"
-    if record_source.is_file():
-        durable_copy(record_source, qdir / "record.json")
-    report = {
-        "format": "cryopit-transfer-conflict-v1",
-        "bundle_id": bundle_id,
-        "bundle_sha256": verified["bundle_sha256"],
-        "source_installation_id": verified["manifest"]["source_installation_id"],
-        "source_owner": verified["manifest"].get("source_owner"),
-        "site_id": site_id,
-        "pit_id": item.get("pit_id"),
-        "incoming_revision_id": item.get("revision_id"),
-        "result": item.get("result"),
-        "message": item.get("message"),
-        "record_path": "record.json",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "note": "The original verified transfer ZIP remains the authoritative source of attachment bytes.",
-    }
-    _write_json_durable(qdir / "conflict.json", report)
-    return (qdir / "conflict.json").relative_to(root).as_posix()
-
-
-def _clear_quarantine(root: Path, bundle_id: str, site_id: str):
-    qdir = root / ".transfer-conflicts" / bundle_id / site_id
-    if qdir.exists():
-        durable_rmtree(qdir)
-
-
-def _apply_verified_import(bundle, verified, plan, destination_owner,
-                           db_path, root: Path, report_path=None):
-    bundle_id = verified["manifest"]["bundle_id"]
-    bundle_sha = verified["bundle_sha256"]
-    import_id = str(uuid.uuid4())
-
-    with scratch(root.parent) as tmp:
-        extracted = Path(tmp)
-        with zipfile.ZipFile(bundle) as zf:
-            for info in _zip_members(zf):
-                if info.is_dir() or info.filename == MANIFEST:
-                    continue
-                target = extracted / info.filename
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(info) as src, target.open("wb") as dst:
-                    shutil.copyfileobj(src, dst, length=1024 * 1024)
-        if sha256_file(Path(bundle)) != bundle_sha:
-            raise TransferError(
-                "Transfer bundle changed while it was being imported; no data was applied."
-            )
-
-        conn = get_conn(db_path)
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            existing_import = conn.execute(
-                "SELECT import_id FROM transfer_imports WHERE bundle_id=? AND destination_owner=?",
-                (bundle_id, destination_owner),
-            ).fetchone()
-            if existing_import:
-                import_id = existing_import[0]
-                conn.execute("DELETE FROM transfer_import_items WHERE import_id=?", (import_id,))
-                conn.execute(
-                    """UPDATE transfer_imports SET status='running',summary_json=NULL,
-                       started_at=datetime('now'),completed_at=NULL,bundle_sha256=?
-                       WHERE import_id=?""", (bundle_sha, import_id)
-                )
-            else:
-                conn.execute(
-                    """INSERT INTO transfer_imports
-                       (import_id,bundle_id,source_installation_id,destination_owner,
-                        bundle_sha256,status)
-                       VALUES (?,?,?,?,?,'running')""",
-                    (import_id, bundle_id,
-                     verified["manifest"]["source_installation_id"],
-                     destination_owner, bundle_sha),
-                )
-            conn.execute("COMMIT")
-        finally:
-            conn.close()
-
-        results = []
-        with storage_lock(root):
-            for item in plan["items"]:
-                site_id = item["site_id"]
-                record = verified["records"][site_id]
-                action = item["result"]
-                message = item["message"]
-                if action == "conflict":
-                    result_item = {**item}
-                    result_item["quarantine"] = _quarantine_item(
-                        root, verified, extracted, result_item)
-                    results.append(result_item)
-                    continue
-                if action == "already":
-                    _clear_quarantine(root, bundle_id, site_id)
-                    results.append({**item})
-                    continue
-
-                stage = root / IMPORT_STAGING / bundle_id / site_id
+def _apply(bundle, verified, item, owner, db_path, root: Path, keep):
+    """Do what compare() said, and note it. Returns the item with its outcome."""
+    record, import_id = verified["record"], str(uuid.uuid4())
+    action, kept = item["result"], None
+    if action == "both" and _same_change(record, db_path):
+        keep = "here"           # there is nothing to choose
+    if action == "both" and keep in ("here", "there"):
+        kept, action = keep, "attachments" if keep == "here" else "fast_forward"
+    if action not in ("already", "both", "conflict"):
+        with scratch(root.parent) as tmp:
+            unpacked = Path(tmp) / "pit"
+            stage = root / IMPORT_STAGING / record["bundle_id"] / record["site_id"]
+            _unpack(bundle, verified, unpacked)
+            with storage_lock(root):
                 if stage.exists():
                     durable_rmtree(stage)
                 stage.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(extracted / record["folder_prefix"], stage)
-                sync_tree(stage)
-
-                conn = get_conn(db_path)
+                shutil.move(unpacked, stage)
                 try:
-                    row = conn.execute(
-                        "SELECT export_folder,pending_export_folder FROM sites WHERE site_id=?",
-                        (site_id,),
-                    ).fetchone()
-                    old_folder = row[0] if row else None
-                    # With only photographs to add, the pit keeps its record and
-                    # its name: it may have been changed here since.
-                    desired = (old_folder if action == "attachments"
-                               else derive_export_folder(record["revisions"][-1]["payload"]))
-                    attachment_plan = _prepare_attachment_plan(
-                        conn, record, root, old_folder, desired)
-                    conn.execute("BEGIN IMMEDIATE")
-                    if action == "attachments":
-                        conn.execute("UPDATE sites SET pending_export_folder=? WHERE site_id=?",
-                                     (desired, site_id))
-                        _upsert_attachments(conn, record, attachment_plan)
-                    else:
-                        _upsert_import_db(conn, record, destination_owner, desired,
-                                          bundle_id, attachment_plan)
-                    conn.execute("COMMIT")
-                    _publish_import(record, root, stage, old_folder, desired,
-                                    attachment_plan, action)
-                    conn.execute("BEGIN IMMEDIATE")
-                    check_files(conn, site_id, root / desired)
-                    conn.execute(
-                        """UPDATE sites SET export_folder=?,pending_export_folder=NULL,
-                           updated_at=datetime('now') WHERE site_id=?""",
-                        (desired, site_id),
-                    )
-                    conn.execute("COMMIT")
-                    durable_rmtree(stage)
-                    _clear_quarantine(root, bundle_id, site_id)
-                    results.append({**item, "result": "imported", "message": message})
+                    _take_in(record, stage, action, kept, owner, db_path, root)
+                    item = {**item, "result": "imported", "was": item["result"]}
                 except Exception as exc:
-                    try:
-                        conn.execute("ROLLBACK")
-                    except Exception:
-                        pass
-                    reason = None if isinstance(exc, TransferError) else stop_reason(exc, root)
-                    result_item = {**item, "result": "error", "message": reason or str(exc)}
-                    result_item["quarantine"] = _quarantine_item(
-                        root, verified, extracted, result_item)
-                    results.append(result_item)
-                finally:
-                    conn.close()
-            clear_import_staging(root, db_path)
+                    item = {**item, "result": "error",
+                            "message": stop_reason(exc, root) or str(exc)}
+                clear_import_staging(root, db_path)
+    with contextlib.closing(get_conn(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM transfer_imports WHERE bundle_id=? AND destination_owner=?",
+                     (record["bundle_id"], owner))
+        conn.execute(
+            """INSERT INTO transfer_imports
+               (import_id,bundle_id,source_installation_id,destination_owner,bundle_sha256,
+                status,summary_json,completed_at) VALUES (?,?,?,?,?,?,?,datetime('now'))""",
+            (import_id, record["bundle_id"], record["source_installation_id"], owner,
+             verified["bundle_sha256"],
+             "complete" if item["result"] in ("imported", "already") else "partial",
+             json.dumps({item["result"]: 1})))
+        conn.execute(
+            """INSERT INTO transfer_import_items
+               (import_id,site_id,incoming_revision_id,result,message) VALUES (?,?,?,?,?)""",
+            (import_id, item["site_id"], item["revision_id"], item["result"], item["message"]))
+        conn.execute("COMMIT")
+    return item
 
-        final_report = {**plan, "items": results}
-        final_report["summary"] = dict(Counter(i["result"] for i in results))
-        status = ("complete" if not any(
-            i["result"] in {"conflict", "error"} for i in results
-        ) else "partial")
-        conn = get_conn(db_path)
+
+def _same_change(record, db_path):
+    """The latest version here says what the copy's says: both typed the same."""
+    with contextlib.closing(get_conn(db_path)) as conn:
+        return conn.execute(
+            """SELECT 1 FROM sites JOIN site_revisions r ON r.revision_id=sites.current_revision_id
+                WHERE sites.site_id=? AND r.record_hash=?""",
+            (record["site_id"], record["revisions"][-1]["record_hash"])).fetchone() is not None
+
+
+def _unpack(bundle, verified, folder: Path):
+    with zipfile.ZipFile(bundle) as zf:
+        for item in verified["record"]["files"]:
+            target = folder / item["path"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(item["path"]) as src, target.open("wb") as dst:
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
+    if sha256_file(Path(bundle)) != verified["bundle_sha256"]:
+        raise TransferError("The file changed while it was read. Nothing was added.")
+
+
+def _take_in(record, stage: Path, action, kept, owner, db_path, root: Path):
+    """Put one unpacked pit in the database, then in exports. What stops in
+    between is finished by the next try, or by Recover on Home."""
+    site_id = record["site_id"]
+    with contextlib.closing(get_conn(db_path)) as conn:
+        row = conn.execute("SELECT export_folder,current_revision_id FROM sites WHERE site_id=?",
+                           (site_id,)).fetchone()
+        old_folder = row[0] if row else None
+        if kept:
+            if kept == "there":
+                taken = _folder_taken(conn, record, owner, root, old_folder)
+                if taken:
+                    raise TransferError(taken)
+            record = settled(_source_revisions(conn, site_id, row[1]), record, kept,
+                             ensure_installation_id(conn))
+        # With only photographs to add, the pit keeps its record and its name: it
+        # may have been changed here since.
+        payload = record["revisions"][-1]["payload"]
+        desired = old_folder if action == "attachments" else derive_export_folder(payload)
+        _write_marker(stage, _marker_data(site_id, desired, payload))
+        sync_tree(stage)
+        plan = _prepare_attachment_plan(conn, record, root, old_folder, desired)
         try:
             conn.execute("BEGIN IMMEDIATE")
-            for item in results:
-                conn.execute(
-                    """INSERT OR REPLACE INTO transfer_import_items
-                       (import_id,site_id,incoming_revision_id,result,message)
-                       VALUES (?,?,?,?,?)""",
-                    (import_id, item["site_id"], item.get("revision_id"),
-                     item["result"], item.get("message")),
-                )
-            conn.execute(
-                """UPDATE transfer_imports SET status=?,summary_json=?,
-                   completed_at=datetime('now') WHERE import_id=?""",
-                (status, json.dumps(final_report["summary"], sort_keys=True),
-                 import_id),
-            )
+            if action == "attachments":
+                conn.execute("UPDATE sites SET pending_export_folder=? WHERE site_id=?",
+                             (desired, site_id))
+                if kept:
+                    _insert_revision_chain(conn, record, record["bundle_id"])
+                    conn.execute("UPDATE sites SET current_revision_id=? WHERE site_id=?",
+                                 (record["current_revision_id"], site_id))
+            else:
+                _upsert_record(conn, record, owner, desired, record["bundle_id"])
+            _upsert_attachments(conn, record, plan)
             conn.execute("COMMIT")
-        finally:
-            conn.close()
-        if report_path:
-            _write_json_durable(Path(report_path), final_report)
-        return final_report
+            _publish_import(record, root, stage, old_folder, desired, plan, action)
+            conn.execute("BEGIN IMMEDIATE")
+            check_files(conn, site_id, root / desired)
+            conn.execute("""UPDATE sites SET export_folder=?,pending_export_folder=NULL,
+                                   updated_at=datetime('now') WHERE site_id=?""", (desired, site_id))
+            conn.execute("COMMIT")
+        except BaseException:
+            with contextlib.suppress(Exception):
+                conn.execute("ROLLBACK")
+            raise
+    durable_rmtree(stage)
 
 
-def import_transfer(bundle, *, destination_owner, db_path=DB_PATH,
-                    export_dir=EXPORT_DIR, dry_run=False, report_path=None):
-    try:
-        destination_owner = normalize_identity(destination_owner)
-    except ValueError as exc:
-        raise TransferError(
-            "A valid trusted destination owner is required for import."
-        ) from exc
-
-    # Verify the untrusted ZIP before touching the destination database or
-    # export tree. This keeps even a failed real import side-effect free.
+def import_transfer(bundle, *, destination_owner, db_path=DB_PATH, export_dir=EXPORT_DIR,
+                    dry_run=False, keep=None):
+    """Add the pit in a file. ``keep`` is the choice for one that was changed
+    here and in the copy, "here" or "there"; without it such a pit stays as it is."""
+    destination_owner = _identity(destination_owner)
+    # Checked whole before anything here is touched, so a file that is refused
+    # leaves no trace.
     verified = verify_transfer(bundle)
-    if dry_run:
-        plan = inspect_transfer(
-            bundle, destination_owner=destination_owner,
-            db_path=db_path, export_dir=export_dir, _verified=verified)
-        if report_path:
-            Path(report_path).write_text(
-                json.dumps(plan, indent=2, sort_keys=True) + "\n", "utf-8"
-            )
-        return plan
-
     root = Path(export_dir).resolve()
+
+    def look():
+        return inspect_transfer(bundle, destination_owner=destination_owner, db_path=db_path,
+                                export_dir=root, _verified=verified)
+    if dry_run:
+        return look()
     root.mkdir(parents=True, exist_ok=True)
     with maintenance(root):
-        # Compared only now that nothing here can change any more.
         init_db(db_path)
-        plan = inspect_transfer(
-            bundle, destination_owner=destination_owner,
-            db_path=db_path, export_dir=root, _verified=verified)
-        return _apply_verified_import(
-            bundle, verified, plan, destination_owner,
-            db_path, root, report_path=report_path)
+        [item] = look()["items"]    # only now that nothing here can change any more
+        return _report([_apply(bundle, verified, item, destination_owner, db_path, root, keep)],
+                       destination_owner)
 
 
-def _laptop_folder(path: Path):
-    """The pits in one laptop's folder in "CryoPit backup" (backup_files.py)."""
-    from .backup_files import Reader            # it needs this module
-    holds = Reader().read(path)
-    if holds is None:
-        laptops = [d.name for d in sorted(path.iterdir()) if d.is_dir() and Reader().read(d)]
-        raise TransferError(
-            f"Name one laptop's folder in {path}: {', '.join(laptops)}." if laptops
-            else f"There are no pits from CryoPit in {path}.")
-    return holds["pits"].values()
-
-
-def _take_all(folder: Path, take, data):
-    """One report on every pit in a laptop's folder. What stops one pit does not
-    stop the others. As with Add on Home, what the laptop deleted stays out."""
-    from .backup_files import fetch
-    items, deleted = [], 0
-    for line in _laptop_folder(folder):
-        if line["deleted"]:
-            deleted += 1
-            continue
-        try:
-            with tempfile.TemporaryDirectory(prefix="cryopit-") as tmp:
-                file = folder / line["file"]
-                if file.name == MANIFEST:           # someone unpacked the pit's ZIP
-                    fetch(file, Path(tmp) / "pit.zip")
-                    file = Path(tmp) / "pit.zip"
-                items += take(file)["items"]
-        except Exception as exc:
-            reason = _why_not(exc, data)
-            if reason is None:
-                raise
-            items.append({"site_id": line["site_id"], "pit_id": line["pit_id"],
-                          "result": "error", "message": reason})
-    return {"format": FORMAT, "folder": str(folder), "items": items, "deleted_there": deleted,
-            "summary": dict(Counter(item["result"] for item in items))}
+def _take_all(path: Path, take, data):
+    """One report on every pit in a file or a folder. What stops one pit does not
+    stop the others. As with Add on Home, what a laptop deleted stays out."""
+    from . import receive           # it needs this module
+    if path.is_dir():
+        laptops = sorted(index.parent.name for index in path.rglob(receive.INDEX))
+        if len(laptops) > 1:        # each can be another person's
+            raise TransferError(f"Name one laptop's folder in {path}: {', '.join(laptops[:9])}.")
+    items = []
+    with tempfile.TemporaryDirectory(prefix="cryopit-") as tmp:
+        search = receive.look(path, Path(tmp))
+        for pit in search.pits:
+            try:
+                items += take(pit["file"])["items"]
+            except Exception as exc:
+                reason = _why_not(exc, data)
+                if reason is None:
+                    raise
+                items.append({"site_id": pit["line"]["site_id"], "pit_id": pit["line"]["pit_id"],
+                              "result": "error", "message": reason})
+    if not items and not search.deleted:
+        raise TransferError(search.unread[0]["message"] if len(search.unread) == 1
+                            else f"There are no pits from CryoPit in {path}.")
+    items += [{"site_id": None, "pit_id": left["name"], "result": "error", "message": left["message"]}
+              for left in search.unread]
+    return {**_report(items, None), "from": str(path), "deleted_there": len(search.deleted)}
 
 
 def _why_not(exc, data):
@@ -1489,64 +1285,56 @@ def _print_report(report):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="CryoPit field transfer bundles")
+    parser = argparse.ArgumentParser(description="Pits as files: from this CryoPit, and into it")
     parser.add_argument("--data-dir", default=DATA_DIR,
                         help="CryoPit data folder (default: CRYOPIT_DATA_DIR, else ~/CryoPit-data)")
     sub = parser.add_subparsers(dest="command", required=True)
+    what = "a pit's ZIP, a file with several, or a laptop's folder in CryoPit backup"
 
-    exp = sub.add_parser("export", help="Create a one-way field transfer bundle")
+    exp = sub.add_parser("export", help="Write pits to a file, as Send a copy on Home does")
     exp.add_argument("--output", required=True)
     exp.add_argument("--owner", default=DEV_USER)
-    exp.add_argument("--site-id", action="append", default=[])
+    exp.add_argument("--site-id", action="append", default=[], help="only this pit; can be repeated")
+    exp.add_argument("--no-photos", action="store_true")
 
-    inspect = sub.add_parser("inspect", help="Verify and optionally classify a transfer bundle")
-    inspect.add_argument("bundle", help="transfer file, or a laptop's folder in CryoPit backup")
-    inspect.add_argument("--owner", help="Destination institutional owner for classification")
-    inspect.add_argument("--json", dest="json_path")
+    inspect = sub.add_parser("inspect", help="Check a file, and say what importing it would do")
+    inspect.add_argument("bundle", help=what)
+    inspect.add_argument("--owner", help="the account the pits would go to")
 
-    imp = sub.add_parser("import", help="Import safe new or fast-forward revisions")
-    imp.add_argument("bundle", help="transfer file, or a laptop's folder in CryoPit backup")
-    imp.add_argument("--owner", required=True, help="Trusted destination institutional owner")
+    imp = sub.add_parser("import", help="Add the pits in a file")
+    imp.add_argument("bundle", help=what)
+    imp.add_argument("--owner", required=True, help="the account the pits go to")
     imp.add_argument("--dry-run", action="store_true")
-    imp.add_argument("--report")
+    imp.add_argument("--keep", choices=("here", "there"),
+                     help="which version counts of a pit that was changed here and in the file")
+    for command in (inspect, imp):
+        command.add_argument("--report", help="write the outcome to this file, as JSON")
 
     args = parser.parse_args(argv)
     data = Path(args.data_dir).expanduser().resolve()
-    args.db = str(data / Path(DB_PATH).name)
-    args.exports = str(data / Path(EXPORT_DIR).name)
+    here = {"db_path": str(data / Path(DB_PATH).name), "export_dir": str(data / Path(EXPORT_DIR).name)}
     try:
         if args.command == "export":
-            manifest = create_transfer(args.output, db_path=args.db, export_dir=args.exports,
-                                       owner=args.owner, site_ids=args.site_id)
-            print(f"Created {args.output} with {len(manifest['pits'])} pit(s).")
-            waiting = [pit["pit_id"] for pit in manifest["pits"] if pit["pending_uploads"]]
-            if waiting:
-                print(f"Not every photograph of {', '.join(waiting)} is in CryoPit yet. Open the pit "
-                      "to see which, then make the file again.")
-            return 0
-        folder = Path(args.bundle) if Path(args.bundle).is_dir() else None
-        if args.command == "inspect":
-            def look(bundle):
-                return inspect_transfer(bundle, destination_owner=args.owner,
-                                        db_path=args.db, export_dir=args.exports)
-            report = _take_all(folder, look, data) if folder else look(args.bundle)
-            if args.json_path:
-                Path(args.json_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
-            _print_report(report)
-            return 1 if report["summary"].get("conflict") else 0
+            from . import send
+            if Path(here["export_dir"]) in Path(args.output).resolve().parents:
+                raise TransferError(f"Choose a place outside {here['export_dir']}.")
+            made = send.write(args.output, args.site_id or None, owner=args.owner,
+                              photos=not args.no_photos, gate=maintenance, **here)
+            print(f"Created {args.output} with {len(made['pits'])} pit(s).")
+            for left in made["left_out"]:
+                print(f"NOT IN IT: {left['message']}", file=sys.stderr)
+            return 1 if made["left_out"] else 0
 
-        def take(bundle, report_path=None):
-            return import_transfer(bundle, destination_owner=args.owner,
-                                   db_path=args.db, export_dir=args.exports,
-                                   dry_run=args.dry_run, report_path=report_path)
-        if folder:
-            report = _take_all(folder, take, data)
-            if args.report:
-                Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
-        else:
-            report = take(args.bundle, args.report)
+        def take(bundle):
+            if args.command == "inspect":
+                return inspect_transfer(bundle, destination_owner=args.owner, **here)
+            return import_transfer(bundle, destination_owner=args.owner, dry_run=args.dry_run,
+                                   keep=args.keep, **here)
+        report = _take_all(Path(args.bundle), take, data)
+        if args.report:
+            Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", "utf-8")
         _print_report(report)
-        return 1 if any(k in report["summary"] for k in ("conflict", "error")) else 0
+        return 1 if any(k in report["summary"] for k in ("conflict", "both", "error")) else 0
     except Exception as exc:
         reason = _why_not(exc, data)
         if reason is None:

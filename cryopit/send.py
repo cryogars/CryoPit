@@ -1,0 +1,219 @@
+"""Send a copy: pits in one file that goes with an email.
+
+    Ben's MacBook 3 pits 2026-12-26.zip
+      Read me.txt
+      WY2027_Ridge_20261224.zip       each pit's own file (transfer.py)
+      WY2027_Skyway_20261225.zip
+      ...
+
+One pit goes as its own file. Several go in a ZIP as they are, so that each stays
+whole: a pit's ZIP can be passed on, opened or added by itself. The Read me says
+what the file is to someone who does not expect it.
+
+Whoever gets it adds the pits with Add from file on Home (receive.py).
+"""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import logging
+import os
+import shutil
+import threading
+import time
+import uuid
+import zipfile
+from datetime import date
+from pathlib import Path
+
+from . import transfer
+from .attachment_storage import target_relpath
+from .config import DB_PATH, DEV_USER, EXPORT_DIR
+from .db import get_conn
+from .download_staging import cleanup_staged_zip, create_staged_zip_path
+from .fileutil import DISK_FULL, disk_problem, stop_reason
+from .storage_lifecycle import durable_replace, scratch, scratch_file
+from .transfer import TransferError
+
+IDLE = 3600                         # seconds before a file nobody came for is removed
+
+_LOG = logging.getLogger(__name__)
+
+READ_ME = """Snow pits from CryoPit
+
+Each ZIP in here is one pit: its measurements as CSV files, its figures and its
+photographs. It opens on any computer.
+
+To add the pits to your CryoPit, press Add from file on Home and choose the file
+you got. There is no need to unpack it.
+"""
+
+
+def _pits(conn, owner):
+    """The pits there are to send, by date. One that is not finished has none."""
+    return [{"site_id": r[0], "site": r[1] or r[2], "date": r[3] or "", "folder": r[4], "revision": r[5]}
+            for r in conn.execute(
+                """SELECT site_id,site,pit_id,date,export_folder,current_revision_id FROM sites
+                    WHERE owner=? AND export_folder IS NOT NULL AND pending_export_folder IS NULL
+                    ORDER BY date,pit_id""", (owner,))]
+
+
+def overview(owner, *, db_path=DB_PATH, export_dir=EXPORT_DIR):
+    """Each pit there is to send: how many photographs it has, the bytes of those
+    and of the rest, and a mark that changes when its copy would."""
+    with contextlib.closing(get_conn(db_path)) as conn:
+        pits = {p["site_id"]: {**p, "photos": 0, "photo_bytes": 0, "bytes": 0, "mark": [p["revision"]]}
+                for p in _pits(conn, owner)}
+        photos = conn.execute("""SELECT site_id,sha256,category,top_cm,bottom_cm,filename
+                                   FROM attachments WHERE pending_delete=0 ORDER BY attachment_id""")
+        for site_id, digest, *place in photos:
+            if site_id in pits:
+                pit = pits[site_id]
+                with contextlib.suppress(OSError):      # its file is gone: it does not go along
+                    pit["photo_bytes"] += os.stat(
+                        Path(export_dir) / pit["folder"] / target_relpath(*place)).st_size
+                    pit["photos"] += 1
+                    pit["mark"].append([digest, *place[:3]])
+    for pit in pits.values():
+        for part in ("csv", "figures"):
+            with contextlib.suppress(OSError), os.scandir(Path(export_dir) / pit["folder"] / part) as files:
+                pit["bytes"] += sum(entry.stat().st_size for entry in files if entry.is_file())
+        pit["mark"] = hashlib.sha256(json.dumps(pit["mark"]).encode()).hexdigest()[:16]
+    return [{k: pit[k] for k in ("site_id", "photos", "photo_bytes", "bytes", "mark")}
+            for pit in pits.values()]
+
+
+class Parcel:
+    """The file, made a pit at a time: a pit can have hundreds of photographs."""
+
+    def __init__(self, output, site_ids=None, *, owner=DEV_USER, photos=True, made_on="",
+                 db_path=DB_PATH, export_dir=EXPORT_DIR, gate=contextlib.nullcontext):
+        with contextlib.closing(get_conn(db_path)) as conn:
+            pits = _pits(conn, owner)
+        if site_ids is not None:
+            here = {p["site_id"]: p for p in pits}
+            pits = sorted((here.get(s) or {"site_id": s, "site": "", "date": "", "folder": ""}
+                           for s in dict.fromkeys(site_ids)), key=lambda p: p["date"])
+        if not pits:
+            raise TransferError(f"There are no archived pits of {owner} here.")
+        self.output, self.pits, self.inside, self.left_out = Path(output), pits, [], []
+        self._made_on, self._data = made_on, Path(export_dir).resolve().parent
+        self._how = {"owner": owner, "photos": photos, "made_on": made_on, "replaces": set(),
+                     "db_path": db_path, "export_dir": export_dir, "gate": gate}
+
+    def add(self, number):
+        """Put one pit in. What stops it is noted, and stops no other."""
+        pit = self.pits[number]
+        try:
+            if len(self.pits) == 1:
+                transfer.create_transfer(self.output, pit["site_id"], **self._how)
+            else:
+                with scratch(self._data) as tmp:
+                    made = Path(tmp) / "pit.zip"
+                    transfer.create_transfer(made, pit["site_id"], **self._how)
+                    if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
+                        raise TransferError(DISK_FULL)
+                    with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:
+                        if not self.inside:
+                            whole.writestr("Read me.txt", READ_ME.replace("\n", "\r\n"))
+                        whole.write(made, f"{pit['folder']}.zip")   # stored: it is a ZIP already
+        except Exception as exc:
+            why = str(exc) if isinstance(exc, TransferError) else (
+                disk_problem(exc, self._data) or stop_reason(exc, self._data))
+            if why is None:
+                _LOG.warning("a pit could not be sent", exc_info=True)
+                why = "CryoPit could not copy it."
+            self.left_out.append({"site_id": pit["site_id"], "site": pit["site"] or "A pit",
+                                  "date": pit["date"], "message": why})
+        else:
+            self.inside.append(pit)
+
+    def finish(self):
+        """{"name", "size", "pits": those in it, "left_out": the others, and why}"""
+        if not self.inside:
+            raise TransferError(self.left_out[0]["message"] if len(self.left_out) == 1 else
+                                f"None of these {len(self.left_out)} pits could be copied. The first: "
+                                f"{self.left_out[0]['message']}")
+        if len(self.pits) == 1:
+            name = self.pits[0]["folder"]
+        else:
+            count = f"{len(self.inside)} pit{'' if len(self.inside) == 1 else 's'}"
+            name = " ".join(filter(None, (self._made_on, count, date.today().isoformat())))
+        return {"name": f"{name}.zip", "size": self.output.stat().st_size,
+                "pits": [pit["site_id"] for pit in self.inside], "left_out": self.left_out}
+
+
+def write(output, site_ids=None, **how):
+    """The whole file at once, for the command line."""
+    output = Path(output).resolve()
+    temp = scratch_file(output.parent, ".zip")
+    try:
+        parcel = Parcel(temp, site_ids, **how)
+        for number in range(len(parcel.pits)):
+            parcel.add(number)
+        made = parcel.finish()
+        durable_replace(temp, output)
+        return made
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+class Outbox:
+    """The files that browsers have made. Each stays for an hour: Safari asks for
+    one again to share it. Nobody reaches another account's."""
+
+    def __init__(self):
+        self._lock, self._all = threading.Lock(), {}
+
+    def open(self, owner, site_ids, **how):
+        path = create_staged_zip_path()
+        try:
+            parcel = Parcel(path, site_ids, owner=owner, **how)
+        except BaseException:
+            cleanup_staged_zip(path)
+            raise
+        key = uuid.uuid4().hex
+        with self._lock:
+            for old, entry in list(self._all.items()):
+                if time.monotonic() - entry["used"] > IDLE:
+                    cleanup_staged_zip(self._all.pop(old)["parcel"].output)
+            self._all[key] = {"owner": owner, "parcel": parcel, "made": None,
+                              "used": time.monotonic(), "lock": threading.Lock()}
+        return {"id": key, "of": len(parcel.pits)}
+
+    def _get(self, owner, key):
+        with self._lock:
+            entry = self._all.get(key)
+            if not entry or entry["owner"] != owner:
+                raise TransferError("CryoPit does not have that file any more. Make it again.")
+            entry["used"] = time.monotonic()
+        return entry
+
+    def add(self, owner, key, number):
+        entry = self._get(owner, key)
+        with entry["lock"]:
+            if entry["made"] or not 0 <= number < len(entry["parcel"].pits):
+                raise TransferError("CryoPit does not have that file any more. Make it again.")
+            entry["parcel"].add(number)
+
+    def finish(self, owner, key):
+        entry = self._get(owner, key)
+        with entry["lock"]:
+            entry["made"] = entry["made"] or entry["parcel"].finish()
+            return entry["made"]
+
+    def find(self, owner, key):
+        """(the file, its name)"""
+        entry = self._get(owner, key)
+        if not entry["made"] or not entry["parcel"].output.is_file():
+            raise TransferError("CryoPit does not have that file any more. Make it again.")
+        return entry["parcel"].output, entry["made"]["name"]
+
+    def drop(self, owner, key):
+        """Someone pressed Cancel."""
+        entry = self._get(owner, key)
+        with self._lock:
+            self._all.pop(key, None)
+        with entry["lock"]:
+            cleanup_staged_zip(entry["parcel"].output)

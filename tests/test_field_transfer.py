@@ -1,4 +1,4 @@
-"""One-way, revision-aware field transfer tests.
+"""A pit's own file: made from one CryoPit, added to another (transfer.py).
 
 Dependency-independent: Flask is stubbed because these tests exercise the
 storage/repository layer and CLI bundle protocol rather than HTTP routing.
@@ -137,34 +137,36 @@ def add_source_attachment(site_id, data=b"field photo", *, pending=False,
         conn.close()
 
 
-def bundle_for(path, site_ids=None):
-    return SRC.transfer.create_transfer(
-        path, db_path=SRC_DB, export_dir=SRC_EXPORTS,
-        owner="local", site_ids=site_ids,
-    )
+def only_pit(db=SRC_DB):
+    with contextlib.closing(sqlite3.connect(db)) as conn:
+        [[site_id]] = conn.execute("SELECT site_id FROM sites").fetchall()
+    return site_id
 
 
+def bundle_for(path, site_id=None):
+    return SRC.transfer.create_transfer(path, site_id or only_pit(), db_path=SRC_DB,
+                                        export_dir=SRC_EXPORTS, owner="local")
 
 
 def rewrite_bundle_record(source, target, mutate):
-    """Rewrite one record and refresh the outer file manifest for semantic tests."""
+    """The same pit's file with its record changed."""
     with zipfile.ZipFile(source) as src:
         contents = {info.filename: src.read(info.filename) for info in src.infolist()}
-    manifest = json.loads(contents["manifest.json"])
-    record_name = next(name for name in contents if name.endswith("/record.json"))
-    record = json.loads(contents[record_name])
+    record = json.loads(contents["cryopit.json"])
     mutate(record)
-    record_bytes = (json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
-    contents[record_name] = record_bytes
-    for item in manifest["files"]:
-        if item["path"] == record_name:
-            item["size"] = len(record_bytes)
-            item["sha256"] = hashlib.sha256(record_bytes).hexdigest()
-            break
-    contents["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+    contents["cryopit.json"] = json.dumps(record).encode()
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as dst:
         for name, data in contents.items():
             dst.writestr(name, data)
+
+
+def refused(bundle):
+    try:
+        SRC.transfer.verify_transfer(bundle)
+    except SRC.transfer.TransferError as exc:
+        return str(exc)
+    raise AssertionError(f"{bundle} was let through")
+
 
 def central_edit(db_path, site_id, new_payload, owner="alice"):
     conn = SRC.db.get_conn(db_path)
@@ -343,7 +345,7 @@ def test_fast_forward_accepts_field_revision_descended_from_central_tip():
     assert not (dst_exports / "WY2026_FIELD-1_20260210").exists()
 
 
-def test_diverged_central_revision_is_quarantined_as_conflict():
+def test_a_pit_changed_on_both_sides_waits_for_someone_to_choose():
     reset_source(); first = archive_source()
     b1 = TMP / "div1.zip"; bundle_for(b1)
     dst_db, dst_exports = new_destination("div")
@@ -354,18 +356,17 @@ def test_diverged_central_revision_is_quarantined_as_conflict():
     b2 = TMP / "div2.zip"; bundle_for(b2)
     plan = SRC.transfer.inspect_transfer(
         b2, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
-    assert plan["summary"] == {"conflict": 1}
+    assert plan["summary"] == {"both": 1}
+    before = sorted(p.as_posix() for p in dst_exports.rglob("*"))
     result = SRC.transfer.import_transfer(
         b2, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
-    assert result["summary"] == {"conflict": 1}
-    quarantine = result["items"][0].get("quarantine")
-    assert quarantine and (dst_exports / quarantine).is_file()
-    assert (dst_exports / quarantine).with_name("record.json").is_file()
+    assert result["summary"] == {"both": 1}
+    assert before == sorted(p.as_posix() for p in dst_exports.rglob("*")), "it left something behind"
     assert not in_maintenance(dst_exports)
     conn = sqlite3.connect(dst_db)
     try:
         assert conn.execute("SELECT value_a FROM layers WHERE kind='density'").fetchone()[0] == 275
-        assert conn.execute("SELECT COUNT(*) FROM transfer_import_items WHERE result='conflict'").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM transfer_import_items WHERE result='both'").fetchone()[0] == 1
     finally:
         conn.close()
 
@@ -380,7 +381,7 @@ def test_multiple_field_databases_converge_into_one_central_database():
     two = SRC2.archive_lifecycle.archive_payload(payload("LAPTOP-B", density=330), None, render_ok)
     assert two["ok"]
     b2 = TMP / "multi-b.zip"
-    SRC2.transfer.create_transfer(b2, db_path=db2, export_dir=exp2, owner="local")
+    SRC2.transfer.create_transfer(b2, only_pit(db2), db_path=db2, export_dir=exp2, owner="local")
 
     dst_db, dst_exports = new_destination("multi")
     SRC.transfer.import_transfer(b1, destination_owner="alice", db_path=dst_db,
@@ -411,7 +412,7 @@ def test_different_site_with_same_human_pit_id_is_conflict():
     SRC2.db.init_db(); second = SRC2.archive_lifecycle.archive_payload(payload("COLLIDE"), None, render_ok)
     assert second["ok"]
     b2 = TMP / "collide-b.zip"
-    SRC2.transfer.create_transfer(b2, db_path=db2, export_dir=exp2, owner="local")
+    SRC2.transfer.create_transfer(b2, only_pit(db2), db_path=db2, export_dir=exp2, owner="local")
     plan = SRC.transfer.inspect_transfer(
         b2, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
     assert plan["summary"] == {"conflict": 1}
@@ -511,50 +512,102 @@ def test_same_revision_imports_new_and_progressed_photo_queue_state():
     finally:
         conn.close()
 
+def test_a_pits_file_is_its_folder_and_its_record():
+    """Whoever opens it, without CryoPit too, sees what is in exports."""
+    reset_source(); first = archive_source()
+    add_source_attachment(first["site_id"])
+    bundle = TMP / "layout.zip"; record = bundle_for(bundle)
+    folder = Path(first["folder"])
+    with zipfile.ZipFile(bundle) as zf:
+        assert zf.namelist()[0] == "cryopit.json"
+        assert {n.split("/")[0] for n in zf.namelist()} == {"cryopit.json", "csv", "figures", "uploads"}
+        for name in zf.namelist()[1:]:
+            assert zf.read(name) == (folder / name).read_bytes(), name
+        assert json.loads(zf.read("cryopit.json")) == record
+    assert record["photos_left_out"] == 0 and len(record["attachments"]) == 1
+    # without its photographs, for an email: it says so, and it is a whole file too
+    small = SRC.transfer.create_transfer(TMP / "small.zip", first["site_id"], db_path=SRC_DB,
+                                         export_dir=SRC_EXPORTS, owner="local", photos=False)
+    assert small["photos_left_out"] == 1 and small["attachments"] == small["attachment_uploads"] == []
+    db, exports = new_destination("small")
+    assert _import(TMP / "small.zip", db, exports)["photos_left_out"] == 1
+    # they can follow: nothing else changes
+    assert _import(bundle, db, exports)["was"] == "attachments"
+    assert (exports / folder.name / "uploads/pitwall/wall.jpg").read_bytes() == b"field photo"
+    assert _import(TMP / "small.zip", db, exports)["result"] == "already"
+    assert (exports / folder.name / "uploads/pitwall/wall.jpg").exists()
+
+
 def test_corrupt_bundle_is_rejected_before_destination_changes():
     reset_source(); archive_source(); clean = TMP / "clean.zip"; bundle_for(clean)
     corrupt = TMP / "corrupt.zip"
     with zipfile.ZipFile(clean) as src, zipfile.ZipFile(corrupt, "w") as dst:
         for info in src.infolist():
             data = src.read(info.filename)
-            if info.filename.endswith("record.json"):
-                data += b" "
-            dst.writestr(info, data)
+            dst.writestr(info, data + b" " if "density" in info.filename else data)
     dst_db, dst_exports = new_destination("corrupt")
     try:
         SRC.transfer.import_transfer(corrupt, destination_owner="alice",
                                      db_path=dst_db, export_dir=dst_exports)
     except SRC.transfer.TransferError as exc:
-        assert "checksum mismatch" in str(exc)
+        assert "checksum of csv/" in str(exc) and "Copy it again" in str(exc), exc
     else:
         raise AssertionError("corrupt transfer was accepted")
-    assert not dst_db.exists()
+    assert not dst_db.exists() and not dst_exports.exists()
 
 
+def test_a_record_that_does_not_agree_with_itself_is_refused():
+    reset_source(); first = archive_source()
+    add_source_attachment(first["site_id"], category="stratigraphy", top_cm=62, bottom_cm=45, pending=True)
+    archive_source(payload(density=300), first["site_id"])
+    clean, bad = TMP / "semantic-clean.zip", TMP / "semantic-bad.zip"; bundle_for(clean)
+    SRC.transfer.verify_transfer(clean)
 
-def test_semantic_identity_and_provenance_tampering_is_rejected():
-    reset_source(); archive_source(); clean = TMP / "semantic-clean.zip"; bundle_for(clean)
+    def change(path, value):
+        def mutate(record):
+            *way, last = path
+            for step in way:
+                record = record[step]
+            record[last] = value(record[last]) if callable(value) else value
+        return mutate
+    other = str(uuid.uuid4())
+    for says, mutate in (
+            ("Pit ID", change(["pit_id"], "LOOKALIKE")),
+            ("source owner", change(["revisions", -1, "source_owner"], "alice\u200badmin")),
+            ("source provenance", change(["source_installation_id"], other.upper())),
+            ("folder", change(["export_folder"], "WY2026_OTHER_20260210")),
+            ("checksum of version 1", change(["revisions", 0, "payload", "meta", "site"], "Elsewhere")),
+            ("version 2 does not follow", change(["revisions", 1, "parent_revision_id"], other)),
+            ("version 2 does not follow", change(["revisions", 1, "revision_number"], 7)),
+            ("latest version", change(["current_revision_id"], other)),
+            ("the place of wall.jpg", change(["attachments", 0, "relpath"], "uploads/pitwall/wall.jpg")),
+            ("wall.jpg is not in it", change(["attachment_uploads"], lambda rows: [
+                {**row, "attachment_key": None} for row in rows])),
+            ("missing or was added", change(["files"], lambda files: files[1:])),
+            ("missing or was added", change(["files"], lambda files: files + files[:1])),
+            ("not whole", change(["revisions"], [])), ("not whole", change(["files"], 5)),
+            ("not whole", change(["attachments", 0, "sha256"], None)),
+            ("photograph's record", change(["attachments", 0, "sha256"], "z" * 64)),
+            ("photograph's record", change(["attachments", 0, "category"], "selfie")),
+            ("photographs of a layer", change(["attachment_uploads"], lambda rows: rows + [
+                {**row, "queue_id": str(uuid.uuid4()), "status": "pending"}
+                for row in rows if row["category"] == "stratigraphy" for _ in range(20)])),
+            ("newer CryoPit", change(["format"], "cryopit-pit-v2")),
+            ("newer CryoPit", change(["payload_version"], 2)),
+            ("not whole", change(["format"], "something-else"))):
+        rewrite_bundle_record(clean, bad, mutate)
+        assert says in refused(bad), (says, refused(bad))
+    for name, data, says in (("uploads/pitwall/extra.jpg", b"x", "missing or was added"),
+                             ("../outside.txt", b"x", "a file called"),
+                             ("/etc/x", b"x", "a file called"), ("csv\\x.csv", b"x", "a file called")):
+        shutil.copyfile(clean, bad)
+        with zipfile.ZipFile(bad, "a") as zf:
+            zf.writestr(name, data)
+        assert says in refused(bad), name
+    with zipfile.ZipFile(bad, "w") as zf:
+        zf.writestr("holiday.txt", "x")
+    assert refused(bad) == "There are no pits from CryoPit in this ZIP."
 
-    bad_pit = TMP / "semantic-pit-id.zip"
-    rewrite_bundle_record(clean, bad_pit, lambda record: record.__setitem__("pit_id", "LOOKALIKE"))
-    try:
-        SRC.transfer.verify_transfer(bad_pit)
-    except SRC.transfer.TransferError as exc:
-        assert "Pit ID" in str(exc)
-    else:
-        raise AssertionError("inconsistent human Pit ID was accepted")
-
-    bad_provenance = TMP / "semantic-provenance.zip"
-    rewrite_bundle_record(
-        clean, bad_provenance,
-        lambda record: record["revisions"][-1].__setitem__("source_owner", "alice\u200badmin"),
-    )
-    try:
-        SRC.transfer.verify_transfer(bad_provenance)
-    except SRC.transfer.TransferError as exc:
-        assert "source provenance" in str(exc) or "source owner" in str(exc)
-    else:
-        raise AssertionError("malformed revision provenance was accepted")
 
 def test_a_refused_transfer_says_which_pit_and_what_to_do():
     reset_source(); first = archive_source()
@@ -584,8 +637,8 @@ def test_a_folder_someone_looked_into_is_still_exportable():
     bundle = TMP / "looked-into.zip"
     bundle_for(bundle)
     with zipfile.ZipFile(bundle) as zf:
-        inside = sorted(n.split("/folder/", 1)[1] for n in zf.namelist() if "/folder/" in n)
-    assert inside == known, set(inside) ^ set(known)
+        inside = sorted(set(zf.namelist()) - {"cryopit.json"})
+    assert inside == [n for n in known if not n.startswith(".")], set(inside) ^ set(known)
     assert all((folder / rel).exists() for rel in others)
     # but not while a photo is still on its way in: the database knows
     add_source_attachment(first["site_id"], pending=True)
@@ -621,8 +674,7 @@ def test_source_pending_archive_is_not_exportable():
 def test_resume_repairs_db_committed_before_new_folder_publication():
     reset_source(); first = archive_source(); bundle = TMP / "resume.zip"; bundle_for(bundle)
     dst_db, dst_exports = new_destination("resume")
-    verified = SRC.transfer.verify_transfer(bundle)
-    record = verified["records"][first["site_id"]]
+    record = SRC.transfer.verify_transfer(bundle)["record"]
     SRC.db.init_db(dst_db)
     conn = SRC.db.get_conn(dst_db)
     try:
@@ -631,11 +683,8 @@ def test_resume_repairs_db_committed_before_new_folder_publication():
             conn, record, dst_exports, None,
             SRC.transfer.derive_export_folder(record["revisions"][-1]["payload"]),
         )
-        SRC.transfer._upsert_import_db(
-            conn, record, "alice",
-            SRC.transfer.derive_export_folder(record["revisions"][-1]["payload"]),
-            verified["manifest"]["bundle_id"], plan,
-        )
+        SRC.transfer._upsert_record(conn, record, "alice", record["export_folder"], record["bundle_id"])
+        SRC.transfer._upsert_attachments(conn, record, plan)
         conn.execute("COMMIT")
     finally:
         conn.close()

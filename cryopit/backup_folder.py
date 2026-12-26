@@ -7,7 +7,7 @@ OneDrive or Dropbox keeps in step. From then on CryoPit keeps this in it:
       Read me.txt
       Maria's MacBook/       a folder for each computer, which only that one writes
         pits.json            what is in it (backup_files.py)
-        WY2027_....zip       one pit: a transfer file (transfer.py)
+        WY2027_....zip       one pit (transfer.py)
 
 With a file for each pit, a change copies one pit and not all of them. The same
 files bring the pits back to a new laptop, and put those of several together: a
@@ -44,8 +44,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, backup_places, transfer
-from .backup_files import (INDEX, TEMP, Reader, Unread, as_record, fetch, file_name,
-                           line_from_zip, put, put_json, read_json, write_index)
+from .backup_files import (TEMP, Reader, Unread, as_record, file_name, line_from_zip, put,
+                           put_json, read_json, write_index)
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .fileutil import DISK_FULL, disk_problem, sha256_file, stop_reason
@@ -76,8 +76,7 @@ To bring pits back, or to put the pits of several computers together: open
 CryoPit, press the backup button at the top right of Home, choose the place this
 folder is in, and press Add.
 
-Did someone send you pits by email? Save them in this folder, and CryoPit offers
-them on Home too.
+Did someone send you pits by email? Press Add from file on Home instead.
 
 Please leave the files in here as they are. A computer's folder may be renamed.
 """
@@ -324,15 +323,6 @@ class BackupFolder:
         """The computers' folders at a place."""
         return [computer for backup in self._backups(place) for computer in self._folders(backup)]
 
-    def _with_pits(self, place):
-        """Those, and where people put pits that were sent to them: in CryoPit
-        backup itself, or in a folder in a folder, as Windows unpacks a ZIP.
-        They are only read. This computer's own folder is one of _computers()."""
-        computers = self._computers(place)
-        return [*self._backups(place), *computers,
-                *(inner for folder in computers if not os.path.exists(folder / INDEX)
-                  for inner in self._folders(folder))]
-
     def _my_folder(self, place):
         """This computer's own folder at a place, or None. Its mark is in the
         index; when that is damaged, the pits' files say who made them."""
@@ -545,9 +535,10 @@ class BackupFolder:
         with scratch(self.data) as tmp:
             made = Path(tmp) / "pit.zip"
             try:
-                transfer.create_transfer(made, db_path=self.db, export_dir=self.exports, owner=self.owner,
-                                         site_ids=[site_id], gate=contextlib.nullcontext,
-                                         replaces=set(old["photos"]) if old and old["here"] else set())
+                transfer.create_transfer(made, site_id, db_path=self.db, export_dir=self.exports,
+                                         owner=self.owner, gate=contextlib.nullcontext,
+                                         replaces=set(old["photos"]) if old and old["here"] else set(),
+                                         made_on=folder.name)
             except Exception as exc:        # of this pit alone: the others go on
                 if isinstance(exc, transfer.TransferError):
                     why = str(exc)
@@ -587,7 +578,7 @@ class BackupFolder:
             places.setdefault(chosen["path"], chosen)
         found = {}
         for place in places.values():
-            for folder in self._with_pits(place):
+            for folder in self._computers(place):
                 with contextlib.suppress(Unread):
                     holds = self._reader.read(folder)
                     if holds:
@@ -602,7 +593,7 @@ class BackupFolder:
                     if line["deleted"] or site_id in deleted or site_id in forgotten:
                         continue
                     word, why = self._compare(conn, line, pits.get(site_id))
-                    if word == "conflict":
+                    if word in ("conflict", "both"):
                         blocked[folder].append({"site": line["site"] or line["pit_id"],
                                                 "date": line["date"], "message": why})
                     elif word != "already":
@@ -639,7 +630,7 @@ class BackupFolder:
         if here and line["revisions"][-1] in here["revisions"] and set(line["photos"]) <= here["photos"]:
             return "already", ""
         if line["payload"] > PAYLOAD_VERSION:
-            return "conflict", "It was made with a newer CryoPit. Update CryoPit here."
+            return "conflict", transfer.NEWER
         return transfer.compare(conn, as_record(line), self.owner, self.exports)
 
     def _add_wished(self):
@@ -680,7 +671,7 @@ class BackupFolder:
                     return DISK_FULL
                 here = Path(tmp) / "pit.zip"        # first, so a slow drive keeps nobody waiting
                 try:
-                    fetch(folder / line["file"], here)
+                    shutil.copyfile(folder / line["file"], here)
                 except OSError as exc:
                     return DISK_FULL if disk_problem(exc, self.data) == DISK_FULL else UNREAD
                 report = transfer.import_transfer(here, destination_owner=self.owner,
