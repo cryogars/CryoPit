@@ -110,11 +110,11 @@ def count(key, n=1):
         counts[key] += n
 
 
-def find(kind, **example):
+def find(what, /, **example):       # an example may have a "what" or a "kind" of its own
     with lock:
-        found[kind] += 1
-        if len(findings[kind]) < 6:
-            findings[kind].append(example)
+        found[what] += 1
+        if len(findings[what]) < 6:
+            findings[what].append(example)
 
 
 # -- HTTP ------------------------------------------------------------------
