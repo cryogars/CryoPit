@@ -102,6 +102,7 @@ nginx, behind an SSO module such as oauth2-proxy, Authelia or Shibboleth:
 server {
     listen 443 ssl;
     server_name cryopit.example.edu;
+    client_max_body_size 32m;       # or nginx refuses photographs over 1 MB
     # ... ssl certs, auth_request / SSO wiring ...
 
     location / {
@@ -117,13 +118,19 @@ Caddy:
 
 ```caddy
 cryopit.example.edu {
-    forward_auth sso:4180 { ... }
-    reverse_proxy 127.0.0.1:8502 {
-        header_up -X-Remote-User
-        header_up X-Remote-User {http.auth.user.id}
+    route {                                         # in this order
+        request_header -X-Remote-User               # strip client copies
+        forward_auth sso:4180 {
+            uri /verify
+            copy_headers X-Authenticated-Subject>X-Remote-User
+        }
+        reverse_proxy 127.0.0.1:8502
     }
 }
 ```
+
+`/verify` is where your sign-in service answers whether someone is signed in, and
+`X-Authenticated-Subject` the header in which it says who. Yours may have other names.
 
 Set `CRYOPIT_ALLOWED_HOSTS` to the public name (`cryopit.example.edu`).
 
@@ -329,5 +336,5 @@ Before going live, complete [RELEASE_CHECKLIST.md](developer/RELEASE_CHECKLIST.m
 | Docker on Linux: permission denied writing `/data` | `sudo chown -R 1000 <folder>`. |
 | Works on the server but not from other computers | CryoPit listens on 127.0.0.1. Set `CRYOPIT_HOST=0.0.0.0`, after reading this page. |
 | Everyone's pits appear under one user | No sign-in in front, or `CRYOPIT_TRUST_PROXY_AUTH` is off: everyone is the same user. |
-| An upload is refused | Check `CRYOPIT_ATTACHMENT_MAX_MB` and `CRYOPIT_MAX_BODY_MB`. A pit takes 3 sheet images (or one PDF), 6 pit-wall photos, 20 per stratigraphy layer, and 150 in all; JPEG, PNG, WebP, HEIC and PDF are checked by content. |
+| An upload is refused, with error 413 or 500 | Check `CRYOPIT_ATTACHMENT_MAX_MB` and `CRYOPIT_MAX_BODY_MB`, and that the proxy takes as much: nginx stops at 1 MB unless `client_max_body_size` says otherwise, for the sign-in check too. A pit takes 3 sheet images (or one PDF), 6 pit-wall photos, 20 per stratigraphy layer, and 150 in all; JPEG, PNG, WebP, HEIC and PDF are checked by content. |
 | "Cross-process storage locking is unavailable" | Normal on Windows. Run one CryoPit for this data folder, and stop it before a transfer. |
