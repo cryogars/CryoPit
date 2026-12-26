@@ -113,7 +113,7 @@ sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_CAMPAIGN` | the water year of each pit's date | Fixed campaign code (e.g. `SnowEx2026`) for every pit. When unset, each pit's campaign is the water year of **its own date** (1 Oct – 30 Sep, named for the year it ends), so sheets entered months later land in the right year. A campaign typed in the form always wins. At most 24 characters, since it begins every file and folder name; a longer value stops startup. |
+| `CRYOPIT_CAMPAIGN` | the water year of each pit's date | Fixed campaign code (e.g. `SnowEx2026`) for every pit. When unset, each pit's campaign is the water year of **its own date** (1 Oct – 30 Sep, named for the year it ends), so sheets entered months later land in the right year. A campaign typed in the form always wins. At most 24 characters: every file and folder name starts with it, and Windows cannot open files with very long names. CryoPit does not start with a longer one. |
 
 ## Health and maintenance
 

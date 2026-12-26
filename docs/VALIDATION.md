@@ -18,23 +18,23 @@ A value exactly on a limit is accepted.
 
 ## Identity
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
-| Pit ID longer than 24 characters | ✖ | It begins every file name. |
-| Pit ID almost the same as another pit's on that date, such as `Pit 1` and `Pit_1` | ✖ | The two would share a folder. |
+| Pit ID longer than 24 characters | ✖ | The Pit ID is part of every file's name, and Windows cannot open files with very long names. |
+| Pit ID almost the same as another pit's on that date, such as `Pit 1` and `Pit_1` | ✖ | Both would be saved in the same folder. |
 | A date that does not exist | ✖ | Type it as `20260210`. |
 | A date after today | ⚠ | Archive and Download ask whether it is right. If it is, the clock of this computer or phone may be wrong. |
 | A time that is not 24-hour `HHMM` | ✖ | Also in Temperature and SSA. |
 | A time before 07:00 | ⚠ | Was 0530 meant to be 1730? |
 | Total depth below 0 or above 1200 cm | ✖ | |
-| Total depth above 500 cm | ⚠ | Centimeters, not millimeters? |
+| Total depth above 500 cm | ⚠ | Is it in centimeters, not millimeters? |
 | Slope outside 0–90° | ✖ | |
 | Elevation outside −430 to 8850 m | ✖ | |
 | Latitude beyond 90° or longitude beyond 180° | ✖ | Often the two are swapped. |
-| Coordinates more than 50 km from the Location | ⚠ | For Locations in the list. |
-| Coordinates in another state or country than the Location you typed | ⚠ | Read from its ending: *Togwotee Pass, WY*. |
+| Coordinates more than 50 km from the Location | ⚠ | When you pick the Location from the list. |
+| Coordinates in another state or country than the Location | ⚠ | When you type the Location with its state or country at the end, as in *Togwotee Pass, WY*. |
 | Coordinates at sea | ⚠ | |
-| Easting and northing swapped | ⚠ | An easting has 6 digits. |
+| Easting and northing swapped | ⚠ | An easting has 6 digits, a northing usually 7. |
 
 When a small change would put the coordinates right, such as a missing minus
 sign, a button under them makes it.
@@ -47,20 +47,20 @@ type is None too; with any other rate, it cannot be.
 
 ## Ground
 
-| Interval board | Mark | |
+| Interval board | Mark | Note |
 |---|---|---|
 | Depth or SWE of 0 or less, or depth above 1200 cm | ✖ | |
 | Density outside 1–917 kg/m³ | ✖ | 917 is solid ice. |
-| Depth greater than the pit's total depth | ⚠ | Wind can leave more snow at the board. |
+| Depth greater than the pit's total depth | ⚠ | It can be right: wind can leave more snow at the board. |
 | Only one of depth, SWE and density | ⚠ | Two are needed to work out the third. Archive asks about it too. |
 
 ## Temperature
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
 | Height more than 10 cm above the surface, or more than 10 cm below the ground | ✖ | |
-| Height up to 10 cm above the surface | ⚠ | Pit walls are rarely flat. |
-| Below −40 °C or above +10 °C | ✖ | A missing minus sign, or °F? |
+| Height up to 10 cm above the surface | ⚠ | It can be right: the surface is rarely flat. |
+| Below −40 °C or above +10 °C | ✖ | Is a minus sign missing, or is it in °F? |
 | −40 to −25 °C, or +1 to +10 °C | ⚠ | |
 | Readings that stop short of the ground or the surface | ⚠ | |
 | Profile end before its start, or start before Pit open | ⚠ | |
@@ -69,13 +69,13 @@ A height from −10 to 0 cm is a soil temperature. The file says so.
 
 ## Density
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
 | Top not above the bottom | ✖ | |
 | More than 10 cm above the surface, or below the ground | ✖ | |
-| Up to 10 cm above the surface | ⚠ | SWE counts it from the total depth down. |
+| Up to 10 cm above the surface | ⚠ | SWE leaves out the part above the total depth. |
 | Outside 1–917 kg/m³ | ✖ | |
-| Outside 50–700 kg/m³ | ⚠ | Unusual, but ice layers get there. |
+| Outside 50–700 kg/m³ | ⚠ | It can be right: an ice layer can be above 700. |
 | Profiles that differ by more than 25% | ⚠ | |
 | Intervals that overlap | ⚠ | [How overlaps are handled](DENSITY.md) |
 | Intervals that stop short of the ground or the surface | ⚠ | |
@@ -84,7 +84,7 @@ A height from −10 to 0 cm is a soil temperature. The file says so.
 
 Tops and bottoms follow the rules in Density.
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
 | Permittivity of 1 or less, or above 12 | ✖ | Air is 1; slush is about 12. |
 | Readings with no sensor chosen | ⚠ | Choose it in LWC, or mark Digital LWC in Instruments. |
@@ -93,13 +93,13 @@ Tops and bottoms follow the rules in Density.
 
 Tops and bottoms follow the rules in Density, and so does a layer's own density.
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
-| A layer with no grain type, hardness or wetness | ⚠ | Left blank in the files, never guessed. |
+| A layer with no grain type, hardness or wetness | ⚠ | It stays blank in the files. CryoPit never guesses. |
 
 ## SSA
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
 | Height more than 10 cm above the surface, or below the ground | ✖ | |
 | Height up to 10 cm above the surface | ⚠ | |
@@ -114,7 +114,7 @@ something was used.
 
 ## Photographs
 
-| What | Mark | |
+| What | Mark | Note |
 |---|---|---|
 | Not a JPEG, PNG, WebP or HEIC, or a PDF for the pit sheet | ✖ | |
 | Over 10 MB | ✖ | |

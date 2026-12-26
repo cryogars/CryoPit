@@ -3,20 +3,38 @@
 A backup is a second copy of your pits in another place, for the day a laptop is
 lost, broken or replaced.
 
+## How it works
+
+You choose a place once: a USB drive or a cloud folder. CryoPit makes a folder
+there called **CryoPit backup** and copies every pit into it by itself,
+photographs included. When you change a pit, it copies that pit again.
+
+```text
+your laptop  ── copies ──▶  CryoPit backup  ── Add ──▶  another laptop
+                            (USB or cloud)
+```
+
+Any laptop with CryoPit can add the pits in that folder. This is how a new laptop
+gets your pits back, and how [several laptops bring theirs together](MERGING.md).
+Nothing is added by itself: Home shows what is there, and you press **Add**.
+
 ## Turn it on
 
-Press **Back up** at the top right of Home and choose a place. You do this once.
-CryoPit then keeps a copy of every pit there, photographs included, and copies a
-pit again whenever you change it.
+Press **Back up** at the top right of Home and choose a place from the list.
 
-- **In the field, use a USB drive.** It needs no internet.
-- **iCloud Drive, OneDrive, Dropbox and Google Drive** suit places with internet.
-  The copies leave the laptop once it is online.
-- **Another folder…** is for any other place, such as a folder your team shares.
-  A folder on the laptop's own disk is lost with the laptop.
+- **In the field, use a USB drive.** It needs no internet. Plug it in, and it
+  appears in the list.
+- **iCloud Drive, OneDrive, Dropbox and Google Drive** appear when they are set up
+  on the laptop. (Google Drive needs its app; its website alone is not enough.)
+  They suit places with internet: the copies leave the laptop once it is online.
+- **Another folder…** is for any other place, such as a folder your team shares
+  or a shared drive in Google Drive. A folder on the laptop's own disk is lost
+  with the laptop.
 
 A Mac may ask whether **Terminal**, the window CryoPit runs in, may use the
-drive. Choose **Allow**.
+place. Choose **Allow**.
+
+**To turn it off,** choose **Off** in the same list. The copies stay where they are.
 
 ## What the button says
 
@@ -34,9 +52,9 @@ carries on when the drive is back.
 ## Get your pits back
 
 1. Install CryoPit on the new computer and start it.
-2. Plug in the drive. Home shows the old computer's name and how many pits it
-   has. If you used a cloud folder, press **Back up** and choose that folder; the
-   pits are listed under it.
+2. Plug in the drive. In a few seconds Home shows the old computer's name and how
+   many pits it has. If you used a cloud folder, press **Back up** and choose that
+   folder; the pits are listed under it.
 3. Press **Add**.
 
 The pits come back as they were, with their photographs and history. A pit that

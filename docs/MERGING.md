@@ -1,15 +1,18 @@
 # Combining laptops
 
 Did several laptops record pits? Bring them all together with one USB drive, or
-one cloud folder that your team shares.
+one cloud folder that your team shares. No cable goes between the laptops, and
+there are no files to send: each laptop leaves a copy of its pits in that one place,
+and the main computer adds them from there.
 
-1. **On each laptop,** press **Back up** at the top right of Home and choose the
-   drive. Wait until it says **Backed up**.
+1. **On each laptop,** plug in the drive, press **Back up** at the top right of
+   Home and choose it. Wait until it says **Backed up**, then take it to the next.
 2. **On the main computer,** plug in the drive. Home shows each laptop and how
    many new pits it has. Press **Add**.
 
 With a cloud folder there is nothing to carry: press **Back up** on every computer
-and choose that same folder.
+and choose that same folder. **Another folder…** finds it. In Google Drive, use a
+shared drive.
 
 The pits come with their photographs and history, and the laptops keep their own.
 Do it as often as you like. Only what is new or changed is offered, and adding a
