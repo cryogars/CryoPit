@@ -81,6 +81,15 @@ the backup in the same way.
   Home ([how](MERGING.md#by-email)).
 - **Several computers can share one drive or folder.** Each has a folder of its
   own in **CryoPit backup**, and [can add the others' pits](MERGING.md).
+- **A copy on a server as well?** **CryoPit backup** is an ordinary folder. Choose a place
+  for it with **Another folder…** and copy it over SSH, by hand or every night. Only what
+  is new goes over (on Windows, `scp -r` copies all of it):
+
+  ```bash
+  rsync -a ~/Backups/"CryoPit backup" SERVER:pits/
+  ```
+
+  To get the pits back, copy the folder from the server and drag it onto Home.
 - **A ZIP opens on any computer,** with or without CryoPit. Copy it elsewhere to
   work with it, and leave the folder as it is. **Add from file** on Home takes one, too.
 - **A pit you delete** keeps its copy while it is in Recently Deleted. Then the

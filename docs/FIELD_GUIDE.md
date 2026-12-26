@@ -62,6 +62,8 @@ this one.
 - **Send it to someone:** press **Send a copy** on Home. Your new pits are ticked
   already. Press **Download**, and attach the file to an email. Whoever has CryoPit adds
   them with **Add from file** ([more](MERGING.md#by-email)).
+- **Your team has a CryoPit on a server?** Do not type the pit again. **Send a copy**
+  here, then **Add from file** there ([how](MERGING.md#on-a-server)).
 - **Print it, or save it as a PDF:** ⌘P on a Mac, Ctrl+P on Windows and Linux. On a
   phone, press the button at the top left, then **Print**. Most pits take two pages:
   the pit and its figure, then the measurements.

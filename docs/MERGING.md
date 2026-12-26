@@ -7,6 +7,7 @@ Did several laptops record pits? Bring them all together on one computer:
   anywhere.
 - [With a cloud folder](#with-a-cloud-folder) that you share. Then there is nothing to
   send.
+- [On a server](#on-a-server) where everyone signs in, if your team has one.
 
 Mix them as you like. A pit that arrives twice is there once.
 
@@ -71,6 +72,20 @@ same folder, one that all of you can open. In Google Drive that is a shared driv
 **Another folder…** finds it. Everyone's own **My Drive** is separate, so it does
 not bring laptops together. With internet, each laptop is then offered the others'
 pits.
+
+## On a server
+
+Some teams run one CryoPit on a server. You open its address in the browser and sign in,
+as for your email. That needs internet, so in the field you go on using the CryoPit on
+your laptop. Nobody types a pit twice:
+
+1. **In the field:** Ben records 3 pits on the laptop.
+2. **Back online, on the laptop:** Ben presses **Send a copy**, then **Download**.
+3. **On the server's page:** Ben signs in, presses **Add from file** and chooses that
+   file.
+
+The 3 pits are now on the server too, with their photographs. On the server, each person
+sees only their own pits.
 
 ## When a pit was changed on two laptops
 
