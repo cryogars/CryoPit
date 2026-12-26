@@ -907,9 +907,8 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 /* the "×" chips sit inside a bordered pill; an inset ring reads better */
 .att-x:focus-visible,.del:focus-visible{outline-offset:0}
 /* The buttons at a table's foot touch the card, whose round corners would cut a
-   ring at their edge: theirs is inside, as round as the card, like a field's
-   (.ri, 95_interface.css). */
-.add:focus-visible,.tbl-act:focus-visible{outline-offset:-4px;border-radius:calc(var(--r) - 1px)}
+   ring at their edge: theirs is inside, like a field's (.ri, 95_interface.css). */
+.add:focus-visible,.tbl-act:focus-visible{outline-offset:-4px;border-radius:var(--corners,var(--round))}
 
 /* Skip link — 11 sections of dense form means a keyboard user otherwise tabs
    through the whole spine before reaching the first field. */

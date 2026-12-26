@@ -1230,16 +1230,34 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
 
 // A card clips at its edges, and its corners are round: a ring at the edge of
 // what touches them is cut there. Fields and the buttons at a table's foot have
-// theirs inside, as round as the card. The Y/N pill clips its two halves, so
-// the pill has the ring.
+// theirs inside. It is as round as the card at the corners they share, and
+// square at the others. The Y/N pill clips its two halves, so the pill has the
+// ring.
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent)
                 .join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "");
   check(/\.pw\{[^}]*overflow-x:auto;overflow-y:hidden/.test(css), ".pw still clips (the constraint this guards)");
   check(/\.row\{[^}]*overflow:hidden/.test(css), "and so does .row");
-  check(/\.add:focus-visible,\.tbl-act:focus-visible\{outline-offset:-4px;border-radius:calc\(var\(--r\) - 1px\)\}/.test(css),
-        "a table's foot has its rings inside, and round");
-  check(/\.ri:focus-within::after\{[^}]*inset:4px;border-radius:calc\(var\(--r\) - 5px\)/.test(css), "a field too");
+  check(/\.add:focus-visible,\.tbl-act:focus-visible\{outline-offset:-4px;border-radius:var\(--corners,var\(--round\)\)\}/.test(css),
+        "a table's foot has its rings inside");
+  check(/\.ri:focus-within::after\{[^}]*inset:4px;border-radius:var\(--corners,var\(--round\)\)/.test(css), "a field too");
+  check(/\.lib-row:focus-visible[^}]*border-radius:var\(--corners/.test(css) && /\.bk-press:focus-visible\{[^}]*border-radius:var\(--corners/.test(css),
+        "and the rows of Home's cards");
+  // Two lines of two cells in a card with a line of 1 px around it, then one line of four.
+  const cells = [...document.querySelectorAll("#s1 .row")][1].querySelectorAll(".ri"), card = cells[0].parentElement;
+  const place = (el, left, top, right, bottom) => { el.getBoundingClientRect = () => ({ left, top, right, bottom }); };
+  const corners = i => { const f = cells[i].querySelector("input,.pitid"); f.blur(); f.focus();
+    return cells[i].style.getPropertyValue("--corners").replace(/var\(--round\)/g, "round").replace(/0px/g, "-"); };
+  place(card, 0, 0, 402, 202);
+  [[1, 1, 200, 100], [201, 1, 401, 100], [1, 101, 200, 201], [201, 101, 401, 201]].forEach((r, i) => place(cells[i], ...r));
+  check([0, 1, 2, 3].map(corners).join(" | ") === "round - - - | - round - - | - - - round | - - round -",
+        `a field's ring is round at the card's corner only (${[0, 1, 2, 3].map(corners).join(" | ")})`);
+  place(card, 0, 0, 802, 102);
+  [1, 201, 401, 601].forEach((x, i) => place(cells[i], x, 1, x + (i === 3 ? 200 : 199), 101));
+  window.dispatchEvent(new window.Event("resize"));
+  check(cells[3].style.getPropertyValue("--corners") === "0px var(--round) var(--round) 0px", "and follows when the width changes");
+  check([0, 1, 2].map(corners).join(" | ") === "round - - round | - - - - | - - - -", `so a field in the middle has a square one (${[0, 1, 2].map(corners).join(" | ")})`);
+  [card, ...cells].forEach(el => { delete el.getBoundingClientRect; }); document.activeElement.blur();
   check(/\.ri:has\([^{]*\.tog,\.pick-btn,\.pt[^{]*::after\{content:none\}/.test(css), "one ring at a time: not around a pill, a button or a table's cell as well");
   check(/\.yn:has\(button:focus-visible\)\{outline:2px/.test(css), "and the Y/N pill has it whole");
 }

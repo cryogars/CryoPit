@@ -15,7 +15,7 @@
   --surface-soft:color-mix(in srgb,var(--bg) 70%,var(--w));
   --ring:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);
   --shadow-float:0 18px 55px -24px rgba(6,20,32,.48);
-  --r:14px;
+  --r:14px;--round:calc(var(--r) - 1px);   /* a card's corner, and a ring's inside it (--corners, below) */
   --r-sm:9px;
 }
 html[data-theme="dark"]{
@@ -82,11 +82,12 @@ html[data-theme="dark"]{
 .ri textarea{width:auto;min-height:94px;margin:0 8px 8px 0;padding:7px 6px 4px 14px}   /* its grip clear of the card's round corner */
 .ri select{background-position:right 14px center}
 /* The cell carries its field's focus ring, so the label and the value light
-   together. It is inside the cell, and as round as the card: a card's corner
-   cuts a ring at the edge, and which cells have a corner changes with the width.
-   A pill, a button or a table's cell has a ring of its own. */
-.ri:focus-within{position:relative}
-.ri:focus-within::after{content:"";position:absolute;z-index:1;inset:4px;border-radius:calc(var(--r) - 5px);pointer-events:none;
+   together. It is inside the cell, because a card's round corner cuts a ring at
+   the edge; there it is as round as the card, and square at the other corners
+   (--corners: followTheCard(), 95_accessibility.js). A pill, a button or a
+   table's cell has a ring of its own. */
+.ri:focus-within{position:relative;--round:calc(var(--r) - 5px)}
+.ri:focus-within::after{content:"";position:absolute;z-index:1;inset:4px;border-radius:var(--corners,var(--round));pointer-events:none;
   box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 60%,transparent)}
 .ri:focus-within .rl{color:var(--acc)}
 .ri:has(:is(.tog,.pick-btn,.pt):focus-within,button:focus)::after{content:none}

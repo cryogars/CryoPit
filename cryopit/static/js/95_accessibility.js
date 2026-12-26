@@ -49,6 +49,15 @@
     el.title=cut?el.value||el.placeholder:'';
     if(cut)el.dataset.cut='1';else delete el.dataset.cut;
   }
+  // A focus ring is round where its card is, and square at every other corner.
+  // Which box has a corner of the card changes with the width, so it is measured.
+  function followTheCard(){
+    const el=document.activeElement,box=el&&el.closest('.ri,.add,.tbl-act,.lib-row,.workspace-recovery-item,.bk-press');
+    const card=box&&box.closest('.row,.pw,.lib-card');if(!card)return;
+    const a=box.getBoundingClientRect(),b=card.getBoundingClientRect(),meet=side=>Math.abs(a[side]-b[side])<3;
+    box.style.setProperty('--corners',[['top','left'],['top','right'],['bottom','right'],['bottom','left']]
+      .map(corner=>corner.every(meet)?'var(--round)':'0px').join(' '));
+  }
   // A phone's number pad has far larger keys than its keyboard, but no minus:
   // for every number except §4's (soil heights, temperatures) and an elevation.
   function numberPad(){
@@ -90,6 +99,7 @@
     const main=document.getElementById('main');if(main)observer.observe(main,{childList:true,subtree:true});
     new MutationObserver(reachByTab).observe(page.body,{childList:true,subtree:true});   // rows, pits and photos come later
     page.addEventListener('mouseover',nameWhatIsCut);
+    page.addEventListener('focusin',followTheCard);page.defaultView?.addEventListener('resize',followTheCard);
     const bannerObserver=new MutationObserver(syncLifecycleBanners);
     const record=document.getElementById('record-mode');if(record)bannerObserver.observe(record,{attributes:true,attributeFilter:['hidden']});
   }
