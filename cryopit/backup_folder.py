@@ -81,7 +81,8 @@ them on Home too.
 
 Please leave the files in here as they are. A computer's folder may be renamed.
 """
-UNREAD = "Its copy could not be read. Press Add to try again."
+UNREAD = "Its copy could not be read. Try again."
+NOTHING = (None, [], "", False)   # what a computer that is not there any more offers
 
 
 class PlaceError(RuntimeError):
@@ -180,7 +181,7 @@ class BackupFolder:
     def hide(self, source):
         """Leave a computer's pits out of Home until it has something newer."""
         with self._lock:
-            for line in self._offers.get(source, (None, [], ""))[1]:
+            for line in self._offers.get(source, NOTHING)[1]:
                 self._settings["hidden"][line["site_id"]] = line["revisions"][-1]
             self._sources = [{**s, "hidden": s["hidden"] or s["id"] == source} for s in self._sources]
             self._save_settings()
@@ -620,7 +621,7 @@ class BackupFolder:
             if mine and not offered:
                 continue
             source = hashlib.sha256(str(folder).encode()).hexdigest()[:16]
-            offers[source] = (folder, sorted(ready, key=lambda line: line["date"]), place_name)
+            offers[source] = (folder, sorted(ready, key=lambda line: line["date"]), place_name, mine)
             sources.append({
                 "id": source, "name": folder.name, "mine": mine, "place": place_name,
                 "pits": sum(not line["deleted"] for line in holds["pits"].values()),
@@ -645,7 +646,7 @@ class BackupFolder:
         """Add the pits someone pressed Add for, one at a time."""
         while self._wishes:
             source = self._wishes[0]
-            folder, lines, place = self._offers.get(source, (None, [], ""))
+            folder, lines, place, mine = self._offers.get(source, NOTHING)
             before, left_out, count = set(self._read_pits()[0]), [], {"added": 0, "updated": 0}
             gone, wait = "", GOING
             for done, line in enumerate(lines):
@@ -666,7 +667,7 @@ class BackupFolder:
                 self._wishes.remove(source)
                 self._adding = None
                 self._added = {"id": uuid.uuid4().hex, "source": source,
-                               "name": folder.name if folder else "", "of": len(lines),
+                               "name": folder.name if folder else "", "mine": mine, "of": len(lines),
                                **count, "gone": gone, "left_out": left_out}
                 self._saves += 1
                 self._due = 0.0         # they are pits of this computer now: copy them too

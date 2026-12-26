@@ -1247,7 +1247,8 @@ def test_restore_brings_back_everything_at_once():
             shutil.rmtree(path) if path.is_dir() else path.unlink()
     ana.db.init_db(), ana.start()
     assert offers(ana.round()) == {"Ana": 2, "Ben": 0}
-    assert add_all(ana, "Ana")["added"] == 2 and ana.pits() == ["County Line", "Skyway"]
+    added = add_all(ana, "Ana")
+    assert (added["added"], added["mine"]) == (2, True) and ana.pits() == ["County Line", "Skyway"]
 
 
 def test_only_the_database_was_lost():

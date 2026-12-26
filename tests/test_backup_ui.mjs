@@ -253,6 +253,13 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   p.$("#toasts .toast-x").click();
   await p.now({ sources: [], added }); await p.now({ sources: [], added });
   same(p.toasts(), [], "once");
+  const own = { ...added, mine: true, name: "Ibrahim’s MacBook" };
+  await p.now({ sources: [], added: { ...own, id: "m1", added: 1, updated: 1 } });
+  same(p.toasts(), ["2 pits restored."], "from this computer’s own backup they are restored");
+  p.$("#toasts .toast-x").click();
+  await p.now({ sources: [], added: { ...own, id: "m2", added: 0, updated: 1, of: 4, gone: "KINGSTON" } });
+  same(p.toasts(), ["KINGSTON was disconnected. 1 of 4 pits was restored."], "also when the drive was pulled out");
+  p.$("#toasts .toast-x").click();
   await p.now({ sources: [], added: { ...added, id: "a1b", added: 1, updated: 0, of: 4, gone: "KINGSTON" } });
   same(p.toasts(), ["KINGSTON was disconnected. 1 of 4 pits was added."], "a drive pulled out in the middle is said as what it is");
   p.$("#toasts .toast-x").click();
