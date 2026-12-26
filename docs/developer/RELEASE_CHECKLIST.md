@@ -42,17 +42,26 @@
 - [ ] High-contrast, reduced-motion, browser zoom, and print behavior are reviewed.
 - [ ] Attachment states remain understandable without colour alone.
 
+## By email
+
+- [ ] In Safari, Chrome and on a phone: **Send a copy**, and the file arrives in Mail with
+      **Share…** or as a download.
+- [ ] The file from the email is added with **Add from file**: as it is, unpacked by Safari,
+      and dragged onto the page.
+- [ ] A pit changed on both computers asks which one counts, and the photographs of both are
+      there afterwards.
+
 ## Field transfer
 
 - [ ] Every field source resolves archive and attachment recovery before export.
 - [ ] Transfer ZIP is written outside the data folder's `exports/` and moved through a controlled channel.
 - [ ] `inspect` and `import --dry-run` succeed before a real import.
 - [ ] The operator confirms the stable destination SSO owner supplied to `--owner`.
-- [ ] New, already-imported, fast-forward, attachment-only, resume, and conflict classifications are reviewed.
+- [ ] New, already-imported, fast-forward, attachment-only, resume, both, and conflict classifications are reviewed.
 - [ ] A verified central backup exists immediately before the import.
 - [ ] While a real import runs, `/readyz` returns `503` and changes wait.
 - [ ] Repeated import of the same bundle is idempotent.
-- [ ] Divergent central/field revisions are quarantined and never overwritten automatically.
+- [ ] Divergent central/field revisions are never overwritten without a choice.
 - [ ] Imported attachments and pending expected-photo records are sampled against the bundle.
 - [ ] Original transfer ZIP, SHA-256, dry-run plan, and result report are retained for audit.
 - [ ] A post-import central backup verifies.

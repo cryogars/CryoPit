@@ -23,8 +23,8 @@ Each ZIP is one whole pit: its measurements, CSV files, figures and photographs.
 The CryoPit program and its database are not in there. They stay on the laptop.
 
 Any laptop with CryoPit can add the pits in that folder to its own. This is how a
-new laptop gets your pits back, and how
-[several laptops bring theirs together](MERGING.md). Nothing is added by itself:
+new laptop gets your pits back, and one way for
+[several laptops to bring theirs together](MERGING.md). Nothing is added by itself:
 Home shows what is there, and you press **Add**.
 
 CryoPit finds a **CryoPit backup** folder by itself on any drive you plug in. It looks
@@ -77,10 +77,12 @@ the backup in the same way.
 
 ## Good to know
 
+- **To send someone your pits,** you do not need this folder: press **Send a copy** on
+  Home ([how](MERGING.md#by-email)).
 - **Several computers can share one drive or folder.** Each has a folder of its
   own in **CryoPit backup**, and [can add the others' pits](MERGING.md).
 - **A ZIP opens on any computer,** with or without CryoPit. Copy it elsewhere to
-  work with it, and leave the folder as it is.
+  work with it, and leave the folder as it is. **Add from file** on Home takes one, too.
 - **A pit you delete** keeps its copy while it is in Recently Deleted. Then the
   copy goes too.
 - **Keep the CryoPit-data folder itself out of cloud folders.** Syncing can damage

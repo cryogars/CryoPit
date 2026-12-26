@@ -215,9 +215,9 @@ CREATE TABLE IF NOT EXISTS attachments (
     -- Deliberately NOT a layer_id: layers are deleted and rebuilt from
     -- raw_json on every archive, so their ids are reassigned each time (and
     -- the counter is global across pits, so an id means nothing after a
-    -- merge). A depth is a fact about the snowpack — it survives re-archiving,
-    -- and it survives someone splitting one layer into two, because the photo
-    -- still lands in whichever layer now contains it.
+    -- merge). A depth is a fact about the snowpack: it survives re-archiving.
+    -- When a layer's depth is corrected, its photographs get the new one
+    -- (layer_photos.py).
     --   62.0 / 45.0  -> a photo of that interval
     --   45.0 / NULL  -> a photo at a single depth
     --   NULL / NULL  -> a general shot, not tied to any layer

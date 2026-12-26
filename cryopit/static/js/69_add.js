@@ -3,7 +3,8 @@
 // came, or what the computer made of it (Safari unpacks what it downloads). It
 // goes to CryoPit in pieces, receive.py finds the pits in it, and they are added
 // one by one.
-const _PIECE=8<<20,_DEEP=6,_MANY=20000;
+const _DEEP=6,_MANY=20000;
+const _pieceSize=()=>Math.min(8<<20,_attachInfo.maxBytes);   // whatever its settings, a server takes a photograph at once
 let _adding=false;
 
 function chooseFiles(folder){
@@ -64,11 +65,11 @@ async function addFiles(all){
   let id;
   try{
     ({id}=await mailStep('/api/add',{}));
-    const of=files.reduce((sum,f)=>sum+f.file.size,0);
+    const of=files.reduce((sum,f)=>sum+f.file.size,0),most=_pieceSize();
     let at=0;
-    for(const {file} of files)for(let from=0;from<file.size;from+=_PIECE){
-      _addSay(of>2*_PIECE?`Opening ${name} ${Math.floor(100*at/of)}%`:`Opening ${name}…`);
-      const piece=file.slice(from,from+_PIECE);
+    for(const {file} of files)for(let from=0;from<file.size;from+=most){
+      _addSay(of>2*most?`Opening ${name} ${Math.floor(100*at/of)}%`:`Opening ${name}…`);
+      const piece=file.slice(from,from+most);
       await mailStep(`/api/add/${id}/piece?at=${at}`,piece);
       at+=piece.size;
     }

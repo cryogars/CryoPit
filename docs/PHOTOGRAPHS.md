@@ -18,6 +18,9 @@ Press the camera on a layer in Stratigraphy for that layer, or use Attachments
 for the pit wall and the paper sheet. The same photo can go on two layers. Added twice in one
 place, it is skipped, and CryoPit tells you.
 
+**You can still correct a layer's depth.** Its photos stay with it. If you delete the
+layer, they stay in Attachments under the depth it had.
+
 ## Looking at them
 
 Attachments shows all the pit's photos, with the layer ones grouped by layer. The

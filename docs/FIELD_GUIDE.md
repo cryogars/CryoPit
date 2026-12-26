@@ -59,7 +59,9 @@ this one.
 ## Afterwards
 
 - **Change a pit:** open it from Home, edit it, and press **Archive Changes**.
-- **Send it to someone:** **Download** gives you a ZIP of its files.
+- **Send it to someone:** **Download** gives you a ZIP of its files. For several pits, press
+  **Send a copy** on Home. Whoever has CryoPit adds them with **Add from file**
+  ([more](MERGING.md#by-email)).
 - **Print it, or save it as a PDF:** ⌘P on a Mac, Ctrl+P on Windows and Linux. On a
   phone, press the button at the top left, then **Print**. Most pits take two pages:
   the pit and its figure, then the measurements.

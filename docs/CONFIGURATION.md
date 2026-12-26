@@ -119,10 +119,11 @@ sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 
 `/healthz` is a minimal liveness check. `/readyz` validates SQLite access and export-directory permissions, and answers `503` while a backup, transfer or restore keeps changes waiting: a few seconds for a backup.
 
-## Field-transfer commands
+## Pits as files, by command
 
-`python -m cryopit.transfer` uses the same data folder and
-`CRYOPIT_DEV_USER` as CryoPit. To point one command at another data folder,
+**Send a copy** and **Add from file** on Home need no setting. `CRYOPIT_ENABLE_EDIT=false`
+turns them off with the rest. The command `python -m cryopit.transfer` does the same
+from a terminal. It uses the same data folder and `CRYOPIT_DEV_USER` as CryoPit. To point one command at another data folder,
 such as a laptop's on a mounted drive, put `--data-dir` before the
 subcommand; `--owner local` names the laptop's owner:
 

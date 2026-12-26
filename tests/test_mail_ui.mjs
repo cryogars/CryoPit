@@ -243,6 +243,8 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   p.w.addFiles([{ name: "big.zip", file: p.file("big.zip", (8 << 20) * 2 + 5) }]); p.finds([]); await settle(120);
   same([p.pieces, p.calls.filter(([w]) => w.includes("piece")).map(([w]) => w.split("at=")[1])], [[8388608, 8388608, 5], ["0", "8388608", "16777216"]],
     "a large file goes in pieces");
+  p.pieces.length = 0; p.w.eval("_attachInfo.maxBytes = 1 << 20"); p.w.addFiles([{ name: "big.zip", file: p.file("big.zip", (2 << 20) + 7) }]); p.finds([]); await settle(120);
+  same(p.pieces, [1 << 20, 1 << 20, 7], "no larger than a photo may be on this server");
   await p.close();
 }
 

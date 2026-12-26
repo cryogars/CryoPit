@@ -2,17 +2,45 @@
 
 Did several laptops record pits? Bring them all together on one computer:
 
+- [By email](#by-email): send a copy, as you would send a photo.
 - [With a USB drive](#with-a-usb-drive), which goes from laptop to laptop. It works
   anywhere.
-- [With a cloud folder](#with-a-cloud-folder) that you share. It needs internet, and
-  then there is nothing to carry and nothing to send.
-- [By email](#by-email), for a few pits now and then.
+- [With a cloud folder](#with-a-cloud-folder) that you share. Then there is nothing to
+  send.
+
+Mix them as you like. A pit that arrives twice is there once.
+
+## By email
+
+Ben has 3 pits. Ana collects everyone's.
+
+1. **On Ben's laptop:** press **Send a copy** at the top right of Home. The new pits
+   are ticked already. Press **Download**, and attach the file to an email.
+2. **On Ana's laptop:** save the file from the email. Press **Add from file** on Home
+   and choose it, or drag it onto the page. It says
+
+   ```text
+   3 pits added from Ben's laptop.
+   ```
+
+Ana now has all 3, with their photographs and history. Ben's laptop keeps them too.
+
+**The next day** Ben's laptop ticks only what is new or changed.
+
+- **Share…** in Safari hands the file straight to Mail, Messages or AirDrop.
+- **Too large?** Most email takes about 20 MB. CryoPit tells you when a copy is larger.
+  Send it as a link, from Google Drive for example, or turn **Photos** off.
+- **Unpacked by itself?** Safari does that with what it downloads. Drag the folder onto
+  the page instead.
+- **Just one pit?** Open it and press **Download**. Once the pit is archived, that file
+  can be added in the same way.
+- **No CryoPit?** The file opens on any computer. Each pit in it is a ZIP with its CSV
+  files, figures and photographs.
 
 ## With a USB drive
 
-Ana, Ben and Cleo come back from the field. Each has CryoPit on their own laptop:
-Ana with 2 pits, Ben with 3, Cleo with 1. They want all 6 on Ana's, the main
-computer.
+Ana, Ben and Cleo come back from the field. Ana's laptop has 2 pits, Ben's 3 and
+Cleo's 1. They want all 6 on Ana's, the main computer.
 
 1. **On Ben's laptop:** plug in the drive, press **Back up** at the top right of
    Home and choose the drive. When it says **✓ Backed up**, take the drive out.
@@ -24,19 +52,13 @@ computer.
    Cleo's laptop    1 new pit      Add
    ```
 
-   Press **Add** on both. Ana now has all 6 pits, with their photographs and
-   history. Ben and Cleo keep their own.
-
-**Add** writes each pit into the database on Ana's laptop and puts its files in
-`exports` there, as if it had been typed in on that laptop. So this is also the way to a
-central computer in the lab that has everyone's pits. If the central computer is a
-server where people sign in, see [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
-
-**All 6 on every laptop?** On Ana's, press **Back up** and choose the drive as well.
-Then plug it into Ben's and Cleo's once more and press **Add**.
+   Press **Add** on both. Ana now has all 6 pits. Ben and Cleo keep their own.
 
 **The next day** Ben and Cleo only plug the drive in. What is new or changed is
 copied by itself, and Ana's laptop offers just that.
+
+**All 6 on every laptop?** On Ana's, press **Back up** and choose the drive as well.
+Then plug it into Ben's and Cleo's once more and press **Add**.
 
 What is on the drive: [a folder for each laptop, a ZIP for each
 pit](BACKUP_RESTORE.md#how-it-works).
@@ -49,45 +71,42 @@ same folder, one that all of you can open. In Google Drive that is a shared driv
 not bring laptops together. With internet, each laptop is then offered the others'
 pits.
 
-## By email
+## When a pit was changed on two laptops
 
-1. **On Ben's laptop:** open **CryoPit backup** and in it **Ben's laptop**. Each pit is
-   one ZIP. Attach those you want to send.
-2. **On Ana's laptop:** save them in **CryoPit backup** there. In a few seconds Home
-   offers them. Press **Add**.
+Ben corrects a temperature in a pit that Ana has too. Meanwhile Ana corrects its snow
+depth. When the copy arrives, CryoPit shows what differs and asks:
 
-- **CryoPit backup** is in the place each laptop [backs up to](BACKUP_RESTORE.md#turn-it-on).
-  No place yet? Press **Back up**, then **Another folder…**, and choose the Desktop.
-- **Not the ZIP from Download.** That has the CSV files and figures, for your analysis.
-  CryoPit cannot add a pit from it.
-- The ZIPs may be in a folder there, and Safari or Windows may have unpacked them.
-- A website such as Google Drive's works the same way: Ben uploads the ZIPs, Ana
-  downloads them.
-- A pit that changed later is sent again, and Ana is offered the change.
-- An email takes about 25 MB. For many photographs, use a cloud folder.
+> **Which one counts?**
+
+Press **Keep this one** under the right one. The photographs of both are kept. If the
+other one has a value you need as well, note it down first and type it in afterwards.
+
+**Not now** leaves everything as it is. Add the file again when you know.
+
+When it comes from a drive or a cloud folder, press **Back up** on Home, then
+**Choose…** beside the pit.
 
 ## When a pit is left out
 
-CryoPit never replaces a pit when it is unsure. What you have stays as it is, and
-the Backup page says which pits were left out and why.
+CryoPit never replaces a pit when it is unsure. It says which one it left out and why,
+and mostly what to do. The rest:
 
 | It says | What to do |
 |---|---|
-| Changed both here and on the laptop | Compare the two. Put what is missing into the pit on the main computer, photographs too. Then delete the pit on the laptop. |
 | Pit ID … is already used here | Two different pits have the same Pit ID. Change one of them. |
 | Its folder would have the same name as that of pit … here | The two Pit IDs differ only in a space, a sign or capitals, like **Pit 1** and **Pit_1**. Change one of them. |
-| The folder … is in exports here, and no pit has it | Move that folder out of `exports`. |
-| Its folder is not in exports here any more | Open the pit, press **Archive Changes**, then **Add**. |
-| With the laptop's photographs this pit would have more than … | Delete photographs you do not need, here or there. |
-| This pit is not finished here | Press **Recover** under Needs attention on Home. |
+| The folder … is in exports here, and no pit has it | Move that folder out of `CryoPit-data/exports`. |
+| With the photographs in the copy this pit would have more than … | Delete photographs you do not need, here or there. |
 | It was made with a newer CryoPit | Update CryoPit on the main computer. |
 
-The laptop's version is safe in its folder in **CryoPit backup**: a ZIP that you
-can open and compare. Once the cause is gone, the pit is offered again.
+Then add it again.
 
 ## Good to know
 
-- Do it as often as you like. Adding a pit twice does no harm.
+- **It is as if you had typed the pits in here.** They are in this computer's database,
+  and their files in `exports`. So this is also the way to a central computer in the lab.
+  Is that a server where people sign in? See
+  [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
 - Deleting a pit, or a photograph, on a laptop does not delete it on the main computer.
 - What you deleted yourself does not come back: not a pit that you deleted for good,
   and not a photograph.

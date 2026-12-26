@@ -1,22 +1,5 @@
 # Future work
 
-## Add from a file
-
-Pits will often come by email. Today someone saves the ZIP in **CryoPit backup** and
-then presses **Add** ([how](../MERGING.md#by-email)). A button on Home could take the ZIP
-straight from Downloads and put the pit in the database and in `exports`.
-
-To settle:
-
-- **The ZIP from Download.** It is the one people will send without thinking, and it
-  cannot be added: the pit's record and history are not in it. It could carry them once
-  the pit is archived. Until it does, the button has to say so, and what to send instead.
-- **What it takes.** One pit, several at once, a laptop's whole folder as one ZIP, and
-  perhaps a pit that Safari has unpacked.
-- **On a server where people sign in.** The pits would belong to whoever is signed in,
-  so people could bring in their own, without the command for the server. Uploads that
-  large need a limit, here and in the proxy.
-
 ## A phone app for the field laptop
 
 Today a phone uses CryoPit in its browser: the laptop opens CryoPit to the
@@ -68,11 +51,13 @@ pit can query a read-only copy of the database. Shared access would add:
 - Handing pits over when someone leaves, a log of reads and changes across
   owners, and a plan for an institution that changes its identifiers.
 
-## Field transfer
+## Pits as files
 
-Signed transfer files, an import page for administrators, tools for
-resolving conflicts, and a way to carry deletions. Not two-way sync without
-a new design for conflicts and permissions.
+- **Field by field** where a pit was changed on two computers. Today one version counts as
+  a whole.
+- **Signed files**, which say who made them, and a page for administrators that adds pits
+  for other people.
+- **A way to carry deletions.** Not two-way sync without a new design for permissions.
 
 ## The page
 

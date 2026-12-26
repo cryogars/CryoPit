@@ -92,16 +92,20 @@ delete, where the platform allows; CryoPit warns once where it does not. All
 such work is journaled, so an interruption is recoverable, but without
 flushing a power cut is riskier.
 
-## Transfer files
+## Pits from a file
 
-An import treats a transfer ZIP as untrusted. Before changing anything, it
-refuses unsafe paths, links, encrypted or duplicate members, undeclared
-files, oversized contents, checksum mismatches, invalid IDs, broken revision
-chains and photo lists that do not match. A checksum proves a file is intact,
-not who made it: move transfer files by a route you trust, and keep them. The
-person importing chooses the owner (`--owner`); the owner named in the file
-is kept only as history. An import pauses writes and checks its plan again
-before changing anything.
+A pit that arrives in a file, by email or on a drive, is untrusted. Before changing
+anything, CryoPit refuses unsafe paths, links, encrypted or duplicate members,
+undeclared files, oversized contents, checksum mismatches, invalid IDs, broken
+revision chains and photo lists that do not match.
+
+A checksum proves that a file is intact, not who made it. Add pits from people you
+know. On a server they belong to the person who adds them, or to the `--owner` of the
+command; the owner named in the file is kept only as history. Adding pauses other
+changes, and checks again before it writes.
+
+**A copy that is sent holds the whole pit:** its place and its people, its
+photographs with the time and place a phone put in them, and every earlier version.
 
 ## Testing
 

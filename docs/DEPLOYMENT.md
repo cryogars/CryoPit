@@ -195,7 +195,11 @@ python -m cryopit.ops --data-dir /var/lib/cryopit restore /mnt/backups/cryopit-2
 
 ## Pits from field laptops
 
-The USB drive the laptops [back up to](BACKUP_RESTORE.md) has all that is needed: in
+People who sign in can add their own: **Add from file** on Home takes a copy that was
+[sent by email](MERGING.md#by-email) or made on their laptop with **Send a copy**. The
+pits then belong to whoever added them.
+
+To take in whole laptops at once, there is a command. The USB drive the laptops [back up to](BACKUP_RESTORE.md) has all that is needed: in
 **CryoPit backup** there is a folder for each laptop. Copy it to the server:
 
 ```bash
@@ -230,17 +234,19 @@ Each pit gets one of these words:
 | `already` | Here already, perhaps with later changes. Nothing to do. |
 | `resume` | An earlier import was interrupted. It is finished. |
 | `imported` | Done. |
-| `conflict` | Left as it is, and it says why ([what to do](MERGING.md#when-a-pit-is-left-out)). The laptop's version is kept in `exports/.transfer-conflicts/`. |
+| `both` | Changed here and on the laptop. It stays as it is until you say which one counts: run the command again for that pit's ZIP with `--keep here` or `--keep there`. Photographs of both are kept. |
+| `conflict` | Left as it is, and it says why ([what to do](MERGING.md#when-a-pit-is-left-out)). |
 | `error` | Did not work, and it says why. Fix that and run the command again. |
 
 - Taking in the same folder again does no harm: only what is new or changed is added.
 - CryoPit can stay open. Changes wait while a pit is taken in, are refused after 15
   seconds, and `/readyz` answers `503`. Behind a load balancer, drain the node first.
 - `--report result.json` saves a record. Keep it with the laptop's folder.
-- Without a USB drive, make one file on the laptop, in its CryoPit folder, and import
-  that: `.venv/bin/python -m cryopit.transfer export --output ~/Desktop/laptop-A.zip`.
-  `--site-id`, once for each pit, sends only some. The id is in
-  `.cryopit-archive.json` in the pit's folder.
+- Without a USB drive, press **Send a copy** on the laptop, then **Select all** and
+  **Download**. The command takes that file in place of the folder.
+- The same without the page: `.venv/bin/python -m cryopit.transfer export --output
+  ~/Desktop/laptop-A.zip`, in the laptop's CryoPit folder. `--site-id`, once for each
+  pit, sends only some. The id is in `.cryopit-archive.json` in the pit's folder.
 
 ## Sizing the server
 

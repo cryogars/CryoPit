@@ -45,9 +45,28 @@ CryoPit backup/
 ├── Read me.txt
 ├── Ana's laptop/       one folder per computer
 │   ├── pits.json       a list of what is in it
-│   └── WY2026_….zip    one ZIP per pit, with everything in its folder
+│   └── WY2026_….zip    one ZIP per pit
 └── Ben's laptop/
 ```
+
+## A pit's ZIP
+
+**Download**, **Send a copy** and the backup all make the same ZIP: everything in the
+pit's folder, and one file more.
+
+```text
+WY2026_RIDGE20260210_20260210.zip
+├── cryopit.json        the pit as CryoPit knows it, with its history
+├── csv/
+├── figures/
+└── uploads/            the photographs
+```
+
+With `cryopit.json` in it, CryoPit can add the pit on another computer
+([how](MERGING.md#by-email)). For your analysis you do not need it.
+
+**Send a copy** puts these ZIPs together in one file, such as
+`Ben's laptop 3 pits 2026-02-12.zip`.
 
 ## Good to know
 
@@ -61,7 +80,8 @@ CryoPit backup/
   backup](BACKUP_RESTORE.md): press **Restore** on Home.
 - **Keep files of your own somewhere else.** A file that you put in a pit's folder
   is not part of the pit, and not in its backup.
-- **Download** gives you the same files as a ZIP. It does not archive the pit.
+- **Download** gives you the same files as a ZIP. It does not archive the pit. Before you
+  archive, the ZIP is called a draft, and CryoPit cannot add it anywhere.
 - **Needs attention** on Home lists a pit whose archive was interrupted, by a
   power cut for example. Press **Recover** to finish it.
 - **Keep the CryoPit-data folder out of iCloud, OneDrive, Dropbox and Google

@@ -52,8 +52,7 @@ will not store photos (a private Safari window) keeps them in the page instead.
 The type is read from the file's first bytes, not its name. HEIC becomes JPEG at
 quality 95 with no chroma subsampling, or is stored as it is if `pillow-heif` is
 missing. A photo is a duplicate when its bytes, pit, category and layer match.
-Layer folders are named by depth, because layer numbers change when one is
-inserted. Files the database does not know are left out of every copy;
+Files the database does not know are left out of every copy;
 `POST /api/attachments/<site_id>/reconcile` moves them to `.attachment-orphans/`.
 
 - **A file that is gone** is marked `missing` by `check_files()`: when CryoPit starts,
@@ -63,6 +62,24 @@ inserted. Files the database does not know are left out of every copy;
   forgotten it. Its row in `attachment_uploads` stays, as `cancelled` and with the
   file's fingerprint, so that adding another laptop's copy of the pit does not bring
   the photo back (`transfer.deleted_photos()`).
+
+### A layer's photographs
+
+They are filed by the layer's depths, not its number, because numbers change when a
+layer is inserted. Depths get corrected, though, and the photographs go along:
+
+- **In the form** each row of Stratigraphy remembers under which depths its photographs
+  are (`data-at`, `83_layer_photos.js`), also while it is typed into, sorted, pasted
+  over or restored from a draft. Archive sends `photo_moves`: which layer has other
+  depths now, since which revision. Sent twice, or after the pit was archived elsewhere,
+  it does nothing the second time.
+- **Between computers** there is no such list. A photograph that the version that counts
+  has under one of its layers shows where that layer was before, and the others of that
+  layer go along (`layer_photos.followed()`). One without such a neighbour stays under its
+  old depth, visible in Attachments.
+- **The files follow the database.** `check_files()` finds a file that is not where its
+  row says elsewhere in `uploads/`, by its fingerprint, and puts it there. So a crash
+  between the two needs no journal, and a photo moved by hand comes back too.
 
 ## Deleting
 
@@ -83,16 +100,26 @@ that it is open.
 They copy into `.cryopit-copy-…` beside the data, then rename. A restore moves
 everything or, when one move fails, nothing.
 
-## Transfers
+## Pits as files
 
-An import takes a laptop's revision only when it continues the central one. If
-both were edited since they parted, it is a conflict, whatever the timestamps
-say. Rows are rebuilt from the revision and checked again, never copied: row
-numbers mean nothing in another database. When only the central pit changed, just
-the laptop's new photographs are taken. Work in progress is in
-`exports/.transfer-staging/`, where **Recover** on Home finds the photographs of an
-import that was cut off, conflicts in `.transfer-conflicts/`, and the record
-of each import in `transfer_imports` and `transfer_import_items`.
+A pit's ZIP is its folder and `cryopit.json`: the revisions, the list of photographs and
+a SHA-256 of every file. **Download**, **Send a copy**, the backup folder and the command
+all write it with `transfer.create_transfer()`, and all read it with `import_transfer()`,
+one pit at a time.
+
+- **Sending** (`send.py`) puts the ZIPs of several pits in one file, as they are.
+- **Adding** (`receive.py`) takes that file, a pit's own ZIP, a computer's folder from
+  **CryoPit backup**, or what Safari made of them when it unpacked. The page sends it in
+  pieces, each a request of its own, so no proxy has to allow a large one.
+- **A newer version** is taken when it continues the one here. Rows are rebuilt from the
+  revision and checked again, never copied: row numbers mean nothing in another
+  database. When only the pit here changed, just new photographs are taken.
+- **Changed on both sides** (`both`), someone has to say which counts, whatever the clocks
+  say. `differences.py` lists what differs. The choice becomes a revision that continues
+  both, so the next copy from either computer knows it. The same typed twice is no choice.
+- **Work in progress** is in `exports/.transfer-staging/`, where **Recover** on Home finds
+  the photographs of an import that was cut off. The record of each import is in
+  `transfer_imports` and `transfer_import_items`.
 
 ## Backup folder
 
@@ -100,7 +127,7 @@ of each import in `transfer_imports` and `transfer_import_items`.
 writes only in its own folder there, which `pits.json` marks with a random id; the
 id, the place and what is already copied are in `backup.json` in the data folder.
 
-- **One file per pit**, a transfer file of that pit, so a change copies one pit.
+- **One file per pit**, its ZIP, so a change copies one pit.
   A pit is copied again when its fingerprint changes: its revision, its
   photographs, its folder name. One that could not be copied is tried again when
   anything is saved, or after 5 minutes.
