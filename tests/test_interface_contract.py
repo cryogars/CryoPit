@@ -247,6 +247,11 @@ def test_a_message_or_mark_has_a_shape_as_well_as_a_color():
             f"{mark} has a color and no drawing"
 
 
+def test_a_long_name_leaves_a_messages_close_button_in_view():
+    # On a phone, the name of a pit's folder pushed it off the screen.
+    assert re.search(r"^\.toast\{[^}]*overflow-wrap:anywhere", CSS_BASE, re.M)
+
+
 def test_messages_speak_in_one_voice():
     said = [m.group(2) for path in sorted((ROOT / "cryopit/static/js").glob("*.js"))
             for m in re.finditer(r"""\b(?:setst|toast|attachMsg|say)\(\s*(['"`])((?:(?!\1).)+)\1""", path.read_text(encoding="utf-8"))]

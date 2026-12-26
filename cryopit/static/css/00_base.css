@@ -783,6 +783,7 @@ table.it.group-none tbody{opacity:.42}
 #toasts::-webkit-scrollbar{display:none}
 .toast{display:flex;align-items:flex-start;gap:9px;padding:11px 9px 11px 15px;border:1px solid var(--rule);border-radius:var(--r);
   background:var(--panel);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:20px;white-space:pre-line;
+  overflow-wrap:anywhere;   /* a folder's long name, and the × still in view */
   box-shadow:0 10px 26px -14px rgba(6,20,32,.45);pointer-events:auto;animation:toast-in .2s cubic-bezier(.2,.8,.3,1)}
 /* how it went, in one mark (98_icons.css) */
 .toast.ok::before,.toast.err::before{content:'';margin-top:2px}
