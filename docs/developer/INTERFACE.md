@@ -38,9 +38,10 @@ with gloves: clear labels, units on every number, large targets, few words.
   when it is short (`class="ri half"`). The lines between fields are gaps in the card.
 - **Tables** follow the room their card has, by container queries (`00_base.css`), so the same
   rules serve a phone, an iPad and a laptop with both side panels open. Headings wrap, then
-  cells draw closer, then each layer or SSA reading becomes a small form. A cell's label there
-  is its heading, or the heading's `data-short`. Columns of numbers take what they need, and
-  Comments (`th.rest`) the rest. A typed number is never cut.
+  cells draw closer, then each layer or SSA reading becomes a card of its own (`.by-row`), ruled
+  like the other cards: a cell's label is its heading, Top and Bottom stand out, the whole
+  Photos box is the camera. Columns of numbers take what they need, and Comments (`th.rest`)
+  the rest. A typed number is never cut.
 - **The checklist** in Instruments is the same list on every screen: the name, its serial
   number once it is used, and Y/N at the right edge. No headings.
 - **Identity** keeps the paper sheet's order, with all the coordinates in one card.
@@ -76,9 +77,17 @@ changed, so the focus stays (`_bkRows()`).
 
 - A number changes only when typed: scrolling and arrow keys never step it, and it has no
   stepper arrows.
+- A number field takes digits, a point and a minus, whatever the keyboard (`20_tables.js`).
 - `0,5` is read as 0.5. In Elevation and UTM a comma marks thousands.
+- Two coordinates pasted into Latitude or Longitude, as a map gives them, fill both
+  (`readCoords()`). Three numbers, or one that cannot be a latitude, fill nothing.
+- Campaign holds the water year unless something else is typed. It can be emptied: the year is
+  then its gray placeholder, and comes back when the field is left.
 - Dates are typed `YYYYMMDD` and times `HHMM`; both are kept as ISO in the files.
 - In tables, Enter and ↓ go down, ↑ goes up, and neither adds a row.
+- A phone's keyboard goes away with its own key (`enterkeyhint` says next or done), with a tap
+  beside the fields, and when the field scrolls out of sight (`initKeyboardAway()`). By itself
+  Safari leaves it open.
 - What is being typed in stays where it is on the screen when a message or the chart comes
   in above it (`holdStill()`).
 - Pasted cells fill down and across from the cursor and add rows as needed. A

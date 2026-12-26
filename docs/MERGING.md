@@ -19,7 +19,8 @@ Ben has 3 pits. Ana collects everyone's.
    **Send a copy** at the top right. The new pits are ticked already. Press
    **Download**, and attach the file to an email.
 2. **On Ana's laptop:** save the file from the email, in any folder. Open CryoPit, press
-   **Add from file** at the top right, and choose the file. It says
+   **Add from file** at the top right, and choose the file. Or drag the file with the
+   mouse from its folder onto the list of pits, and let go. It says
 
    ```text
    3 pits added from Ben's laptop.
@@ -36,8 +37,8 @@ gone. To send a pit once more, to someone else for example, tick it yourself.
   Send it as a link, from Google Drive for example, or turn **Photos** off. A pit whose
   photos stayed behind is ticked again the next time.
 - **Unpacked by itself?** Safari does that with what it downloads: there is a folder in
-  place of the file. Press **Add from file**, open that folder, and choose all the ZIPs
-  in it.
+  place of the file. Drag the folder onto the list of pits. Or press **Add from file**,
+  open that folder, and choose all the ZIPs in it.
 - **No CryoPit?** The file opens on any computer. Each pit in it is a ZIP with its CSV
   files, figures and photographs.
 

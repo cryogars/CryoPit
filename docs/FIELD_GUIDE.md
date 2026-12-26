@@ -19,7 +19,8 @@ each one.
   offer it, and small spelling mistakes are fine.
 - **Coordinates.** Type latitude and longitude, or UTM. CryoPit fills in the
   other pair and names the place underneath. If that is not where you are, check
-  for a missing minus sign: longitude is negative in the Americas.
+  for a missing minus sign: longitude is negative in the Americas. Copied both from
+  a map? Paste them into Latitude, and Longitude is filled in too.
 - **Heights** are in centimeters up from the ground. The ground is 0, and the
   surface is the total depth. Below the ground is negative.
 - **Tables.** Enter the total depth first. **Fill every … cm** then writes the
@@ -28,6 +29,7 @@ each one.
   and paste.
 - **Photographs.** Use the camera on a layer in Stratigraphy, or Attachments for
   the pit wall and the paper sheet.
+- **On a phone,** tap beside the fields to put the keyboard away.
 
 Pasted the wrong thing, or removed a row by mistake? Press **Undo** in the
 message that appears. It stays for 12 seconds.
@@ -65,8 +67,8 @@ stays on this one.
   phone, **Archive**).
 - **Send it to someone:** press **Send a copy** on Home (on a phone, the box with the
   arrow up). Your new pits are ticked already. Press **Download**, and attach the file
-  to an email. Whoever has CryoPit adds them with **Add from file**
-  ([more](MERGING.md#by-email)).
+  to an email. Whoever has CryoPit adds them with **Add from file**, or drags the
+  file onto the list of pits ([more](MERGING.md#by-email)).
 - **Your team has a CryoPit on a server?** Do not type the pit again. **Send a copy**
   here, then **Add from file** there ([how](MERGING.md#on-a-server)).
 - **Print it, or save it as a PDF:** ⌘P on a Mac, Ctrl+P on Windows and Linux. On a
