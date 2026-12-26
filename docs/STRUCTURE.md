@@ -58,7 +58,7 @@ CryoPit backup/
   included. To delete a pit, use **Delete Pit** at the end of its form.
 - **A folder is gone?** Put it back. If you cannot, open the pit and press **Archive
   Changes**: CryoPit makes the folder again. Its photographs come back from [your
-  backup](BACKUP_RESTORE.md): press **Add** on Home.
+  backup](BACKUP_RESTORE.md): press **Restore** on Home.
 - **Keep files of your own somewhere else.** A file that you put in a pit's folder
   is not part of the pit, and not in its backup.
 - **Download** gives you the same files as a ZIP. It does not archive the pit.

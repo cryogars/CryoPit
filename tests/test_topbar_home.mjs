@@ -77,6 +77,32 @@ doc.getElementById("date").value = "2026-02-15";
 w.updateId();
 check(pitCrumb.textContent === "UPPERRIDGE20260215" && doc.title === "UPPERRIDGE20260215 · CryoPit",
   `the pit crumb and tab take the pit's ID ("${doc.title}")`);
+// A long ID that does not fit loses its middle: the day at its end always shows.
+check([...pitCrumb.children].map(part => part.textContent).join("|") === "UPPERRIDGE2026|0215",
+  "the crumb has the day in a part of its own");
+
+// A jump in the index. The figure is drawn on the way to Profile and past it to
+// Attachments, so its place is kept first, or the jump stops short of them.
+{
+  const main = doc.querySelector(".main"), figure = doc.getElementById("profile-wrap"), jumps = [];
+  main.scrollTo = to => jumps.push(to);
+  const jump = section => doc.querySelector(`.idx-item[data-t="${section}"]`).click();
+  jump("s11");
+  check(jumps.length === 1 && !figure.childElementCount, "no place is kept for the figure of an empty pit");
+  if (!doc.querySelector("#s4 tbody tr")) w.addRow("t");
+  const [height, temperature] = doc.querySelectorAll("#s4 tbody tr input");
+  height.value = "100"; temperature.value = "-5";
+  jump("s2");
+  check(!figure.childElementCount, "nor for a jump that does not pass it");
+  jump("s11");
+  check(jumps.length === 3 && figure.querySelector(".pf-first"), "a jump to Attachments keeps the figure's place");
+  w.figureCame();
+  check(jumps.length === 4, "a taller figure came: the jump goes on");
+  main.dispatchEvent(new w.Event("wheel", { bubbles: true }));
+  w.figureCame();
+  check(jumps.length === 4, "but not once the reader has scrolled");
+  height.value = temperature.value = ""; figure.replaceChildren();
+}
 doc.getElementById("site").value = "";
 w.updateId();
 check(pitCrumb.textContent === "New pit" && doc.title === "New pit · CryoPit",
@@ -104,7 +130,7 @@ w.eval("_renderWorkspaceRecovery")([{ site_id: "s1", pit_id: "BANNER20261216", s
 check(!attention.hidden && !hiddenByCss(attention) &&
   attention.textContent.includes("Banner Open"), "Needs attention appears when a pit needs recovery");
 w.eval("_renderWorkspaceRecovery")([], 2);
-check(!attention.hidden && attention.textContent.includes("2 stored attachment files are missing"),
+check(!attention.hidden && attention.textContent.includes("2 files · marked in the list"),
   "Needs attention appears when attachment files are missing");
 const photoState = async summary => {
   w.attachmentOutboxAllSummary = async () => summary;

@@ -96,7 +96,7 @@ function drawProfile(){
   // thing that actually changed was one number. The figure is drawn by
   // matplotlib on the server (publication typography, hatching, ICSSG grain
   // symbols), so the delay is inherent; the blank was not.
-  const prev=wrap.querySelector('img');
+  const prev=wrap.querySelector('img'),first=!prev;
   if(prev){wrap.classList.add('is-rendering');}
   else{wrap.innerHTML=_FIRST_DRAWING;}
   const{p,e}=validate();
@@ -126,6 +126,7 @@ function drawProfile(){
       open.type='button';open.className='fig-open';open.title='Enlarge';
       open.onclick=()=>showFigure(url);
       open.appendChild(img);wrap.appendChild(open);
+      if(first&&typeof figureCame==='function')img.onload=figureCame;
       if(_figureUrl)URL.revokeObjectURL(_figureUrl);
       _figureUrl=url;
       const pm=document.getElementById('p10-meta');

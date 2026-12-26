@@ -73,7 +73,7 @@ the Backup page says which pits were left out and why.
 
 | It says | What to do |
 |---|---|
-| Changed both here and on the laptop | Compare the two, and make the changes on the main computer. |
+| Changed both here and on the laptop | Compare the two. Put what is missing into the pit on the main computer, photographs too. Then delete the pit on the laptop. |
 | Pit ID … is already used here | Two different pits have the same Pit ID. Change one of them. |
 | Its folder would have the same name as that of pit … here | The two Pit IDs differ only in a space, a sign or capitals, like **Pit 1** and **Pit_1**. Change one of them. |
 | The folder … is in exports here, and no pit has it | Move that folder out of `exports`. |

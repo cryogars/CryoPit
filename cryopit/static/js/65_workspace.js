@@ -164,7 +164,7 @@ function _renderWorkspaceRecovery(pending,missing=0){
     // Nothing to press: each pit with missing files is flagged in the list.
     const note=document.createElement('div');note.className='workspace-recovery-note';
     note.appendChild(_attentionCopy('Missing files',
-      [`${missing} stored attachment file${missing===1?' is':'s are'} missing. Their pits are marked in the list.`]));
+      [`${missing} file${missing===1?'':'s'}`,'marked in the list']));
     box.appendChild(note);
   }
 }

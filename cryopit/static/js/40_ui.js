@@ -233,18 +233,28 @@ function openFullProfile(){
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&document.body.classList.contains('nav-open'))toggleNav(false);
 });
+let _jumpedTo=null;   // until the reader moves on
+['wheel','touchmove','mousedown','keydown'].forEach(type=>
+  document.addEventListener(type,()=>{_jumpedTo=null;},{capture:true,passive:true}));
 function nav(el){expandSection(el.dataset.t);
   _markSection(el.dataset.t);
+  _jumpedTo=el.dataset.t;
+  // the figure is drawn on the way to it, or past it
+  if(['s10','s11'].includes(_jumpedTo)&&typeof reserveFigure==='function')reserveFigure();
+  _scrollToSection(_jumpedTo);
+  if(window.matchMedia('(max-width:960px)').matches)toggleNav(false);
+}
+function _scrollToSection(id){
   _holdSpy(1000);   // the smooth scroll passes other sections on its way
-  if(el.dataset.t==='s10'&&typeof reserveFigure==='function')reserveFigure();
-  const target=document.getElementById(el.dataset.t);
+  const target=document.getElementById(id);
   const main=document.querySelector('.main');
   const top=target.getBoundingClientRect().top
             -main.getBoundingClientRect().top
             +main.scrollTop;
   main.scrollTo({top,behavior:'smooth'});
-  if(window.matchMedia('(max-width:960px)').matches)toggleNav(false);
 }
+// A pit of many layers has a taller figure than the place kept for it.
+function figureCame(){if(_jumpedTo==='s11')_scrollToSection('s11');}
 
 // The section list follows the form: the current section is the one at the
 // top of the column. It used to change only when clicked, so after scrolling

@@ -181,7 +181,7 @@ check(text(recovery.children[0]).includes("Senator Beck Basin, CO · 2026-03-02"
   check(date && date.textContent === "2026-03-02" && style.whiteSpace === "nowrap" && style.display !== "block",
     "the date stays whole, and on the same line, on a narrow screen");
 }
-check(recovery.children[1].tagName === "DIV" && text(recovery.children[1]).includes("1 stored attachment file is missing"),
+check(recovery.children[1].tagName === "DIV" && text(recovery.children[1]).includes("1 file · marked in the list"),
   "missing files are a note, not a button that goes nowhere");
 // jsdom has no IndexedDB, so the browser cannot keep queued photos: the one
 // case where the photo card shows with nothing queued.
