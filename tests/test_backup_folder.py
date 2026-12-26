@@ -39,6 +39,10 @@ if "flask" not in sys.modules:
 DRIVES, CLOUDS = [], []         # what every computer sees now
 
 
+STILL_THERE = ("Skyway20260210 is missing a photo that the backup still has. "
+               "Restore it below, or delete it in Attachments.")
+
+
 def place(path, kind="drive", writable=True):
     Path(path).mkdir(parents=True, exist_ok=True)
     return {"path": str(path), "name": Path(path).name, "kind": kind, "writable": writable, "in": ""}
@@ -710,6 +714,52 @@ def test_a_photograph_deleted_here_stays_deleted_here_and_stops_nothing():
     assert ana.round()["state"] == "done" and ana.photos(site_id)["again.jpg"] == "stored"
 
 
+def test_a_photograph_lost_for_good_does_not_stop_its_pit():
+    """Its file was deleted before it was ever copied, and the pit was then kept
+    out of the backup with all that was added later. But a copy that has the
+    photograph is never replaced by one without it."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id = ana.archive("Skyway")
+    lost = ana.photo(site_id, b"\xff\xd8\xfflost", "lost.jpg")
+    lost.unlink(), ana.photo(site_id)
+    ana.keeper.choose(drive["path"])
+    assert ana.round()["state"] == "done", ana.keeper.status()
+    assert ana.photos(site_id) == {"lost.jpg": "missing", "wall.jpg": "stored"}, "and Home says so"
+
+    def copied():
+        [name] = zips(ana.shelf(drive["path"]))
+        with zipfile.ZipFile(ana.shelf(drive["path"]) / name) as zf:
+            return sorted(n.rsplit("/", 1)[1] for n in zf.namelist() if n.endswith(".jpg"))
+    assert copied() == ["wall.jpg"]
+    ben.keeper.choose(drive["path"]), ben.round()
+    assert add_all(ben, "Ana")["added"] == 1 and ben.photos(site_id) == {"wall.jpg": "stored"}
+    before = [p.stat().st_mtime_ns for p in ana.shelf(drive["path"]).iterdir()]
+    ana.round(3)
+    assert [p.stat().st_mtime_ns for p in ana.shelf(drive["path"]).iterdir()] == before, "copied once"
+
+    # The file turns up again, and is copied too
+    lost.write_bytes(b"\xff\xd8\xfflost")
+    ana.attachment_storage.reconcile_site(site_id, "local", full=False)
+    assert ana.round()["state"] == "done" and copied() == ["lost.jpg", "wall.jpg"]
+    assert offers(ben.round()) == {"Ana": 1} and add_all(ben, "Ana")["updated"] == 1
+
+    # Now the copy has both. It stays as it is when a photograph is lost here
+    lost.unlink(), ana.archive("Skyway", density=300, site_id=site_id)
+    status = ana.round(2)
+    assert [n["message"] for n in status["not_copied"]] == [STILL_THERE]
+    assert copied() == ["lost.jpg", "wall.jpg"]
+    assert offers(status) == {"Ana": 1, "Ben": 0} and add_all(ana, "Ana")["updated"] == 1
+    assert ana.photos(site_id) == {"lost.jpg": "stored", "wall.jpg": "stored"}
+    assert ana.round()["state"] == "done" and copied() == ["lost.jpg", "wall.jpg"]
+
+    # Unless that copy was thrown away too: then nothing is lost by a new one
+    lost.unlink(), ana.archive("Skyway", density=350, site_id=site_id)
+    [name] = zips(ana.shelf(drive["path"]))
+    (ana.shelf(drive["path"]) / name).unlink()
+    assert ana.round()["state"] == "done" and copied() == ["wall.jpg"]
+
+
 def test_a_folder_moved_away_in_finder_comes_back():
     ana, ben = setup("Ana", "Ben")
     drive = stick("KINGSTON")
@@ -735,8 +785,7 @@ def test_a_folder_moved_away_in_finder_comes_back():
     ana.archive("Skyway", density=300, site_id=site_id)
     assert ana.photos(site_id) == {"wall.jpg": "missing"}
     status = ana.round()
-    assert [n["message"] for n in status["not_copied"]] == [
-        "Skyway20260210 is missing a photo file. Open the pit and see Attachments."]
+    assert [n["message"] for n in status["not_copied"]] == [STILL_THERE]
     assert add_all(ana, "Ana")["updated"] == 1 and ana.photos(site_id) == {"wall.jpg": "stored"}
     status = ana.round()
     assert (status["state"], status["waiting"], status["sources"]) == ("done", 0, []), "at once"
@@ -803,12 +852,13 @@ def test_a_pit_that_cannot_be_copied_says_why_and_stops_no_other():
     [mac] = setup("Mac")
     drive = stick("KINGSTON")
     bad, _ = mac.archive("Skyway"), mac.archive("County Line")
-    mac.photo(bad).unlink()
+    mac.photo(bad).write_bytes(b"\xff\xd8\xffturned in Preview")
     mac.keeper.choose(drive["path"])
     status = mac.round()
     assert (status["state"], status["waiting"]) == ("problem", 1), status
     [left] = status["not_copied"]
-    assert left["site"] == "Skyway" and left["message"].startswith("Skyway20260210 is missing"), left
+    assert left["site"] == "Skyway" and left["message"].startswith(
+        "Skyway20260210 has a photo that was changed outside CryoPit"), left
     assert zips(mac.shelf(drive["path"])) == ["WY2026_CountyLine20260210_20260210.zip"]
 
 
@@ -1156,6 +1206,23 @@ def test_two_photographs_whose_names_differ_only_in_capitals():
     assert ana.round()["state"] == "done"
 
 
+def test_a_photograph_arrives_though_the_old_pit_id_is_used_again():
+    """A pit was renamed here, and its old Pit ID given to another. Its laptop
+    still has it under the old one, with a new photograph: only that comes."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    site_id = ben.archive("Skyway", pid="PIT1")
+    ben.keeper.choose(drive["path"]), ben.round()
+    ana.keeper.choose(drive["path"]), ana.round(), add_all(ana, "Ben")
+    ana.archive("Skyway", site_id=site_id, pid="PIT2"), ana.archive("County Line", pid="PIT1")
+    ben.photo(site_id), ben.round()
+    status = ana.round()
+    [source] = [s for s in status["sources"] if s["name"] == "Ben"]
+    assert (source["changed"], source["blocked"]) == (1, []), source
+    assert add_all(ana, "Ben")["updated"] == 1 and ana.photos(site_id) == {"wall.jpg": "stored"}
+    assert sorted(ana.sql("SELECT site,pit_id FROM sites")) == [("County Line", "PIT1"), ("Skyway", "PIT2")]
+
+
 def test_two_pit_ids_with_one_folder_name():
     ana, ben = setup("Ana", "Ben")
     drive = stick("KINGSTON")
@@ -1165,6 +1232,22 @@ def test_two_pit_ids_with_one_folder_name():
     [source] = ana.keeper.status()["sources"]
     assert [b["message"] for b in source["blocked"]] == [
         "Its folder would have the same name as that of pit Pit 1 here. Change one of the two Pit IDs."]
+
+
+def test_restore_brings_back_everything_at_once():
+    """This computer's own backup has the pits of other laptops too. After a
+    loss they come from there, with one press, and not laptop by laptop."""
+    ana, ben = setup("Ana", "Ben")
+    drive = stick("KINGSTON")
+    ana.archive("Skyway"), ben.archive("County Line")
+    ben.keeper.choose(drive["path"]), ben.round()
+    ana.keeper.choose(drive["path"]), ana.round(), add_all(ana, "Ben"), ana.round()
+    for path in list(ana.data.iterdir()):
+        if path.name != "backup.json":
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    ana.db.init_db(), ana.start()
+    assert offers(ana.round()) == {"Ana": 2, "Ben": 0}
+    assert add_all(ana, "Ana")["added"] == 2 and ana.pits() == ["County Line", "Skyway"]
 
 
 def test_only_the_database_was_lost():

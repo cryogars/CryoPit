@@ -104,6 +104,9 @@ id, the place and what is already copied are in `backup.json` in the data folder
   A pit is copied again when its fingerprint changes: its revision, its
   photographs, its folder name. One that could not be copied is tried again when
   anything is saved, or after 5 minutes.
+- **A photograph whose file is gone** is left out, and the rest of its pit is copied.
+  But a copy that still has the photograph is never replaced by one without it: it
+  waits until the photograph is restored or deleted (`create_transfer(replaces=)`).
 - **One thread** does the work. It looks every 3 seconds at which drives are there
   and at least once a minute at the rest. Requests read its last status and leave
   word (`/api/backup`), so none waits for a drive.
@@ -114,8 +117,9 @@ id, the place and what is already copied are in `backup.json` in the data folder
   older backup was restored, is left alone. The computer starts another beside it
   and is offered the pits of the first.
 - **Adding** compares each line of the other folders with the pits here
-  (`transfer.compare()`) and imports what is new, one pit at a time. A pit in two
-  folders is offered once.
+  (`transfer.compare()`) and imports what is new, one pit at a time. A pit in
+  several folders is offered once: its latest version, from this computer's own
+  backup if that has it, or else from the computer it was recorded on.
 - **Deleting** a pit for good notes it in `forgotten_pits`. Its copy goes, now or when
   the drive is back, and other computers' copies of it are not offered.
 

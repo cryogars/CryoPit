@@ -529,7 +529,8 @@ class BackupFolder:
             return False
         return (line is None or not line["here"]
                 or self._settings["saved"].get(site_id) != pit["fingerprint"]
-                or line["revisions"][-1] != pit["revisions"][-1])       # an older index came back
+                or line["revisions"][-1] != pit["revisions"][-1]        # an older index came back
+                or not pit["photos"] <= set(line["photos"]))    # one was gone then, and is back
 
     def _tried(self, pit):
         """What a copy is tried of. Once anything was saved, or a photograph's file
@@ -539,11 +540,13 @@ class BackupFolder:
     def _copy(self, folder, site_id, pit, lines):
         """Copy one pit. False when it could not be copied, or changed just now."""
         tried = self._tried(pit)        # now: what is saved while it is copied counts
+        old = lines.get(site_id)
         with scratch(self.data) as tmp:
             made = Path(tmp) / "pit.zip"
             try:
                 transfer.create_transfer(made, db_path=self.db, export_dir=self.exports, owner=self.owner,
-                                         site_ids=[site_id], gate=contextlib.nullcontext)
+                                         site_ids=[site_id], gate=contextlib.nullcontext,
+                                         replaces=set(old["photos"]) if old and old["here"] else set())
             except Exception as exc:        # of this pit alone: the others go on
                 if isinstance(exc, transfer.TransferError):
                     why = str(exc)
@@ -554,7 +557,7 @@ class BackupFolder:
                 self._failed[site_id] = (tried, why, time.monotonic())
                 return False
             self._failed.pop(site_id, None)
-            line, old = line_from_zip(made), lines.get(site_id)
+            line = line_from_zip(made)
             if not line or line["revisions"] != pit["revisions"]:
                 return False
             line.update(file=file_name(line, lines), fingerprint=pit["fingerprint"], here=True)
@@ -593,6 +596,7 @@ class BackupFolder:
         best, blocked = {}, {folder: [] for folder in found}
         with contextlib.closing(get_conn(str(self.db))) as conn:
             for folder, (_, holds) in found.items():
+                mine = holds["writer"] == self._settings["writer"]
                 for site_id, line in holds["pits"].items():
                     if line["deleted"] or site_id in deleted or site_id in forgotten:
                         continue
@@ -601,10 +605,11 @@ class BackupFolder:
                         blocked[folder].append({"site": line["site"] or line["pit_id"],
                                                 "date": line["date"], "message": why})
                     elif word != "already":
-                        # One pit can be in two folders. The latest version
-                        # counts, then the computer it was recorded on.
+                        # One pit can be in several folders. The latest version
+                        # counts, then this computer's own backup, then the
+                        # computer it was recorded on.
                         rank = (line["here"], len(line["revisions"]), len(line["photos"]),
-                                line["origin"] == holds["installation"])
+                                mine, line["origin"] == holds["installation"])
                         if site_id not in best or rank > best[site_id][0]:
                             best[site_id] = (rank, folder, word, line)
         sources, offers = [], {}

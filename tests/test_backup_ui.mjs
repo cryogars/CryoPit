@@ -158,9 +158,9 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   // Pits that could not be copied
   p.w.loadPit = (...args) => p.opened.push(args);
   await p.now({ ...done, state: "problem", waiting: 1, not_copied: [{ site_id: "s1", site: "Skyway", date: "2026-12-18",
-    message: "SKYWAY20261218 is missing a photo file. Open the pit and see Attachments." }] });
+    message: "SKYWAY20261218 is missing a photo that the backup still has. Restore it below, or delete it in Attachments." }] });
   same(p.rows()[0].split(" / ")[1], "1 pit could not be copied. See below.", "one pit that cannot be copied is told apart from the place");
-  same(p.rows("#backup-left-list"), ["Skyway · 2026-12-18 / SKYWAY20261218 is missing a photo file. Open the pit and see Attachments."],
+  same(p.rows("#backup-left-list"), ["Skyway · 2026-12-18 / SKYWAY20261218 is missing a photo that the backup still has. Restore it below, or delete it in Attachments."],
     "with the reason");
   p.$("#backup-left-list button").click();
   same(p.opened, [["s1", "Skyway"]], "and opens when pressed");

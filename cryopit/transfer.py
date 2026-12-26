@@ -138,11 +138,12 @@ _REOPEN = "Close CryoPit and open it again."
 _ARCHIVE_AGAIN = "Open the pit and archive it again."
 
 
-def _source_attachment_rows(conn, site_id, folder: Path):
+def _source_attachment_rows(conn, site_id, folder: Path, replaces):
+    """The pit's photographs, and each one's key by its row number: None for one
+    that is left out because its file is gone (``replaces``: create_transfer)."""
     rows = conn.execute(
         """SELECT attachment_id,category,filename,sha256,top_cm,bottom_cm,
-                  uploaded_at,COALESCE(storage_status,'stored'),storage_error,
-                  pending_delete,trash_relpath
+                  uploaded_at,pending_delete,trash_relpath
              FROM attachments WHERE site_id=? ORDER BY attachment_id""",
         (site_id,),
     ).fetchall()
@@ -150,31 +151,35 @@ def _source_attachment_rows(conn, site_id, folder: Path):
     by_id = {}
     for row in rows:
         (attachment_id, category, filename, digest, top, bottom, uploaded_at,
-         status, storage_error, pending_delete, trash_relpath) = row
+         pending_delete, trash_relpath) = row
         if pending_delete or trash_relpath:
             raise TransferError(
                 f"Pit {site_id} has a photo that is still being deleted. {_REOPEN}"
             )
-        if status != "stored" or storage_error:
-            raise TransferError(
-                f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
-            )
         rel = target_relpath(category, top, bottom, filename)
         path = folder / rel
-        if not path.is_file():
-            raise TransferError(
-                f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
-            )
-        if sha256_file(path) != digest:
-            raise TransferError(
-                f"Pit {site_id} has a photo that was changed outside CryoPit: {filename}. "
-                "Delete it in Attachments and add it again."
-            )
         item = {
             "category": category, "filename": filename, "sha256": digest,
             "top_cm": top, "bottom_cm": bottom, "uploaded_at": uploaded_at,
             "relpath": rel,
         }
+        if not path.is_file():
+            if replaces is None:
+                raise TransferError(
+                    f"Pit {site_id} is missing a photo file. Open the pit and see Attachments."
+                )
+            if _attachment_key(item) in replaces:
+                raise TransferError(
+                    f"Pit {site_id} is missing a photo that the backup still has. "
+                    "Restore it below, or delete it in Attachments."
+                )
+            by_id[attachment_id] = None
+            continue
+        if sha256_file(path) != digest:
+            raise TransferError(
+                f"Pit {site_id} has a photo that was changed outside CryoPit: {filename}. "
+                "Delete it in Attachments and add it again."
+            )
         out.append(item)
         by_id[attachment_id] = _attachment_key(item)
     return out, by_id
@@ -202,11 +207,13 @@ def _source_upload_rows(conn, site_id, attachment_by_id):
             )
         attachment_key = None
         if status == "stored":
-            attachment_key = attachment_by_id.get(attachment_id)
-            if attachment_key is None:
+            if attachment_id not in attachment_by_id:
                 raise TransferError(
                     f"Pit {site_id} has a stored queue item without a stored attachment."
                 )
+            attachment_key = attachment_by_id[attachment_id]
+            if attachment_key is None:
+                continue            # its file is gone, and it was left out
         out.append({
             "queue_id": queue_id, "category": category,
             "original_filename": filename, "mime_type": mime,
@@ -258,11 +265,16 @@ def _source_revisions(conn, site_id, current_revision_id):
 
 
 def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
-                    owner=DEV_USER, site_ids=None, gate=maintenance):
+                    owner=DEV_USER, site_ids=None, gate=maintenance, replaces=None):
     """Create one checksum-verified field-to-central transfer ZIP.
 
     ``gate`` keeps the changes of a CryoPit that is open out meanwhile. That
-    CryoPit's own backup folder needs no gate: the storage lock is enough."""
+    CryoPit's own backup folder needs no gate: the storage lock is enough.
+
+    ``replaces``: the photographs in the older copy of a pit that this one will
+    replace. A photograph whose file is gone here is then left out, so that it
+    does not keep the rest of its pit out of the backup. But when the older copy
+    has it, that copy must stay, and so it is without ``replaces``."""
     output = Path(output).resolve()
     export_dir = Path(export_dir).resolve()
     db_path = Path(db_path).resolve()
@@ -288,7 +300,7 @@ def create_transfer(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                     installation_id = ensure_installation_id(conn)
                     sites = _wanted_sites(conn, owner, site_ids)
                     pit_ids = {row[0]: row[1] for row in sites}
-                    pits = [_stage_pit(conn, row, export_dir, stage, owner, installation_id)
+                    pits = [_stage_pit(conn, row, export_dir, stage, owner, installation_id, replaces)
                             for row in sites]
             return _write_bundle(stage, output, {
                 "format": FORMAT, "bundle_id": str(uuid.uuid4()),
@@ -326,7 +338,7 @@ def _wanted_sites(conn, owner, site_ids):
     return sites
 
 
-def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id):
+def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id, replaces):
     """Check one pit, copy its record and folder to stage, and return its line
     in the manifest."""
     (site_id, pit_id, raw_json, current_revision_id, export_folder,
@@ -358,7 +370,9 @@ def _stage_pit(conn, row, export_dir: Path, stage: Path, owner, installation_id)
     if not (folder / "csv").is_dir() or not (folder / "figures").is_dir():
         raise TransferError(f"Pit {site_id} is missing its CSV files or figures. {_ARCHIVE_AGAIN}")
 
-    attachments, attachment_by_id = _source_attachment_rows(conn, site_id, folder)
+    if replaces is not None:
+        check_files(conn, site_id, folder)      # Home says so, also of what is left out
+    attachments, attachment_by_id = _source_attachment_rows(conn, site_id, folder, replaces)
     uploads = _source_upload_rows(conn, site_id, attachment_by_id)
     revisions = _source_revisions(conn, site_id, current_revision_id)
     if canonical_json(revisions[-1]["payload"]) != canonical_json(payload):
@@ -816,7 +830,12 @@ def compare(conn, record, owner, export_dir: Path):
         if row and row[0] != site_id:
             return "conflict", f"Photo queue ID {upload['queue_id']} belongs to another pit."
 
-    duplicate = conn.execute(
+    # The laptop's version is the one here, or one this pit had before it was
+    # changed here: either way only photographs can be new, and the pit keeps
+    # its name.
+    tip = record["revisions"][-1]["revision_id"]
+    known = conn.execute("SELECT 1 FROM site_revisions WHERE revision_id=?", (tip,)).fetchone()
+    duplicate = not known and conn.execute(
         "SELECT date FROM sites WHERE owner=? AND pit_id=? AND site_id<>?",
         (owner, pit_id, site_id),
     ).fetchone()
@@ -869,17 +888,13 @@ def compare(conn, record, owner, export_dir: Path):
     if capacity_error:
         return "conflict", capacity_error
 
-    tip = record["revisions"][-1]["revision_id"]
     if pending:
         if pending == desired and destination_revision == tip:
             return "resume", "An earlier import stopped halfway."
         return "conflict", ("This pit is not finished here. Recover it on Home, under Needs "
                             "attention, then try again.")
 
-    # The laptop's version is the one here, or one this pit had before it was
-    # changed here: either way only photographs can be new.
-    changed_here = destination_revision != tip and conn.execute(
-        "SELECT 1 FROM site_revisions WHERE revision_id=?", (tip,)).fetchone()
+    changed_here = known and destination_revision != tip
     if not (export_dir / (export_folder or desired)).is_dir():      # moved or deleted by hand
         if changed_here:
             return "conflict", ("Its folder is not in exports here any more. Open the pit, press "
