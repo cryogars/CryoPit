@@ -152,15 +152,60 @@ changing them.
 
 ## Backups
 
+A server has no **Back up** button on Home: that is for a person's own computer. Run
+these as the account that runs CryoPit:
+
 ```bash
 python -m cryopit.ops backup --output /backups/cryopit-$(date +%F-%H%M).zip
+python -m cryopit.ops verify /backups/cryopit-2026-08-05-1800.zip
+python -m cryopit.ops restore /backups/cryopit-2026-08-05-1800.zip
 ```
 
-Without `--output` the ZIP goes to `backups/` in the data folder. It holds
-the database and every pit folder, and is verified before the command
-reports success. While it runs, CryoPit refuses writes and `/readyz` returns
-`503`. Never copy the live database file instead. To restore, see
-[BACKUP_RESTORE.md](BACKUP_RESTORE.md).
+- A backup holds the database and every pit folder, and is verified before the
+  command reports success. Never copy the live database file instead.
+- Without `--output` the ZIP goes to `backups/` in the data folder. Keep it out of
+  `exports/`, and copy it to another machine. `verify` checks that copy too.
+- Changes wait for a few seconds while it runs, and `/readyz` answers `503`.
+- Stop CryoPit before a restore. `--force` replaces the data that is there, and
+  keeps it beside the new with `.pre-restore-` in its name. Afterwards check
+  `/readyz`, **Needs attention** on Home and a few pits with photographs, make a
+  fresh backup, and only then delete the old.
+- Practice a restore on another machine before you need one.
+
+## Pits from field laptops
+
+Make a transfer file on the laptop, in its CryoPit folder. It holds every pit, with
+photographs and history. (Each ZIP in a laptop's [backup folder](STRUCTURE.md) is one
+too, for one pit.)
+
+```bash
+.venv/bin/python -m cryopit.transfer export --output ~/Desktop/laptop-A.zip
+```
+
+On the server, back up. Then see what would happen, without changing anything, and
+if it looks right run it again without `--dry-run`:
+
+```bash
+python -m cryopit.transfer import laptop-A.zip --owner SIGN-IN-NAME --dry-run
+```
+
+`--owner` is the sign-in name of the person whose pits these are. Each pit gets one
+of these words:
+
+| Word | Meaning |
+|---|---|
+| `new` | Not here yet. It is added. |
+| `fast_forward` | Here, but changed on the laptop since. It is updated. |
+| `attachments` | Here, and the laptop has more photographs. They are added. |
+| `already` | Here already, perhaps with later changes. Nothing to do. |
+| `resume` | An earlier import was interrupted. It is finished. |
+| `imported` | Done. |
+| `conflict` | Left as it is, and it says why ([what to do](MERGING.md#when-a-pit-is-left-out)). The laptop's version is kept in `exports/.transfer-conflicts/`. |
+| `error` | Did not work, and it says why. Fix that and import the file again. |
+
+Importing a file twice does no harm. To send only some pits, add `--site-id` and the
+pit's id for each to the export; the id is in `.cryopit-archive.json` in the pit's
+folder. `--report result.json` saves a record of the import.
 
 ## Sizing the server
 

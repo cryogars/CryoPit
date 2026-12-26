@@ -6,8 +6,7 @@ folder unless you chose another place:
 ```text
 CryoPit-data/
 ├── cryopit.db      every pit, in one database
-├── exports/        one folder per pit
-└── backups/        what Back up CryoPit makes
+└── exports/        one folder per pit
 ```
 
 ## A pit's folder
@@ -36,6 +35,20 @@ Lines that start with `#` describe the pit, and the last of them names the
 columns, as in SnowEx's own files. The table comes after them. `-9999` means
 there is no value.
 
+## The backup folder
+
+This is what [Back up](BACKUP_RESTORE.md) keeps on the drive or in the cloud folder
+you chose:
+
+```text
+CryoPit backup/
+├── Read me.txt
+├── Maria's MacBook/    one folder per computer
+│   ├── pits.json       a list of what is in it
+│   └── WY2026_….zip    one ZIP per pit, with everything in its folder
+└── Field laptop 2/
+```
+
 ## Good to know
 
 - **Open and copy these files freely, but change a pit in CryoPit.** The next
@@ -47,4 +60,5 @@ there is no value.
 - **Needs attention** on Home lists a pit whose archive was interrupted, by a
   power cut for example. Press **Recover** to finish it.
 - **Keep the CryoPit-data folder out of iCloud, OneDrive, Dropbox and Google
-  Drive.** Syncing can damage the database. Copy backups there instead.
+  Drive.** Syncing can damage the database. Choose one of them for your backup
+  instead.

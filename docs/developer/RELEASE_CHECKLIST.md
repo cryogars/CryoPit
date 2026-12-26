@@ -57,6 +57,15 @@
 - [ ] Original transfer ZIP, SHA-256, dry-run plan, and result report are retained for audit.
 - [ ] A post-import central backup verifies.
 
+## Backup folder
+
+- [ ] With a real USB drive on a Mac, Windows and Linux: choose it, archive a pit, see **Backed up**, take it out.
+- [ ] A Mac asks once whether Terminal may use the drive. Don't Allow is explained on the Backup page.
+- [ ] Taken out while it copies, the drive opens elsewhere, and copying goes on when it is back.
+- [ ] A second computer sees the drive and adds the pits, photographs included.
+- [ ] A cloud folder: the copies upload, and another computer is offered them.
+- [ ] A server with sign-in shows no Back up button.
+
 ## Operations
 
 - [ ] A backup is made and verifies; one stopped half way leaves CryoPit taking pits.

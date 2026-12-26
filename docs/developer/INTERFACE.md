@@ -25,6 +25,7 @@ with gloves: clear labels, units on every number, large targets, few words.
   **CryoPit** is the one way Home. **Archive** also says how the pit stands: blue when
   a press archives it, gray while it is blank or something it needs is missing (a press then
   lists what), "Archived" once it is (`refreshArchiveState()`). Both words hold one place, so nothing in the bar moves.
+  On Home that place says how all the pits stand: "Back up", "Backing up", "Backed up", or how many are not (`renderBackup()`).
 - **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖. Profile has
   none: it is there to look at.
 - **Right:** the live profile. Under 1240 px it is hidden, and what the densities come to
@@ -47,8 +48,15 @@ with gloves: clear labels, units on every number, large targets, few words.
 
 One search over one list, grouped by campaign, newest first. A row has the site,
 location, observers, date, depth and SWE. Only problems get a label. **Not archived
-yet** (Continue or Discard), **Needs attention**, **Photos to upload** and **Recently
-Deleted** show only when they hold something. `/` or ⌘K searches, ↑ ↓ move, Enter opens, Esc clears.
+yet** (Continue or Discard), **Needs attention**, **Photos to upload**, another computer's
+pits to **Add** and **Recently Deleted** show only when they hold something. `/` or ⌘K searches,
+↑ ↓ move, Enter opens, Esc clears.
+
+**Backup** and **Recently Deleted** are pages within Home (`openHomePage()`), with ‹ Pits to go
+back. On the Backup page the places are buttons, not radio buttons, where an arrow key alone
+would start a copy. What went wrong stands with the place it is about, and with a pit when it
+is about one. The page asks the server again while it is open, and changes only the words that
+changed, so the focus stays (`_bkRows()`).
 
 ## Messages
 

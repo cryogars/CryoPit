@@ -42,6 +42,13 @@ opened to the network (`CRYOPIT_HOST=0.0.0.0`) can reach every pit on it, and
 CryoPit warns of this when it starts. `CRYOPIT_ENABLE_EDIT=false` hides the
 pit list and stops anyone reopening, changing or deleting an archived pit.
 
+**The backup folder** runs only here, never on a server where people sign in. Its
+place can be chosen only in a browser on the laptop itself; other devices see
+neither its drives nor its folders. Anyone who can open the drive or the cloud
+folder can read the pits in it. A folder from someone else is not trusted: every
+name, size and version in it is checked, and each pit goes through the same checks
+as a transfer.
+
 ## What CryoPit checks
 
 - **CSRF.** A request that changes anything needs a token tied to its owner,

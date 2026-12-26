@@ -52,4 +52,5 @@ uploads/
 ```
 
 **Back them up.** CryoPit can make the data files and the figure again. It
-cannot make a photograph again. See [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
+cannot make a photograph again. [Back up](BACKUP_RESTORE.md) on Home copies them
+with their pit.

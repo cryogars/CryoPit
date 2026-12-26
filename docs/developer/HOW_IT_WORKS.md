@@ -84,6 +84,34 @@ the laptop's new photographs are taken. Work in progress is in
 import that was cut off, conflicts in `.transfer-conflicts/`, and the record
 of each import in `transfer_imports` and `transfer_import_items`.
 
+## Backup folder
+
+`backup_folder.py` keeps a copy of every pit where the user chose. Each computer
+writes only in its own folder there, which `pits.json` marks with a random id; the
+id, the place and what is already copied are in `backup.json` in the data folder.
+
+- **One file per pit**, a transfer file of that pit, so a change copies one pit.
+  A pit is copied again when its fingerprint changes: its revision, its
+  photographs, its folder name.
+- **One thread** does the work. It looks every 3 seconds at which drives are there
+  and at least once a minute at the rest. Requests read its last status and leave
+  word (`/api/backup`), so none waits for a drive.
+- **A file gets its name when it is whole**, flushed to the drive and read back.
+  The ZIPs count, not the index: lines it lacks are read from the ZIPs, so a drive
+  can come out at any moment.
+- **Nothing newer is lost.** A folder holding a revision unknown here, as after an
+  older backup was restored, is left alone. The computer starts another beside it
+  and is offered the pits of the first.
+- **Adding** compares each line of the other folders with the pits here
+  (`transfer.compare()`) and imports what is new, one pit at a time. A pit in two
+  folders is offered once.
+- **Deleting** a pit for good notes it in `forgotten_pits`. Its copy goes, now or when
+  the drive is back, and other computers' copies of it are not offered.
+
+`backup_places.py` finds the drives and cloud folders. It opens nothing on them,
+because a Mac asks the user before a program may. `backup_files.py` reads and
+writes one computer's folder and trusts nothing it finds there.
+
 ## Density
 
 `density.py` is the authority. The live panel repeats its rules in JavaScript,

@@ -5,7 +5,7 @@ replaces the program and leaves your pits alone.
 
 ## On a laptop
 
-1. Double-click **Back up CryoPit**, then close CryoPit.
+1. See that Home says **Backed up** ([how](BACKUP_RESTORE.md)), then close CryoPit.
 2. Download the new version and unzip it next to the old one.
 3. If you made a settings file called `.env` in the old folder, copy it to the
    new one.
@@ -16,10 +16,8 @@ program folder.
 
 ## Going back
 
-Close the new version and start the old one. If the release notes say the new
-version changed the database, first restore the backup you made in step 1
-([how](BACKUP_RESTORE.md)). Pits you archived after that backup will not be in
-it.
+Close the new version and start the old one. If a new version changes the
+database, its release notes say what to do before you update.
 
 ## On a server
 

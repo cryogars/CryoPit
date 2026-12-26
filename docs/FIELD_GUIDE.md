@@ -65,8 +65,10 @@ this one.
   the pit and its figure, then the measurements.
 - **Delete it:** **Delete Pit** is at the end of the form. You can get the pit
   back from Recently Deleted for 30 days.
-- **Back up** at the end of the day with **Back up CryoPit**, and copy the newest
-  ZIP to another device.
+- **Back up:** press **Back up** at the top right of Home once and choose a USB
+  drive or a cloud folder. From then on CryoPit copies every pit there by itself.
+  Before you pack up, plug in the drive and wait for **Backed up**
+  ([more](BACKUP_RESTORE.md)).
 
 ## More
 

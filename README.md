@@ -31,16 +31,15 @@ work.
 - **Windows:** double-click `install\Windows\Install CryoPit.bat`
 - **Linux:** run `bash install/Linux/install.sh`
 
-This puts two new files in the CryoPit folder: **Start CryoPit** and **Back up
-CryoPit**.
+This puts a new file in the CryoPit folder: **Start CryoPit**.
 
 **4. Start.** Double-click **Start CryoPit**. It opens in your browser. A small
 window opens too: leave it open while you work, and close it to stop CryoPit.
 (Linux: `./start-cryopit.sh`)
 
-**5. Back up** after each field day. Double-click **Back up CryoPit**, then copy
-the newest ZIP from `CryoPit-data/backups` to a USB drive or another computer.
-(Linux: `./backup-cryopit.sh`)
+**5. Turn on the backup.** Press **Back up** at the top right and choose a place: a
+USB drive, or your iCloud, OneDrive, Dropbox or Google Drive. You do this once.
+CryoPit then keeps a copy of every pit there by itself.
 
 Next, read the one-page **[field guide](docs/FIELD_GUIDE.md)**.
 
@@ -95,7 +94,7 @@ trust, such as your team's own hotspot.
 
 | Looking after CryoPit | |
 |---|---|
-| [Backup and restore](docs/BACKUP_RESTORE.md) | Keeping your data safe |
+| [Backup and restore](docs/BACKUP_RESTORE.md) | A copy of every pit, and getting pits back |
 | [Updating](docs/UPGRADE_ROLLBACK.md) | Moving to a new version |
 | [Combining laptops](docs/MERGING.md) | Bringing several laptops' pits together |
 | [Settings](docs/CONFIGURATION.md) | Changing the data folder, campaign and more |

@@ -33,8 +33,8 @@ The rest of this page is every setting in full, for people who run a server.
 ## Where settings come from
 
 CryoPit reads the `.env` next to `README.md` and no other. A variable set in the
-environment wins over the same line in `.env`. Start CryoPit, Back up CryoPit and
-the `cryopit.ops` and `cryopit.transfer` commands all use the same settings.
+environment wins over the same line in `.env`. Start CryoPit and the
+`cryopit.ops` and `cryopit.transfer` commands all use the same settings.
 
 ## Installing
 
@@ -64,7 +64,7 @@ How many threads a shared server needs:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals and `.locks/storage.lock`) and `backups/` (Back up CryoPit's ZIPs). `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
+| `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals and `.locks/storage.lock`) and `backups/` (the ZIPs of `cryopit.ops backup`). The place chosen with **Back up** on Home is noted in `backup.json`. `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
 | `CRYOPIT_SQLITE_JOURNAL` | `WAL` | SQLite journal mode — see the table below. |
 
 ### SQLite journal modes

@@ -1,72 +1,86 @@
 # Backup and restore
 
-## Back up
+A backup is a second copy of your pits in another place, for the day a laptop is
+lost, broken or replaced.
 
-Double-click **Back up CryoPit** in the CryoPit folder. It puts everything, the
-pits, files and photographs, in one ZIP in `CryoPit-data/backups`, and checks
-that the ZIP is good. If nothing has changed since the last backup, it says so
-and does not make another.
+## Turn it on
 
-**Then copy the newest ZIP to another device.** A backup on the same laptop is
-lost with the laptop.
+Press **Back up** at the top right of Home and choose a place. You do this once.
+CryoPit then keeps a copy of every pit there, photographs included, and copies a
+pit again whenever you change it.
 
-Every ZIP is complete, so you need only the newest. CryoPit never deletes old
-ones. Delete them yourself once a newer one is safe somewhere else.
+- **In the field, use a USB drive.** It needs no internet.
+- **iCloud Drive, OneDrive, Dropbox and Google Drive** suit places with internet.
+  The copies leave the laptop once it is online.
+- **Another folder…** is for any other place, such as a folder your team shares.
+  A folder on the laptop's own disk is lost with the laptop.
 
-## Restore
+A Mac may ask whether **Terminal**, the window CryoPit runs in, may use the
+drive. Choose **Allow**.
 
-This brings back everything in a backup. What you have now is kept beside it, so
-nothing is lost.
+## What the button says
 
-1. **Close CryoPit's window.** A restore will not run while CryoPit is open.
-2. **Open a terminal in the CryoPit folder.**
-   - Mac: open the Terminal app, type `cd ` with a space after it, drag the
-     CryoPit folder into the window, and press Return.
-   - Windows: open the CryoPit folder, click the address bar, type `powershell`,
-     and press Enter.
-3. **Type the command for your computer**, with the name of your backup in place
-   of `cryopit-DATE.zip`, and press Return.
+| Button | Meaning |
+|---|---|
+| **Back up** | It is off. Press it to choose a place. |
+| **Backing up** | Copying. Leave the drive in. |
+| **✓ Backed up** | Every pit is there. You can take the drive out. |
+| **2 pits not backed up** | The drive is not connected. Plug it in and they are copied. |
+| The same with a dot in front | Something needs you. Press it to see what. |
 
-   Mac or Linux:
+If the drive comes out too early, or the power goes, nothing is damaged. CryoPit
+carries on when the drive is back.
 
-   ```bash
-   .venv/bin/python -m cryopit.ops restore ~/CryoPit-data/backups/cryopit-DATE.zip --force
-   ```
+## Get your pits back
 
-   Windows:
+1. Install CryoPit on the new computer and start it.
+2. Plug in the drive. Home shows the old computer's name and how many pits it
+   has. If you used a cloud folder, press **Back up** and choose that folder; the
+   pits are listed under it.
+3. Press **Add**.
 
-   ```powershell
-   .\.venv\Scripts\python -m cryopit.ops restore "$HOME\CryoPit-data\backups\cryopit-DATE.zip" --force
-   ```
+The pits come back as they were, with their photographs and history. A pit that
+is already on the computer is replaced only by a newer version of itself.
 
-4. **Start CryoPit** and open a few pits to check them.
+If a pit or a photograph goes missing on the same computer, Home offers it from
+the backup in the same way.
 
-If it says `NOT DONE`, nothing has changed. Do what it says and try again.
+## Good to know
 
-What you had before is still in CryoPit-data, with `.pre-restore-` and the time
-in its name. Delete it once you are sure.
+- **Several computers can share one drive or folder.** Each has a folder of its
+  own in **CryoPit backup**, and [can add the others' pits](MERGING.md).
+- **Each file is a ZIP of one pit** and opens on any computer, with or without
+  CryoPit. Copy a ZIP elsewhere to work with it, and leave the folder as it is.
+- **A pit you delete** keeps its copy while it is in Recently Deleted. Then the
+  copy goes too.
+- **Keep the CryoPit-data folder itself out of cloud folders.** Syncing can damage
+  the database. The backup folder is made for it.
 
-`--force` means "yes, replace what is there". On a new computer with no pits yet,
-leave it out.
+## One ZIP of everything
 
-## On a server
+For anyone who wants all of CryoPit's data in one file. It takes a few commands. On
+a server it is [the way to back up](DEPLOYMENT.md#backups).
 
-Run these as the account that runs CryoPit:
+**Open a terminal in the CryoPit folder.**
+
+- Mac: open the Terminal app, type `cd ` with a space after it, drag the CryoPit
+  folder into the window, and press Return.
+- Windows: open the CryoPit folder, click the address bar, type `powershell`, and
+  press Enter. Type `.\.venv\Scripts\python` in place of `.venv/bin/python` below.
+
+**Make it.** The ZIP goes to `CryoPit-data/backups`, and is checked:
 
 ```bash
-python -m cryopit.ops backup --output /backups/cryopit-$(date +%F).zip
-python -m cryopit.ops verify /backups/cryopit-2026-08-05.zip
-python -m cryopit.ops restore /backups/cryopit-2026-08-05.zip
+.venv/bin/python -m cryopit.ops backup
 ```
 
-- A backup holds the database and the pit folders together. Never copy the
-  database file by itself while CryoPit runs.
-- A backup keeps changes waiting for a few seconds. `/readyz` answers `503`
-  meanwhile.
-- Do not put backups inside `exports/`.
-- `verify` checks every file in the ZIP against its checksum. Run it again on the
-  copy you moved elsewhere.
-- Stop CryoPit before a restore. Afterwards check `/readyz`, **Needs attention**
-  on Home, and a few pits with photographs, then make a fresh backup. Keep the
-  `.pre-restore-` copies until then.
-- Practice a restore on another machine before you need one.
+**Bring it back.** Close CryoPit first. What you have now is kept beside it, with
+`.pre-restore-` and the time in its name:
+
+```bash
+.venv/bin/python -m cryopit.ops restore ~/CryoPit-data/backups/cryopit-DATE.zip --force
+```
+
+`--force` means "yes, replace what is there". Leave it out on a computer with no
+pits yet. If it says `NOT DONE`, nothing has changed: do what it says and try
+again.
