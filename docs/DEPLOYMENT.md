@@ -259,6 +259,30 @@ Each pit gets one of these words:
   ~/Desktop/laptop-A.zip`, in the laptop's CryoPit folder. `--site-id`, once for each
   pit, sends only some. The id is in `.cryopit-archive.json` in the pit's folder.
 
+## Everyone's pits in one list
+
+On the server each person sees only their own pits. To see everyone's, bring them to a
+computer that runs CryoPit without sign-in, such as one in the lab. On the server, put
+them all in one file:
+
+```bash
+python -m cryopit.transfer --data-dir /var/lib/cryopit export --everyone --output ~/everyone.zip
+```
+
+With Docker:
+
+```bash
+docker exec cryopit python -m cryopit.transfer export --everyone --output /tmp/everyone.zip
+docker cp cryopit:/tmp/everyone.zip .
+```
+
+Copy that file to the lab computer and press **Add from file** there. Do it again
+whenever you like: only what is new or changed is added. Whoever can open that computer
+sees every pit.
+
+Do not copy the server's data folder and open that instead. Each pit in it belongs to a
+sign-in name, so CryoPit without sign-in shows none of them.
+
 ## Sizing the server
 
 Start with 3.5 GiB of RAM for one CryoPit process at the default settings;

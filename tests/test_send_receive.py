@@ -464,6 +464,56 @@ def test_what_has_gone_is_known_until_it_changes():
     assert says() == ["all", "all", "no photos", ""], "Recently Deleted kept what was noted"
 
 
+def test_everyones_pits_in_one_list():
+    """From a server where people sign in to a computer where nobody does."""
+    ben, cleo, server, lab = setup("Ben", "Cleo", "Server", "Lab")
+    ben.photo(ben.archive("Skyway")), ben.archive("Ridge", pid="GM1")
+    cleo.archive("County"), cleo.archive("Pine", "2026-02-12", pid="GM1")
+
+    def command(*words):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return server.transfer.main(["--data-dir", str(server.data), *map(str, words)])
+    for laptop, name in ((ben, "ben.li"), (cleo, "cleo.park")):
+        assert command("import", send(laptop)[0], "--owner", name) == 0
+    sites = {owner: {p["site_id"] for p in server.send.overview(owner, **outbox(server))}
+             for owner in ("ben.li", "cleo.park", "local", "eve", "", None)}
+    assert [len(s) for s in sites.values()] == [2, 2, 0, 0, 0, 0], "in the browser nobody gets another's"
+    bens, all_of_them = folder("ben.zip"), folder("everyone.zip")
+    assert command("export", "--owner", "ben.li", "--output", bens) == 0
+    assert add(lab, bens)[0] == {"added": 2} and lab.pits() == ["Ridge", "Skyway"]
+    assert command("export", "--everyone", "--output", all_of_them) == 0
+    counts, found = add(lab, all_of_them)
+    assert counts == {"already": 2, "added": 1, "left": 1} and lab.pits() == ["County", "Ridge", "Skyway"], counts
+    assert any("Pit ID GM1 is already used here" in why for why in found["said"]), found
+    assert [p["photos"] for p in lab.send.overview("local", **outbox(lab))].count(1) == 1, "its photograph came along"
+    # what is not finished stays out, and both at once make no sense
+    server.sql("UPDATE sites SET pending_export_folder=export_folder")
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        assert command("export", "--everyone", "--output", folder("none.zip")) == 2
+        try:
+            command("export", "--everyone", "--owner", "ben.li", "--output", folder("both.zip"))
+        except SystemExit as stop:
+            assert stop.code == 2
+        else:
+            raise AssertionError("let through")
+    assert "There are no archived pits here." in err.getvalue(), err.getvalue()
+
+
+def test_nobody_sends_a_pit_that_is_not_theirs():
+    """Also not one from before people signed in, to someone who knows its ID."""
+    [server] = setup("Server")
+    before = server.archive("Skyway")
+    for owner in ("eve", "", None):
+        try:
+            server.send.write(folder("eve.zip"), [before], owner=owner, **outbox(server))
+        except server.transfer.TransferError as exc:
+            assert "Skyway" not in str(exc), exc
+        else:
+            raise AssertionError(f"{owner!r} got it")
+    for owner in ("local", server.send.EVERYONE):
+        assert server.send.write(folder("all.zip"), [before], owner=owner, **outbox(server))["pits"] == [before]
+
+
 def test_a_pit_that_cannot_be_sent_says_why_and_stops_no_other():
     ben, ana = setup("Ben", "Ana")
     good, broken, lost = ben.archive("Good"), ben.archive("Broken"), ben.archive("Lost photo")

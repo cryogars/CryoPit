@@ -18,6 +18,7 @@ both are kept, and a pit that was changed on both sides waits for someone to say
 which version counts (settled()).
 
     python -m cryopit.transfer export --output pits.zip
+    python -m cryopit.transfer export --everyone --output all.zip
     python -m cryopit.transfer import pits.zip --owner NAME --dry-run
     python -m cryopit.transfer import pits.zip --owner NAME
     python -m cryopit.transfer import "CryoPit backup/Ben's laptop" --owner NAME
@@ -1327,7 +1328,9 @@ def main(argv=None):
 
     exp = sub.add_parser("export", help="Write pits to a file, as Send a copy on Home does")
     exp.add_argument("--output", required=True)
-    exp.add_argument("--owner", default=DEV_USER)
+    whose = exp.add_mutually_exclusive_group()
+    whose.add_argument("--owner", default=DEV_USER, help="the account whose pits to write")
+    whose.add_argument("--everyone", action="store_true", help="the pits of every account")
     exp.add_argument("--site-id", action="append", default=[], help="only this pit; can be repeated")
     exp.add_argument("--no-photos", action="store_true")
 
@@ -1352,7 +1355,8 @@ def main(argv=None):
             from . import send
             if Path(here["export_dir"]) in Path(args.output).resolve().parents:
                 raise TransferError(f"Choose a place outside {here['export_dir']}.")
-            made = send.write(args.output, args.site_id or None, owner=args.owner,
+            made = send.write(args.output, args.site_id or None,
+                              owner=send.EVERYONE if args.everyone else args.owner,
                               photos=not args.no_photos, gate=maintenance, **here)
             print(f"Created {args.output} with {len(made['pits'])} pit(s).")
             for left in made["left_out"]:

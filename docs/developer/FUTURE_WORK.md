@@ -34,8 +34,9 @@ Latitude and longitude are typed by hand today. In the order worth trying:
 
 ## Roles and shared access
 
-Each signed-in person sees only their own pits. Supervisors who need every
-pit can query a read-only copy of the database. Shared access would add:
+Each signed-in person sees only their own pits. Supervisors who need every pit
+bring them [into one list on another computer](../DEPLOYMENT.md#everyones-pits-in-one-list).
+Shared access would add:
 
 - **Roles:** people who keep their own pits; supervisors who read a
   campaign's pits; administrators who manage recovery, access, and handing

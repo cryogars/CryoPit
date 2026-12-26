@@ -39,6 +39,7 @@ from .storage_lifecycle import durable_replace, scratch, scratch_file
 from .transfer import TransferError
 
 IDLE = 3600                         # seconds before a file nobody came for is removed
+EVERYONE = object()                 # in place of an owner: every account's pits, for the command line only
 
 _LOG = logging.getLogger(__name__)
 
@@ -56,12 +57,13 @@ def _pits(conn, owner, export_dir):
     """The pits there are to send, by date, and what a copy of each would hold. One
     that is not finished has none. The marks change when the copy would: ``mark``
     with its photographs, ``bare`` without them."""
+    everyone = owner is EVERYONE
     pits = {r[0]: {"site_id": r[0], "site": r[1] or r[2], "date": r[3] or "", "folder": r[4], "holds": [r[5]],
-                   "photos": 0, "photo_bytes": 0, "last_photo": ""}
+                   "owner": r[6], "photos": 0, "photo_bytes": 0, "last_photo": ""}
             for r in conn.execute(
-                """SELECT site_id,site,pit_id,date,export_folder,current_revision_id FROM sites
-                    WHERE owner=? AND export_folder IS NOT NULL AND pending_export_folder IS NULL
-                    ORDER BY date,pit_id""", (owner,))}
+                """SELECT site_id,site,pit_id,date,export_folder,current_revision_id,owner FROM sites
+                    WHERE (? OR owner=?) AND export_folder IS NOT NULL AND pending_export_folder IS NULL
+                    ORDER BY date,pit_id""", (everyone, None if everyone else owner))}
     photos = conn.execute("""SELECT site_id,uploaded_at,sha256,category,top_cm,bottom_cm,filename
                                FROM attachments WHERE pending_delete=0 ORDER BY attachment_id""")
     for site_id, added_at, digest, *place in photos:
@@ -115,19 +117,21 @@ class Parcel:
             pits = sorted((here.get(s) or {"site_id": s, "site": "", "date": "", "folder": ""}
                            for s in dict.fromkeys(site_ids)), key=lambda p: p["date"])
         if not pits:
-            raise TransferError(f"There are no archived pits of {owner} here.")
+            raise TransferError(f"There are no archived pits{'' if owner is EVERYONE else f' of {owner}'} here.")
         self.output, self.pits, self.inside, self.left_out = Path(output), pits, [], []
-        self._made_on, self._data = made_on, Path(export_dir).resolve().parent
-        self._how = {"owner": owner, "photos": photos, "made_on": made_on, "replaces": set(),
+        self._owner, self._made_on, self._data = owner, made_on, Path(export_dir).resolve().parent
+        self._how = {"photos": photos, "made_on": made_on, "replaces": set(),
                      "db_path": db_path, "export_dir": export_dir, "gate": gate}
 
     def add(self, number):
         """Put one pit in. What stops it is noted, and stops no other."""
         pit = self.pits[number]
+        # A pit asked for by its ID may be another person's: only the name of who asks counts.
+        owner = pit.get("owner", DEV_USER) if self._owner is EVERYONE else self._owner
         try:
             with scratch(self._data) as tmp:
                 made = Path(tmp) / "pit.zip"
-                transfer.create_transfer(made, pit["site_id"], **self._how)
+                transfer.create_transfer(made, pit["site_id"], owner=owner, **self._how)
                 if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
                     raise TransferError(DISK_FULL)
                 with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:

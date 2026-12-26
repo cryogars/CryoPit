@@ -5,6 +5,7 @@ skipped only when the deployment environment has not installed Flask.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import os
@@ -229,9 +230,13 @@ def test_cross_owner_copy_and_delete_do_not_disclose_or_modify_a_pit():
         key = client.post("/api/send", json={"site_ids": [BOB_ID], **how}, headers=who).get_json()["id"]
         client.post(f"/api/send/{key}/pit/0", json={}, headers=who)
         return key, client.post(f"/api/send/{key}/done", json={}, headers=who)
-    key, made = copy(alice)                 # she asks for his pit, by its id
-    assert made.status_code == 409 and "ob" not in made.get_json()["msg"], made.get_json()
-    assert client.get(f"/api/send/{key}", headers=alice).status_code == 404
+    for owner in ("local", "bob-subject"):  # a pit from before anyone signed in is not hers either
+        with contextlib.closing(sqlite3.connect(DB_FILE)) as conn, conn:
+            conn.execute("UPDATE sites SET owner=? WHERE site_id=?", (owner, BOB_ID))
+        for how in ({}, {"photos": False}):
+            key, made = copy(alice, **how)  # she asks for his pit, by its id
+            assert made.status_code == 409 and "ob" not in made.get_json()["msg"], (owner, how, made.get_json())
+            assert client.get(f"/api/send/{key}", headers=alice).status_code == 404
     key, made = copy(bob, photos=False)     # and for the file he made of it
     assert made.status_code == 200, made.get_json()
     assert client.get(f"/api/send/{key}", headers=alice).status_code == 404

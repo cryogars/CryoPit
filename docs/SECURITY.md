@@ -30,7 +30,8 @@ gets `401`. This mode also needs a stable `CRYOPIT_SECRET_KEY` of at least 32
 characters. Setting it up: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 There are no supervisors, administrators, teams or shared campaigns yet
-([FUTURE_WORK.md](developer/FUTURE_WORK.md)). Staff who report across owners should
+([FUTURE_WORK.md](developer/FUTURE_WORK.md)). Staff who need every pit bring them
+[into one list on another computer](DEPLOYMENT.md#everyones-pits-in-one-list), or
 query a read-only copy of the database, such as a restored backup, never the
 live one.
 
