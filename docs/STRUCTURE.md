@@ -43,10 +43,10 @@ you chose:
 ```text
 CryoPit backup/
 ├── Read me.txt
-├── Maria's MacBook/    one folder per computer
+├── Ana's laptop/       one folder per computer
 │   ├── pits.json       a list of what is in it
 │   └── WY2026_….zip    one ZIP per pit, with everything in its folder
-└── Field laptop 2/
+└── Ben's laptop/
 ```
 
 ## Good to know

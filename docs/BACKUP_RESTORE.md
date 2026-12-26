@@ -6,17 +6,26 @@ lost, broken or replaced.
 ## How it works
 
 You choose a place once: a USB drive or a cloud folder. CryoPit makes a folder
-there called **CryoPit backup** and copies every pit into it by itself,
-photographs included. When you change a pit, it copies that pit again.
+there called **CryoPit backup** and copies every pit into it by itself. When you
+change a pit, it copies that pit again.
 
 ```text
-your laptop  ── copies ──▶  CryoPit backup  ── Add ──▶  another laptop
-                            (USB or cloud)
+KINGSTON                    the USB drive
+└── CryoPit backup          the folder CryoPit makes
+    ├── Ana's laptop        a folder for each laptop
+    │   ├── WY2027_SKYWAY20261221_20261221.zip          a ZIP for each pit
+    │   └── WY2027_COUNTYLINE20261221_20261221.zip
+    └── Ben's laptop
+        └── WY2027_PINEFLAT20261221_20261221.zip
 ```
 
-Any laptop with CryoPit can add the pits in that folder. This is how a new laptop
-gets your pits back, and how [several laptops bring theirs together](MERGING.md).
-Nothing is added by itself: Home shows what is there, and you press **Add**.
+Each ZIP is one whole pit: its measurements, CSV files, figures and photographs.
+The CryoPit program and its database are not in there. They stay on the laptop.
+
+Any laptop with CryoPit can add the pits in that folder to its own. This is how a
+new laptop gets your pits back, and how
+[several laptops bring theirs together](MERGING.md). Nothing is added by itself:
+Home shows what is there, and you press **Add**.
 
 ## Turn it on
 
@@ -67,8 +76,8 @@ the backup in the same way.
 
 - **Several computers can share one drive or folder.** Each has a folder of its
   own in **CryoPit backup**, and [can add the others' pits](MERGING.md).
-- **Each file is a ZIP of one pit** and opens on any computer, with or without
-  CryoPit. Copy a ZIP elsewhere to work with it, and leave the folder as it is.
+- **A ZIP opens on any computer,** with or without CryoPit. Copy it elsewhere to
+  work with it, and leave the folder as it is.
 - **A pit you delete** keeps its copy while it is in Recently Deleted. Then the
   copy goes too.
 - **Keep the CryoPit-data folder itself out of cloud folders.** Syncing can damage

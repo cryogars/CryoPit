@@ -1,22 +1,43 @@
 # Combining laptops
 
-Did several laptops record pits? Bring them all together with one USB drive, or
-one cloud folder that your team shares. No cable goes between the laptops, and
-there are no files to send: each laptop leaves a copy of its pits in that one place,
-and the main computer adds them from there.
+Did several laptops record pits? One USB drive brings them all together. It goes
+from laptop to laptop. No cable goes between them, and there are no files to send.
 
-1. **On each laptop,** plug in the drive, press **Back up** at the top right of
-   Home and choose it. Wait until it says **Backed up**, then take it to the next.
-2. **On the main computer,** plug in the drive. Home shows each laptop and how
-   many new pits it has. Press **Add**.
+## An example
 
-With a cloud folder there is nothing to carry: press **Back up** on every computer
-and choose that same folder. **Another folder…** finds it. In Google Drive, use a
-shared drive.
+Ana, Ben and Cleo come back from the field. Each has CryoPit on their own laptop:
+Ana with 2 pits, Ben with 3, Cleo with 1. They want all 6 on Ana's, the main
+computer.
 
-The pits come with their photographs and history, and the laptops keep their own.
-Do it as often as you like. Only what is new or changed is offered, and adding a
-pit twice does no harm.
+1. **On Ben's laptop:** plug in the drive, press **Back up** at the top right of
+   Home and choose the drive. When it says **✓ Backed up**, take the drive out.
+2. **On Cleo's laptop:** the same.
+3. **On Ana's laptop:** plug in the drive. In a few seconds Home shows
+
+   ```text
+   Ben's laptop     3 new pits     Add
+   Cleo's laptop    1 new pit      Add
+   ```
+
+   Press **Add** on both. Ana now has all 6 pits, with their photographs and
+   history. Ben and Cleo keep their own.
+
+**All 6 on every laptop?** On Ana's, press **Back up** and choose the drive as well.
+Then plug it into Ben's and Cleo's once more and press **Add**.
+
+**The next day** Ben and Cleo only plug the drive in. What is new or changed is
+copied by itself, and Ana's laptop offers just that.
+
+What is on the drive: [a folder for each laptop, a ZIP for each
+pit](BACKUP_RESTORE.md#how-it-works).
+
+## With a cloud folder
+
+There is nothing to carry. Press **Back up** on every laptop and choose the same
+folder, one that all of you can open. In Google Drive that is a shared drive:
+**Another folder…** finds it. Everyone's own **My Drive** is separate, so it does
+not bring laptops together. With internet, each laptop is then offered the others'
+pits.
 
 ## When a pit is left out
 
@@ -36,6 +57,7 @@ can open and compare. Once the cause is gone, the pit is offered again.
 
 ## Good to know
 
+- Do it as often as you like. Adding a pit twice does no harm.
 - Deleting a pit on a laptop does not delete it on the main computer.
 - A pit you deleted for good is not offered again.
 - Keep the laptops' pits until the main computer has them and is backed up itself.
