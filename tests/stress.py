@@ -13,7 +13,7 @@ seed makes the same pits and requests, so a finding can be reproduced.
    sparse, depth grid, decimal heights), eight at a time, as the form sends
    them. Each is archived, its seven CSVs are read back and compared with
    what was sent, its figures are checked, and it is reopened and compared.
-   Some are edited and archived again, previewed, or downloaded.
+   Some are edited and archived again, previewed, or copied to send.
 2. Home. The list pages through every pit once, newest first; search finds
    pits by Pit ID and by site; odd queries ('%', quotes, NUL) are answered.
 3. Broken requests. Each breaks one thing in a valid pit: a number that is
@@ -564,6 +564,24 @@ def edit_and_archive_again(i, kind, p, site_id, revision_id, rng):
     count("archived again")
 
 
+def copy_to_send(site_id):
+    """The CSVs in the pit's own file, in the file that Send a copy makes; or why not."""
+    st, made = req("POST", "/api/send", {"site_ids": [site_id]})
+    for step in ("pit/0", "done"):
+        if st == 200:
+            st, said = req("POST", f"/api/send/{made['id']}/{step}", {})
+    if st != 200:
+        return f"{st} {made if 'id' not in made else said}"[:200]
+    st, body = req("GET", f"/api/send/{made['id']}", raw=True)
+    if st != 200:
+        return f"{st} {body[:200]!r}"
+    with zipfile.ZipFile(io.BytesIO(body)) as whole:
+        [own] = [n for n in whole.namelist() if n.endswith(".zip")]
+        names = zipfile.ZipFile(io.BytesIO(whole.read(own))).namelist()
+    req("POST", f"/api/send/{made['id']}/cancel", {})
+    return sum(n.endswith(".csv") for n in names)
+
+
 def one_pit(i):
     rng = random.Random(SEED * 100003 + i)
     kind, p = gen_pit(rng, i)
@@ -594,13 +612,11 @@ def one_pit(i):
             count("previewed")
         if rng.random() < .05:
             t = time.perf_counter()
-            st, body = req("POST", "/api/download", p, raw=True)
-            timings["download"].append(time.perf_counter() - t)
-            if st != 200:
-                find("download failed", i=i, status=st, body=body[:200].decode("utf-8", "replace"))
-            elif sum(n.endswith(".csv") for n in zipfile.ZipFile(io.BytesIO(body)).namelist()) != 7:
-                find("download without its seven CSVs", i=i)
-            count("downloaded")
+            csvs = copy_to_send(r["site_id"])
+            timings["copy to send"].append(time.perf_counter() - t)
+            if csvs != 7:
+                find("a copy to send without its seven CSVs", i=i, got=csvs)
+            count("copied to send")
     except Exception:
         find("the checker itself failed", i=i, kind=kind, tb=traceback.format_exc()[-600:])
     return {"site_id": r["site_id"], "pit_id": p["meta"]["pit_id"], "site": p["meta"]["site"]}
@@ -811,8 +827,7 @@ def one_broken_request(k):
     meta = body.get("meta") if isinstance(body, dict) else None
     if isinstance(meta, dict) and isinstance(meta.get("pit_id"), str) and meta["pit_id"].strip():
         meta["pit_id"] = meta["pit_id"][:900] + f"F{k}"      # unique, so no "already exists"
-    for route in ("/api/archive",) + (("/api/profile",) if rng.random() < .35 else ()) + \
-                 (("/api/download",) if rng.random() < .15 else ()):
+    for route in ("/api/archive",) + (("/api/profile",) if rng.random() < .35 else ()):
         t = time.perf_counter()
         st, out = req("POST", route, body, raw=True)
         seconds = time.perf_counter() - t
@@ -952,7 +967,7 @@ def main():
         archive = timings["archive"] or [0]
         print(f"  pits     : {counts['archived']} of {args.pits} archived in {time.perf_counter() - started:.0f} s; "
               f"{counts['archived again']} archived again, {counts['previewed']} previewed, "
-              f"{counts['downloaded']} downloaded")
+              f"{counts['copied to send']} copied to send")
         print(f"  archive  : {pct(archive, .5):.1f} s typical, {pct(archive, .95):.1f} s p95, "
               f"{max(archive):.1f} s slowest")
         check_home(pits)

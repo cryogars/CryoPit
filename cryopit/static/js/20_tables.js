@@ -212,8 +212,8 @@ function addRow(t,focus){
 // it. A position alone ("Fill every" and "Copy intervals" make them; a skipped
 // height leaves one) records nothing: it raises no warning while the pit is
 // being filled, it does not count towards completion, and it is left out when
-// the pit is archived or downloaded, after Archive/Download has named it. The
-// server applies the same rule: drop_unmeasured_rows() in repository.py.
+// the pit is archived, after Archive has named it. The server applies the same
+// rule: drop_unmeasured_rows() in repository.py.
 //
 // pos: the position cells; rec: the cells that hold what was recorded. Both
 // index the row's editable inputs (a computed average is skipped, and so are
@@ -294,20 +294,20 @@ function unplacedWarnings(bodyId){
   return [msg];
 }
 
-// Archive and Download name the rows they leave out, and ask first.
+// Archive names the rows it leaves out, and asks first.
 function unmeasuredSummary(){
   return ['tb','db','lb','ssab'].map(id=>{
     const rows=rowsWhere(id,'unmeasured');
     return rows.length?`${ROW_PARTS[id].label}: ${placeList(rows.map(tr=>rowPlace(id,tr)))}`:'';
   }).filter(Boolean);
 }
-async function confirmUnmeasured(action){
+async function confirmUnmeasured(){
   const lines=unmeasuredSummary(),lone=typeof loneSwe==='function'?loneSwe():[];
   if(!lines.length&&!lone.length)return true;
   const say=[];
   if(lines.length)say.push(`No reading, so left out:\n${lines.join('\n')}`);
   if(lone.length)say.push(lone.map(l=>`Interval board sample ${l.k} has ${l.has} but no ${l.needs}.`).join('\n'));
-  return askFirst({title:lone.length?`${action} anyway?`:`${action} without the empty rows?`,text:say.join('\n\n'),main:action});
+  return askFirst({title:lone.length?'Archive anyway?':'Archive without the empty rows?',text:say.join('\n\n'),main:'Archive'});
 }
 
 // Fill helpers ("↧ Fill every N cm" under the table) ----------------

@@ -68,7 +68,7 @@ How many threads a shared server needs:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, temporary download scratch files, trash, recovery journals and `.locks/storage.lock`) and `backups/` (the ZIPs of `cryopit.ops backup`). The place chosen with **Back up** on Home is noted in `backup.json`. `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
+| `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, files being made to send, trash, recovery journals and `.locks/storage.lock`) and `backups/` (the ZIPs of `cryopit.ops backup`). The place chosen with **Back up** on Home is noted in `backup.json`. `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
 | `CRYOPIT_ENABLE_BACKUP` | `true` | **Back up** on Home: the copies it keeps, and the offer to add other computers' pits. `false` turns both off and hides the button. A server with SSO, or with `CRYOPIT_ENABLE_EDIT` off, never has it: there, `cryopit.ops backup` makes the backups. |
 | `CRYOPIT_SQLITE_JOURNAL` | `WAL` | SQLite journal mode — see the table below. |
 
@@ -89,9 +89,9 @@ mode chooses *how*. Use `WAL`, or `DELETE` on network-backed storage:
 Case doesn't matter. Any other value stops CryoPit at startup with a message
 naming the valid modes. The `busy_timeout` (10 s) is set regardless of mode.
 
-Run one CryoPit per data folder, and keep free disk space for the largest
-download, which is assembled in `exports/.download-staging` and removed once
-sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
+Run one CryoPit per data folder ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
+Keep free disk space for the largest file people send, and twice its largest pit. It is
+made in `exports/.download-staging` and stays there for an hour.
 
 ## Access & identity
 
@@ -105,9 +105,8 @@ sent ([why](DEPLOYMENT.md#one-cryopit-per-data-folder)).
 | `CRYOPIT_IDENTITY_MAX_LENGTH` | `255` | Maximum normalized SSO subject length. |
 | `CRYOPIT_CSRF_TTL_SECONDS` | `43200` | Owner-bound CSRF token lifetime; current and previous time buckets are accepted. |
 | `CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE` | `120` | Per-process state-changing request limit per owner. |
-| `CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE` | `200` | Per-process attachment request limit per owner. Sized to allow a complete 150-photo pit outbox to flush in one archive operation. |
-| `CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE` | `12` | Per-process download request limit per owner. |
-| `CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE` | `60` | Per-process profile preview limit per owner. The preview redraws itself after each pause in typing while it is on screen, so it needs more room than downloads. When the limit is reached, the form keeps the figure it has and redraws when the server allows. |
+| `CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE` | `200` | Per-process limit per owner for photographs, and for the steps of sending and adding pits. Sized to allow a complete 150-photo pit outbox to flush in one archive operation. |
+| `CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE` | `60` | Per-process profile preview limit per owner. The preview redraws itself after each pause in typing while it is on screen, so it has a limit of its own. When the limit is reached, the form keeps the figure it has and redraws when the server allows. |
 
 ## Campaign
 

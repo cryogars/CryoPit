@@ -743,7 +743,7 @@ if (window.collect && window.populate) {
 // --panel / --panel2 / --green / --amber were used but never declared, so each
 // fell back to a hardcoded light-theme literal. .toast took background
 // var(--panel,#fff) with no colour of its own, inheriting near-white --ink in
-// dark mode: white-on-white. Toasts carry every Archive/Download result.
+// dark mode: white-on-white. Toasts carry every Archive result.
 // ---------------------------------------------------------------------------
 {
   const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("\n");
@@ -902,7 +902,7 @@ check(document.getElementById("tb-prog").getAttribute("role") === "progressbar" 
 }
 window.setst("hello", "ok");
 check(document.getElementById("toasts").getAttribute("aria-live") !== null,
-      "toast region is a live region (Archive/Download feedback was silent)");
+      "toast region is a live region (Archive feedback was silent)");
 
 // The four controls that were genuinely NOT keyboard-reachable (everything
 // else in the app was already native and focusable — this is the real list).
@@ -1017,7 +1017,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         "dark theme declares color-scheme so native widgets follow it");
 
   // Every <button> must end up with a background — asked per BUTTON, not per
-  // class. Buttons here are composed ("tb-csv tb-download", "workspace-link
+  // class. Buttons here are composed ("tb-csv tb-new", "workspace-link
   // workspace-photo-action") where one class carries the look and the other
   // carries a modifier, so a class-wise test flags the modifier and reports a
   // bug on a button that is perfectly styled. What matters is that no BUTTON
@@ -1690,14 +1690,21 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   box.textContent = was;
 }
 
-// Two clicks on Download made two downloads; two on Archive sent it twice.
+// A pit is archived in the form, and its copy is sent from Home: there is one
+// way for each. Phones have the rest at the foot of the section list.
+{
+  const bar = [...document.querySelectorAll(".tb-right button.tb-form-only")].map(b => b.id);
+  check(bar.join() === "tb-new,tb-progress,archive-btn", `the form's bar has New pit, how complete it is, and Archive (${bar})`);
+  const phone = [...document.querySelectorAll(".idx-actions button")].map(b => b.textContent.trim());
+  check(phone.join() === "New pit,Print,Light or dark", `a phone's list has what its bar has no room for (${phone})`);
+}
+
+// Two clicks on Archive sent it twice.
 {
   const realFetch = window.fetch; let sent = 0;
-  window.fetch = (u, o) => /api\/(download|archive)/.test(String(u)) ? (sent++, new Promise(r => setTimeout(() => r({
+  window.fetch = (u, o) => /api\/archive/.test(String(u)) ? (sent++, new Promise(r => setTimeout(() => r({
     ok: false, status: 400, headers: { get: () => "application/json" }, json: async () => ({ ok: false, msg: "no" }) }), 30))) : realFetch(u, o);
-  window.eval("doDownload();doDownload();doDownload()"); await new Promise(r => setTimeout(r, 120));
-  check(sent === 1, `three clicks on Download ask once (${sent})`);
-  sent = 0; window.eval("doArchive();doArchive();doArchive()"); await new Promise(r => setTimeout(r, 120));
+  window.eval("doArchive();doArchive();doArchive()"); await new Promise(r => setTimeout(r, 120));
   check(sent === 1, `three clicks on Archive send once (${sent})`);
   window.fetch = realFetch;
 }
@@ -2764,9 +2771,8 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(!pick.classList.contains("is-off") && !pick.title, "and reopening clears both");
 }
 
-// Archive and Download name the heights and intervals that hold no reading,
-// ask, and leave them out; after Archive the form drops them too, so it shows
-// what was archived.
+// Archive names the heights and intervals that hold no reading, asks, and
+// leaves them out; then the form drops them too, so it shows what was archived.
 {
   const realFetch = window.fetch, realValidate = window.validate;
   const type = (el, v) => { el.value = v; el.dispatchEvent(new window.Event("input", { bubbles: true })); };
@@ -2775,8 +2781,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.validate = () => ({ p: { meta: { pit_id: "UNMEAS" } }, e: [] });
   window.fetch = (u, o) => {
     const s = String(u);
-    if (s.includes("/api/archive") || s.includes("/api/download")) sent.push(s);
-    if (s.includes("/api/archive"))
+    if (s.includes("/api/archive") && sent.push(s))
       return Promise.resolve({ ok: true, json: () => Promise.resolve({
         ok: true, site_id: "site-unmeas", pit_id: "UNMEAS", updated: true, csv_count: 7 }) });
     return Promise.resolve({ ok: true, headers: { get: () => "application/json" },
@@ -2788,17 +2793,11 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   type(document.querySelectorAll("#tb tr")[0].querySelectorAll("input")[1], "-6");   // 30 cm is measured
   await window.autofillDensity();
 
-  await window.eval("doDownload()");
+  await window.eval("doArchive()");
   check(asked.length === 1 && /No reading, so left out/.test(asked[0])
         && /Temperature: 20, 10, 0 cm/.test(asked[0]) && /Density: 30–20, 20–10, 10–0 cm/.test(asked[0])
-        && /^Download without the empty rows\?/.test(asked[0]),
-        `Download names what it leaves out (asked ${JSON.stringify(asked[0] || "")})`);
-  check(sent.length === 0, "and Cancel sends nothing");
-
-  asked = [];
-  await window.eval("doArchive()");
-  check(asked.length === 1 && /^Archive without the empty rows\?/.test(asked[0]),
-        "Archive asks the same");
+        && /^Archive without the empty rows\?/.test(asked[0]),
+        `Archive names what it leaves out (asked ${JSON.stringify(asked[0] || "")})`);
   check(sent.length === 0 && document.querySelectorAll("#tb tr").length === 4, "Cancel archives nothing and keeps the rows");
 
   answer = true; asked = [];
@@ -2943,7 +2942,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
         `the line under the date says it is after today (got "${el("date-hint").textContent}")`);
   check(window.eval("siteChecks().soft").some(x => /^Date \(30361216\) is after today, 20\d{6}$/.test(x))
         && !window.eval("siteChecks().hard").some(x => /^Date/.test(x)), "and Identity says so, without blocking");
-  // Archive and Download ask about it: Change date goes to the box, Use this date goes on, Esc stays
+  // Archive asks about it: Change date goes to the box, Use this date goes on, Esc stays
   window.eval("window.__ask=ask;ask=async q=>{window.__asked=q;return window.__say;}");
   const going = async say => { window.__say = say; window.__asked = null; return window.eval("confirmDate()"); };
   check(await going("other") === true && /^16 Dec 3036 is after today, \d+ \w{3} 20\d\d\.$/.test(window.__asked.text) && window.__asked.main === "Change date",
@@ -2963,7 +2962,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   el("ib-d-a").value = "40"; window.densityWarnings();
   check(/Interval board sample A has a depth but no SWE or density/.test(el("g-warn").textContent), "an interval board sample with one value warns");
   let asked = ""; reply = m => { asked = m; return false; };
-  check(await window.confirmUnmeasured("Archive") === false && /^Archive anyway\?[\s\S]*sample A has a depth but no SWE or density\./.test(asked), "and Archive asks about it");
+  check(await window.confirmUnmeasured() === false && /^Archive anyway\?[\s\S]*sample A has a depth but no SWE or density\./.test(asked), "and Archive asks about it");
   reply = () => true;
   for (const id in was) el(id).value = was[id];
   window.eval("onLoc();updateId();tick()"); window.densityWarnings();

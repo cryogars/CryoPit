@@ -9,8 +9,8 @@
 //   3. the sidebar pip
 //   4. the §12 checklist row (where the section has one)
 //   5. the Archive gate, validate()
-//   6. the server: _validate_payload(), which /api/archive and /api/download
-//      run, on the exact payload the form would send
+//   6. the server: _validate_payload(), which /api/archive runs, on the exact
+//      payload the form would send
 //
 // A blocker must show ✖ in 1–4, stop 5, and be refused by 6. A warning must
 // show ⚠ in 1–4, and pass 5 and 6. Required §1 fields are the exception by

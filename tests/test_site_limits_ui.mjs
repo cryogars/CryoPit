@@ -2,8 +2,8 @@
 //
 // Total depth over 1200 cm (deeper than any recorded seasonal snowpack),
 // a negative depth, and slope / latitude / longitude / elevation outside
-// their physical ranges block Archive and Download. Depth over 500 cm only
-// warns (most likely mm typed as cm). Each blocking message must match the
+// their physical ranges block Archive. Depth over 500 cm only warns (most
+// likely mm typed as cm). Each blocking message must match the
 // server's _site_limit_error() wording exactly (the server adds a full stop).
 import { JSDOM, VirtualConsole } from "jsdom";
 import { execSync } from "child_process";

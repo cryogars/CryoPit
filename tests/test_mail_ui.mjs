@@ -103,7 +103,7 @@ async function open({ pits = PITS, goes = GOES, sent = null, edit = true, before
   same([p.shown("#send-btn"), p.shown("#add-btn"), p.shown("#send-bar"), p.shown("#send-head")], [true, true, false, false],
     "Home offers to send a copy and to add from a file");
   p.w.openRecord();
-  same([p.shown("#send-btn"), p.shown("#add-btn")], [false, false], "a pit does not: it has Download");
+  same([p.shown("#send-btn"), p.shown("#add-btn")], [false, false], "a pit does not");
   await p.close();
   const none = await open({ pits: [] });
   same([none.shown("#send-btn"), none.shown("#add-btn")], [false, true], "without a pit there is nothing to send, and a first one can be added");

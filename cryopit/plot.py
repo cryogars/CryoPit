@@ -669,7 +669,7 @@ def _render_profile(payload, dpi, fmt):
     if fmt == "png":
         return _save_png()
 
-    # Archive/download mode: build the expensive figure once, then serialize
+    # Archive mode: build the expensive figure once, then serialize
     # both derivatives. PNG is required by the archive lifecycle; PDF has
     # historically been best-effort and remains so here. Writing PNG first
     # preserves that contract even if the vector backend fails afterwards.

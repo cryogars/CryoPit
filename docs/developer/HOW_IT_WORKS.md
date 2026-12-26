@@ -105,9 +105,9 @@ everything or, when one move fails, nothing.
 ## Pits as files
 
 A pit's ZIP is its folder and `cryopit.json`: the revisions, the list of photographs and
-a SHA-256 of every file. **Download**, **Send a copy**, the backup folder and the command
-all write it with `transfer.create_transfer()`, and all read it with `import_transfer()`,
-one pit at a time.
+a SHA-256 of every file. **Send a copy**, the backup folder and the command all write it
+with `transfer.create_transfer()`, and all read it with `import_transfer()`, one pit at a
+time.
 
 - **Sending** (`send.py`) puts the ZIPs of several pits in one file, as they are.
 - **Adding** (`receive.py`) takes that file, a pit's own ZIP, a computer's folder from

@@ -50,7 +50,6 @@ __GRAIN_SYMBOLS__
       <span class="tb-pct" id="tb-pct">0%</span>
       <span class="tb-prog" id="tb-prog" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="tb-fill" id="tb-fill"></span></span>
     </button>
-    <button type="button" class="tb-csv tb-download tb-form-only" onclick="doDownload()" title="Download the CSVs to your computer (does not save to the database)"><i class="ic ic-down" aria-hidden="true"></i>Download</button>
     <!-- Blue when a press archives the pit; "Archived" once it is
          (refreshArchiveState, 60_api.js). #tb-st says the same to a screen reader. -->
     <button type="button" class="tb-save tb-form-only" id="archive-btn" data-state="wait" onclick="doArchive()" title="Save the pit to the database and write the CSVs to the server's export folder"><span id="archive-do">Archive</span><span class="tb-done"><i class="ic ic-check" aria-hidden="true"></i>Archived</span></button>
@@ -116,7 +115,6 @@ __WORKSPACE__
        these move here. -->
   <div class="idx-actions">
     <button type="button" class="idx-act" id="idx-new" onclick="toggleNav(false);newPit()" hidden><i class="ic ic-plus" aria-hidden="true"></i>New pit</button>
-    <button type="button" class="idx-act" onclick="doDownload()"><i class="ic ic-down" aria-hidden="true"></i>Download CSVs</button>
     <button type="button" class="idx-act" onclick="toggleNav(false);printPit()"><i class="ic ic-print" aria-hidden="true"></i>Print</button>
     <button type="button" class="idx-act" onclick="toggleTheme()"><i class="ic ic-theme" aria-hidden="true"></i>Light or dark</button>
   </div>

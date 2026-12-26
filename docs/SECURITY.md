@@ -110,5 +110,5 @@ photographs with the time and place a phone put in them, and every earlier versi
 ## Testing
 
 `bash tests/run_all.sh` includes two users, Alice and Bob, each trying to
-find, open, change, attach to, download and recover the other's pits by
+find, open, change, attach to, copy and recover the other's pits by
 their IDs. Run it on the server's own Python before going live.

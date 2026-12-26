@@ -404,7 +404,7 @@ def _field_label(key):
 
 # What no field of the form can hold, wherever it appears in a payload:
 # - half of a surrogate pair: not text at all; it cannot be written as UTF-8
-#   (the CSVs, raw_json), so it used to fail the archive or the download.
+#   (the CSVs, raw_json), so it used to fail the archive.
 # - control characters other than tab and line breaks: invisible on screen,
 #   and a NUL breaks most CSV readers. collect() leaves them out of pasted
 #   text, so only another client sends them.

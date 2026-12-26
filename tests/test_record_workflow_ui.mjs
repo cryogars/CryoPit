@@ -38,7 +38,6 @@ const context={
   rememberLayers(){}, layersAt:()=>[], layerMoves:()=>[], async layersArchived(){},
   async discardAttachmentQueue(){discarded++;}, async switchAttachmentQueueContext(id){switched=id;},
   setst(){}, shortPath:x=>x, flushPendingAttachments:async()=>({done:0,failed:0,rejected:[],duplicates:[]}),
-  downloadZip(){}, URL:{createObjectURL(){return'x';},revokeObjectURL(){}},
   fetch:async url=>{fetched=url;return {json:async()=>({ok:true,site_id:'site-9',pit_id:'PIT-9',pit:{meta:{pit_id:'PIT-9'}}})};},
 };
 vm.createContext(context);

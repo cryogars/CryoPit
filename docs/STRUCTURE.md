@@ -51,8 +51,8 @@ CryoPit backup/
 
 ## A pit's ZIP
 
-**Download**, **Send a copy** and the backup all make the same ZIP: everything in the
-pit's folder, and one file more.
+**Send a copy** and the backup make the same ZIP: everything in the pit's folder, and
+one file more.
 
 ```text
 WY2026_RIDGE20260210_20260210.zip
@@ -80,8 +80,6 @@ With `cryopit.json` in it, CryoPit can add the pit on another computer
   backup](BACKUP_RESTORE.md): press **Restore** on Home.
 - **Keep files of your own somewhere else.** A file that you put in a pit's folder
   is not part of the pit, and not in its backup.
-- **Download** gives you the same files as a ZIP. It does not archive the pit. Before you
-  archive, the ZIP is called a draft, and CryoPit cannot add it anywhere.
 - **Needs attention** on Home lists a pit whose archive was interrupted, by a
   power cut for example. Press **Recover** to finish it.
 - **Keep the CryoPit-data folder out of iCloud, OneDrive, Dropbox and Google

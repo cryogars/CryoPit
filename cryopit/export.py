@@ -2,8 +2,7 @@
 
 One source of truth: `_build_csvs(payload)` turns a pit payload (the exact
 shape the browser sends / sites.raw_json stores) into the seven CSV texts.
-Both delivery paths — browser zip download and server-side archive folder —
-run through it, so the files are byte-identical either way.
+Archive writes them into the pit's folder, and every copy takes them from there.
 
 Files per pit, named by _fname() as
 {CAMPAIGN}_{PitID}_{YYYYMMDD}_{parameter}_v01_0.csv:
@@ -23,9 +22,7 @@ when nothing in it was measured: both are SnowEx conventions.
 """
 import csv
 import io
-import json
 import os
-import zipfile
 
 from . import __version__
 from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
@@ -34,9 +31,6 @@ from .density import (DEPTH_GRID_DZ_CM, EPS, METHOD_DEPTH_GRID_AVERAGING,
 from .config import NO_DATA, campaign_for
 from .fileutil import safe_name
 from .lwc import LWC_FORMULAS, lwc_value
-
-MANIFEST = "cryopit.json"           # a pit's record, in its own file (transfer.py)
-DRAFT = "cryopit-pit-draft"         # what it says in the download of a pit that is not archived
 
 PROFILES = (("a", "A"), ("b", "B"), ("c", "Extra"))
 # One name per density column, the same in the measured and gap-filled files.
@@ -381,28 +375,6 @@ def _build_csvs(payload):
 def export_from_payload(payload):
     """Browser payload -> {filename: csv_text}."""
     return _build_csvs(payload)
-
-
-def write_zip_to_path(csvs, output_path, extras=None, uploads=None):
-    """Write the ZIP of a pit that is not archived directly to ``output_path``.
-
-    The member layout intentionally mirrors the archive folder: CSVs under
-    ``csv/``, binary extras (profile PNG/PDF) under their supplied names, and
-    already-uploaded field documents under ``uploads/``. CSVs are UTF-8 with
-    BOM so Excel opens degree signs correctly.
-
-    Writing to a file path rather than ``io.BytesIO`` keeps ZIP payload size
-    from becoming Python-process memory usage. Where a pit's own file has its
-    record, this one only says that it is a draft.
-    """
-    with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(MANIFEST, json.dumps({"format": DRAFT}) + "\n")
-        for name, text in csvs.items():
-            z.writestr(f"csv/{name}", text.encode("utf-8-sig"))
-        for name, blob in (extras or {}).items():
-            z.writestr(name, blob)
-        for arcname, path in (uploads or {}).items():
-            z.write(path, arcname)
 
 
 def save_csvs_at_folder(csvs, folder):

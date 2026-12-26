@@ -19,8 +19,8 @@ ATTACH_PIT_LIMITS = {"sheet": 3, "pitwall": 6}
 # layer, which is no budget at all for a wide shot plus a crystal-card shot.
 STRAT_PER_LAYER = 20
 
-# Whole-pit ceiling. Not rationing: it is the point beyond which the download
-# path cannot assemble the result. Sized so normal work never meets it.
+# Whole-pit ceiling. Not rationing: normal work never meets it, and a pit still
+# goes as one file.
 ATTACH_TOTAL = 150
 
 # One file, before any HEIC conversion.

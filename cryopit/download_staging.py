@@ -1,10 +1,9 @@
-"""Scratch-file lifecycle for browser download ZIPs.
+"""Where a file for sending is made (send.py).
 
-Downloads are deliberately spooled beneath ``EXPORT_DIR/.download-staging``
-so archive size does not become Python-process memory usage.  These files are
-*not* scientific archive products: the response stream deletes them when it
-finishes or is closed, and application startup removes leftovers from a killed
-process or host restart.
+It is written to ``EXPORT_DIR/.download-staging``, so that its size is not
+memory CryoPit uses. It is *not* a scientific archive product: it goes an hour
+after it was last asked for, or when CryoPit starts again after a kill or a
+restart of the computer.
 """
 from __future__ import annotations
 
@@ -12,18 +11,16 @@ import logging
 import os
 import tempfile
 from pathlib import Path
-from typing import Iterator
 
 from .config import EXPORT_DIR
 
 _LOG = logging.getLogger(__name__)
 DOWNLOAD_STAGING_DIRNAME = ".download-staging"
 _STAGE_SUFFIX = ".zip.part"
-_STREAM_CHUNK_BYTES = 1024 * 1024
 
 
 def staging_dir(export_dir: str | os.PathLike[str] | None = None) -> Path:
-    """Return the private download-scratch directory, creating it if needed."""
+    """Return the private scratch directory, creating it if needed."""
     root = Path(export_dir if export_dir is not None else EXPORT_DIR)
     path = root / DOWNLOAD_STAGING_DIRNAME
     path.mkdir(parents=True, exist_ok=True)
@@ -31,7 +28,7 @@ def staging_dir(export_dir: str | os.PathLike[str] | None = None) -> Path:
 
 
 def create_staged_zip_path(export_dir: str | os.PathLike[str] | None = None) -> Path:
-    """Reserve a unique path for one in-progress download ZIP."""
+    """Reserve a unique path for one file."""
     root = staging_dir(export_dir)
     fd, raw = tempfile.mkstemp(prefix="download-", suffix=_STAGE_SUFFIX, dir=root)
     os.close(fd)
@@ -39,11 +36,11 @@ def create_staged_zip_path(export_dir: str | os.PathLike[str] | None = None) -> 
 
 
 def cleanup_staged_zip(path: str | os.PathLike[str]) -> None:
-    """Best-effort removal of one scratch ZIP.
+    """Best-effort removal of one file.
 
-    Cleanup must never turn an otherwise successful request into an error.
-    Startup reconciliation is the backstop if deletion itself fails. The folder
-    stays: another request may be about to write its own file there.
+    Cleanup must never turn an otherwise successful request into an error. The
+    next start is the backstop if deletion itself fails. The folder stays:
+    another request may be about to write its own file there.
     """
     p = Path(path)
     try:
@@ -52,33 +49,11 @@ def cleanup_staged_zip(path: str | os.PathLike[str]) -> None:
         _LOG.exception("could not remove staged download %s", p)
 
 
-def stream_staged_zip(path: str | os.PathLike[str], *,
-                      chunk_size: int = _STREAM_CHUNK_BYTES) -> Iterator[bytes]:
-    """Yield a staged ZIP in bounded chunks and always attempt cleanup.
-
-    WSGI servers close the response iterable when a client disconnects.  The
-    generator's ``finally`` therefore covers normal completion, response close,
-    and interrupted transfers.  ``sweep_staged_downloads`` covers process/host
-    crashes where Python never gets a chance to execute this block.
-    """
-    p = Path(path)
-    try:
-        with p.open("rb") as handle:
-            while True:
-                chunk = handle.read(chunk_size)
-                if not chunk:
-                    break
-                yield chunk
-    finally:
-        cleanup_staged_zip(p)
-
-
 def sweep_staged_downloads(export_dir: str | os.PathLike[str] | None = None) -> int:
-    """Remove scratch ZIPs left by a previous CryoPit process.
+    """Remove the files left by a CryoPit that ran before.
 
-    CryoPit's supported SQLite/export deployment is one application process, so
-    no legitimate download from an earlier process can still be active during
-    startup.  Only CryoPit-owned ``*.zip.part`` files are removed.
+    One CryoPit runs per data folder, so none of an earlier one can still be
+    wanted when it starts. Only its own ``*.zip.part`` files are removed.
     """
     export_root = Path(export_dir if export_dir is not None else EXPORT_DIR)
     root = export_root / DOWNLOAD_STAGING_DIRNAME

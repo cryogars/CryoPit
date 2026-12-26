@@ -44,7 +44,7 @@ def outbox(computer):
 
 
 def own(computer, site_id):
-    """What Download in a pit gives: the pit's own file."""
+    """A pit's own file, by itself."""
     path = folder(f"{computer.folder_of(site_id).name}.zip")
     computer.transfer.create_transfer(path, site_id, owner="local", made_on=computer.name, **outbox(computer))
     return path

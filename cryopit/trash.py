@@ -1,7 +1,7 @@
 """Recently Deleted: a deleted pit is kept whole for 30 days, then removed.
 
 Deleting takes the pit out of the live tables and the archive at once, so no
-list, search, download or transfer meets it: its rows are kept together in one
+list, search or copy meets it: its rows are kept together in one
 deleted_pits record, and its folder moves to exports/.deleted/<site_id>.
 Restore puts both back as they were, revisions and photos included.
 

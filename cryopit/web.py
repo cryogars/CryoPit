@@ -20,13 +20,10 @@ from .config import (ALLOWED_HOSTS, ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CA
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
 from .db import get_conn
 from .density import DensityValidationError
-from .download_staging import (cleanup_staged_zip, create_staged_zip_path,
-                               stream_staged_zip)
-from .export import export_from_payload, write_zip_to_path, _fname
 from .fileutil import DISK_FULL, disk_problem, safe_name
 from . import grains
 from .archive_lifecycle import (ArchiveConflict, ArchiveIntegrityError, archive_payload,
-                                derive_export_folder, recover_pending)
+                                recover_pending)
 from . import backup_folder, backup_places, receive, send, thumbnails, transfer, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
@@ -37,13 +34,11 @@ from .security import issue_csrf_token
 from .upload_staging import (EmptyUpload, UploadTooLarge, cleanup_staged_upload,
                              stage_upload_stream)
 from .heic_conversion import convert_heic_to_jpeg
-from .repository import (NOT_RECORD, PIT_PAGE, _validate_payload, attachment_upload_summary,
-                         drop_unmeasured_rows,
+from .repository import (PIT_PAGE, attachment_upload_summary,
                          cancel_attachment_upload, get_site_state,
                          list_attachment_uploads, load_pit, normalize_queue_id,
                          payload_shape_error, search_pits, workspace_summary,
                          known_locations, last_pit)
-from .revisions import record_hash
 
 bp = Blueprint("cryopit", __name__)
 
@@ -574,7 +569,7 @@ def api_add_done(key):
 def _tell_backup(response):
     """A request that may have changed a pit: its copy is due."""
     if (backup_folder.keeper and request.method == "POST" and response.status_code == 200
-            and not request.path.startswith(("/api/backup", "/api/profile", "/api/download", "/api/send"))):
+            and not request.path.startswith(("/api/backup", "/api/profile", "/api/send"))):
         backup_folder.keeper.changed()
     return response
 
@@ -609,103 +604,6 @@ def api_recover(site_id):
         logging.getLogger(__name__).exception("archive recovery failed")
         return jsonify({"ok": False, "msg": disk_problem(exc, EXPORT_DIR)
                         or "Recovery could not be completed. Retry or review the server log."}), 409
-
-
-@bp.post("/api/download")
-def api_download():
-    """Build the pit's files and stream them as a disk-backed ZIP.
-
-    A pit that is archived as the form has it goes as its own file (transfer.py),
-    which another CryoPit can add. Any other is a draft: the same folders, and a
-    note in it for Add from file, which says why it cannot be added.
-
-    Downloads are pure file delivery: they do not archive the pit or modify the
-    database. The ZIP is assembled beneath ``EXPORT_DIR/.download-staging``
-    instead of in ``BytesIO``, so a photo-heavy export does not require a
-    ZIP-sized Python memory buffer. The response iterator removes the scratch
-    file on completion/close; startup reconciliation removes leftovers from a
-    killed process or host restart.
-
-    Errors still come back as JSON, so the client distinguishes them by
-    Content-Type rather than by parsing a body it may not be able to hold.
-    """
-    payload = _json_or_400()
-    # The browser blocks Download on the same rules as Archive ("Download
-    # blocked: ..."). Hold any other client to them too: the ZIP is a science
-    # product, and unchecked input used to crash the exporter with a 500.
-    err = _validate_payload(payload)
-    if err:
-        return jsonify({"ok": False, "msg": err}), 400
-    drop_unmeasured_rows(payload)
-    m = payload["meta"]
-    m["campaign"] = campaign_for(m)     # as Archive files it
-    archived, name = _as_archived(payload), derive_export_folder(payload)
-    staged_zip = None
-    try:
-        staged_zip = create_staged_zip_path()
-        if not (archived and _own_file(payload["site_id"], staged_zip)):
-            csvs = export_from_payload(payload)
-            png, pdf = _render_figures(payload)
-            stem = _fname(m, "profile").replace(".csv", "")
-            extras = {}
-            if png:
-                extras[f"figures/{stem}.png"] = png
-            if pdf:
-                extras[f"figures/{stem}.pdf"] = pdf
-            uploads = _existing_uploads(payload.get("site_id"))
-            write_zip_to_path(csvs, staged_zip, extras=extras, uploads=uploads)
-        zipname, zip_size = f"{name}{'' if archived else ' draft'}.zip", os.path.getsize(staged_zip)
-        response = Response(
-            stream_staged_zip(staged_zip),
-            mimetype="application/zip",
-            direct_passthrough=True,
-            headers={
-                "Content-Disposition": f'attachment; filename="{zipname}"',
-                "Content-Length": str(zip_size),
-                # the filename travels in its own header so the client does not
-                # have to parse Content-Disposition
-                "X-CryoPit-Zipname": zipname,
-            },
-        )
-        # Defense in depth: Response.close() runs callbacks even if a server
-        # closes the iterable before exhausting it. The generator also cleans
-        # up in ``finally``; cleanup is idempotent.
-        response.call_on_close(lambda path=staged_zip: cleanup_staged_zip(path))
-        return response
-    except DensityValidationError as e:
-        if staged_zip is not None:
-            cleanup_staged_zip(staged_zip)
-        return jsonify({"ok": False, "msg": str(e)}), 400
-    except Exception as e:
-        if staged_zip is not None:
-            cleanup_staged_zip(staged_zip)
-        logging.getLogger(__name__).exception("download export failed")
-        return jsonify({"ok": False, "msg": disk_problem(e, EXPORT_DIR) or
-                        "Download generation failed. Use the request ID when contacting support."}), 500
-
-
-def _as_archived(payload):
-    """True when the form has the pit as it is archived, to the last value."""
-    conn = get_conn()
-    try:
-        return conn.execute(
-            """SELECT 1 FROM sites s JOIN site_revisions r ON r.revision_id=s.current_revision_id
-                WHERE s.site_id=? AND s.owner=? AND s.pending_export_folder IS NULL AND r.record_hash=?""",
-            (payload.get("site_id"), current_user(),
-             record_hash({k: v for k, v in payload.items() if k not in NOT_RECORD}))).fetchone() is not None
-    finally:
-        conn.close()
-
-
-def _own_file(site_id, path):
-    """The pit's own file, as the backup keeps it. False when something is wrong
-    with its folder: the form still has all that Download needs."""
-    try:
-        transfer.create_transfer(path, site_id, owner=current_user(), made_on=_made_on())
-        return True
-    except transfer.TransferError as exc:
-        logging.getLogger(__name__).warning("download of a pit's own file: %s", exc)
-        return False
 
 
 @bp.post("/api/archive")
@@ -753,37 +651,6 @@ def _render_figures(payload):
         raise
     except Exception:
         return None, None
-
-
-def _existing_uploads(site_id):
-    """Database-backed attachment files for a completed pit.
-
-    Walking uploads/ used to include orphan files while silently omitting a
-    missing-file DB row. The database is authoritative; reconciliation reports
-    discrepancies separately.
-    """
-    if not site_id:
-        return {}
-    state = get_site_state(site_id)
-    if not state or state.get("pending_export_folder") or not state.get("export_folder"):
-        return {}
-    conn = get_conn()
-    try:
-        rows = conn.execute(
-            """SELECT category,filename,top_cm,bottom_cm FROM attachments a
-               JOIN sites s ON s.site_id=a.site_id
-               WHERE a.site_id=? AND s.owner=? AND a.pending_delete=0""",
-            (site_id, current_user())).fetchall()
-    finally:
-        conn.close()
-    out = {}
-    pit_root = os.path.join(EXPORT_DIR, state["export_folder"])
-    for category, filename, top_cm, bottom_cm in rows:
-        rel = target_relpath(category, top_cm, bottom_cm, filename)
-        path = os.path.join(pit_root, *rel.split("/"))
-        if os.path.isfile(path):
-            out[rel] = path
-    return out
 
 
 PROFILE_EMPTY_MESSAGE = "No measurements yet"

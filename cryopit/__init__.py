@@ -27,7 +27,6 @@ def make_app():
     from .auth import current_user
     from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, DATA_DIR, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
                          LOG_LEVEL, MAX_BODY_MB,
-                         RATE_LIMIT_EXPORTS_PER_MINUTE,
                          RATE_LIMIT_PREVIEWS_PER_MINUTE,
                          RATE_LIMIT_UPLOADS_PER_MINUTE,
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
@@ -100,9 +99,9 @@ def make_app():
     except Exception:
         app.logger.exception("startup Recently Deleted settle failed")
 
-    # Download ZIPs are scratch files, not archive products. Normally the WSGI
-    # response closes and removes them; this startup sweep covers process kills,
-    # host restarts, and power failures where request cleanup never ran.
+    # A file made for sending is scratch, not an archive product. Normally it goes
+    # an hour after it was last asked for (send.py); this startup sweep covers
+    # process kills, host restarts, and power failures.
     try:
         from .download_staging import sweep_staged_downloads
         swept = sweep_staged_downloads()
@@ -170,8 +169,6 @@ def make_app():
                     bucket, limit = "upload", RATE_LIMIT_UPLOADS_PER_MINUTE
                 elif request.path == "/api/profile":
                     bucket, limit = "preview", RATE_LIMIT_PREVIEWS_PER_MINUTE
-                elif request.path == "/api/download":
-                    bucket, limit = "export", RATE_LIMIT_EXPORTS_PER_MINUTE
                 else:
                     bucket, limit = "write", RATE_LIMIT_WRITES_PER_MINUTE
                 allowed, retry_after = limiter.check(f"{user}\0{bucket}", limit)

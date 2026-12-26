@@ -9,6 +9,7 @@ because each layer is individually correct and the seam between them is not.
 import hashlib
 import io
 import os
+import pathlib
 import re
 import sqlite3
 import sys
@@ -251,36 +252,29 @@ r = archive(contradict)
 check(r.get_json().get("ok") is False and "No instruments used" in r.get_json().get("msg", ""),
       "server rejects Yes rows that contradict 'No instruments used'")
 
-# --- download zip ----------------------------------------------------------
-r = c.post("/api/download", json=pit("SMOKE20260210"))
-check(r.status_code == 200, "download returns 200")
-check(r.headers.get("Content-Type") == "application/zip",
-      f"download returns a zip, not JSON (got {r.headers.get('Content-Type')})")
+# --- a copy to send ---------------------------------------------------------
+made = c.post("/api/send", json={"site_ids": [site_id("SMOKE20260210")]}).get_json()
+c.post(f"/api/send/{made['id']}/pit/0", json={})
+done = c.post(f"/api/send/{made['id']}/done", json={}).get_json()
+r = c.get(f"/api/send/{made['id']}")
+check(r.status_code == 200 and r.headers.get("Content-Type") == "application/zip",
+      f"a copy to send is a zip, not JSON (got {r.headers.get('Content-Type')})")
 check("attachment;" in (r.headers.get("Content-Disposition") or ""),
-      "download sets Content-Disposition so the browser saves it")
-check(r.headers.get("X-CryoPit-Zipname", "").endswith(".zip"),
-      "the zip filename travels in its own header")
-# the body IS the zip — no base64, no JSON envelope
-zf = zipfile.ZipFile(io.BytesIO(r.data))
-names = zf.namelist()
-
-# Cleanup is asserted AFTER the body has been read. The ZIP is spooled to disk
-# and streamed, so the file is deliberately still present while the response is
-# in flight — that is the whole point of disk-backing it. It is removed when the
-# stream closes, which for the test client happens when r.data is consumed
-# above. Checking before that read tests the wrong instant and fails on a
-# working implementation.
-_download_stage = os.path.join(EXPORTS_DIR, ".download-staging")
-check(not os.path.isdir(_download_stage) or not any(
-      name.endswith(".zip.part") for name in os.listdir(_download_stage)),
-      "download stream cleans its staged ZIP after completion")
+      "and sets Content-Disposition so the browser saves it")
+whole = zipfile.ZipFile(io.BytesIO(r.data))
+[own] = [n for n in whole.namelist() if n != "Read me.txt"]
+names = zipfile.ZipFile(io.BytesIO(whole.read(own))).namelist()
+check(done["pits"] == [site_id("SMOKE20260210")] and own == "WY2026_SMOKE20260210_20260210.zip",
+      f"it holds the pit's own zip, named as its folder (got {own})")
 check(len([n for n in names if n.endswith(".csv")]) == 7,
-      f"zip holds seven CSVs (got {len([n for n in names if n.endswith('.csv')])})")
+      f"with seven CSVs (got {len([n for n in names if n.endswith('.csv')])})")
+c.post(f"/api/send/{made['id']}/cancel", json={})
+check(not list(pathlib.Path(EXPORTS_DIR, ".download-staging").glob("*.zip.part")),
+      "and nothing of it stays once it is not wanted")
 
 # --- attachment limits -----------------------------------------------------
 # The whole-pit ceiling is NOT the sum any more: stratigraphy is counted per
-# layer, so the sum is unbounded by pit. 150 is the point beyond which the
-# download path cannot assemble the result, sized so normal work never meets it.
+# layer, so the sum is unbounded by pit. 150 is sized so normal work never meets it.
 check(ATTACH_TOTAL == 150, f"whole-pit ceiling is 150 (got {ATTACH_TOTAL})")
 check(STRAT_PER_LAYER == 20, f"stratigraphy allows 20 per layer (got {STRAT_PER_LAYER})")
 

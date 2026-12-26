@@ -1,10 +1,9 @@
-"""Disk-backed download ZIP lifecycle resource tests."""
+"""Where a file for sending is made, and that it does not stay."""
 from __future__ import annotations
 
 import os
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,64 +12,17 @@ os.environ["CRYOPIT_DATA_DIR"] = str(TMP)
 sys.path.insert(0, str(ROOT))
 
 from cryopit.download_staging import (cleanup_staged_zip, create_staged_zip_path,
-                                      staging_dir, stream_staged_zip,
-                                      sweep_staged_downloads)
-from cryopit.export import write_zip_to_path
+                                      staging_dir, sweep_staged_downloads)
 
 
-def _fixture():
-    upload = TMP / "field-photo.jpg"
-    upload.write_bytes(b"\xff\xd8\xff\xe0" + b"field-photo" * 100)
-    csvs = {
-        "WY2026_TEST_20260210_siteDetails_v01_0.csv": "# PitID,TEST\r\n",
-        "WY2026_TEST_20260210_temperature_v01_0.csv": "# Height (cm),Temperature (C)\r\n",
-    }
-    extras = {
-        "figures/WY2026_TEST_profile.png": b"PNG-BYTES",
-        "figures/WY2026_TEST_profile.pdf": b"%PDF-1.4\nPDF-BYTES",
-    }
-    uploads = {"uploads/field/field-photo.jpg": str(upload)}
-    return csvs, extras, uploads
-
-
-def test_zip_is_written_to_private_staging_and_has_expected_members():
-    csvs, extras, uploads = _fixture()
-    path = create_staged_zip_path()
-    assert path.parent == staging_dir()
-    assert path.name.endswith(".zip.part")
-    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
-    with zipfile.ZipFile(path) as zf:
-        names = set(zf.namelist())
-        assert "csv/WY2026_TEST_20260210_siteDetails_v01_0.csv" in names
-        assert "csv/WY2026_TEST_20260210_temperature_v01_0.csv" in names
-        assert zf.read("figures/WY2026_TEST_profile.png") == b"PNG-BYTES"
-        assert zf.read("figures/WY2026_TEST_profile.pdf").startswith(b"%PDF")
-        assert zf.read("uploads/field/field-photo.jpg").startswith(b"\xff\xd8\xff\xe0")
-    cleanup_staged_zip(path)
-    assert not path.exists()
-
-
-def test_stream_removes_zip_after_normal_completion():
-    csvs, extras, uploads = _fixture()
-    path = create_staged_zip_path()
-    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
-    expected_size = path.stat().st_size
-    payload = b"".join(stream_staged_zip(path, chunk_size=97))
-    assert len(payload) == expected_size
-    assert payload.startswith(b"PK")
-    assert not path.exists()
-
-
-def test_stream_close_removes_zip_after_interrupted_download():
-    csvs, extras, uploads = _fixture()
-    path = create_staged_zip_path()
-    write_zip_to_path(csvs, path, extras=extras, uploads=uploads)
-    stream = stream_staged_zip(path, chunk_size=64)
-    first = next(stream)
-    assert first
-    assert path.exists()
-    stream.close()  # models a WSGI server closing the iterable on disconnect
-    assert not path.exists()
+def test_each_file_has_a_place_of_its_own_and_goes():
+    one, other = create_staged_zip_path(), create_staged_zip_path()
+    assert one != other and one.parent == other.parent == staging_dir()
+    assert one.name.endswith(".zip.part") and one.is_file()
+    cleanup_staged_zip(one)
+    assert not one.exists() and other.exists()
+    cleanup_staged_zip(one)                 # twice does no harm
+    cleanup_staged_zip(other)
 
 
 def test_startup_sweep_removes_only_cryopit_download_parts():

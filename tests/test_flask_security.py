@@ -38,7 +38,6 @@ os.environ.update({
     "CRYOPIT_ATTACHMENT_MAX_MB": "1",
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE": "1000",
-    "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "1000",
     "CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE": "1000",
     "CRYOPIT_ALLOWED_HOSTS": "pits.example.edu, Field-Server.",
 })
@@ -223,14 +222,21 @@ def _install_bob_secret_attachment():
 BOB_ATTACHMENT_ID, BOB_ATTACHMENT_PATH = _install_bob_secret_attachment()
 
 
-def test_cross_owner_download_and_delete_do_not_disclose_or_modify_attachment():
-    payload = pit("ALICE-DOWNLOAD", "Alice Download")
-    payload["site_id"] = BOB_ID
-    response = client.post("/api/download", json=payload,
-                           headers=headers("alice-subject", csrf=True))
-    assert response.status_code == 200
-    with zipfile.ZipFile(io.BytesIO(response.data)) as zf:
-        assert not any("bob-secret" in name for name in zf.namelist())
+def test_cross_owner_copy_and_delete_do_not_disclose_or_modify_a_pit():
+    alice, bob = (headers(who, csrf=True) for who in ("alice-subject", "bob-subject"))
+
+    def copy(who, **how):
+        key = client.post("/api/send", json={"site_ids": [BOB_ID], **how}, headers=who).get_json()["id"]
+        client.post(f"/api/send/{key}/pit/0", json={}, headers=who)
+        return key, client.post(f"/api/send/{key}/done", json={}, headers=who)
+    key, made = copy(alice)                 # she asks for his pit, by its id
+    assert made.status_code == 409 and "ob" not in made.get_json()["msg"], made.get_json()
+    assert client.get(f"/api/send/{key}", headers=alice).status_code == 404
+    key, made = copy(bob, photos=False)     # and for the file he made of it
+    assert made.status_code == 200, made.get_json()
+    assert client.get(f"/api/send/{key}", headers=alice).status_code == 404
+    with zipfile.ZipFile(io.BytesIO(client.get(f"/api/send/{key}", headers=bob).data)) as zf:
+        assert any("BOB-001" in name for name in zf.namelist()), zf.namelist()
 
     deletion = client.post(f"/api/attachment/{BOB_ID}/{BOB_ATTACHMENT_ID}/delete",
                            headers=headers("alice-subject", csrf=True))
@@ -389,18 +395,18 @@ def test_attachment_upload_streaming_route_stores_and_cleans_inbound_scratch():
     assert not scratch.exists() or not list(scratch.glob("*.upload.part"))
 
 
-def test_previews_and_downloads_are_limited_separately():
+def test_previews_and_changes_are_limited_separately():
     # The preview redraws while someone types with the figure in view, so it
     # has its own allowance: using one up must not refuse the other.
     import cryopit.config as config
     with patch.object(config, "RATE_LIMIT_PREVIEWS_PER_MINUTE", 4), \
-            patch.object(config, "RATE_LIMIT_EXPORTS_PER_MINUTE", 2):
+            patch.object(config, "RATE_LIMIT_WRITES_PER_MINUTE", 2):
         limited = make_app().test_client()
     h = headers("alice-subject", csrf=True)
     previews = [limited.post("/api/profile", json={"meta": {}}, headers=h) for _ in range(5)]
-    downloads = [limited.post("/api/download", json={"meta": {}}, headers=h) for _ in range(3)]
+    changes = [limited.post("/api/archive", json={"meta": {}}, headers=h) for _ in range(3)]
     assert [r.status_code == 429 for r in previews] == [False] * 4 + [True], previews
-    assert [r.status_code == 429 for r in downloads] == [False, False, True], downloads
+    assert [r.status_code == 429 for r in changes] == [False, False, True], changes
     assert int(previews[-1].headers["Retry-After"]) >= 1
 
 

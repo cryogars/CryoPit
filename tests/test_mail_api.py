@@ -1,11 +1,10 @@
-"""Pits by email as the page asks for it: /api/download, /api/send, /api/add.
+"""Pits by email as the page asks for it: /api/send and /api/add.
 
 Run:  python3 tests/test_mail_api.py
 """
 from __future__ import annotations
 
 import io
-import json
 import os
 import re
 import shutil
@@ -22,7 +21,7 @@ TMP = Path(tempfile.mkdtemp(prefix="cryopit-mail-api-"))
 for name in [k for k in os.environ if k.startswith("CRYOPIT_")]:
     del os.environ[name]
 os.environ.update({"CRYOPIT_DATA_DIR": str(TMP / "data"), "CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE": "10000",
-                   "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "1000", "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000"})
+                   "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "1000"})
 
 from cryopit import backup_folder, backup_places, make_app, web                      # noqa: E402
 from cryopit.config import EXPORT_DIR                                                # noqa: E402
@@ -105,46 +104,23 @@ def left_behind():
     return [p.name for p in data.glob(".cryopit-copy-*")]
 
 
-def test_download_gives_the_pits_own_file_once_it_is_archived():
-    form = pit("Skyway")
-    r = client.post("/api/download", json=form, headers=HEADERS)
-    assert r.headers["X-CryoPit-Zipname"] == "WY2026_Skyway20260210_20260210 draft.zip"
-    draft = r.data
-    with zipfile.ZipFile(io.BytesIO(draft)) as zf:
-        assert json.loads(zf.read("cryopit.json")) == {"format": "cryopit-pit-draft"}
-        assert len([n for n in zf.namelist() if n.startswith("csv/")]) == 7
-    key, found = arrive([("x.zip", draft)])
-    assert found["pits"] == [] and [x["message"] for x in found["left_out"]] == [
-        "It was downloaded before it was archived. Ask for it again: press Archive, then Download."], found
-    ok(f"/api/add/{key}/done")
-
+def test_one_pits_own_file_can_be_passed_on():
     held = archive("Skyway", photo=b"one")
-    form = {**pit("Skyway"), **held}
-    r = client.post("/api/download", json=form, headers=HEADERS)
-    assert r.headers["X-CryoPit-Zipname"] == "WY2026_Skyway20260210_20260210.zip"
-    assert int(r.headers["Content-Length"]) == len(r.data)
-    names = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+    r, _, _ = make([held["site_id"]])
+    with zipfile.ZipFile(io.BytesIO(r.data)) as whole:
+        assert sorted(whole.namelist()) == ["Read me.txt", "WY2026_Skyway20260210_20260210.zip"]
+        own = whole.read("WY2026_Skyway20260210_20260210.zip")
+    names = zipfile.ZipFile(io.BytesIO(own)).namelist()
     assert "cryopit.json" in names and len([n for n in names if n.startswith("uploads/")]) == 1, names
     forget(held["site_id"])
-    key, found = arrive([("WY2026_Skyway20260210_20260210.zip", r.data)])
+    key, found = arrive([("WY2026_Skyway20260210_20260210.zip", own)])
     assert found["left_out"] == [] and found["pits"] == [{"site_id": held["site_id"], "site": "Skyway",
                                                           "date": "2026-02-10", "made_on": "Zoë’s laptop"}], found
     assert ok(f"/api/add/{key}/pit/0") == {"ok": True, "result": "added", "message": "New pit.", "photos_left_out": 0}
     ok(f"/api/add/{key}/done")
-    key, found = arrive([("a.zip", r.data)])
+    key, found = arrive([("a.zip", own)])
     assert ok(f"/api/add/{key}/pit/0")["result"] == "already"
     ok(f"/api/add/{key}/done")
-
-    # Changed and not archived: a draft again, with the photographs all the same
-    r = client.post("/api/download", json={**form, **pit("Skyway", 300), **held}, headers=HEADERS)
-    assert "draft" in r.headers["X-CryoPit-Zipname"]
-    assert [n for n in zipfile.ZipFile(io.BytesIO(r.data)).namelist() if n.startswith("uploads/")]
-    # Something is wrong with its folder: Download still gives what the form has.
-    folder = next(Path(EXPORT_DIR).glob("WY2026_Skyway*"))
-    shutil.rmtree(folder / "csv")
-    r = client.post("/api/download", json=form, headers=HEADERS)
-    assert r.status_code == 200 and r.headers["X-CryoPit-Zipname"] == "WY2026_Skyway20260210_20260210.zip"
-    assert len([n for n in zipfile.ZipFile(io.BytesIO(r.data)).namelist() if n.startswith("csv/")]) == 7
     forget(held["site_id"])
 
 

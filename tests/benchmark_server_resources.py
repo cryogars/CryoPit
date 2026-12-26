@@ -2,7 +2,7 @@
 
 This is intentionally not part of the normal CI suite: qualification loads are
 large and machine-specific. Run it on the deployment host after installing
-``requirements.lock``. It exercises the production download/upload/HEIC/profile resource paths in
+``requirements.lock``. It exercises the production send/upload/HEIC/profile resource paths in
 one process and emits JSON suitable for attaching to an infrastructure ticket.
 
 Examples:
@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import gc
+import hashlib
 import json
 import os
 import shutil
@@ -108,6 +110,8 @@ def _pit(n: int):
                         "a": 220 + (i % 10) * 5, "b": 225 + (i % 10) * 5})
     return {
         "meta": {"pit_id": f"RESOURCE{n}", "total_depth": depth,
+                 "location": "Benchmark", "site": "Benchmark",
+                 "recorded_by": "Benchmark", "surveyors": "Benchmark",
                  "date": "2026-01-01", "campaign": "benchmark",
                  "density_resolution_method": "interval_precedence"},
         "stratigraphy": strat,
@@ -134,7 +138,7 @@ def main():
     args = parser.parse_args()
 
     qualification = bool(args.qualification)
-    download_mib = 750 if qualification else 100
+    copy_mib = 750 if qualification else 100
     upload_mib = 25 if qualification else 10
     photo_count = 150 if qualification else 20
     profile_layers = 40 if qualification else 10
@@ -148,23 +152,54 @@ def main():
     sys.path.insert(0, str(ROOT))
 
     from PIL import Image
+    from cryopit.archive_lifecycle import archive_payload
+    from cryopit.attachment_limits import STRAT_PER_LAYER
+    from cryopit.attachment_storage import target_relpath
+    from cryopit.db import get_conn, init_db
     from cryopit.download_staging import create_staged_zip_path, cleanup_staged_zip
-    from cryopit.export import export_from_payload, write_zip_to_path
+    from cryopit.export import export_from_payload
     import cryopit.heic_conversion as heic
     from cryopit.plot import render_profile
+    from cryopit.send import Parcel
     from cryopit.upload_staging import cleanup_staged_upload, stage_upload_stream
 
     pit = _pit(profile_layers)
     small = _pit(2)
 
-    # Build per-file incompressible inputs once, outside the measurement window.
-    photos = tmp / "photos"
-    photos.mkdir()
-    per_file = download_mib * 1024 * 1024 // photo_count
-    block = os.urandom(per_file)
-    for i in range(photo_count):
-        (photos / f"p{i:03d}.jpg").write_bytes(block)
-    del block
+    # Build the inputs once, outside the measurement window: archived pits with
+    # incompressible photographs of their layers.
+    init_db()
+
+    def archived(layers, photos):
+        """The id of a pit that is in the database and in exports."""
+        record = {**_pit(layers), "attachment_manifest": []}
+        done = archive_payload(record, None, lambda _payload: (b"png", b"pdf"))
+        if not done["ok"]:
+            raise SystemExit(f"The benchmark's pit was not archived: {done['msg']}")
+        block = os.urandom(copy_mib * 1024 * 1024 // photo_count - 8)
+        with contextlib.closing(get_conn()) as conn:
+            for i in range(photos):
+                layer, name = record["stratigraphy"][i // STRAT_PER_LAYER], f"p{i:03d}.jpg"
+                where = ("stratigraphy", layer["top"], layer["bottom"])
+                path, data = Path(done["folder"]) / target_relpath(*where, name), i.to_bytes(8, "big") + block
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                conn.execute(
+                    """INSERT INTO attachments(site_id,category,top_cm,bottom_cm,filename,sha256)
+                       VALUES(?,?,?,?,?,?)""",
+                    (done["site_id"], *where, name, hashlib.sha256(data).hexdigest()))
+        return done["site_id"]
+    large, modest = archived(10, photo_count), archived(5, min(4, photo_count))
+
+    def copy_of(site_id):
+        """The size of the file that Send a copy makes of one pit."""
+        path = create_staged_zip_path(export)
+        try:
+            parcel = Parcel(path, [site_id])
+            parcel.add(0)
+            return parcel.finish()["size"]
+        finally:
+            cleanup_staged_zip(path)
 
     upload = tmp / "upload.bin"
     with upload.open("wb") as handle:
@@ -243,14 +278,10 @@ def main():
         return {"job": f"image-{heic_mp}MP", "seconds": time.perf_counter() - started,
                 "output_bytes": size, "mode": heic_mode}
 
-    def zip_job():
+    def copy_job():
         started = time.perf_counter()
-        path = create_staged_zip_path(export)
-        uploads = {f"uploads/pitwall/{p.name}": str(p) for p in sorted(photos.glob("*.jpg"))}
-        write_zip_to_path(export_from_payload(small), path, uploads=uploads)
-        size = path.stat().st_size
-        cleanup_staged_zip(path)
-        return {"job": f"download-{download_mib}MiB", "seconds": time.perf_counter() - started,
+        size = copy_of(large)
+        return {"job": f"copy-{copy_mib}MiB", "seconds": time.perf_counter() - started,
                 "output_bytes": size}
 
     def upload_job():
@@ -282,7 +313,7 @@ def main():
     routine = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         heavy = [pool.submit(profile_job, 1), pool.submit(profile_job, 2),
-                 pool.submit(heic_job), pool.submit(zip_job), pool.submit(upload_job)]
+                 pool.submit(heic_job), pool.submit(copy_job), pool.submit(upload_job)]
         time.sleep(0.05)
         routine_futures = []
         for i in range(50):
@@ -301,9 +332,8 @@ def main():
     if args.soak_minutes > 0:
         # A wall-clock soak is deliberately separate from the mixed spike. It
         # repeats the mechanisms most likely to leak: Matplotlib allocation,
-        # upload staging, download staging, and periodic image conversion.
+        # upload staging, copies to send, and periodic image conversion.
         soak_pit = _pit(10)
-        soak_photos = sorted(photos.glob("*.jpg"))[:max(1, min(4, photo_count))]
         soak_deadline = time.monotonic() + args.soak_minutes * 60.0
         post_rss = []
         cycle_seconds = []
@@ -319,11 +349,7 @@ def main():
                 )
             cleanup_staged_upload(staged.path)
 
-            staged_zip = create_staged_zip_path(export)
-            small_uploads = {f"uploads/pitwall/{p.name}": str(p) for p in soak_photos}
-            write_zip_to_path(export_from_payload(small), staged_zip,
-                              uploads=small_uploads)
-            cleanup_staged_zip(staged_zip)
+            copy_of(modest)
 
             # Exercise the image-conversion allocation periodically without
             # making every soak cycle a worst-case 48 MP conversion.

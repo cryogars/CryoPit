@@ -52,6 +52,7 @@ lifecycle = importlib.import_module(f"{PKG}.archive_lifecycle")
 storage = importlib.import_module(f"{PKG}.attachment_storage")
 stage_upload_stream = importlib.import_module(f"{PKG}.upload_staging").stage_upload_stream
 web = importlib.import_module(f"{PKG}.web")
+send = importlib.import_module(f"{PKG}.send")
 
 
 class Upload:
@@ -310,7 +311,8 @@ def test_reconciliation_quarantines_orphans_and_marks_missing():
     conn = sqlite3.connect(DB_FILE)
     try: assert conn.execute("SELECT storage_status FROM attachments").fetchone() == ("missing",)
     finally: conn.close()
-    assert web._existing_uploads(site_id) == {}
+    [told] = send.overview("local")
+    assert told["site_id"] == site_id and told["photos"] == 0, "it does not go along with a copy"
 
 
 def test_a_photo_file_moved_away_is_noticed_and_so_is_its_return():

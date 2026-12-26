@@ -21,7 +21,7 @@ with gloves: clear labels, units on every number, large targets, few words.
 
 ## Layout
 
-- **Top bar:** CryoPit › pit, New pit, the percentage, Download, Archive, theme.
+- **Top bar:** CryoPit › pit, New pit, the percentage, Archive, theme.
   **CryoPit** is the one way Home. **Archive** also says how the pit stands: blue when
   a press archives it, gray while it is blank or something it needs is missing (a press then
   lists what), "Archived" once it is (`refreshArchiveState()`). Both words hold one place, so nothing in the bar moves.
@@ -31,8 +31,8 @@ with gloves: clear labels, units on every number, large targets, few words.
 - **Right:** the live profile. Under 1240 px it is hidden, and what the densities come to
   stands under their table (`.live`, filled by `drawMini()`).
 - **Under 960 px** the sections become a drawer behind the button at the
-  left of the top bar. On a phone, Download, Print
-  and the theme are at its foot. Nothing scrolls sideways.
+  left of the top bar. On a phone, New pit, Print and the theme are at its foot. Nothing
+  scrolls sideways.
 - **Fields** wrap by their `--min`. On a phone a field has a line to itself, or half of one
   when it is short (`class="ri half"`). The lines between fields are gaps in the card.
 - **Tables** follow the room their card has, by container queries (`00_base.css`), so the same

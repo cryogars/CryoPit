@@ -22,7 +22,8 @@ the team uses, such as `pits.lab.local`, goes there.
 
 Without sign-in, everyone on the network is the same user. Set
 `CRYOPIT_ENABLE_EDIT=false` (it is on by default): then no one can list,
-reopen, change or delete an archived pit.
+reopen, change, delete or send an archived pit. Its files are in `exports` on the
+server.
 
 To run it as a service, a minimal systemd unit
 (`/etc/systemd/system/cryopit.service`):
@@ -261,7 +262,7 @@ python tests/evaluate_server_sizing.py server-resource-soak.json \
   --ram-gib 3.5 --output server-sizing.json
 ```
 
-The first runs profile figures, photo conversion, a large download and an
+The first runs profile figures, photo conversion, a large copy to send and an
 upload alongside routine work, for three hours; its report should read
 `heic_mode: real HEIC`. The second answers:
 

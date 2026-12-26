@@ -35,9 +35,9 @@ function toast(msg,kind,opts={}){
   let wrap=document.getElementById('toasts');
   if(!wrap){
     wrap=document.createElement('div');wrap.id='toasts';
-    // Toasts carry EVERY transient result — "archived", "Download blocked: …",
+    // Toasts carry EVERY transient result: "archived", "Not archived: …",
     // upload failures. Without a live region a screen-reader user got no
-    // feedback at all from Archive or Download.
+    // feedback at all from Archive.
     wrap.setAttribute('role','status');
     wrap.setAttribute('aria-live','polite');
     wrap.setAttribute('aria-atomic','false');
@@ -66,15 +66,15 @@ function toast(msg,kind,opts={}){
   t.onmouseleave=arm;
 }
 
-// Per-endpoint timeouts. A flat 15 s covered every call, but the three heavy
+// Per-endpoint timeouts. A flat 15 s covered every call, but the two heavy
 // endpoints do real work: /api/archive writes the DB, builds seven CSVs AND
 // renders the matplotlib figure (whose first call also pays the import cost),
-// /api/download builds the same files plus a zip, and /api/profile renders.
+// and /api/profile renders.
 // On a cold, cheap field laptop with a 60-layer pit those can exceed 15 s — and
 // the abort fired CLIENT-side, so the request kept running on the server. The
 // pit archived fine; the user was told "no response — is the app running?" and
 // would reasonably archive again.
-const TIMEOUTS={'/api/archive':120000,'/api/download':120000,'/api/profile':60000};
+const TIMEOUTS={'/api/archive':120000,'/api/profile':60000};
 function post(path,payload,timeoutMs){
   const ms=timeoutMs||TIMEOUTS[path]||15000;
   const ctrl=new AbortController();
@@ -131,7 +131,7 @@ function writeDraft(){
     if(_draftFailing)return;
     _draftFailing=true;
     toast("This browser can't save a draft (storage full or blocked). "+
-      'A refresh would lose your entries: archive or download soon.','err',{id:'draft-store'});
+      'A refresh would lose your entries: archive soon.','err',{id:'draft-store'});
   }
 }
 // Every edit anywhere in the form refreshes state and autosaves the draft.
@@ -373,37 +373,6 @@ async function newPit(){
   await clearForm(true,archived?`${archived} archived. This is a new pit.`:'');
 }
 
-// Download: pure file delivery. Exports the CSVs to the user's browser and
-// touches nothing server-side — no database write. A team that only wants CSVs
-// is never forced into the database.
-let _downloadBusy=false;
-async function doDownload(){
-  if(_downloadBusy)return;
-  const{p,e}=validate();
-  if(e.length){showNeeds('Not downloaded');return;}
-  _downloadBusy=true;   // from the click on, as for Archive
-  if(!await confirmDate()){_downloadBusy=false;return;}
-  if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Download')){_downloadBusy=false;return;}
-  setst('Preparing the download…','',{id:'download',stay:true});
-  return post('/api/download',p)
-    .then(async r=>{
-      // Success is a zip; failure is JSON. Distinguish by Content-Type rather
-      // than by trying to parse a body that may be hundreds of megabytes.
-      const ct=r.headers.get('Content-Type')||'';
-      if(!r.ok||ct.includes('application/json')){
-        const j=await r.json().catch(()=>({}));
-        setst('Not downloaded: '+(j.msg||`error ${r.status}`),'err',{id:'download'});
-        return;
-      }
-      const zipname=r.headers.get('X-CryoPit-Zipname')||'cryopit.zip';
-      downloadZip(zipname,await r.blob());
-      // NOTE: downloading does NOT change archived state — files ≠ recorded.
-      setst(`Downloaded ${zipname}.${hasUnarchivedWork()||!_loaded_site_id?' Not archived yet.':''}`,'ok',{id:'download'});
-    })
-    .catch(err=>setst(fetchErr(err),'err',{id:'download'}))
-    .finally(()=>{_downloadBusy=false;});
-}
-
 // Archive: create a new record or update the immutable site_id currently
 // loaded in edit mode. There is no overwrite prompt and no templating path.
 async function doArchive({leaving=false}={}){
@@ -416,9 +385,9 @@ async function doArchive({leaving=false}={}){
       if(typeof awaitAttachmentQueueReady==='function')await awaitAttachmentQueueReady();
     }catch(e){setst('Not archived: the photographs could not be kept safely ('+e.message+').','err');return;}
     const{p,e}=validate();
-    if(e.length){openRecord({focus:false});showNeeds('Not archived');return;}
+    if(e.length){openRecord({focus:false});showNeeds();return;}
     if(!await confirmDate())return;
-    if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured('Archive'))return;
+    if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured())return;
     if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
     p.photo_moves={since:_loaded_revision_id,layers:layerMoves()};
     done=await _archive(p,undefined,first&&!leaving);
@@ -526,16 +495,6 @@ function _archive(p,sent=_formText(),asking=false){
       if(typeof pitsChanged==='function')pitsChanged();
     })
     .finally(()=>{_archiveBusy=false;if(btn)btn.disabled=false;});
-}
-
-function downloadZip(zipname,blob){
-  // The response is the ZIP itself, so nothing is copied before it is saved.
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=zipname;
-  document.body.appendChild(a);a.click();
-  document.body.removeChild(a);
-  setTimeout(()=>URL.revokeObjectURL(url),60000);   // Safari may still be reading it
 }
 
 function shortPath(pth){

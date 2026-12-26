@@ -10,10 +10,8 @@ Before this was enforced, numbers sent as text skipped every range check:
 {"a": "5000"} archived a 5000 kg/m3 density (denser than ice), and a text
 total depth switched off the "top above total depth" rule.
 
-/api/download is held to the same rules (the form blocks Download on them
-too). /api/profile checks types only, because the preview renders unfinished
-pits and writes nothing. Malformed input to any of the three is a 400, never
-a 500.
+/api/profile checks types only, because the preview renders unfinished pits
+and writes nothing. Malformed input to either is a 400, never a 500.
 
 Run:  python3 tests/test_server_validation.py
 """
@@ -39,7 +37,6 @@ os.environ.update({
     "CRYOPIT_ENABLE_EDIT": "true",
     "CRYOPIT_TRUST_PROXY_AUTH": "false",
     "CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE": "10000",
-    "CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE": "10000",
     "CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE": "10000",
 })
 
@@ -358,39 +355,7 @@ def test_a_pit_without_a_density_method_is_refused():
                              "or depth_grid_averaging.")
 
 
-# -- Download and Profile preview -------------------------------------------
-
-def test_download_enforces_the_archive_rules():
-    """The form blocks Download on the same rules as Archive; so does the server."""
-    for edit, text in (
-        (lambda p: p["meta"].__setitem__("location", ""), "Location"),
-        (lambda p: p["density"][0].__setitem__("a", "5000"), "Density interval 1: a must be a number"),
-        (lambda p: p["density"][0].__setitem__("a", 5000), "outside 1–917 kg/m³"),
-        (lambda p: p["meta"].__setitem__("date", 20260210), "Date must be text"),
-    ):
-        r = client.post("/api/download", json=pit(edit), headers=HEADERS)
-        body = r.get_json(silent=True) or {}
-        assert r.status_code == 400, f"download: expected 400, got {r.status_code}"
-        assert text in (body.get("msg") or ""), f"{text!r} not in {body.get('msg')!r}"
-    r = client.post("/api/download", json=pit(lambda p: None), headers=HEADERS)
-    assert r.status_code == 200 and r.mimetype == "application/zip", r.status_code
-
-
-def test_download_leaves_out_rows_with_nothing_recorded():
-    """Download applies Archive's rule: a height with no reading is not in the
-    files. Validation runs first, on the rows as sent."""
-    import io
-    import zipfile
-
-    def edit(p):
-        p["temperature"].append({"height": 37, "temp": None})
-    r = client.post("/api/download", json=pit(edit), headers=HEADERS)
-    assert r.status_code == 200, r.status_code
-    with zipfile.ZipFile(io.BytesIO(r.data)) as z:
-        name = next(n for n in z.namelist() if "emperature" in n and n.endswith(".csv"))
-        text = z.read(name).decode("utf-8")
-    assert "\n37," not in text, text
-
+# -- Profile preview --------------------------------------------------------
 
 def test_profile_rejects_bad_types_but_still_previews_unfinished_pits():
     """The preview writes nothing and renders work in progress, so it checks
@@ -425,7 +390,7 @@ def test_no_endpoint_crashes_on_malformed_input():
         for bad in ("abc", None, [], 0):
             shapes.append(lambda p, s=section, b=bad: p[s].__setitem__(0, b) if p[s] else p[s].append(b))
     for edit in shapes:
-        for endpoint in ("/api/archive", "/api/download", "/api/profile"):
+        for endpoint in ("/api/archive", "/api/profile"):
             r = client.post(endpoint, json=pit(edit), headers=HEADERS)
             assert r.status_code < 500, f"{endpoint} crashed with {r.status_code}"
 
@@ -478,12 +443,6 @@ def test_interval_board_samples_are_snow():
     r = client.post("/api/archive", json=pit(samples(("A", 10, None, 917), ("B", 0.5, 0.1, None),
                                                     ("C", 1200, None, 300))), headers=HEADERS)
     assert r.status_code == 200, r.get_json()
-
-
-def test_download_also_blocks_an_impossible_depth():
-    r = client.post("/api/download", json=pit(lambda p: p["meta"].__setitem__("total_depth", 5000)),
-                    headers=HEADERS)
-    assert r.status_code == 400 and "exceeds 1200 cm" in r.get_json()["msg"]
 
 
 # -- dropdown values ----------------------------------------------------------
@@ -542,11 +501,7 @@ def test_tabs_and_comment_line_breaks_are_kept():
     assert loaded["comments"] == "line one\nline two\r\nline three"
 
 
-def test_download_and_preview_refuse_them_too():
-    # A lone surrogate made the download a 500 (UnicodeEncodeError writing the ZIP).
-    r = client.post("/api/download", json=pit(lambda p: p["meta"].__setitem__("site", "\ud83d")),
-                    headers=HEADERS)
-    assert r.status_code == 400 and "not valid Unicode" in r.get_json()["msg"]
+def test_the_preview_refuses_them_too():
     r = client.post("/api/profile", json=pit(lambda p: p["temperature"][0].__setitem__("temp", 1e300)),
                     headers=HEADERS)
     assert r.status_code == 400 and "Temperature row 1: temp" in r.get_json()["msg"]

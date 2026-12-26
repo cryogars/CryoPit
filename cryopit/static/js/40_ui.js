@@ -115,11 +115,11 @@ function goToField(sec,id){
   if(!el){goToSection(sec);return;}
   expandSection(sec);el.focus({preventScroll:true});el.scrollIntoView?.({block:'center'});
 }
-// Archive or Download was refused: say so briefly, and open the list of why.
-function showNeeds(what){
+// Archive was refused: say so briefly, and open the list of why.
+function showNeeds(){
   toggleTodo(true);
   const n=archiveNeeds().length;
-  setst(`${what}: ${n} thing${n===1?'':'s'} to fix first.`,'err',{id:'archive'});
+  setst(`Not archived: ${n} thing${n===1?'':'s'} to fix first.`,'err',{id:'archive'});
   document.querySelector('#cl-need .ci')?.focus();
 }
 
@@ -219,7 +219,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
   const panel=document.getElementById('todo-panel');
   if(!panel||panel.hidden||!e.target.closest)return;
-  if(e.target.closest('#todo-panel,#tb-progress,#archive-btn,.tb-download,.idx-act'))return;
+  if(e.target.closest('#todo-panel,#tb-progress,#archive-btn'))return;
   toggleTodo(false);
 });
 
@@ -573,7 +573,7 @@ function tick(){
   // counting them would mean a pit with no photographs could never reach 100%.
   //
   // §10 has no indicator ON PURPOSE. It is a viewer, not a section you fill in.
-  // The figure in the archive is rendered from the payload at download time
+  // The figure in the archive is rendered from the payload when it is archived,
   // whether or not anyone scrolled to it, so a tick there would certify that
   // someone had looked at a preview — and its absence would suggest something
   // was missing when nothing is.

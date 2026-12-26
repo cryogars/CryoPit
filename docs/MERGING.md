@@ -14,10 +14,11 @@ Mix them as you like. A pit that arrives twice is there once.
 
 Ben has 3 pits. Ana collects everyone's.
 
-1. **On Ben's laptop:** press **Send a copy** at the top right of Home. The new pits
-   are ticked already. Press **Download**, and attach the file to an email.
-2. **On Ana's laptop:** save the file from the email. Press **Add from file** on Home
-   and choose it, or drag it onto the page. It says
+1. **On Ben's laptop:** open CryoPit. At the top right of its first page, Home, press
+   **Send a copy**. The new pits are ticked already. Press **Download**, and attach the
+   file to an email.
+2. **On Ana's laptop:** save the file from the email, in any folder. On Home, press
+   **Add from file** and choose it, or drag it onto the page. It says
 
    ```text
    3 pits added from Ben's laptop.
@@ -25,15 +26,14 @@ Ben has 3 pits. Ana collects everyone's.
 
 Ana now has all 3, with their photographs and history. Ben's laptop keeps them too.
 
-**The next day** Ben's laptop ticks only what is new or changed.
+**The next day** Ben's laptop ticks only what is new or changed. A pit that has to go
+once more, to someone else for example, he ticks himself.
 
 - **Share…** in Safari hands the file straight to Mail, Messages or AirDrop.
 - **Too large?** Most email takes about 20 MB. CryoPit tells you when a copy is larger.
   Send it as a link, from Google Drive for example, or turn **Photos** off.
 - **Unpacked by itself?** Safari does that with what it downloads. Drag the folder onto
   the page instead.
-- **Just one pit?** Open it and press **Download**. Once the pit is archived, that file
-  can be added in the same way.
 - **No CryoPit?** The file opens on any computer. Each pit in it is a ZIP with its CSV
   files, figures and photographs.
 

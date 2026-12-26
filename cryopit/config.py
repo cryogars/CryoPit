@@ -154,11 +154,9 @@ HEIC_CONCURRENCY = _int("CRYOPIT_HEIC_CONCURRENCY", 1, 1, 32)
 # replace, rate limits at the institutional reverse proxy.
 RATE_LIMIT_WRITES_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_WRITES_PER_MINUTE", 120, 1, 10000)
 RATE_LIMIT_UPLOADS_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE", 200, 1, 10000)
-RATE_LIMIT_EXPORTS_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_EXPORTS_PER_MINUTE", 12, 1, 10000)
 # The §10 preview redraws itself a moment after typing pauses while the figure
-# is on screen, so someone editing with it in view asks for far more previews
-# than they would ever download. Sharing the download limit, 18 of 31 redraws
-# in a minute of typing were refused. Downloads keep their own, tighter limit.
+# is on screen. It has a limit of its own, so that someone who types with it in
+# view uses up nothing that Archive needs.
 RATE_LIMIT_PREVIEWS_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE", 60, 1, 10000)
 
 ENABLE_HSTS = _bool("CRYOPIT_ENABLE_HSTS", "false")

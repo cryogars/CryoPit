@@ -8,9 +8,9 @@
       uploads/
 
 It is the one file CryoPit hands out: the backup folder keeps one for each pit
-(backup_folder.py), Download in a pit gives it, and a file to send by email holds
-several (send.py). Without CryoPit it is a ZIP like any other, with the CSV
-files, the figures and the photographs.
+(backup_folder.py), and a file to send by email holds several (send.py). Without
+CryoPit it is a ZIP like any other, with the CSV files, the figures and the
+photographs.
 
 Adding one merges no rows. The file has the pit's identity and all its versions.
 A pit here is replaced only by a version that grew out of it, the photographs of
@@ -46,7 +46,6 @@ from .attachment_storage import (IMPORT_STAGING, check_files, clear_import_stagi
 from .auth import normalize_identity
 from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR, campaign_for
 from .db import get_conn, init_db, open_readonly
-from .export import DRAFT, MANIFEST
 from .fileutil import (DAMAGED, add_to_zip, is_desktop_file, sha256_file, stop_reason,
                        zip_member_digest)
 from .layer_photos import depths, filed_as, filed_here, filed_there, followed, refile, refiled
@@ -57,6 +56,7 @@ from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, d
                                 storage_lock, sync_tree)
 
 FORMAT = "cryopit-pit-v1"
+MANIFEST = "cryopit.json"
 MAX_MEMBERS = 10_000
 MAX_UNCOMPRESSED = 20 * 1024 * 1024 * 1024
 MAX_RECORD = 64 * 1024 * 1024       # cryopit.json itself
@@ -70,8 +70,6 @@ class TransferError(RuntimeError):
 
 
 NEWER = "It was made with a newer CryoPit. Update CryoPit here."
-NOT_ARCHIVED = ("It was downloaded before it was archived. Ask for it again: press Archive, "
-                "then Download.")
 
 
 def _changed(what):
@@ -461,8 +459,6 @@ def parse_record(raw):
         raise _changed("its record is not whole") from exc
     if not ours:
         raise _changed("its record is not whole")
-    if record["format"] == DRAFT:
-        raise TransferError(NOT_ARCHIVED)
     if record["format"] != FORMAT or record.get("payload_version") != PAYLOAD_VERSION:
         raise TransferError(NEWER)
     return record

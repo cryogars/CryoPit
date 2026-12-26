@@ -23,7 +23,7 @@ A value exactly on a limit is accepted.
 | Pit ID longer than 24 characters | ✖ | The Pit ID is part of every file's name, and Windows cannot open files with very long names. |
 | Pit ID almost the same as another pit's on that date, such as `Pit 1` and `Pit_1` | ✖ | Both would be saved in the same folder. |
 | A date that does not exist | ✖ | Type it as `20260210`. |
-| A date after today | ⚠ | Archive and Download ask whether it is right. If it is, the clock of this computer or phone may be wrong. |
+| A date after today | ⚠ | Archive asks whether it is right. If it is, the clock of this computer or phone may be wrong. |
 | A time that is not 24-hour `HHMM` | ✖ | Also in Temperature and SSA. |
 | A time before 07:00 | ⚠ | Was 0530 meant to be 1730? |
 | Total depth below 0 or above 1200 cm | ✖ | |

@@ -55,7 +55,7 @@
   /* --panel/--panel2/--green/--amber are USED by toasts, attachment chips and
      soft warnings. They were once used but never DEFINED, so each silently
      fell back to a hardcoded light-theme literal and dark-mode toasts came out
-     white-on-white — every "archived", "download blocked" and error message
+     white-on-white — every "archived", "not archived" and error message
      invisible. They are real tokens in both themes now. */
   --panel:#ffffff;
   --panel2:rgba(10,26,41,.055);
