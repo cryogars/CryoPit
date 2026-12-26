@@ -323,18 +323,71 @@ def test_a_photo_that_was_added_to_the_layer_before_the_correction():
 
 def test_layers_that_changed_places_arrive_so():
     ana, ben, pit = ana_and_ben(photos=((A, "a"), (B, "b"), (A, "both"), (C, "c")))
+    photo(ben, pit, A, "ben's")
     archive(ana, [(40, 20), (70, 40), C], pit, was=[A, B, C])
     assert add(ben, own(ana, pit))[0] == {"updated": 1}
-    assert filed(ben, pit) == filed(ana, pit) == {(40, 20): ["a", "both"], (70, 40): ["b"], C: ["c"]}
+    assert filed(ben, pit) == {(40, 20): ["a", "ben's", "both"], (70, 40): ["b"], C: ["c"]}
 
 
-def test_a_photo_of_two_layers_does_not_say_which_is_which():
-    ana, ben, pit = ana_and_ben(photos=((A, "both"), (B, "both")))
-    photo(ben, pit, A, "ben's"), photo(ben, pit, B, "ben's b")
+def test_where_no_photo_says_it_the_versions_do():
+    # Ben's are the first of their layers, or the only one that both have is on two
+    for photos in ((), ((A, "both"), (B, "both"))):
+        ana, ben, pit = ana_and_ben(photos=photos)
+        photo(ben, pit, A, "ben's"), photo(ben, pit, B, "ben's b")
+        both, from_ben = [name for _, name in photos[:1]], own(ben, pit)
+        archive(ana, [(62, 40), (40, 20), C], pit, was=[A, B, C])
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        assert filed(ben, pit) == {(62, 40): ["ben's", *both], (40, 20): ["ben's b", *both]}
+        assert add(ben, own(ana, pit))[0] == {"already": 1}
+        assert add(ana, from_ben)[0] == {"updated": 1} and filed(ana, pit) == filed(ben, pit)
+        assert add(ana, from_ben)[0] == {"already": 1}
+
+
+def test_what_nothing_says_stays_under_its_old_depth():
+    # one layer became two, or another one covers more of it: nobody can know
+    for layers, was in (([(62, 50), (50, 40), (40, 30.5), C], [None, None, B, C]), ([(62, 58), (58, 30.5), C], [A, B, C])):
+        ana, ben, pit = ana_and_ben(photos=())
+        photo(ben, pit, A, "ben's")
+        archive(ana, layers, pit, was=was)
+        assert add(ben, own(ana, pit))[0] == {"updated": 1}
+        assert filed(ben, pit) == {A: ["ben's"]} and tip(ben, pit) == tip(ana, pit)
+        assert add(ana, own(ben, pit))[0] == {"updated": 1} and filed(ana, pit) == {A: ["ben's"]}
+
+
+def delete(computer, pit, name, layer):
+    [[number]] = computer.sql("SELECT attachment_id FROM attachments WHERE site_id=? AND sha256=? AND top_cm=?",
+                              pit, sha(name), layer[0])
+    assert computer.attachment_storage.begin_delete(pit, number, "local")["ok"]
+
+
+def test_a_photo_that_was_put_on_another_layer_by_hand():
+    ana, ben, pit = ana_and_ben(photos=((A, "a"), (A, "wrong layer")))
+    delete(ana, pit, "wrong layer", A)
+    photo(ana, pit, B, "wrong layer")
+    archive(ana, [(62, 44), (44, 30.5), C], pit, was=[A, B, C])
+    assert add(ben, own(ana, pit))[0] == {"updated": 1}
+    assert filed(ben, pit) == filed(ana, pit) == {(62, 44): ["a"], (44, 30.5): ["wrong layer"]}
+
+
+def test_a_photo_on_two_layers_that_were_both_corrected():
+    ana, ben, pit = ana_and_ben(photos=((A, "two"), (B, "two")))
+    photo(ben, pit, B, "ben's")
+    delete(ana, pit, "two", B)
     archive(ana, [(62, 40), (40, 20), C], pit, was=[A, B, C])
     assert add(ben, own(ana, pit))[0] == {"updated": 1}
-    assert filed(ben, pit) == {(62, 40): ["both"], (40, 20): ["both"], A: ["ben's"], B: ["ben's b"]}
-    assert add(ben, own(ana, pit))[0] == {"already": 1}
+    assert filed(ben, pit) == {(62, 40): ["two"], (40, 20): ["ben's", "two"]}
+
+
+def test_the_same_photo_on_two_layers():
+    # It was on A and C. Ben took it off C, so for Ben it is A's alone, and stays so.
+    ana, ben, pit = ana_and_ben(photos=((A, "two"), (C, "two"), (B, "b")))
+    delete(ben, pit, "two", C)
+    delete(ana, pit, "two", A)
+    archive(ana, [(62, 40), (40, 30.5), C], pit, was=[A, B, C])
+    assert add(ben, own(ana, pit))[0] == {"updated": 1}
+    assert filed(ben, pit) == {(62, 40): ["two"], (40, 30.5): ["b"]}, "not taken for the one on C"
+    assert add(ben, own(ana, pit))[0] == {"already": 1} == add(ana, own(ben, pit))[0]
+    assert filed(ana, pit) == {C: ["two"], (40, 30.5): ["b"]}, "each keeps what was deleted deleted"
 
 
 def test_a_photo_deleted_here_stays_deleted_under_the_new_depth_too():
@@ -345,9 +398,9 @@ def test_a_photo_deleted_here_stays_deleted_under_the_new_depth_too():
     archive(ana, [(62, 40), (40, 30.5), C], pit, was=[A, B, C])
     assert add(ana, from_ben)[0] == {"already": 1}, "deleted under 62-45, and the layer is 62-40 now"
     assert filed(ana, pit) == {(40, 30.5): ["b"]}
-    # Ben keeps his. It goes where its layer is as far as anything says so.
+    # Ben keeps his
     assert add(ben, own(ana, pit))[0] == {"updated": 1}
-    assert filed(ben, pit) == {A: ["a"], (40, 30.5): ["b"]}
+    assert filed(ben, pit) == {(62, 40): ["a"], (40, 30.5): ["b"]}
     assert add(ana, own(ben, pit))[0] == {"already": 1}
 
 
@@ -355,10 +408,12 @@ def test_both_corrected_it_and_someone_chooses():
     for keep, layers, says in (("here", (62, 38), "ben"), ("there", (62, 40), "ana")):
         ana, ben, pit = ana_and_ben()
         photo(ana, pit, A, "ana's"), photo(ben, pit, A, "ben's")
-        archive(ana, [(62, 40), B, C], pit, was=[A, B, C], note="ana")
-        archive(ben, [(62, 38), B, C], pit, was=[A, B, C], note="ben")
+        photo(ana, pit, C, "ana's c"), photo(ben, pit, C, "ben's c")        # none of C that both have
+        archive(ana, [(62, 40), B, (30.5, 2)], pit, was=[A, B, C], note="ana")
+        archive(ben, [(62, 38), B, (30.5, 1)], pit, was=[A, B, C], note="ben")
         assert add(ben, own(ana, pit), keep=keep)[0] == {"updated": 1}
-        assert filed(ben, pit) == {layers: ["a", "ana's", "ben's"], B: ["b"]}, keep
+        deep = (30.5, 1 if keep == "here" else 2)
+        assert filed(ben, pit) == {layers: ["a", "ana's", "ben's"], B: ["b"], deep: ["ana's c", "ben's c"]}, keep
         assert json.loads(ben.sql("SELECT raw_json FROM sites")[0][0])["meta"]["comments"] == says
         assert add(ana, own(ben, pit))[0] == {"updated": 1}
         assert filed(ana, pit) == filed(ben, pit), keep

@@ -178,7 +178,7 @@ class Search:
         """Each pit once, in its latest version, unless the versions are two."""
         def within(one, other):
             one, other = one["line"], other["line"]
-            moved = followed(other["photos"], one["photos"], other["layers"])
+            moved = followed(other["photos"], one["photos"], other["layers"], [one["layers"]])
             return (one["revisions"][-1] in other["revisions"]
                     and {(*p[:2], *moved.get(p, p[2:])) for p in one["photos"]} <= set(other["photos"]))
         found, kept = [p for p in self.pits if p["line"]["site_id"] not in self.deleted], []

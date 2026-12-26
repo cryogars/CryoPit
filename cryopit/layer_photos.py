@@ -6,9 +6,9 @@ So a layer of 62-45 cm that becomes 62-40 cm takes its photographs along:
 
 - In the pit itself the form knows which row became which, and says so with
   Archive (moves_for()).
-- Between two computers nothing says it, but the photographs do. One that is
-  filed under no layer of the version that counts, while the same bytes are filed
-  under one there, is that photograph before the correction (followed()).
+- Between two computers nothing says it. For a photograph that is filed under no
+  layer of the version that counts, the pit's versions say where its layer is now,
+  and if they do not, the photographs that both have (followed()).
 
 The rows change in the transaction that saves the pit (refile()). The files come
 after them: attachment_storage.check_files(), at the end of every archive and
@@ -64,31 +64,60 @@ def moves_for(conn, site_id, payload):
     return moves
 
 
-def followed(counted, others, layers):
+def _from_the_top(layers):
+    return sorted((tuple(at) for at in layers if None not in at), reverse=True)
+
+
+def _now_at(at, layers, versions):
+    """Where the layer is that was at these depths in another version: at the same
+    place among as many layers, unless one of the others covers more of it."""
+    places = {v.index(at) for v in versions if at in v and len(v) == len(layers)}
+    if len(places) == 1:
+        def shared(layer):
+            return min(at[0], layer[0]) - max(at[1], layer[1])
+        [place] = places
+        if 0 < shared(layers[place]) == max(map(shared, layers)):
+            return layers[place]
+    return None
+
+
+def followed(counted, others, layers, versions):
     """Where the layer photographs of the side whose version does not count belong
     now: {photograph: its depths}, for those whose layer was corrected.
 
     ``counted`` and ``others`` are the photographs of the two sides, as
-    (category, sha256, top, bottom), and ``layers`` the depths of the version that
-    counts. The photographs of a layer go together: one that only the other side
-    has follows those that both have."""
-    layers, now, have = set(layers), {}, set(map(tuple, others))
-    for category, digest, *at in sorted(map(tuple, counted), key=repr):
-        if category == LAYER and tuple(at) in layers:
-            now.setdefault(digest, []).append(tuple(at))
-    lost = sorted((p for p in have if p[0] == LAYER and p[2:] not in layers), key=repr)
-    became = {}
-    for _, digest, *at in lost:
-        if len(now.get(digest, ())) == 1:
-            became.setdefault(tuple(at), set()).add(now[digest][0])
+    (category, sha256, top, bottom), ``layers`` the depths of the version that
+    counts, and ``versions`` those of the others there are.
+
+    First the photographs that both have say it: one that each has once is the
+    same one, before the correction and after, and the rest of its layer went
+    along. Then the versions do."""
+    order, versions = _from_the_top(layers), [_from_the_top(v) for v in versions]
+    have, now = set(map(tuple, others)), {}
+    for at in order:
+        for category, digest, *there in map(tuple, counted):
+            if category == LAYER and tuple(there) == at:
+                now.setdefault(digest, []).append(at)
+    lost = sorted((p for p in have if p[0] == LAYER and p[2:] not in order),
+                  key=lambda p: (p[2] is None, -(p[2] or 0), -(p[3] or 0), p[1]))
+
+    def free(digest):       # where the version that counts has it, and the other side not
+        return [at for at in now.get(digest, ()) if (LAYER, digest, *at) not in have]
+
+    times, became = Counter(p[1] for p in lost), {}
+    for photo in lost:
+        places = free(photo[1])
+        if times[photo[1]] == len(places) == 1:
+            became.setdefault(photo[2:], set()).add(places[0])
     out = {}
     for photo in lost:
-        digest, mine, layer = photo[1], now.get(photo[1], []), became.get(photo[2:], set())
-        if len(layer) == 1 and (not mine or layer <= set(mine)):
-            [out[photo]] = layer
-        elif mine:          # it shows two layers, and is under both
-            out[photo] = next((at for at in mine if (LAYER, digest, *at) not in have), mine[0])
-            have.add((LAYER, digest, *out[photo]))
+        places, layer = free(photo[1]), became.get(photo[2:], ())
+        place = min(layer) if len(layer) == 1 else _now_at(photo[2:], order, versions)
+        if places and place not in places:
+            place = places[0]
+        if place:
+            out[photo] = place
+            have.add((LAYER, photo[1], *place))
     return out
 
 

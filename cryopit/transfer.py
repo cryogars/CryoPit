@@ -808,11 +808,14 @@ def _filed_alike(conn, record, theirs):
     here, there = filed_here(conn, record["site_id"]), filed_there(record)
     if here == there:
         return record, {}
+    versions = [depths(r["payload"]) for r in record["revisions"] if "payload" in r]
+    versions += [depths(json.loads(raw)) for raw, in conn.execute(
+        "SELECT raw_json FROM site_revisions WHERE site_id=?", (record["site_id"],))]
     if theirs:
         layers = record.get("layers") or depths(record["revisions"][-1].get("payload") or {})
-        return record, followed(there, here, layers)
+        return record, followed(there, here, layers, versions)
     [raw] = conn.execute("SELECT raw_json FROM sites WHERE site_id=?", (record["site_id"],)).fetchone()
-    return refiled(record, followed(here, there, depths(json.loads(raw or "{}")))), {}
+    return refiled(record, followed(here, there, depths(json.loads(raw or "{}")), versions)), {}
 
 
 def inspect_transfer(bundle, *, destination_owner=None, db_path=DB_PATH,
