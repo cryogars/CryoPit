@@ -148,10 +148,12 @@ function initFormAutosave(){
   };
   document.addEventListener('input',onEdit,true);
   document.addEventListener('change',onEdit,true);
-  // A part-typed time (e.g. "83") is not flagged while its field has focus;
-  // leaving the field repaints the boxes so it is flagged then.
+  // A part-typed time (e.g. "83") is not flagged while its field has focus, nor
+  // an emptied campaign filled in; leaving the field does it.
   document.addEventListener('focusout',e=>{
-    if(e.target&&TIME_FIELDS.some(f=>f[0]===e.target.id))setTimeout(()=>{
+    const id=e.target&&e.target.id;
+    if(id==='campaign')setTimeout(tick,0);
+    if(TIME_FIELDS.some(f=>f[0]===id))setTimeout(()=>{
       if(typeof densityWarnings==='function')densityWarnings();},0);
   },true);
 }

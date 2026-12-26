@@ -87,6 +87,7 @@ Tops and bottoms follow the rules in Density.
 | What | Mark | Note |
 |---|---|---|
 | Permittivity of 1 or less, or above 12 | ✖ | Air is 1; slush is about 12. |
+| Intervals that stop short of the ground or the surface | ⚠ | |
 | Readings with no sensor chosen | ⚠ | Choose it in LWC, or mark Digital LWC in Instruments. |
 
 ## Stratigraphy

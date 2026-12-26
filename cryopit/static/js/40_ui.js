@@ -458,7 +458,7 @@ function densityMethodChanged(){
 // CAMPAIGN follows the pit's date. Without CRYOPIT_CAMPAIGN the box shows the
 // water year of the pit's Date (Oct 1 - Sep 30, named for the year it ends),
 // so paper sheets typed up months later land in the right year. The box is refilled
-// only while it still holds the value last filled automatically (or is
+// only while it still holds the value last filled automatically (or is left
 // blank), so a campaign typed by hand is never overwritten. Mirrors
 // config.campaign_for() on the server, which applies the same rule to a pit
 // that arrives with no campaign.
@@ -485,7 +485,10 @@ function isAutoCampaign(meta){
 function syncCampaign(){
   const el=document.getElementById('campaign'); if(!el)return;
   if(_campaignAuto===null)_campaignAuto='__CAMPAIGN__';   // the rendered default
-  const want=defaultCampaign();
+  const want=el.placeholder=defaultCampaign();
+  // Not while it is typed in: the water year came back as its last letter went,
+  // so no other name could be written. Leaving the box settles it.
+  if(el===document.activeElement)return;
   const v=el.value.trim();
   if((v===''||v===_campaignAuto)&&el.value!==want)el.value=want;
   _campaignAuto=want;

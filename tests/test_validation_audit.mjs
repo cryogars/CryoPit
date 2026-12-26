@@ -204,6 +204,9 @@ const CASES = [
   ["s6-no-sensor", "s6", "warn", "Readings, no LWC sensor", h => h.row("l", [100, 90, 1.5]), "no sensor is given"],
   ["s6-no-perm", "s6", "quiet", "Interval with no permittivity (left out at Archive)", h => h.row("l", [100, 90])],
   ["s6-perm-no-interval", "s6", "warn", "Permittivity with no interval", h => h.row("l", [null, null, 1.5]), "LWC interval ?–? cm needs a top and a bottom"],
+  ["s6-coverage", "s6", "warn", "Only 100–40 sampled", h => { h.set("lwc-inst", "A2 Photonic WISe"); h.row("l", [100, 40, 1.5]); }, "LWC intervals stop at 40 cm, above the ground (0 cm)"],
+  ["s6-coverage-top", "s6", "warn", "Only 80–0 sampled", h => { h.set("lwc-inst", "A2 Photonic WISe"); h.row("l", [80, 0, 1.5]); }, "LWC intervals start at 80 cm, below the 100 cm snow surface"],
+  ["s6-whole", "s6", "quiet", "100–0 sampled", h => { h.set("lwc-inst", "A2 Photonic WISe"); h.row("l", [100, 50, 1.5]); h.row("l", [50, 0, 1.6]); }],
   // §7 stratigraphy (row inputs: top, bottom, 3 grain sizes, ρA, ρB)
   ["s7-inverted", "s7", "block", "Layer 40–60", h => { h.row("s", [100, 60]); h.row("s", [40, 60]); }, "Stratigraphy layer 40–60 cm needs a top greater than the bottom"],
   ["s7-top-above-hs", "s7", "block", "Top 120", h => h.row("s", [120, 0]), "Stratigraphy layer 120–0 cm starts more than 10 cm above the 100 cm snow surface"],

@@ -426,7 +426,7 @@ function densityWarnings(){
     const named=typeof gv==='function'&&gv('lwc-inst');
     const noInstrument=rows.length&&!declared&&!named
       ? ['LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in Instruments.'] : [];
-    _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb')]);
+    _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb'),..._coverage('lb','LWC intervals')]);
   }
   // A stratigraphy profile describes the WHOLE pack, so it is not finished
   // until the layers reach the ground, and the first layer starts at the
@@ -471,10 +471,10 @@ function _paintBox(el,hard,soft){
 
 // Does an interval profile span the pack?
 //
-// The same question in §5 and §7: both describe the pack from the snow surface
-// down to the ground, so intervals that start below the surface or stop above
-// it have left part of the pack undescribed. §4 asks the same thing of point
-// readings. Soft only — it never blocks the archive.
+// The same question in §5, §6 and §7: all describe the pack from the snow
+// surface down to the ground, so intervals that start below the surface or stop
+// above it have left part of the pack undescribed. §4 asks the same thing of
+// point readings. Soft only — it never blocks the archive.
 function _coverage(bodyId,noun){
   // measured rows only: an interval with no reading is left out at Archive
   const rows=rowsWhere(bodyId,'measured')
@@ -483,7 +483,7 @@ function _coverage(bodyId,noun){
   if(!rows.length)return[];
   return _reach(noun,Math.min(...rows.map(r=>r.b)),Math.max(...rows.map(r=>r.t)),num(gv('depth')));
 }
-// The two coverage sentences, worded once for §4, §5 and §7. "the ground (0 cm)"
+// The two coverage sentences, worded once for §4 to §7. "the ground (0 cm)"
 // and "snow surface", because "the ground surface" read as the snow's surface.
 function _reach(noun,lowest,highest,hs){
   const out=[];

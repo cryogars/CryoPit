@@ -58,6 +58,22 @@ const html = render();
   check(f.errors.length === 0, `no script errors ${f.errors.join(" | ")}`);
   await f.close();
 }
+{ // it can be emptied: the water year came back with the last letter gone, so no other name could be written
+  const f = await open(html), box = f.w.document.getElementById("campaign");
+  const key = text => { box.value = text; box.dispatchEvent(new f.w.Event("input", { bubbles: true })); };
+  f.setDate("2026-12-16");
+  box.focus();
+  for (const text of ["WY202", "WY", "W", ""]) key(text);
+  await sleep(20);
+  check(f.camp === "" && box.placeholder === "WY2027", `erased, it stays empty and shows the water year in gray (got "${f.camp}", "${box.placeholder}")`);
+  key("N"); key("NiVAL2"); box.blur(); await sleep(20);
+  check(f.camp === "NiVAL2", `another name can be typed then (${f.camp})`);
+  box.focus(); key(""); f.w.tick();
+  check(f.camp === "", "and erased again");
+  box.blur(); await sleep(20);
+  check(f.camp === "WY2027" && f.w.collect().meta.campaign === "WY2027", `left empty, it is the water year again (${f.camp})`);
+  await f.close();
+}
 { // loading a pit: a campaign matching its date keeps following it; any other is kept
   const f = await open(html);
   const base = { meta: { pit_id: "P", location: "Grand Mesa, CO", site: "GM1", date: "2025-03-01", campaign: "WY2025" } };
