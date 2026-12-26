@@ -5,6 +5,11 @@ it checks your entries, works out density and snow water equivalent (SWE), draws
 the snow profile, and saves everything as files that open in Excel. It works in
 the field with no internet.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cryopit-dark.gif">
+  <img src="docs/images/cryopit-light.gif" alt="A new pit in CryoPit: the densities are typed in, SWE shows at once, the snow profile is drawn, and the pit is archived.">
+</picture>
+
 It was built by the [CryoGARS research group](https://www.cryogars.com/) at
 Boise State University, follows this
 [pit sheet](docs/reference/digitized_pit_sheet.pdf), and saves its files in the
