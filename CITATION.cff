@@ -22,9 +22,10 @@ authors:
 repository-code: "https://github.com/cryogars/CryoPit"
 url: "https://github.com/cryogars/CryoPit"
 abstract: >-
-  CryoPit is a snow pit data logger that works offline and as such can be used on the field. It links
-  measurements, stratigraphy, photographs, metadata, and archive products
-  through stable pit identifiers. All data is saved in a local SQLite database.
+  CryoPit is a snow pit data logger that works offline and as 
+  such can be used in the field. It links measurements, 
+  stratigraphy, photographs, metadata, and archive products through stable pit identifiers. 
+  All data is saved locally: measurements in a SQLite database, photographs and archive products as files.
 keywords:
   - "snow pit"
   - "snow stratigraphy"
