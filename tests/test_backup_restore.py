@@ -1,6 +1,8 @@
 """Backup, verify, and restore tests."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sqlite3
 import subprocess
@@ -389,6 +391,59 @@ def test_back_up_keeps_a_new_zip_only_when_something_changed():
                    "--output", str(target))
     assert "Backup created and verified" in out and target.is_file(), out
     assert len(zips()) == 3
+
+
+def test_every_night_into_one_folder_and_the_newest_are_kept():
+    db, exports = source_dataset("every-night")
+    nights = TMP / "nights"
+    nights.mkdir()
+
+    def night(*more, into=nights):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            ops.main(["--data-dir", str(db.parent), "backup", "--quiesce-seconds", "0",
+                      "--output", str(into), *more])
+        return said.getvalue()
+
+    def there():
+        return sorted(p.name for p in nights.iterdir())
+    old = [f"cryopit-2026-01-0{day}-020000.zip" for day in (1, 2, 3)]
+    others = ["cryopit-before-update.zip", "notes.txt", "pits.zip"]
+    for name in (*old, *others):
+        (nights / name).write_bytes(b"x")
+
+    said = night("--keep", "3")
+    [new] = set(there()) - {*old, *others}
+    assert "Backup created and verified" in said and "Older backups deleted: 1" in said, said
+    assert there() == sorted([*old[1:], *others, new]), "only the oldest goes, and nobody else's file"
+    assert verify_backup(nights / new)["files"]
+
+    # Nothing changed all summer: no new one is made, and the last one stays however old it is.
+    said = night("--keep", "3")
+    assert "Nothing has changed since the last backup" in said and "deleted" not in said, said
+    assert new in there() and len(there()) == 6
+
+    # A clock that was once wrong: the backup just made stays all the same.
+    for year in (2098, 2099):
+        (nights / f"cryopit-{year}-01-01-000000.zip").write_bytes(b"x")
+    (exports / "WY2026_PIT-001" / "note.txt").write_text("changed", "utf-8")
+    said = night("--keep", "1")
+    [newest] = set(there()) - set(others)
+    assert newest != new and not newest.startswith("cryopit-209"), there()
+    assert verify_backup(nights / newest)["files"]
+
+    # Without --keep nothing is deleted. A disk that is not connected gets no file in its place.
+    (exports / "WY2026_PIT-001" / "note.txt").write_text("changed again", "utf-8")
+    night()
+    assert len(there()) == 5
+    for into, more, why in ((TMP / "not-connected", (), "There is no folder"),
+                            (TMP / "one.zip", ("--keep", "3"), "--keep looks after a folder")):
+        try:
+            night(*more, into=into)
+            raise AssertionError(f"{into} was taken")
+        except SystemExit as exc:
+            assert why in str(exc), exc
+        assert not into.exists()
 
 
 def test_a_start_rewrites_nothing():

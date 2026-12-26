@@ -7,20 +7,22 @@ checksummed ZIP while CryoPit goes on.
 
 Usage:
     python -m cryopit.ops backup        # into backups/ in the data folder
-    python -m cryopit.ops backup --output /backups/cryopit-20260805.zip
+    python -m cryopit.ops backup --output /mnt/backups --keep 14    # every night
+    python -m cryopit.ops backup --output /mnt/backups/before-update.zip
     python -m cryopit.ops verify /backups/cryopit-20260805.zip
     python -m cryopit.ops restore /backups/cryopit-20260805.zip --force
 
-`backup` always verifies the ZIP it wrote. Into backups/ it keeps a new ZIP
-only when something changed since the newest one there. Each command works on
-the data folder set by CRYOPIT_DATA_DIR (default ~/CryoPit-data), or on
---data-dir.
+`backup` always verifies the ZIP it wrote. Into a folder it keeps a new ZIP only
+when something changed since the newest one there, and --keep then deletes the
+oldest. Each command works on the data folder set by CRYOPIT_DATA_DIR (default
+~/CryoPit-data), or on --data-dir.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -369,14 +371,22 @@ def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=Fals
             "previous_exports": str(kept_exports) if kept_exports.exists() else None}
 
 
+def _at_least_one(text):
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError("a number of backups, 1 or more")
+    return int(text)
+
+
 def _parser():
     parser = argparse.ArgumentParser(description="CryoPit backup and restore tools")
     parser.add_argument("--data-dir", default=DATA_DIR,
                         help="CryoPit data folder (default: CRYOPIT_DATA_DIR, else ~/CryoPit-data)")
     commands = parser.add_subparsers(dest="command", required=True)
     backup = commands.add_parser("backup", help="create a checksummed dataset backup and verify it")
-    backup.add_argument("--output", help="ZIP to write (default: backups/cryopit-<date-time>.zip "
-                                         "in the data folder)")
+    backup.add_argument("--output", help="folder for the ZIP, which is then named by date and time, "
+                                         "or a .zip file (default: backups/ in the data folder)")
+    backup.add_argument("--keep", type=_at_least_one, metavar="N",
+                        help="keep the newest N backups in that folder and delete the older ones")
     backup.add_argument("--quiesce-seconds", type=float, default=2.0)
     verify = commands.add_parser("verify", help="verify checksums and SQLite integrity")
     verify.add_argument("bundle")
@@ -400,6 +410,31 @@ def _unchanged_since(previous, manifest):
         return False
 
 
+_NAMED = re.compile(r"cryopit-(\d{4}-\d\d-\d\d-\d{6})(?:-(\d+))?\.zip")
+
+
+def _new_name(folder: Path) -> Path:
+    """A ZIP in this folder named by the date and time, never one that is there."""
+    stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+    output, n = folder / f"cryopit-{stamp}.zip", 1
+    while output.exists():
+        n += 1
+        output = folder / f"cryopit-{stamp}-{n}.zip"
+    return output
+
+
+def _delete_older(folder: Path, keep: int, checked: Path) -> int:
+    """Leave the newest `keep` backups. By number, not by age: over a summer
+    nothing changes, no new one is made, and the last one gets old. Only ZIPs
+    named here count, and the one just checked stays whatever the clock says."""
+    others = sorted((m[1], int(m[2] or 1), path) for path in folder.iterdir()
+                    if (m := _NAMED.fullmatch(path.name)) and path != checked)
+    older = others[:max(0, len(others) - (keep - 1))]
+    for *_, path in older:
+        path.unlink()
+    return len(older)
+
+
 def main(argv=None):
     args = _parser().parse_args(argv)
     data = Path(args.data_dir).expanduser().resolve()
@@ -409,20 +444,20 @@ def main(argv=None):
         if args.command == "backup":
             if not db_path.is_file():
                 raise SystemExit(f"No CryoPit data yet in {data}; nothing to back up.")
-            previous = None
+            folder, previous = data / Path(BACKUP_DIR).name, None
             if args.output:
                 output = Path(args.output).expanduser().resolve()
-            else:
-                # Into backups/: compare with the newest backup there, and
-                # never reuse a name (two clicks within one second).
-                backups = data / Path(BACKUP_DIR).name
-                existing = sorted(backups.glob("cryopit-*.zip"), key=lambda p: p.stat().st_mtime)
+                folder = output if output.is_dir() else None
+                if folder is None and output.suffix.lower() != ".zip":
+                    raise BackupError(f"There is no folder {output}. Is its disk connected? "
+                                      "(To name the file yourself, end it in .zip.)")
+                if folder is None and args.keep:
+                    raise BackupError("--keep looks after a folder. Give --output a folder, "
+                                      "not a file.")
+            if folder is not None:
+                existing = sorted(folder.glob("cryopit-*.zip"), key=lambda p: p.stat().st_mtime)
                 previous = existing[-1] if existing else None
-                stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
-                output, n = backups / f"cryopit-{stamp}.zip", 1
-                while output.exists():
-                    n += 1
-                    output = backups / f"cryopit-{stamp}-{n}.zip"
+                output = _new_name(folder)
             manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
                                      quiesce_seconds=args.quiesce_seconds)
             verify_backup(output)
@@ -430,10 +465,15 @@ def main(argv=None):
                 output.unlink()
                 print(f"Nothing has changed since the last backup:\n  {previous}")
                 print("It was checked again and is intact, so no new backup was made.")
-                return
-            print(f"Backup created and verified: {output}")
-            print(f"Files: {len(manifest['files'])}")
-            print("Copy it off this computer too (external drive or institutional storage).")
+                output = previous
+            else:
+                print(f"Backup created and verified: {output}")
+                print(f"Files: {len(manifest['files'])}")
+                print("Copy it off this computer too (external drive or institutional storage).")
+            if args.keep:
+                gone = _delete_older(folder, args.keep, output)
+                if gone:
+                    print(f"Older backups deleted: {gone}. The newest {args.keep} stay.")
         elif args.command == "verify":
             manifest = verify_backup(args.bundle)
             print(f"Backup valid: {Path(args.bundle).resolve()}")
