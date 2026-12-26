@@ -1,5 +1,22 @@
 # Future work
 
+## Add from a file
+
+Pits will often come by email. Today someone saves the ZIP in **CryoPit backup** and
+then presses **Add** ([how](../MERGING.md#by-email)). A button on Home could take the ZIP
+straight from Downloads and put the pit in the database and in `exports`.
+
+To settle:
+
+- **The ZIP from Download.** It is the one people will send without thinking, and it
+  cannot be added: the pit's record and history are not in it. It could carry them once
+  the pit is archived. Until it does, the button has to say so, and what to send instead.
+- **What it takes.** One pit, several at once, a laptop's whole folder as one ZIP, and
+  perhaps a pit that Safari has unpacked.
+- **On a server where people sign in.** The pits would belong to whoever is signed in,
+  so people could bring in their own, without the command for the server. Uploads that
+  large need a limit, here and in the proxy.
+
 ## A phone app for the field laptop
 
 Today a phone uses CryoPit in its browser: the laptop opens CryoPit to the
