@@ -76,7 +76,7 @@ A height from −10 to 0 cm is a soil temperature. The file says so.
 | Up to 10 cm above the surface | ⚠ | SWE leaves out the part above the total depth. |
 | Outside 1–917 kg/m³ | ✖ | |
 | Outside 50–700 kg/m³ | ⚠ | It can be right: an ice layer can be above 700. |
-| Profiles that differ by more than 25% | ⚠ | |
+| Profiles more than 25% above and below their mean | ⚠ | Such as 200 and 340 kg/m³. |
 | Intervals that overlap | ⚠ | [How overlaps are handled](DENSITY.md) |
 | Intervals that stop short of the ground or the surface | ⚠ | |
 

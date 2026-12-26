@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import html
 import json
 import os
 import re
@@ -51,6 +52,31 @@ def test_sections_are_called_by_name():
                 assert "§" not in n.value, (f.name, n.value)
     for f in [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]:
         assert not sign.search(f.read_text(encoding="utf-8")), f.name
+
+
+def test_what_the_guides_say_to_press_exists():
+    texts = [f.read_text(encoding="utf-8") for f in (ROOT / "cryopit").rglob("*")
+             if f.suffix in (".html", ".js", ".template")]
+    program = re.sub(r"<[^>]+>", "", html.unescape("\n".join(texts)))      # Archive<span> Changes</span>
+    system = {"Open", "Open Anyway", "More info", "Run anyway", "Allow", "Share", "Add to Home Screen",
+              "Start CryoPit"}      # of the Mac, Windows, the iPhone; and a file
+    pressed = set()
+    for f in [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]:
+        text = " ".join(f.read_text(encoding="utf-8").split())
+        for name in re.findall(r"(?:[Pp]ress|[Cc]hoose|, then) \*\*([^*]+)\*\*", text):
+            pressed.add(name)
+            assert name in system or name in program, f"{f.name}: there is no {name} to press"
+    assert {"Archive", "Archive Changes", "Send a copy", "Add from file", "Back up"} <= pressed
+
+
+def test_the_nginx_examples_let_photographs_through():
+    # nginx refuses more than 1 MB unless it is told otherwise, and holds the sign-in check
+    # to that too: a limit inside "location /" lets no large photograph through.
+    limit = re.search(r"^CRYOPIT_MAX_BODY_MB=(\d+)", (ROOT / ".env.production.example").read_text(encoding="utf-8"), re.M)
+    for name in ("docs/DEPLOYMENT.md", "docs/nginx-auth-request.conf"):
+        [server] = re.findall(r"^server \{\n(.*?)^\}", (ROOT / name).read_text(encoding="utf-8"), re.M | re.S)
+        whole_server = re.split(r"^\s*location ", server, maxsplit=1, flags=re.M)[0]
+        assert f"client_max_body_size {limit[1]}m;" in whole_server, name
 
 
 def test_no_remote_font_dependency():

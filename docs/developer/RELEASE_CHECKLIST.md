@@ -22,7 +22,7 @@
 ## Web and storage
 
 - [ ] Public URL is HTTPS; HSTS is enabled only after HTTPS is confirmed.
-- [ ] Proxy and CryoPit body-size limits agree.
+- [ ] Proxy and CryoPit body-size limits agree: a photograph of several MB arrives.
 - [ ] Database is on local disk, not synchronized or network storage.
 - [ ] Export tree permissions allow only the service account and operators.
 - [ ] `/healthz` and `/readyz` are monitored.
@@ -46,8 +46,9 @@
 
 - [ ] In Safari, Chrome and on a phone: **Send a copy**, and the file arrives in Mail with
       **Share…** or as a download.
-- [ ] The file from the email is added with **Add from file**: as it is, unpacked by Safari,
-      and dragged onto the page.
+- [ ] The file from the email is added with **Add from file**: as it is, and unpacked by
+      Safari, by choosing the ZIPs in the folder.
+- [ ] Dropping the file on the list of pits adds it too.
 - [ ] A pit changed on both computers asks which one counts, and the photographs of both are
       there afterwards.
 

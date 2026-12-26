@@ -5,8 +5,11 @@ One page for the person with the pit book. To install CryoPit, see the
 
 ## Fill it in
 
-Open CryoPit and press **New pit**. Do the sections in any order; the list on
-the left takes you to each one.
+CryoPit opens on **Home**, the list of your pits. The snowflake at the top takes you
+back there from anywhere.
+
+Press **New pit**. Do the sections in any order; the list on the left takes you to
+each one.
 
 - **Same crew as last time?** Press **Same as last pit** in the Field observers
   box. It fills in the names, GPS and instruments, and only what is still empty.
@@ -53,15 +56,17 @@ says **Archived** when it is safe. If Archive does not get through, nothing is
 lost: press it again.
 
 The first time you archive a pit, CryoPit asks what is next. **Done** takes you
-Home, where the pit now is. **New pit** starts another. **Keep editing** stays on
-this one.
+Home, where the pit is now in the list. **New pit** starts another. **Keep editing**
+stays on this one.
 
 ## Afterwards
 
-- **Change a pit:** open it from Home, edit it, and press **Archive Changes**.
-- **Send it to someone:** press **Send a copy** on Home. Your new pits are ticked
-  already. Press **Download**, and attach the file to an email. Whoever has CryoPit adds
-  them with **Add from file** ([more](MERGING.md#by-email)).
+- **Change a pit:** open it from Home, edit it, and press **Archive Changes** (on a
+  phone, **Archive**).
+- **Send it to someone:** press **Send a copy** on Home (on a phone, the box with the
+  arrow up). Your new pits are ticked already. Press **Download**, and attach the file
+  to an email. Whoever has CryoPit adds them with **Add from file**
+  ([more](MERGING.md#by-email)).
 - **Your team has a CryoPit on a server?** Do not type the pit again. **Send a copy**
   here, then **Add from file** there ([how](MERGING.md#on-a-server)).
 - **Print it, or save it as a PDF:** ⌘P on a Mac, Ctrl+P on Windows and Linux. On a

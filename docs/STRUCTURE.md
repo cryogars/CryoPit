@@ -75,9 +75,9 @@ With `cryopit.json` in it, CryoPit can add the pit on another computer
 - **Do not rename, move or delete a pit's folder.** If you correct the campaign,
   date or Pit ID in CryoPit, it renames the folder for you, photographs
   included. To delete a pit, use **Delete Pit** at the end of its form.
-- **A folder is gone?** Put it back. If you cannot, open the pit and press **Archive
-  Changes**: CryoPit makes the folder again. Its photographs come back from [your
-  backup](BACKUP_RESTORE.md): press **Restore** on Home.
+- **A folder is gone?** Put it back. If you cannot, open the pit and press **Archived**
+  at the top right: CryoPit makes the folder again. Its photographs come back from
+  [your backup](BACKUP_RESTORE.md): press **Restore** on Home.
 - **Keep files of your own somewhere else.** A file that you put in a pit's folder
   is not part of the pit, and not in its backup.
 - **Needs attention** on Home lists a pit whose archive was interrupted, by a

@@ -15,8 +15,8 @@ and place the phone recorded.
 ## Where to add them
 
 Press the camera on a layer in Stratigraphy for that layer, or use Attachments
-for the pit wall and the paper sheet. The same photo can go on two layers. Added twice in one
-place, it is skipped, and CryoPit tells you.
+for the pit wall and the paper sheet. The same photo can go on two layers. Added
+twice in one place, it is skipped, and CryoPit tells you.
 
 **You can still correct a layer's depth.** Its photos stay with it. If you delete the
 layer, they stay in Attachments under the depth it had.
@@ -25,7 +25,8 @@ layer, they stay in Attachments under the depth it had.
 
 Attachments shows all the pit's photos, with the layer ones grouped by layer. The
 arrow beside a layer's camera shows that layer's own. Press a photo to see it
-full size, and press again to look closer. × removes it. A dashed edge means it is not saved with the pit yet.
+full size, and press again to look closer. × removes it. A dashed edge means it is
+not saved with the pit yet.
 
 ## When they are saved
 
@@ -36,9 +37,8 @@ again. Closing the browser does not lose them, except in a private window, where
 photos last only while the page is open. Attachments then says so. Safari clears
 them after seven days without use, so do not leave them waiting.
 
-If Attachments says **in another browser**, the photo is waiting in another browser or
-device. Archive from there, choose the photo again here, or cancel
-it.
+If Attachments says **in another browser**, the photo is waiting in another browser
+or device. Archive from there, choose the photo again here, or cancel it.
 
 ## Where they end up
 

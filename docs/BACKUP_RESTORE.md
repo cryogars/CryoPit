@@ -25,7 +25,7 @@ The CryoPit program and its database are not in there. They stay on the laptop.
 Any laptop with CryoPit can add the pits in that folder to its own. This is how a
 new laptop gets your pits back, and one way for
 [several laptops to bring theirs together](MERGING.md). Nothing is added by itself:
-Home shows what is there, and you press **Add**.
+Home, the page CryoPit opens on, shows what is there, and you press **Add**.
 
 CryoPit finds a **CryoPit backup** folder by itself on any drive you plug in. It looks
 nowhere else on the computer, only in the place you chose.
@@ -56,7 +56,7 @@ place. Choose **Allow**.
 | **Backing up** | Copying. Leave the drive in. |
 | **✓ Backed up** | Every pit is there. You can take the drive out. |
 | **2 pits not backed up** | The drive is not connected. Plug it in and they are copied. |
-| The same with a dot in front | Something needs you. Press it to see what. |
+| **Check backup**, or a dot in front | Something needs you. Press it to see what. |
 
 If the drive comes out too early, or the power goes, nothing is damaged. CryoPit
 carries on when the drive is back.
@@ -89,7 +89,8 @@ the backup in the same way.
   rsync -a ~/Backups/"CryoPit backup" SERVER:pits/
   ```
 
-  To get the pits back, copy the folder from the server and drag it onto Home.
+  To get the pits back, copy the folder from the server to the computer. Then press
+  **Add from file** on Home, open the laptop's folder in it, and choose all the ZIPs.
 - **A ZIP opens on any computer,** with or without CryoPit. Copy it elsewhere to
   work with it, and leave the folder as it is. **Add from file** on Home takes one, too.
 - **A pit you delete** keeps its copy while it is in Recently Deleted. Then the

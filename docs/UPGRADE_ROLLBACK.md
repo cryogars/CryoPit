@@ -25,7 +25,7 @@ database, its release notes say what to do before you update.
 2. Back up, and keep the old version's folder or image and its settings file.
 3. Install the new version in a new folder, with `requirements.lock` in a new
    `.venv`. Run `bash tests/run_all.sh` there; it does not touch real data.
-4. Start it on a copy of the data. Check `/readyz`, Home, archiving and a
-   download.
+4. Start it on a copy of the data. Check `/readyz`, Home, archiving and **Send a
+   copy**.
 5. Stop the old version, then start the new one on the real data. Never run both
    on the same data at once.

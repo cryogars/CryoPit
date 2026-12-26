@@ -26,6 +26,7 @@ with gloves: clear labels, units on every number, large targets, few words.
   a press archives it, gray while it is blank or something it needs is missing (a press then
   lists what), "Archived" once it is (`refreshArchiveState()`). Both words hold one place, so nothing in the bar moves.
   On Home that place says how all the pits stand: "Back up", "Backing up", "Backed up", or how many are not (`renderBackup()`).
+  Before it stand **Send a copy** and **Add from file**, on a phone as icons.
 - **Left:** the sections, each with a dot: green complete, amber ⚠, red ✖. Profile has
   none: it is there to look at.
 - **Right:** the live profile. Under 1240 px it is hidden, and what the densities come to

@@ -146,14 +146,18 @@ and what CryoPit guarantees is in [SECURITY.md](SECURITY.md).
 
 ### One CryoPit per data folder
 
-Run one CryoPit process per data folder; its threads share that process
-safely. A second one starting on the same folder clears the first one's
-uploads and downloads in progress. The backup and transfer commands may run
-beside it: on local disk on Linux or macOS, `flock` keeps them out of each
-other's way. If CryoPit logs "Cross-process storage locking is unavailable",
-as on Windows, stop CryoPit before a transfer. If it warns that `fsync` is
-unavailable, its work is still journaled and recoverable, but a power cut is
-riskier: keep the data on the server's own disk, and send backups to network
+Run one CryoPit for each data folder. The whole team can use that one at the same
+time. Do not start a second one on the same folder, on another port for example.
+When CryoPit starts, it clears away what was left half done the last time: a
+photograph that was just arriving, a file it was just making to send. If the first
+CryoPit is still running, that is not left over: someone is waiting for it, and has to
+send the photograph or make the file again. Archived pits are safe either way.
+
+The backup and transfer commands may run beside it: on local disk on Linux or macOS,
+`flock` keeps them out of each other's way. If CryoPit logs "Cross-process storage
+locking is unavailable", as on Windows, stop CryoPit before a transfer. If it warns
+that `fsync` is unavailable, its work is still journaled and recoverable, but a power
+cut is riskier: keep the data on the server's own disk, and send backups to network
 storage.
 
 ### HTTP concurrency on a shared server
@@ -217,8 +221,9 @@ People who sign in can add their own: **Add from file** on Home takes a copy tha
 [sent by email](MERGING.md#by-email) or made on their laptop with **Send a copy**. The
 pits then belong to whoever added them.
 
-To take in whole laptops at once, there is a command. The USB drive the laptops [back up to](BACKUP_RESTORE.md) has all that is needed: in
-**CryoPit backup** there is a folder for each laptop. Copy it to the server:
+To take in whole laptops at once, there is a command. The USB drive that the laptops
+[back up to](BACKUP_RESTORE.md) has all that is needed: in **CryoPit backup** there is a
+folder for each laptop. Copy it to the server:
 
 ```bash
 scp -r "/Volumes/KINGSTON/CryoPit backup" SERVER:/tmp/field
