@@ -173,9 +173,9 @@ class Parcel:
         with contextlib.closing(get_conn(self._how["db_path"])) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.executemany(
-                """INSERT INTO sent_pits(site_id,mark) SELECT site_id,:now FROM sites WHERE site_id=:site_id
-                   ON CONFLICT(site_id) DO UPDATE SET mark=excluded.mark, sent_at=excluded.sent_at
-                    WHERE :now=:mark OR sent_pits.mark<>:mark""",
+                """INSERT OR REPLACE INTO sent_pits(site_id,mark) SELECT site_id,:now FROM sites
+                    WHERE site_id=:site_id AND (:now=:mark OR NOT EXISTS
+                          (SELECT 1 FROM sent_pits WHERE site_id=:site_id AND mark=:mark))""",
                 [{**pit, "now": pit["mark" if self._how["photos"] else "bare"]} for pit in self.inside])
             conn.execute("COMMIT")
 

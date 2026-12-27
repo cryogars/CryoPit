@@ -1478,10 +1478,14 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
     conn = get_conn()
     conn.create_function("cp_fold", 1, _search_fold, deterministic=True)
     try:
-        total = conn.execute(
-            f"""SELECT COUNT(*)
+        # How many each campaign has, and its newest. Not a window function in the
+        # query below: Ubuntu 18.04's SQLite has none (tests/test_sqlite_guard.py).
+        found = conn.execute(
+            f"""SELECT s.campaign_id, COUNT(*), MAX(s.date)
                   FROM sites s LEFT JOIN campaigns c ON c.campaign_id=s.campaign_id
-                 WHERE {where_sql}""", params).fetchone()[0]
+                 WHERE {where_sql} GROUP BY s.campaign_id""", params).fetchall()
+        total = sum(r[1] for r in found)
+        conn.create_function("cp_newest", 1, {r[0]: r[2] for r in found}.get)
         rows = conn.execute(
             f"""SELECT s.site_id, s.pit_id, s.location, s.site, s.date,
                        COALESCE(s.updated_at, s.created_at), c.name,
@@ -1495,7 +1499,7 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
                            AND COALESCE(a.storage_status,'stored')='missing')
                   FROM sites s LEFT JOIN campaigns c ON c.campaign_id=s.campaign_id
                  WHERE {where_sql}
-                 ORDER BY MAX(s.date) OVER (PARTITION BY s.campaign_id) DESC,
+                 ORDER BY cp_newest(s.campaign_id) DESC,
                           c.name COLLATE NOCASE ASC, s.campaign_id,
                           s.date DESC, s.pit_id COLLATE NOCASE ASC
                  LIMIT ? OFFSET ?""", [*params, limit, offset]).fetchall()

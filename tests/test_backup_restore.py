@@ -629,7 +629,10 @@ def test_a_start_rewrites_nothing():
     from cryopit.db import init_db
     db = TMP / "starts" / "cryopit.db"
     init_db(db)
-    digest = lambda: hashlib.sha256(db.read_bytes()).hexdigest()
+
+    def digest():       # but for SQLite's own count of changes, which 3.22 raises when there were none
+        data = db.read_bytes()
+        return hashlib.sha256(data[:24] + data[28:92] + data[96:]).hexdigest()
     first = digest()
     init_db(db)
     init_db(db)
