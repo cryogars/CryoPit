@@ -293,6 +293,16 @@ if (window.uploadAttachment) {
   check(!/⏳/.test(chips[0].textContent), "no hourglass on pending chips");
   check(!document.getElementById("attach-state"),
         "no banner even with a queued file — the chip and §11 counter carry it");
+  // The name of a photo in someone's ZIP is text, also where the page has script.
+  {
+    const kept = window.askFirst, asked = [], name = "x');window.ranIt=1;('.jpg", box = document.getElementById("attach-list");
+    window.askFirst = async q => { asked.push(q.text); return false; };
+    window.eval("_loaded_site_id='s1'"); const made = document.createElement("div");
+    made.innerHTML = window._storedTile({ attachment_id: 7, filename: name, v: "v" }); box.append(made);
+    made.querySelector(".att-x").click(); await new Promise(r => setTimeout(r, 0));
+    check(!window.ranIt && asked.join() === `${name} is removed from the pit for good.`, `a quote in a photo's name runs nothing (${asked})`);
+    made.remove(); window.askFirst = kept; window.eval("_loaded_site_id=null");
+  }
   // queued files are removable — the × chip control
   const x = document.querySelector("#attach-list .photo.pending .att-x");
   check(!!x, "pending chip has a remove control");

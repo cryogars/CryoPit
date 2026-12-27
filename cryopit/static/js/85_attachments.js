@@ -182,6 +182,8 @@ const _QUEUE_STATE={saving:'saving',uploading:'uploading',waiting:'waiting',
 // One photograph as a small picture: pressed, it opens whole; its × removes it.
 // Until its picture is there, or when this browser cannot draw it (a PDF, a
 // HEIC outside Safari), it shows its kind.
+// ``remove`` is script, so no name goes into it: a quote in the name of a photo
+// that came in someone's ZIP would end the text, and the rest of it would run.
 function _photoTile({name,cls='',state='',note='',src='',full='',queue='',remove,removeLabel}){
   const kind=((/\.(\w{2,5})$/.exec(name)||[])[1]||'photo').toUpperCase(),pic=kind!=='PDF'&&(src||queue);
   return `<span class="photo${cls?' '+cls:''}" title="${esc(name+(note?' · '+note:''))}">`
@@ -190,7 +192,7 @@ function _photoTile({name,cls='',state='',note='',src='',full='',queue='',remove
     +`<span class="photo-kind" aria-hidden="true">${esc(kind)}</span>`
     +(pic?`<img alt="" ${src?`src="${esc(src)}" loading="lazy" onerror="this.remove()"`:`data-pic="${esc(queue)}"`}>`:'')
     +`</button>`
-    +`<span class="att-x" role="button" tabindex="0" aria-label="${esc(removeLabel)}" title="${esc(removeLabel)}" onclick="${remove}"`
+    +`<span class="att-x" role="button" tabindex="0" data-name="${esc(name)}" aria-label="${esc(removeLabel)}" title="${esc(removeLabel)}" onclick="${remove}"`
     +` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><i class="ic ic-x" aria-hidden="true"></i></span>`
     +(state?`<span class="photo-state">${esc(state)}</span>`:'')+`</span>`;
 }
@@ -198,7 +200,7 @@ function _storedTile(a){
   const f=a.filename||'',id=String(a.attachment_id),missing=a.storage_status==='missing';
   const at=missing||a.attachment_id==null?'':API+'/api/attachment/'+encodeURIComponent(_loaded_site_id)+'/'+encodeURIComponent(id)+'?v='+encodeURIComponent(a.v||'');
   return _photoTile({name:f,cls:missing?'missing':'',state:missing?'missing file':'',note:missing?a.storage_error||'':'',
-    src:at&&at+'&small',full:at,remove:`deleteStoredAttachment('${esc(id)}','${esc(f)}')`,removeLabel:'Delete '+f});
+    src:at&&at+'&small',full:at,remove:`deleteStoredAttachment(${+a.attachment_id},this.dataset.name)`,removeLabel:'Delete '+f});
 }
 function _queuedTile(it,category,i){
   const f=it.file||it,status=it.status||'queued',state=_QUEUE_STATE[status]||'';

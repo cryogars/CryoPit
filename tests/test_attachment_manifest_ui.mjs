@@ -141,7 +141,7 @@ vm.runInContext(`_pendingAttach.pitwall=[];`,uiContext);
 uiContext.renderAttachList({attachments:[{attachment_id:7,category:'pitwall',filename:'stored.jpg',storage_status:'stored',v:'abc'}],counts:{pitwall:1},limits:{sheet:3,pitwall:6,stratigraphy:20}});
 check(listEl.innerHTML.includes('src="/api/attachment/site-8/7?v=abc&small"')&&listEl.innerHTML.includes('data-full="/api/attachment/site-8/7?v=abc"'),
       'a stored photo shows its small picture and opens whole');
-check(listEl.innerHTML.includes("deleteStoredAttachment('7','stored.jpg')"),'stored attachment renders an explicit delete control');
+check(listEl.innerHTML.includes('data-name="stored.jpg"')&&listEl.innerHTML.includes('onclick="deleteStoredAttachment(7,this.dataset.name)"'),'stored attachment renders an explicit delete control');
 await uiContext.deleteStoredAttachment('7','stored.jpg');
 check(uiContext.deleteCalls.some(c=>c.url==='/api/attachment/site-8/7/delete'&&c.opts?.method==='POST'),'stored attachment deletion targets immutable site and attachment IDs');
 check(uiContext.deleteCalls.some(c=>c.url==='/api/attachments/site-8'),'successful deletion refreshes the server attachment list');
