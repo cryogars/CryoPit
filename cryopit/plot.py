@@ -311,6 +311,7 @@ def _render_profile(payload, dpi, fmt):
     else:
         title = (str(ft).strip() if ft else "") or " · ".join(
             x for x in [m.get("pit_id"), m.get("location"), m.get("date")] if x)
+    title = title.replace("\ufeff", "")     # an invisible mark that matplotlib cannot put in a PDF
     if title:
         # In inches from the top, not a share of the page: at 0.97 a 16-inch
         # page put the title level with the temperature axis's own label, and

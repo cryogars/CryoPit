@@ -665,7 +665,8 @@ def _render_figures(payload):
         return render_profile(payload, dpi=FIGURE_DPI, fmt="both")
     except DensityValidationError:
         raise
-    except Exception:
+    except Exception:       # the pit is archived all the same, but whoever looks for the figure must learn why
+        logging.getLogger(__name__).exception("the profile figure could not be drawn")
         return None, None
 
 

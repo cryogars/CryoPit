@@ -1,5 +1,5 @@
 """Profile-figure regression tests:  python3 tests/test_plot.py"""
-import os, sys
+import logging, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.plot import render_profile
 from cryopit.density import DensityValidationError, analyze
@@ -132,6 +132,26 @@ def test_a_title_is_words_not_a_formula():
             assert png.startswith(b"\x89PNG") and pdf.startswith(b"%PDF"), (key, words)
         fig, _ax, _r = _drawn({**DRY, "meta": {**DRY["meta"], "figure_title": words}})
         assert fig._suptitle.get_text() == words and not fig._suptitle.get_parse_math()
+    # the mark that some files begin with, pasted along: the pit had no figure
+    marked = {**DRY, "meta": {**DRY["meta"], "location": "\ufeffGrand Mesa"}}
+    assert render_profile(marked, fmt="both")[1].startswith(b"%PDF")
+
+
+def test_a_figure_that_fails_is_not_silent():
+    """The pit was archived without its figure, and nothing said why."""
+    import cryopit.plot
+    import cryopit.web
+    seen = []
+    log, note = logging.getLogger("cryopit.web"), logging.Handler()
+    note.emit = lambda record: seen.append(record.exc_text or str(record.exc_info[1]))
+    was, cryopit.plot.render_profile = cryopit.plot.render_profile, lambda *a, **k: 1 / 0
+    log.addHandler(note)
+    try:
+        assert cryopit.web._render_figures(DRY) == (None, None)
+    finally:
+        cryopit.plot.render_profile = was
+        log.removeHandler(note)
+    assert len(seen) == 1 and "division by zero" in seen[0], seen
 
 
 def test_inverted_interval_raises():

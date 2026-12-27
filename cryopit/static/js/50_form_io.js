@@ -1,8 +1,9 @@
 // Pasted text can carry control characters (a NUL, an escape) that never show
 // on screen and break the CSVs, or, rarely, half of an emoji; the server
 // refuses both (_value_error in repository.py). collect() sends text without
-// them. Tabs and line breaks stay.
-const _CONTROL_CHARS=/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g;
+// them, and without the invisible mark some files begin with (U+FEFF), which
+// the figure's PDF cannot hold. Tabs and line breaks stay.
+const _CONTROL_CHARS=/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufeff]/g;
 function plainText(v){
   if(typeof v==='string'){
     const s=v.replace(_CONTROL_CHARS,'');

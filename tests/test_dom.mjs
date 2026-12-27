@@ -405,7 +405,7 @@ if (window.collect) {
 if (window.collect) {
   const site = document.getElementById("site"), comments = document.getElementById("comments");
   const was = [site.value, comments.value];
-  site.value = "Ridge\u0000 North\u001b\tB";
+  site.value = "\ufeffRidge\u0000 North\u001b\tB";
   comments.value = "line one\nline two\u0007";
   const p = window.collect();
   check(p.meta.site === "Ridge North\tB", "collect() drops control characters but keeps a tab");
