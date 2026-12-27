@@ -94,6 +94,7 @@ vm.runInContext(fs.readFileSync('cryopit/static/js/60_api.js','utf8'),apiContext
 apiContext.validate=()=>({p:{meta:{pit_id:'P'}},e:[]});
 apiContext.confirmDate=async()=>true;   // the date is not what is tested here
 apiContext._archive=p=>{sent=p;};
+apiContext.writeDraft=()=>{};
 await apiContext.doArchive();
 check(sent&&sent.attachment_manifest?.[0].queue_id==='q','Archive sends the expected-photo manifest with the pit payload');
 check(sent.new_site_id==='new-pit','and the identity that the form gave its new pit');

@@ -25,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 TMP = Path(tempfile.mkdtemp(prefix="cryopit-one-"))
+# A shell makes what it starts with & ignore Control-C, and that would go on to CryoPit.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 # Start CryoPit as its launcher does, with a stand-in for the browser.
 LAUNCHER = ("import webbrowser; webbrowser.open = lambda url: print('OPENED', url, flush=True); "
             "from cryopit.__main__ import main; main(['--open'])")
