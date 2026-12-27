@@ -460,7 +460,7 @@ def test_a_start_rewrites_nothing():
 
 def test_restore_waits_until_cryopit_is_closed():
     """Restoring under an open CryoPit left it writing to the data moved aside."""
-    from cryopit.storage_lifecycle import cryopit_is_open, hold_running_mark
+    from cryopit.storage_lifecycle import _RUNNING, cryopit_is_open, hold_running_mark
     data, bundle = TMP / "open-laptop", TMP / "open-laptop.zip"
     (data / "exports").mkdir(parents=True)
     conn = sqlite3.connect(data / "cryopit.db")
@@ -470,7 +470,7 @@ def test_restore_waits_until_cryopit_is_closed():
     _cryopit(data, "-m", "cryopit.ops", "backup", "--output", str(bundle), "--quiesce-seconds", "0")
     restore = ("-m", "cryopit.ops", "restore", str(bundle), "--force")
     assert not cryopit_is_open(data)
-    mark = hold_running_mark(data)
+    assert hold_running_mark(data) and hold_running_mark(data), "the same program may ask twice"
     assert cryopit_is_open(data)
     try:
         _cryopit(data, *restore)
@@ -478,7 +478,7 @@ def test_restore_waits_until_cryopit_is_closed():
     except AssertionError as refused:
         assert "CryoPit is open, so nothing was restored" in str(refused), refused
     assert not list(data.glob("*.pre-restore-*"))
-    mark.close()
+    _RUNNING.pop(os.path.realpath(data)).close()        # CryoPit is closed
     assert not cryopit_is_open(data)
     assert "Restore complete" in _cryopit(data, *restore)
 

@@ -169,15 +169,28 @@ def _unlock(fh) -> None:
         pass
 
 
-def hold_running_mark(data_dir):
-    """Mark the data folder as open in CryoPit for as long as the returned file
-    stays open, so a restore does not replace the data under it."""
+_RUNNING: dict[str, object] = {}    # the marks this program holds, by data folder
+
+
+def hold_running_mark(data_dir) -> bool:
+    """Mark the data folder as open in this CryoPit until it ends: a restore does
+    not replace the data under it, and a second CryoPit does not clear away what
+    this one is working on. False when another one has it open."""
+    root = os.path.realpath(data_dir)
+    if root in _RUNNING:
+        return True
     try:
-        fh = open(Path(data_dir) / RUNNING_NAME, "a+b")
+        os.makedirs(root, exist_ok=True)
+        fh = open(os.path.join(root, RUNNING_NAME), "a+b")
     except OSError:
-        return None
-    _try_lock(fh, shared=True)
-    return fh
+        return True     # not to be written to: opening the database says why
+    for _ in range(20):         # cryopit_is_open() has it for an instant
+        if _try_lock(fh, shared=False) is not False:
+            _RUNNING[root] = fh
+            return True
+        time.sleep(0.05)
+    fh.close()
+    return False
 
 
 def cryopit_is_open(data_dir) -> bool:
@@ -186,7 +199,10 @@ def cryopit_is_open(data_dir) -> bool:
     if not mark.exists():
         return False
     with open(mark, "a+b") as fh:
-        return _try_lock(fh, shared=False) is False
+        got = _try_lock(fh, shared=False)
+        if got:
+            _unlock(fh)
+        return got is False
 
 
 MAINTENANCE_NAME = ".cryopit-maintenance"
@@ -308,8 +324,9 @@ def fsync_handle(handle) -> None:
 
 def fsync_file(path: str | os.PathLike[str]) -> None:
     """Flush one closed regular file to stable storage when supported."""
-    p = Path(path)
-    with open(p, "rb") as fh:
+    # Windows flushes only a file that is open for writing; elsewhere one that
+    # may only be read is flushed too.
+    with open(path, "r+b" if os.name == "nt" else "rb") as fh:
         fsync_handle(fh)
 
 

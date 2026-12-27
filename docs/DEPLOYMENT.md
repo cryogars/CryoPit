@@ -147,11 +147,13 @@ and what CryoPit guarantees is in [SECURITY.md](SECURITY.md).
 ### One CryoPit per data folder
 
 Run one CryoPit for each data folder. The whole team can use that one at the same
-time. Do not start a second one on the same folder, on another port for example.
+time. A second one on the same folder, on another port for example, does not start: it
+says that CryoPit is already running, and with which pits. For the same reason, give
+another WSGI server one worker process and several threads.
+
 When CryoPit starts, it clears away what was left half done the last time: a
-photograph that was just arriving, a file it was just making to send. If the first
-CryoPit is still running, that is not left over: someone is waiting for it, and has to
-send the photograph or make the file again. Archived pits are safe either way.
+photograph that was just arriving, a file it was just making to send. In a CryoPit that
+is still running, those are not left over: someone is waiting for them.
 
 The backup and transfer commands may run beside it: on local disk on Linux or macOS,
 `flock` keeps them out of each other's way. If CryoPit logs "Cross-process storage

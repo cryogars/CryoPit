@@ -2,7 +2,7 @@
 
 Run it:
     python -m cryopit                      # waitress (or Flask dev fallback)
-    waitress-serve --call cryopit:make_app # any WSGI server, via the factory
+    waitress-serve --call cryopit:make_app # any WSGI server with one process
 
 Configuration is env-driven (CRYOPIT_*); see docs/CONFIGURATION.md.
 """
@@ -34,7 +34,7 @@ def make_app():
     from .db import get_conn, init_db, sqlite_problem
     from .fileutil import disk_problem
     from .security import SlidingWindowLimiter, validate_csrf_token
-    from .storage_lifecycle import in_maintenance
+    from .storage_lifecycle import hold_running_mark, in_maintenance
     from .web import _page, bp
 
     validate_config()
@@ -42,6 +42,11 @@ def make_app():
     problem = sqlite_problem()
     if problem:
         raise SystemExit(problem)
+    # And before anything is cleared away below: a second CryoPit took the
+    # photograph that was arriving in the first for one left half done.
+    if not hold_running_mark(DATA_DIR):
+        raise SystemExit(f"\nCryoPit is already running with the pits in {DATA_DIR}.\n"
+                         "Close that one first, then start CryoPit again.")
     init_db()
 
     app = Flask(__name__)

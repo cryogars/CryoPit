@@ -2,7 +2,7 @@
 
 `python -m cryopit --open` is what Start CryoPit runs on every system: it also
 opens CryoPit in the browser once it answers, and if CryoPit is already
-running it only opens it. The port and data folder come from the same settings
+running or starting it only opens it. The port and data folder come from the same settings
 the server uses (environment, then .env), so the address opened is always the
 one being served.
 """
@@ -26,7 +26,7 @@ from .config import (AUTH_HEADER, CAMPAIGN, DATA_DIR, DEV_USER, ENABLE_BACKUP,
 # A server bound to every interface or to loopback is reached on this machine
 # at 127.0.0.1 and shown as localhost; one bound to a single address is
 # reached at that address.
-_LOOPBACK_OR_ANY = {"", "0.0.0.0", "::", "127.0.0.1", "localhost", "::1"}
+_LOOPBACK_OR_ANY = {"0.0.0.0", "::", "127.0.0.1", "localhost", "::1"}
 
 
 def _host_for_url(host):
@@ -38,7 +38,7 @@ URL = f"http://{'localhost' if HOST in _LOOPBACK_OR_ANY else _host_for_url(HOST)
 # Bound to every interface, CryoPit can be opened from phones and other
 # computers on the network, but "http://0.0.0.0:8502" opens nowhere, so the
 # startup summary shows the address they can use (_serving_lines()).
-_ANY = {"", "0.0.0.0", "::"}
+_ANY = {"0.0.0.0", "::"}
 # No proxy for a request to this machine: a system HTTP proxy would answer
 # for, or refuse, an address that only means something locally.
 _direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -52,13 +52,20 @@ def _cryopit_answers():
         return False
 
 
-def _open_when_ready():
-    for _ in range(120):
-        if _cryopit_answers():
-            webbrowser.open(URL)
-            return
+def _answers_within(seconds):
+    until = time.monotonic() + seconds
+    while not _cryopit_answers():
+        if time.monotonic() >= until:
+            return False
         time.sleep(0.5)
-    print(f"\nCryoPit did not answer within a minute; open {URL} once it does.")
+    return True
+
+
+def _open_when_ready():
+    if _answers_within(60):
+        webbrowser.open(URL)
+    else:
+        print(f"\nCryoPit did not answer within a minute; open {URL} once it does.")
 
 
 def _port_error(e):
@@ -163,15 +170,16 @@ def main(argv=None):
                         help="also open CryoPit in the browser; if it is already running, only open it")
     args = parser.parse_args(argv)
 
-    if args.open and _cryopit_answers():
+    alone = hold_running_mark(DATA_DIR)
+    # Start pressed twice: the first may need a moment before it answers.
+    if args.open and _answers_within(0 if alone else 5):
         print(f"CryoPit is already running. Opening {URL}")
         webbrowser.open(URL)
         return
-
-    app = make_app()
+    if alone:
+        _preflight_bind()   # before make_app(), which clears what was left half done
+    app = make_app()        # refuses when not alone
     _one_log_handler(app)
-    _preflight_bind()
-    running = hold_running_mark(DATA_DIR)   # held until the server stops: restore waits for it
     if ENABLE_BACKUP and ENABLE_EDIT and not TRUST_PROXY_AUTH:
         backup_folder.start()
     print(f"CryoPit v{__version__} · campaign {CAMPAIGN}")
@@ -213,8 +221,6 @@ def main(argv=None):
     except OSError as e:
         # Bind failures get a human answer instead of a traceback.
         raise _port_error(e) or e
-    if running is not None:
-        running.close()
     print("\nCryoPit stopped.")
 
 
