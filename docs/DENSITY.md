@@ -18,7 +18,8 @@ each row came about.
        SWE in mm    = sum(density × thickness in cm) / 100
 
 Everything is counted from the total depth down. If a cut starts a few
-centimeters above it, that part is left out. Densities must be 1–917 kg/m³.
+centimeters above it, that part is left out. If you did not enter a total depth, the
+top of the highest cut or layer takes its place. Densities must be 1–917 kg/m³.
 
 If Density is empty, CryoPit uses the layer densities from Stratigraphy instead,
 and the file says so.
@@ -80,7 +81,7 @@ measured from 50 to 40 cm or below 20 cm.
 
 ## The rest of the file
 
-- The top lists the method, the total depth used, the bulk density and SWE, the
+- The top lists the method, the depth it counted from, the bulk density and SWE, the
   CryoPit version, and for each profile how much of the snow it covered and its
   own bulk density and SWE.
 - Each profile you measured has its own column, worked out from that profile

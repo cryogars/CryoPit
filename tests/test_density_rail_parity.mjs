@@ -13,6 +13,7 @@ function runRail(payload) {
     return nodes.get(id);
   };
   const context = {
+    grainColor: () => '#888',
     console,
     setTimeout,
     clearTimeout,
@@ -31,12 +32,24 @@ function runRail(payload) {
     swe: node('mc-swe').textContent,
     coverageLabel: node('mc-cov-lbl').textContent,
     coverage: node('mc-cov').textContent,
+    core: node('mini-core').innerHTML,
   };
 }
 
 function check(condition, message) {
   if (!condition) throw new Error(`FAIL ${message}`);
   console.log(`PASS ${message}`);
+}
+
+// No total depth: the highest cut or layer is the surface, and the panel says so.
+{
+  const pit = { meta: { total_depth: null }, temperature: [],
+    density: [{ top: 50, bottom: 0, a: 260, b: null, c: null }], stratigraphy: [] };
+  let out = runRail(pit);
+  check(out.swe === '130 mm' && out.coverageLabel === 'no total depth' && out.coverage === 'from 50 cm', 'without a total depth SWE counts from the highest cut');
+  out = runRail({ ...pit, stratigraphy: [{ top: 60, bottom: 0, gtype: 'RG' }] });
+  check(out.swe === '156 mm' && out.coverage === 'from 60 cm', 'or from the highest layer');
+  check(out.core.includes('>60</text>') && !out.core.includes('empty'), 'and the layers are drawn');
 }
 
 // Large TOP gap: backend extends 100 kg/m3 from 40 cm all the way to HS=100.

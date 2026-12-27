@@ -29,7 +29,7 @@ from matplotlib import rcParams
 from matplotlib.colors import to_rgba
 
 from . import grains
-from .density import analyze, SRC_MEASURED, SRC_CLIPPED, SRC_EXT_TOP, SRC_EXT_BOTTOM
+from .density import analyze, surface, SRC_MEASURED, SRC_CLIPPED, SRC_EXT_TOP, SRC_EXT_BOTTOM
 
 rcParams["hatch.linewidth"] = 0.6
 
@@ -216,9 +216,9 @@ def _render_profile(payload, dpi, fmt):
             if _num(r.get("height")) is not None and _num(r.get("temp")) is not None]
     temp.sort(key=lambda r: -_num(r["height"]))
 
-    hs = _num(m.get("total_depth"))
-    if not hs:
-        hs = max([_num(r["top"]) for r in strat] or [0]) or 100.0
+    density = payload.get("density") or []
+    _th = [_num(r["height"]) for r in temp]
+    hs = surface(m.get("total_depth"), density, strat) or max([0.0] + _th) or 100.0
     # HEIGHT AXIS, shared by every panel. It normally runs from just below the
     # ground to just above the surface, but it stretches to fit every
     # temperature reading and layer: soil readings (down to -10 cm), and
@@ -227,12 +227,10 @@ def _render_profile(payload, dpi, fmt):
     # where they were recorded; the density column stops at HS, as SWE does.
     # The margin clears a reading's marker, not just its centre: 2 cm left a
     # soil reading's dot cut in half by the frame.
-    _th = [_num(r["height"]) for r in temp]
     _m = max(3.0, 0.025 * hs)
     y_lo = min([-3.0] + [h - _m for h in _th])
     y_hi = max([hs * 1.07 + 2] + [h + _m for h in _th + [_num(r["top"]) for r in strat]])
-    den = analyze(payload.get("density") or [], hs,
-                  payload.get("stratigraphy"),
+    den = analyze(density, hs, payload.get("stratigraphy"),
                   method=m.get("density_resolution_method"))
 
     # FIGURE SIZE grows with the number of layers.

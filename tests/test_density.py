@@ -313,6 +313,25 @@ def test_density_above_the_surface_counts_from_the_total_depth_down():
     assert top["source"] == SRC_CLIPPED and top["meas_top"] == 100, top
 
 
+def test_without_a_total_depth_the_highest_cut_or_layer_is_the_surface():
+    """The figure took the layers' top, or 100 cm; the CSV the cuts'. One pit had
+    SWE 230 mm in the one and 130 mm in the other. And layer densities alone
+    gave no SWE at all."""
+    cuts = [{"top": 50, "bottom": 0, "a": 260}]
+    layers = [{"top": 60, "bottom": 20, "gtype": "RG"}, {"top": 20, "bottom": 0, "gtype": "FC"}]
+    for method in ("interval_precedence", "depth_grid_averaging"):
+        for missing in (None, "", 0):
+            for rows, strat, hs in ((cuts, [], 50), (cuts, layers, 60), (cuts, [{"top": 45, "bottom": 0}], 50),
+                                    ([{"top": 55, "bottom": 50}, *cuts], [], 55)):     # a cut not measured yet
+                got, same = analyze(rows, missing, strat, method=method), analyze(rows, hs, strat, method=method)
+                assert (got["hs"], got["bulk"], got["swe"]) == (hs, same["bulk"], same["swe"]), (method, hs, got)
+                assert got["column"] == same["column"]
+        weighed = [{**r, "layer_density": d} for r, d in zip(layers, (240, 300))]
+        got = analyze([], None, weighed, method=method)
+        assert (got["hs"], got["bulk"], got["swe"], got["layer_fallback"]) == (60, 260, 156, True), got
+        assert analyze([], None, [], method=method)["swe"] is None
+
+
 def test_an_interval_wholly_above_the_surface_drops_out():
     rows = [{"top": 108, "bottom": 102, "a": 900}, {"top": 100, "bottom": 0, "a": 250}]
     for method in (METHOD_INTERVAL_PRECEDENCE, METHOD_DEPTH_GRID_AVERAGING):

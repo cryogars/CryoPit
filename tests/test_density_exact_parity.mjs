@@ -60,13 +60,18 @@ for (let i = 0; i < 120; i++) {
   if (rows.length) pits.push({ hs, rows });
 }
 
+// Every fourth again without a total depth, half of those with layers: both
+// count from the highest cut or layer then.
+pits.filter((_, i) => i % 4 === 0).forEach((p, i) => pits.push({ ...p, hs: null,
+  layers: i % 2 ? [{ top: Number((p.hs + pick(-12, 12, 0.1)).toFixed(1)), bottom: 0 }] : [] }));
+
 const methods = ['interval_precedence', 'depth_grid_averaging'];
 const server = JSON.parse(execFileSync(PY, ['-c', `
 import json, sys
 sys.path.insert(0, '.')
 from cryopit.density import analyze
 pits, methods = json.load(sys.stdin)
-print(json.dumps([[[r["bulk"], r["swe"]] for r in (analyze(p["rows"], p["hs"], method=m) for m in methods)]
+print(json.dumps([[[r["bulk"], r["swe"]] for r in (analyze(p["rows"], p["hs"], p.get("layers"), method=m) for m in methods)]
                   for p in pits]))
 `], { input: JSON.stringify([pits, methods]), maxBuffer: 1 << 26 }).toString());
 
@@ -78,7 +83,7 @@ pits.forEach((p, i) => {
     return { top: r.top, bottom: r.bottom, rho: vals.reduce((s, v) => s + v, 0) / vals.length };
   });
   methods.forEach((m, j) => {
-    const live = ctx.resolveDensityLive(meas, p.hs, m);
+    const live = ctx.resolveDensityLive(meas, ctx.snowSurface(p.hs, p.rows, p.layers || []), m);
     const [bulk, swe] = server[i][j];
     checked++;
     const same = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-6);

@@ -10,7 +10,8 @@ All methods extend the nearest available density across uncovered top/bottom
 edges, return a full surface-to-ground resolved column when HS is known, and
 derive bulk density/SWE by thickness weighting. Everything is counted from the
 recorded HS down: a top above it (allowed up to 10 cm, an uneven surface) is
-cut there first. See docs/DENSITY.md.
+cut there first. A pit without one is counted from its highest cut or layer.
+See docs/DENSITY.md.
 """
 
 EPS = 1e-9
@@ -88,6 +89,18 @@ def clean_intervals(rows, kind_label="Density"):
                 continue                                     # swallowed whole -> drop
         out.append(r)
     return out
+
+
+def surface(hs, density_rows, layer_rows=None):
+    """The height everything is counted from: the total depth or, in a pit
+    without one, the top of its highest cut or layer. None when it has neither.
+    Mirrored by drawMini() in static/js/75_rail.js.
+    """
+    hs = _num(hs)
+    if hs is not None and hs > 0:
+        return hs
+    return max((_num(r.get("top")) for rows in (density_rows, layer_rows) for r in rows or []
+                if _num(r.get("top")) is not None and _num(r.get("bottom")) is not None), default=None)
 
 
 def _below_surface(rows, hs):
@@ -373,11 +386,7 @@ def _resolve_alternative(entries, hs, method):
 def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
     """CryoPit's original method and the form's default: where intervals
     overlap, the one that starts higher wins; a gap takes its neighbours' mean."""
-    hs = _num(hs)
-    cleaned = clean_intervals(density_rows)
-    if hs is None or hs <= 0:
-        hs = cleaned[0]["top"] if cleaned else None
-    cleaned = _below_surface(cleaned, hs)
+    cleaned = _below_surface(clean_intervals(density_rows), hs)
     column = []
     for r in cleaned:
         mean, err, n = interval_value(r)
@@ -433,12 +442,8 @@ def _analyze_interval_precedence(density_rows, hs, layer_rows=None):
 
 
 def _analyze_alternative(density_rows, hs, layer_rows, method):
-    hs = _num(hs)
-    validated = _validated_intervals(density_rows)
-    if hs is None or hs <= 0:
-        hs = validated[0]["top"] if validated else None
     # the grid already stops at HS; this keeps coverage to the pit's depth too
-    validated = _below_surface(validated, hs)
+    validated = _below_surface(_validated_intervals(density_rows), hs)
     entries = _overall_entries(validated)
     layer_fallback = False
     if not entries and layer_rows:
@@ -476,6 +481,7 @@ def analyze(density_rows, hs, layer_rows=None, method=DEFAULT_DENSITY_METHOD):
     """
     if method not in DENSITY_METHODS:
         raise DensityValidationError(METHOD_REQUIRED)
+    hs = surface(hs, density_rows, layer_rows)
     if method == METHOD_INTERVAL_PRECEDENCE:
         return _analyze_interval_precedence(density_rows, hs, layer_rows)
     return _analyze_alternative(density_rows, hs, layer_rows, method)

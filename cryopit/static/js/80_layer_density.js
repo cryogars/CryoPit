@@ -78,6 +78,9 @@ function siteChecks(){
     hard.push(`Total depth (${hs} cm) exceeds ${HS_MAX_CM} cm, deeper than any recorded seasonal snowpack`);
   else if(hs!==null&&hs>HS_WARN_CM)
     soft.push(`Total depth (${hs} cm) is unusually deep. Check the units (cm, not mm)`);
+  // SWE then goes by what was recorded: snowSurface(), density.py surface()
+  else if(!hs&&(rowsWhere('db','measured').length||[...document.querySelectorAll('#sb .s-den-avg input')].some(i=>i.value)))
+    soft.push('Total depth is missing. SWE counts from the highest cut or layer instead');
   SITE_RANGES.forEach(([id,lbl,lo,hi,unit])=>{
     const v=num(gv(id));
     if(v!==null&&(v<lo||v>hi))hard.push(`${lbl} (${v}${unit}) must be between ${lo} and ${hi}${unit}`);

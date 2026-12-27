@@ -3144,7 +3144,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(lines() === "d" && text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm gap-filled density · 10 cm"
         && rail("mc-den") === "250 kg/m³" && rail("mc-swe") === "250 mm", `under §5's table, as the rail says it (${text('.live[data-from="d"]')})`);
   document.getElementById("depth").value = ""; window.eval("drawMini()");
-  check(text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm", `without a total depth nothing is said of gaps, not even a dot (${text('.live[data-from="d"]')})`);
+  check(text('.live[data-from="d"]') === "Density 250 kg/m³ SWE 250 mm no total depth · from 100 cm", `without a total depth it says from where it counts, not of gaps (${text('.live[data-from="d"]')})`);
   document.getElementById("depth").value = "100";
   clear("db"); window.eval("toggleLayerDensity()");
   put("s", ["100", "0", null, null, null, "320"]); window.eval("drawMini()");

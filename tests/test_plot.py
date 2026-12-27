@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from cryopit.plot import render_profile
-from cryopit.density import DensityValidationError
+from cryopit.density import DensityValidationError, analyze
 
 DRY = {"meta": {"pit_id": "T", "total_depth": 95, "date": "2026-01-01",
                 "density_resolution_method": "interval_precedence"},
@@ -758,6 +758,21 @@ def test_density_only_profile_renders_without_stratigraphy():
         "temperature": [],
     }
     assert render_profile(pit)[:4] == b"\x89PNG"
+
+
+def test_without_a_total_depth_the_figure_counts_as_the_csv_does():
+    # It took 100 cm where there were no layers: SWE 230 mm in the figure and
+    # 130 mm in the CSV of the same pit.
+    import cryopit.plot as plot
+    from unittest.mock import patch
+    for layers in ([], WET["stratigraphy"], DRY["stratigraphy"]):
+        p = {**DRY, "meta": {**DRY["meta"], "total_depth": None}, "stratigraphy": layers,
+             "density": [{"top": 85, "bottom": 40, "a": 220}, {"top": 40, "bottom": 0, "a": 330}]}
+        seen = []
+        with patch.object(plot, "analyze", side_effect=lambda *a, **k: seen.append(analyze(*a, **k)) or seen[-1]):
+            assert render_profile(p).startswith(b"\x89PNG")
+        csv = analyze(p["density"], None, layers, method=p["meta"]["density_resolution_method"])
+        assert [(d["hs"], d["bulk"], d["swe"]) for d in seen] == [(csv["hs"], csv["bulk"], csv["swe"])], seen
 
 
 def test_empty_stratigraphy_is_defensive_for_direct_renderer_calls():

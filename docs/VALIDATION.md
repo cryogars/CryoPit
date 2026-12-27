@@ -28,6 +28,7 @@ A value exactly on a limit is accepted.
 | A time before 07:00 | ⚠ | Was 0530 meant to be 1730? |
 | Total depth below 0 or above 1200 cm | ✖ | |
 | Total depth above 500 cm | ⚠ | Is it in centimeters, not millimeters? |
+| No total depth, though densities are entered | ⚠ | SWE then counts from the highest cut or layer. |
 | Slope outside 0–90° | ✖ | |
 | Elevation outside −430 to 8850 m | ✖ | |
 | Latitude beyond 90° or longitude beyond 180° | ✖ | Often the two are swapped. |

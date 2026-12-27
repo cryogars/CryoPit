@@ -117,6 +117,7 @@ const CASES = [
   ["s1-depth-1201", "s1", "block", "Total depth 1201", h => h.set("depth", 1201), "exceeds 1200 cm"],
   ["s1-depth-neg", "s1", "block", "Total depth -5", h => h.set("depth", -5), "cannot be negative"],
   ["s1-depth-650", "s1", "warn", "Total depth 650", h => h.set("depth", 650), "unusually deep"],
+  ["s1-no-depth", "s1", "warn", "Densities without a total depth", h => { h.set("depth", ""); h.row("d", [50, 0, 250]); }, "Total depth is missing. SWE counts from the highest cut or layer instead"],
   ["s1-slope-91", "s1", "block", "Slope 91", h => h.set("slope", 91), "Slope (91°)"],
   ["s1-lat-95", "s1", "block", "Latitude 95", h => h.set("lat", 95), "Latitude (95°)"],
   ["s1-lon-200", "s1", "block", "Longitude 200", h => h.set("lon", 200), "Longitude (200°)"],

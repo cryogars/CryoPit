@@ -79,11 +79,10 @@ function _gridResolve(meas,hs){
 }
 function resolveDensityLive(measurements,hs,method='interval_precedence'){
   const meas=(measurements||[]).map(r=>({...r})).sort((a,b)=>b.top-a.top||b.bottom-a.bottom);
-  const calcHS=hs||Math.max(0,...meas.map(r=>r.top));
-  if(!meas.length||!calcHS)return{column:[],bulk:null,swe:null,filledCm:0};
+  if(!meas.length||!hs)return{column:[],bulk:null,swe:null,filledCm:0};
   let result;
   if(method==='depth_grid_averaging'){
-    result=_gridResolve(meas,calcHS);
+    result=_gridResolve(meas,hs);
   }else{
     // Historical interval precedence: resolve against the last interval that
     // actually survived clipping. A swallowed interval must not constrain the
@@ -98,8 +97,8 @@ function resolveDensityLive(measurements,hs,method='interval_precedence'){
     // Then the surface: SWE describes the pit from its total depth down, so
     // a top above it is cut there and an interval wholly above drops out.
     // After precedence, as in density.py _below_surface().
-    const below=clipped.filter(r=>r.bottom<calcHS-1e-9).map(r=>({...r,top:Math.min(r.top,calcHS)}));
-    result=_neighborFillExact(below,calcHS);
+    const below=clipped.filter(r=>r.bottom<hs-1e-9).map(r=>({...r,top:Math.min(r.top,hs)}));
+    result=_neighborFillExact(below,hs);
   }
   return{...result,..._densityBulk(result.column)};
 }
@@ -114,6 +113,11 @@ function _liveLine(from){
     l.querySelector('small').textContent=[says('mc-cov-lbl'),says('mc-cov')].filter(Boolean).join(' · ');
   });
 }
+// The height everything is counted from: the total depth or, in a pit without
+// one, the top of its highest cut or layer. Mirrors density.py surface().
+function snowSurface(hs,...tables){
+  return hs>0?hs:Math.max(0,...tables.flat().filter(r=>r.top!=null&&r.bottom!=null).map(r=>r.top));
+}
 function drawMini(){
   // §4's chart rides on the same 300 ms pause; it has readings before there is
   // any stratigraphy, so it goes before the returns below.
@@ -123,6 +127,7 @@ function drawMini(){
   const p=collect();
   const HS=p.meta.total_depth||0;
   const strat=(p.stratigraphy||[]).filter(l=>l.top!=null&&l.bottom!=null);
+  const from=snowSurface(HS,p.density||[],strat);
   document.getElementById('mc-hs').textContent=HS?HS+' cm':'—';
   document.getElementById('mc-lay').textContent=strat.length||'—';
   // Bulk density and SWE use the pit's selected density-resolution method.
@@ -143,13 +148,16 @@ function drawMini(){
     fromLayers=meas.length>0;
   }
   const method=p.meta.density_resolution_method;
-  const resolved=resolveDensityLive(meas,HS,method);
+  const resolved=resolveDensityLive(meas,from,method);
   const bulk=resolved.bulk,swe_mm=resolved.swe,filledCm=resolved.filledCm;
 
   document.getElementById('mc-den').textContent = bulk!=null ? Math.round(bulk)+' kg/m³' : '—';
   document.getElementById('mc-swe').textContent = swe_mm!=null ? Math.round(swe_mm)+' mm' : '—';
   // Coverage / honesty line: say explicitly that DENSITY (not depth) was filled.
-  if(swe_mm!=null && HS){
+  if(swe_mm!=null && !HS){
+    document.getElementById('mc-cov-lbl').textContent='no total depth';
+    document.getElementById('mc-cov').textContent=`from ${from} cm`;
+  } else if(swe_mm!=null){
     if(filledCm>=0.5){
       document.getElementById('mc-cov-lbl').textContent='gap-filled '+(fromLayers?'layer ':'')+'density';
       document.getElementById('mc-cov').textContent=Math.round(filledCm)+' cm';
@@ -171,18 +179,18 @@ function drawMini(){
   const ink3=css.getPropertyValue('--ink3').trim()||'#56697d';
   const rule2=css.getPropertyValue('--rule2').trim()||'#c3d1de';
   const Wm=84,Hm=252,cx=22,cw=40,pad=10,col=Hm-2*pad;
-  if(!HS||!strat.length){
+  if(!strat.length){
     el.innerHTML=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg">`+
       `<rect x="${cx}" y="${pad}" width="${cw}" height="${col}" fill="none" stroke="${rule2}" stroke-width="1" stroke-dasharray="3,3" rx="2"/>`+
       `<text x="${cx+cw/2}" y="${Hm/2}" text-anchor="middle" font-size="8" font-family="var(--sans)" fill="${ink3}">empty</text></svg>`;
     return;
   }
-  const y=h=>pad+(1-(h/HS))*col;
+  const y=h=>pad+(1-(h/from))*col;
   let s2=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--sans)">`;
-  s2+=`<text x="${cx+cw/2}" y="${pad-2}" text-anchor="middle" font-size="7" fill="${ink3}">${HS}</text>`;
+  s2+=`<text x="${cx+cw/2}" y="${pad-2}" text-anchor="middle" font-size="7" fill="${ink3}">${from}</text>`;
   s2+=`<text x="${cx+cw/2}" y="${Hm-1}" text-anchor="middle" font-size="7" fill="${ink3}">0</text>`;
   strat.forEach(l=>{
-    const yT=y(Math.min(l.top,HS)),yB=y(Math.max(l.bottom,0));
+    const yT=y(Math.min(l.top,from)),yB=y(Math.max(l.bottom,0));
     const c=grainColor(l.gtype)||ink3;
     // hover tooltip: the mini can't label layers (esp. thin ones), so each
     // rect carries its facts — grain type, extent, hardness, wetness
@@ -193,7 +201,7 @@ function drawMini(){
     s2+=`<rect x="${cx}" y="${yT}" width="${cw}" height="${Math.max(1,yB-yT)}" fill="${c}" fill-opacity="0.8" stroke="${rule2}" stroke-width="0.5"><title>${tip}</title></rect>`;
     if(yB-yT>10)s2+=`<text x="${cx+cw+4}" y="${(yT+yB)/2+2}" font-size="7" fill="${ink3}">${l.gtype||''}</text>`;
   });
-  s2+=`<rect x="${cx}" y="${y(HS)}" width="${cw}" height="${y(0)-y(HS)}" fill="none" stroke="${rule2}" stroke-width="1" rx="2"/>`;
+  s2+=`<rect x="${cx}" y="${y(from)}" width="${cw}" height="${y(0)-y(from)}" fill="none" stroke="${rule2}" stroke-width="1" rx="2"/>`;
   s2+=`</svg>`;
   el.innerHTML=s2;
 }
