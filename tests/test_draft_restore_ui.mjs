@@ -222,6 +222,21 @@ for (const c of cases) {
   page.close();
 }
 
+// The draft does not wait for a pause in the typing, nor for its half second when the
+// tab is closed; what is discarded is not written again on the way out.
+{
+  const { w, doc, close } = await openPage(), box = doc.getElementById("comments");
+  const kept = () => JSON.parse(w.localStorage.getItem("cp-draft") || "null")?.meta.comments;
+  const type = t => { box.value += t; box.dispatchEvent(new w.Event("input", { bubbles: true })); };
+  for (let i = 0; i < 7; i++) { type("on "); await new Promise(r => setTimeout(r, 120)); }
+  check(kept()?.startsWith("on on on"), "typing on and on is kept too");
+  type("the last word"); doc.dispatchEvent(new w.Event("visibilitychange"));
+  check(kept()?.endsWith("the last word"), "the last word is kept when the page is closed at once");
+  type("!"); await w.clearForm(true); type("!"); doc.dispatchEvent(new w.Event("visibilitychange"));
+  check(kept() === undefined, "a pit that is discarded is not written again on the way out");
+  close();
+}
+
 // What the boxes held when the page was left is put back by the browser: before the
 // page's own script in Firefox, after it in Chrome, which only asking prevents.
 {

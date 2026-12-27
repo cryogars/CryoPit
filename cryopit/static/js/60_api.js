@@ -97,12 +97,11 @@ function fetchErr(err,opts={}){
 }
 
 // Draft autosave: the form state survives refreshes/crashes ----------
-let _draftT=null, _draftFailing=false;
-function scheduleDraft(){
-  if(_restoring)return;
-  clearTimeout(_draftT);
-  _draftT=setTimeout(writeDraft,500);
-}
+// Half a second after the first key, not the last: somebody may type on and on.
+// At once when the tab is closed or the phone put away.
+let _draftT=0, _draftFailing=false;
+function scheduleDraft(){if(!_restoring&&!_draftT)_draftT=setTimeout(writeDraft,500);}
+function draftNow(){if(_draftT)writeDraft();}
 // A failed save (storage full, or blocked by the browser's privacy settings)
 // used to be swallowed: the crew believed a refresh was safe when nothing was
 // being kept. Say so once when saving starts failing, and once when it works
@@ -120,6 +119,7 @@ function draftOf(){
   return d;
 }
 function writeDraft(){
+  clearTimeout(_draftT);_draftT=0;
   refreshNewPitButtons();
   refreshArchiveState();
   // An archived pit with nothing changed is no draft: a reload has nothing to
@@ -154,6 +154,7 @@ function initFormAutosave(){
   };
   document.addEventListener('input',onEdit,true);
   document.addEventListener('change',onEdit,true);
+  document.addEventListener('visibilitychange',draftNow);
   // A part-typed time (e.g. "83") is not flagged while its field has focus, nor
   // an emptied campaign filled in; leaving the field does it.
   document.addEventListener('focusout',e=>{
@@ -168,7 +169,7 @@ function initFormAutosave(){
 // of the pit being typed in the first.
 let _myDraft=null;
 function clearDraft(){
-  clearTimeout(_draftT);   // cancel any pending write so it can't resurrect the draft
+  clearTimeout(_draftT);_draftT=0;   // cancel any pending write so it can't resurrect the draft
   try{if(_myDraft!==null&&localStorage.getItem('cp-draft')===_myDraft)localStorage.removeItem('cp-draft');}catch(e){}
   _myDraft=null;
 }
@@ -355,7 +356,7 @@ function stillWorking(){
 async function clearForm(toForm,note=''){
   try{
     if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
-    clearDraft();
+    clearDraft();document.removeEventListener('visibilitychange',draftNow);   // discarded is discarded
     if(toForm&&typeof openFormAfterReload==='function')openFormAfterReload();
     try{sessionStorage.setItem(_FRESH_KEY,'1');if(note)sessionStorage.setItem(_FLASH_KEY,note);}catch(e){}
     location.reload();
