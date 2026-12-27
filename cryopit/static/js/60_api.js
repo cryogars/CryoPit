@@ -107,10 +107,16 @@ function scheduleDraft(){
 // used to be swallowed: the crew believed a refresh was safe when nothing was
 // being kept. Say so once when saving starts failing, and once when it works
 // again; one toast id so the two replace each other.
-// The form as the draft keeps it: collect(), and a date still being typed,
-// which the files never get, so a reload or New pit does not lose it unasked.
+// The form as the draft keeps it: collect(), and what is still being typed, as
+// it is: a date, a zone without its letter, a list with something else in it.
+// The files never get it, and a reload or New pit does not lose it unasked.
 function draftOf(){
-  const d=collect();if(!d.meta.date)d.meta.date=gv('date').trim();
+  const d=collect();
+  if(!d.meta.date)d.meta.date=gv('date').trim();
+  if(!d.meta.utm_zone_number)d.meta.utm_zone_number=gv('utmz').trim()||null;
+  [['ssa-spec','spectralon'],['ssa-calv','calib_values']].forEach(([id,key])=>{
+    if(numList(gv(id)).odd.length)d.ssa_calibration[key]=[gv(id)];
+  });
   return d;
 }
 function writeDraft(){
