@@ -807,6 +807,7 @@ table.it.group-none tbody{opacity:.42}
   flex-direction:column;gap:8px;max-width:min(524px,100vw);max-height:70vh;overflow:hidden auto;scrollbar-width:none;
   padding:26px 20px 20px 26px;pointer-events:none}   /* room for the shadows: a box that scrolls cuts them */
 #toasts::-webkit-scrollbar{display:none}
+body:has(.update-notice) #toasts{bottom:calc(74px + var(--safe-b))}   /* above it, not on it */
 .toast{display:flex;align-items:flex-start;gap:9px;padding:11px 9px 11px 15px;border:1px solid var(--rule);border-radius:var(--r);
   background:var(--panel);color:var(--ink);font-family:var(--sans);font-size:13px;line-height:20px;white-space:pre-line;
   overflow-wrap:anywhere;   /* a folder's long name, and the × still in view */
