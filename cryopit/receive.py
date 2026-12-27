@@ -358,7 +358,7 @@ class Arrivals:
             if shutil.disk_usage(self._data).free < 2 * pit["line"]["size"] + SPARE:
                 return {"result": "left", "message": DISK_FULL}
             said = add(pit["file"], owner, keep, **self._where)
-            if said["result"] != "left":            # that can be tried again
+            if said["result"] in ("added", "updated"):      # else nothing was done yet
                 arrival.said[number, keep] = said
             return said
 
