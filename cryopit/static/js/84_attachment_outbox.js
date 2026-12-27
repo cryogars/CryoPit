@@ -318,11 +318,19 @@ async function confirmQueuedAttachment(item,category){
   const i=q.findIndex(x=>x===item||x.queue_id===item.queue_id);if(i>=0)q.splice(i,1);
 }
 
+// A file's bytes. None when it cannot be read, with a camera's card that is gone, or
+// when it does not answer.
+async function _bytesOf(file,limit=30000){
+  let timer;
+  try{return await Promise.race([file.arrayBuffer(),new Promise((_,late)=>{timer=setTimeout(late,limit);})]);}
+  catch(e){return null;}
+  finally{clearTimeout(timer);}
+}
 // Until 1.2.0 the store held the file itself.
 async function _takeOverFile(record){
-  if(!record.file)return;
+  const bytes=record.file&&await _bytesOf(record.file,5000);
+  if(!bytes)return;
   try{
-    const bytes=await record.file.arrayBuffer();
     await _queueWrite(()=>_attachmentOutboxAdapter.put({...record,file:null},bytes));
     record.file=null;
   }catch(e){}
@@ -332,12 +340,7 @@ async function _takeOverFile(record){
 async function waitingPhoto(item){
   const f=item.file||item;let bytes=null;
   if(item.queue_id&&_attachmentOutboxAvailable)try{bytes=await _attachmentOutboxAdapter.bytes(item.queue_id);}catch(e){}
-  if(!bytes){
-    let timer;
-    try{bytes=await Promise.race([(item.chosen||item).arrayBuffer(),new Promise((_,late)=>{timer=setTimeout(late,30000);})]);}
-    catch(e){}   // it was on a camera's card that is gone
-    clearTimeout(timer);
-  }
+  bytes=bytes||await _bytesOf(item.chosen||item);
   if(!bytes)throw new Error('it can no longer be read. Remove it and add it again.');
   return new File([bytes],f.name||'',{type:f.type||''});
 }
@@ -367,7 +370,8 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
         throw new Error(`${file.name} is larger than the ${Math.floor(_attachInfo.maxBytes/1048576)} MB file limit.`);
       }
       await _checkAttachmentQuota(file.size||0);
-      const bytes=await file.arrayBuffer().catch(()=>{throw new Error('it cannot be read');});
+      const bytes=await _bytesOf(file);
+      if(!bytes)throw new Error('it cannot be read');
       item.checksum=await _attachmentSha256(bytes);
       // the very same file, wherever it waits in this pit
       const as=item.checksum&&Object.keys(_pendingAttach)
