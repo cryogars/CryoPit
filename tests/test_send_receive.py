@@ -565,7 +565,8 @@ def test_a_file_that_is_held_for_a_moment_keeps_the_pits_in_it():
     really, held = open, []
 
     def once(path, mode="r", *how, **more):     # Windows, while a virus scanner reads it
-        if mode == "r+b" and not held:
+        # that file only: there, CryoPit opens others this way too, to have them on the disk
+        if mode == "r+b" and str(path) == str(parcel.output) and not held:
             held.append(path)
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
         return really(path, mode, *how, **more)
