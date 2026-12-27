@@ -81,6 +81,55 @@ def test_removed_settings_have_no_effect():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_a_setting_left_blank_is_not_set():
+    # CRYOPIT_HOST= opened CryoPit to the whole network, CRYOPIT_DEV_USER= made
+    # every page an error, and CRYOPIT_ENABLE_EDIT= turned editing off.
+    names = sorted(line.split("=")[0].lstrip("#") for example in (".env.example", ".env.production.example")
+                   for line in (ROOT / example).read_text().splitlines()
+                   if line.lstrip("#").startswith("CRYOPIT_"))
+    show = ("print([getattr(c, n) for n in sorted(vars(c)) if n[0].isupper()"
+            " and n.isupper() and n not in ('SECRET_KEY', 'APP_DIR')])")
+    tmp, app = _app()
+    try:
+        rc, unset = _settings(app, show)
+        assert rc == 0, unset
+        for blank in ("", '"  "'):
+            (app / ".env").write_text("".join(f"{name}={blank}\n" for name in names))
+            assert _settings(app, "c.validate_config(); " + show) == (0, unset)
+        rc, out = _settings(app, "print(c.HOST, c.DEV_USER, c.ENABLE_EDIT, c.AUTO_BACKUP, c.TRUST_PROXY_AUTH)")
+        assert out == "127.0.0.1 local True True False", out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_true_or_false_and_nothing_else():
+    # CRYOPIT_TRUST_PROXY_AUTH=ture counted as false: a server without sign-in.
+    tmp, app = _app()
+    try:
+        for name, value, said in (("CRYOPIT_TRUST_PROXY_AUTH", "ture", "'ture'"),
+                                  ("CRYOPIT_AUTO_BACKUP", "flase", "'flase'"),
+                                  ("CRYOPIT_ENABLE_EDIT", "2", "'2'")):
+            rc, out = _settings(app, "print('read')", **{name: value})
+            assert rc == 1 and f"{name} must be true or false (got {said})." in out, out
+        for value, read in (("Yes", True), (" on ", True), ("1", True), ("FALSE", False), ("off", False), ("0", False)):
+            rc, out = _settings(app, "print(c.AUTO_BACKUP)", CRYOPIT_AUTO_BACKUP=value)
+            assert (rc, out) == (0, str(read)), (value, out)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_a_name_with_a_slip_in_it_is_mentioned():
+    tmp, app = _app("CRYOPIT_AUTOBACKUP=false\nCRYOPIT_DB_PATH=/elsewhere/x.db\nCRYOPIT_PYTHON=/usr/bin/python3\n")
+    try:
+        rc, out = _settings(app, "c.validate_config(); print(c.AUTO_BACKUP)")
+        assert rc == 0 and out.splitlines()[0] == "True", out
+        assert out.splitlines()[1:] == [
+            "CRYOPIT_AUTOBACKUP is not a setting, so it does nothing. Did you mean CRYOPIT_AUTO_BACKUP?",
+            "CRYOPIT_DB_PATH is not a setting, so it does nothing."], out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def _uncommented(path):
     return "".join(line[1:] if line.startswith("#CRYOPIT_") else line
                    for line in path.read_text().splitlines(keepends=True))

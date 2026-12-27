@@ -444,6 +444,11 @@ def api_backup_place():
     return _backup_call(lambda keeper: keeper.choose(path), here=True)
 
 
+@bp.post("/api/backup/now")
+def api_backup_now():
+    return _backup_call(lambda keeper: keeper.now())
+
+
 @bp.post("/api/backup/add")
 def api_backup_add():
     source = _json_or_400().get("source")

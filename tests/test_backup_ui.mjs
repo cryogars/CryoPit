@@ -27,7 +27,7 @@ const source = (name, more = {}) => ({ id: name, name, mine: false, place: "KING
 async function open(state, { pits = [{ site_id: "s1", pit_id: "SKYWAY20261218", site: "Skyway",
   location: "Grand Mesa, CO", date: "2026-12-18", campaign: "WY2027" }] } = {}) {
   const page = { calls: [], posts: [], errors: [], refuse: null, folders: {}, opened: [] };
-  page.say = s => { page.state = { ok: true, here: true, state: "off", pits: 1, waiting: 0, place: null,
+  page.say = s => { page.state = { ok: true, here: true, auto: true, state: "off", pits: 1, waiting: 0, place: null,
     saved_at: null, sources: [], wishes: [], adding: null, added: null, ...s }; };
   page.say(state);
   const vc = new VirtualConsole();
@@ -184,6 +184,34 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   same([p.button(), p.shown(p.$("#app-shell"))], ["none", true], "in a pit the button gives way to Archive");
   p.w.openWorkspace();
   check(p.shown(p.$("#lib-list")) && !p.shown(p.$("#backup-view")), "and Home opens at its list again");
+  same(p.errors, [], "no script errors");
+  await p.close();
+}
+
+// ---------- CRYOPIT_AUTO_BACKUP=false: a stick plugged in for something else stays as it is
+{
+  const stick = place("KINGSTON"), chosen = { place: stick, places: [{ ...stick, chosen: true }] };
+  const p = await open({ auto: false, state: "done", pits: 3, waiting: 2, ...chosen });
+  same(p.button(), "2 pits not backed up [wait]", "Home says what is not copied");
+  p.$("#backup-btn").click(); await settle();
+  const now = p.$("#backup-now"), how = () => (p.shown(now) ? (now.disabled ? "off" : "on") : "none");
+  same([how(), text(now), text(p.$("#backup-note")), p.rows()[0]],
+    ["on", "Back up now", "Choosing a place copies every pit there. After that, press Back up now.", "✓ KINGSTON / 2 pits to copy"],
+    "the Backup page has the button that copies them");
+  p.say({ auto: false, state: "copying", done: 0, of: 2, pits: 3, waiting: 2, ...chosen });
+  now.click(); now.click(); await settle();
+  same([p.posts, how(), p.button()], [[["now", {}]], "off", "Backing up 1 of 2 [busy]"], "one press, one backup");
+  await p.now({ auto: false, state: "done", pits: 3, ...chosen });
+  same([how(), p.button(), p.rows()[0]], ["on", "Backed up [done]", "✓ KINGSTON / 3 pits / Backed up"], "and then they are backed up");
+  await p.now({ auto: false, state: "away", pits: 3, waiting: 1, place: stick, places: [{ ...stick, chosen: true, connected: false }] });
+  same([how(), p.rows()[0]], ["off", "✓ KINGSTON / 1 pit to copy / Not connected"], "without the stick there is nothing to press, and no promise");
+  await p.now({ auto: false, state: "problem", pits: 3, waiting: 1, message: "KINGSTON is full. Make room on it, or choose another place.", ...chosen });
+  same(how(), "on", "after a problem it can be pressed again");
+  await p.now({ auto: false, state: "off", pits: 3, places: [stick] });
+  same(how(), "off", "before a place is chosen there is nowhere to copy to");
+  await p.now({ state: "done", pits: 3, waiting: 1, ...chosen });
+  same([how(), text(p.$("#backup-note"))], ["none", "Choose a place once. CryoPit then copies every pit there by itself."],
+    "where CryoPit copies by itself there is no such button");
   same(p.errors, [], "no script errors");
   await p.close();
 }

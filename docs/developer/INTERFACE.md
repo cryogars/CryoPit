@@ -56,7 +56,8 @@ pits to **Add** and **Recently Deleted** show only when they hold something. `/`
 
 **Backup** and **Recently Deleted** are pages within Home (`openHomePage()`), with ‹ Pits to go
 back. On the Backup page the places are buttons, not radio buttons, where an arrow key alone
-would start a copy. What went wrong stands with the place it is about, and with a pit when it
+would start a copy. **Back up now** stands where Home has **New pit**, only with
+`CRYOPIT_AUTO_BACKUP=false`, and is gray while there is nowhere to copy to. What went wrong stands with the place it is about, and with a pit when it
 is about one. The page asks the server again while it is open, and changes only the words that
 changed, so the focus stays (`_bkRows()`).
 

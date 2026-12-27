@@ -25,6 +25,7 @@ body.workspace-open .tb-form-only{display:none}
 .lib-new:hover{filter:brightness(1.07)}
 @media(pointer:coarse){.lib-new{height:44px;padding-inline:18px 20px}.lib-photos-action,.trash-restore,.trash-delete{min-height:44px}}
 .lib-new:focus-visible{outline:none;box-shadow:var(--ring)}
+.lib-new:disabled{background:color-mix(in srgb,var(--ink3) 22%,transparent);color:var(--ink3);box-shadow:none;cursor:default;filter:none}
 
 .lib-search{position:relative;margin:0 0 26px}
 .lib-search[hidden]{display:none}
@@ -185,6 +186,7 @@ body.workspace-open .tb-form-only{display:none}
 
 /* Backup (67_backup.js): its page, and the pits of other computers above the list. */
 #backup-places,#backup-picker{margin-bottom:26px}
+#backup-now{padding-inline:18px}
 .bk-row{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;box-sizing:border-box;width:100%;min-height:52px;margin:0;
   padding:9px 16px;border:0;background:transparent;color:var(--ink);text-align:left;font:15px/1.35 var(--sans)}
 .bk-row+.bk-row::before,.bk-folders:not(:first-child)>.bk-row:first-child::before{content:'';position:absolute;top:0;left:16px;right:0;height:1px;background:var(--rule)}
@@ -259,7 +261,6 @@ body.workspace-open .tb-form-only{display:none}
 .send-photos input:checked::before{transform:translateX(16px)}
 .send-photos input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .send-bar .lib-new{padding-inline:20px;box-shadow:none}
-.send-bar .lib-new:disabled{background:color-mix(in srgb,var(--ink3) 22%,transparent);color:var(--ink3);cursor:default;filter:none}
 /* where Safari can share it, that is the one button the eye goes to */
 .can-share #send-down{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
 body:has(.sending) #toasts{bottom:calc(92px + var(--safe-b))}

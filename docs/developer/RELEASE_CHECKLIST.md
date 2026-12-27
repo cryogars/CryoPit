@@ -74,6 +74,7 @@
 - [ ] With a real USB drive on a Mac, Windows and Linux: choose it, archive a pit, see **Backed up**, take it out.
 - [ ] A Mac asks once whether Terminal may use the drive. Don't Allow is explained on the Backup page.
 - [ ] Taken out while it copies, the drive opens elsewhere, and copying goes on when it is back.
+- [ ] With `CRYOPIT_AUTO_BACKUP=false`, plugging the drive in changes nothing on it, and **Back up now** copies.
 - [ ] A second computer sees the drive and adds the pits, photographs included.
 - [ ] A cloud folder: the copies upload, and another computer is offered them.
 - [ ] A shared drive in Google Drive, chosen on two computers at the same time: each is offered the other's pits.

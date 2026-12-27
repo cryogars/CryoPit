@@ -17,6 +17,7 @@ shows them.)
 | Use CryoPit from a phone on the same Wi-Fi | `CRYOPIT_HOST` | `0.0.0.0` |
 | Use another port, if 8502 is taken | `CRYOPIT_PORT` | `8503` |
 | Save sharper PNG figures | `CRYOPIT_FIGURE_DPI` | `300` |
+| Copy to the backup only when you press **Back up now** | `CRYOPIT_AUTO_BACKUP` | `false` |
 | Take **Back up** off Home | `CRYOPIT_ENABLE_BACKUP` | `false` |
 | Choose the Python to install with | `CRYOPIT_PYTHON` | `/usr/local/bin/python3.12` |
 
@@ -29,8 +30,9 @@ shows them.)
 - **From a phone,** everyone on that Wi-Fi can see and change every pit. Use a
   network you trust.
 - **The backup** needs no setting. Press **Back up** on Home and choose a place, or
-  **Off** to stop it ([how](BACKUP_RESTORE.md)). The setting is for a computer
-  that should not have the button at all.
+  **Off** to stop it ([how](BACKUP_RESTORE.md)). `CRYOPIT_AUTO_BACKUP=false` is for a
+  USB drive that you use for [other things too](BACKUP_RESTORE.md#copy-only-when-you-press-a-button).
+  `CRYOPIT_ENABLE_BACKUP=false` is for a computer that should not have the button at all.
 
 The rest of this page is every setting in full, for people who run a server.
 
@@ -39,6 +41,10 @@ The rest of this page is every setting in full, for people who run a server.
 CryoPit reads the `.env` next to `README.md` and no other. A variable set in the
 environment wins over the same line in `.env`. Start CryoPit and the
 `cryopit.ops` and `cryopit.transfer` commands all use the same settings.
+
+A setting left blank is not set. With a value it cannot read, such as `ture` for `true`,
+CryoPit does not start and says which one. A name it does not know does nothing, and
+CryoPit says so when it starts.
 
 ## Installing
 
@@ -70,6 +76,7 @@ How many threads a shared server needs:
 |---|---|---|
 | `CRYOPIT_DATA_DIR` | `~/CryoPit-data` | The one folder for all of CryoPit's data, created on first use: `cryopit.db` (the SQLite database), `exports/` (pit folders plus archive/attachment staging, files being made to send, trash, recovery journals and `.locks/storage.lock`) and `backups/` (the ZIPs of `cryopit.ops backup`). The place chosen with **Back up** on Home is noted in `backup.json`. `~` means your home folder; give a full path otherwise. Real local disk only — never an iCloud/Drive/Dropbox/OneDrive-synced folder or a network filesystem (see the SQLite journal-mode guidance below). |
 | `CRYOPIT_ENABLE_BACKUP` | `true` | **Back up** on Home: the copies it keeps, and the offer to add other computers' pits. `false` turns both off and hides the button. A server with SSO, or with `CRYOPIT_ENABLE_EDIT` off, never has it: there, `cryopit.ops backup` makes the backups. |
+| `CRYOPIT_AUTO_BACKUP` | `true` | Copy what changed by itself whenever the chosen place is there. `false`: only when a place is chosen, and when **Back up now** on the Backup page is pressed. A drive that is plugged in is then only read, to say what is not backed up and what other computers have. |
 | `CRYOPIT_SQLITE_JOURNAL` | `WAL` | SQLite journal mode — see the table below. |
 
 ### SQLite journal modes

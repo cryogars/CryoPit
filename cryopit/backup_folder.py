@@ -25,6 +25,10 @@ What keeps the copies safe:
 
 One thread does all the work, because a drive can be slow, or gone. Requests
 read the last status() and leave word of what is wanted.
+
+With CRYOPIT_AUTO_BACKUP off nothing is copied by itself: a stick plugged in for
+something else is only looked at. Choosing a place makes a copy, and so does
+Back up now.
 """
 from __future__ import annotations
 
@@ -46,7 +50,7 @@ from pathlib import Path
 from . import __version__, backup_places, transfer
 from .backup_files import (TEMP, Reader, Unread, as_record, file_name, line_from_zip, put,
                            put_json, read_json, write_index)
-from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
+from .config import AUTO_BACKUP, DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .fileutil import DISK_FULL, disk_problem, sha256_file, stop_reason
 from .revisions import PAYLOAD_VERSION, ensure_installation_id
@@ -68,9 +72,9 @@ _LOG = logging.getLogger(__name__)
 
 READ_ME = f"""{FOLDER}
 
-CryoPit keeps a copy of every snow pit here, by itself. Each computer has a
-folder, with one ZIP for each pit: its measurements, CSV files, figures and
-photographs. A ZIP opens on any computer, with or without CryoPit.
+CryoPit keeps a copy of every snow pit here. Each computer has a folder, with
+one ZIP for each pit: its measurements, CSV files, figures and photographs. A
+ZIP opens on any computer, with or without CryoPit.
 
 To bring pits back, or to put the pits of several computers together: open
 CryoPit, press the backup button at the top right, choose the place this folder
@@ -100,14 +104,17 @@ def _now():
 class BackupFolder:
     """What one CryoPit keeps in the backup folder, and what it finds there."""
 
-    def __init__(self, *, data_dir=DATA_DIR, db_path=DB_PATH, export_dir=EXPORT_DIR, owner=DEV_USER):
+    def __init__(self, *, data_dir=DATA_DIR, db_path=DB_PATH, export_dir=EXPORT_DIR, owner=DEV_USER,
+                 auto=AUTO_BACKUP):
         self.data, self.db, self.exports = Path(data_dir), Path(db_path), Path(export_dir)
-        self.owner = owner
+        self.owner, self.auto = owner, auto
         self._reader = Reader()
         self._lock = threading.RLock()      # everything below, between the thread and the requests
         self._bell = threading.Event()
         self._due = 0.0                     # when to copy what changed; None when nothing did
         self._on_it = False                 # that time came, and it is not copied yet
+        self._asked = False                 # someone wants a copy now; when not auto, only that counts
+        self._trouble = None                # when not auto: why the last copy stopped, until the next
         self._last, self._drives = 0.0, None    # the last round, and the drives there were
         self._wishes = []                   # the sources someone pressed Add for
         self._saves = 0                     # how often something was saved or added here
@@ -129,8 +136,9 @@ class BackupFolder:
     def status(self):
         """How things stand, from memory: no request waits for a drive."""
         with self._lock:
-            about_to = self._status["state"] == "done" and (self._on_it or self._due is not None)
-            return {**self._status, **({"state": "copying"} if about_to else {}),
+            about_to = self._status["state"] == "done" and (
+                self._asked or self.auto and (self._on_it or self._due is not None))
+            return {**self._status, **({"state": "copying"} if about_to else {}), "auto": self.auto,
                     "place": self._settings["place"], "saved_at": self._settings["saved_at"],
                     "sources": list(self._sources), "wishes": list(self._wishes),
                     "adding": dict(self._adding) if self._adding else None, "added": self._added}
@@ -155,7 +163,7 @@ class BackupFolder:
         """Keep the copies at this place from now on, or nowhere (None)."""
         if path is None:
             with self._lock:
-                self._settings["place"] = None
+                self._settings["place"], self._asked = None, False
                 self._status = {"state": "off", "pits": self._status["pits"], "waiting": 0}
                 self._save_settings()
             return self._ring()
@@ -169,8 +177,19 @@ class BackupFolder:
             self._settings.update(place=place, folder=folder.name,
                                   saved={s: line["fingerprint"] for s, line in lines.items()})
             self._failed.clear()
+            self._asked = True
             self._status = {"state": "copying", "pits": self._status["pits"], "waiting": 0}
             self._save_settings()
+        self._ring()
+
+    def now(self):
+        """Copy what changed, because someone pressed Back up now."""
+        with self._lock:
+            if not self._settings["place"]:
+                raise PlaceError("Choose a place first.")
+            self._failed.clear()
+            self._asked = True
+            self._status = {**self._status, "state": "copying", "message": None}
         self._ring()
 
     def add(self, source):
@@ -250,7 +269,10 @@ class BackupFolder:
             _LOG.exception("backup folder: %s failed", step.__name__)
             with self._lock:
                 self._status = {**self._status, "state": "problem", "message": stop_reason(
-                    exc, self.data) or "The backup could not go on. CryoPit tries again."}
+                    exc, self.data) or f"The backup could not go on. {self._again()}"}
+
+    def _again(self):
+        return "CryoPit tries again." if self.auto else "Press Back up now to try again."
 
     # -- What is here ---------------------------------------------------------
 
@@ -403,12 +425,13 @@ class BackupFolder:
 
     # -- Copying --------------------------------------------------------------
 
-    def _where(self, place):
-        """(this computer's folder there, None), or (None, why there is none)."""
+    def _where(self, place, make=True):
+        """(this computer's folder there, None), or (None, why there is none).
+        Without make a folder that is missing is not made: (None, None)."""
         if place["kind"] != "drive":
             if not os.path.isdir(place["path"]):
                 return None, "away"
-            return self._my_folder(place) or self._new_folder(place), None
+            return self._my_folder(place) or (self._new_folder(place) if make else None), None
         for candidate in [place] + [backup_places.on_drive(place, d) for d in backup_places.drives()]:
             folder = self._my_folder(candidate)
             if folder:
@@ -419,24 +442,30 @@ class BackupFolder:
         return None, "strange" if os.path.isdir(place["path"]) else "away"
 
     def _copy_changed(self):
-        """Bring this computer's folder up to date with the pits here."""
+        """Bring this computer's folder up to date with the pits here. When not
+        auto, and nobody asked, only see how it stands."""
         place = self._settings["place"]
         pits, deleted, forgotten = self._read_pits()
         if not place:
             with self._lock:
                 self._status["pits"] = len(pits)
             return
+        with self._lock:
+            copying, self._asked = self.auto or self._asked, False
         folder = None
         try:
-            folder, missing = self._where(place)
+            folder, missing = self._where(place, make=copying)
             if missing:
                 return self._stand(place, missing, pits)
+            if not copying:
+                return self._only_look(place, folder, pits)
+            self._trouble = None
             self._bring_up_to_date(place, folder, pits, deleted, forgotten)
             waiting = self._waiting(pits)
             if set(waiting) <= set(self._failed):
                 self._stand(place, "problem" if waiting else "done", pits)
             else:                               # changed while it was copied: once more
-                self._due = 0.0
+                self._due, self._asked = 0.0, True
                 self._stand(place, "copying", pits)
         except OSError as exc:
             offline = isinstance(exc, Unread) and place["kind"] == "cloud"
@@ -444,7 +473,19 @@ class BackupFolder:
                 self._stand(place, "away", pits)
             else:
                 _LOG.warning("backup folder: %s", exc)
-                self._stand(place, "problem", pits, self._why(exc, place))
+                why = self._why(exc, place)
+                if copying:
+                    self._trouble = why
+                self._stand(place, "problem", pits, why)
+
+    def _only_look(self, place, folder, pits):
+        """How many pits the next copy would take. Nothing is written there."""
+        lines = ((folder and self._reader.read(folder)) or {"pits": {}})["pits"]
+        self._to_copy(pits, lines)
+        waiting = self._waiting(pits)
+        trouble = self._trouble if waiting else None
+        stuck = trouble or waiting and set(waiting) <= set(self._failed)
+        self._stand(place, "problem" if stuck else "done", pits, trouble)
 
     @staticmethod
     def _gone(folder, wait=None):
@@ -491,7 +532,6 @@ class BackupFolder:
             folder, lines, strays = self._new_folder(place), {}, []
         with self._lock:
             self._settings["folder"] = folder.name
-            self._settings["saved"] = {s: f for s, f in self._settings["saved"].items() if s in lines}
         for old in [folder / s["file"] for s in strays if s["made_by"] == self._me] \
                 + list(folder.glob(f"{TEMP}*.tmp")):        # what a pulled drive cut off
             old.unlink(missing_ok=True)
@@ -505,8 +545,8 @@ class BackupFolder:
         for line in gone:
             (folder / line["file"]).unlink(missing_ok=True)
 
-        todo = [s for s, pit in pits.items() if self._needs_copy(s, pit, lines.get(s))]
-        behind, written = False, time.monotonic()
+        todo = self._to_copy(pits, lines)
+        behind, written = [], time.monotonic()      # copied, and not written down yet
         try:
             for done, site_id in enumerate(todo):
                 with self._lock:
@@ -514,13 +554,14 @@ class BackupFolder:
                         return
                     self._status.update(state="copying", message=None, done=done, of=len(todo))
                 self._quietly(self._add_wished)     # someone may be waiting for theirs
-                behind = self._copy(folder, site_id, pits[site_id], lines) or behind
+                if self._copy(folder, site_id, pits[site_id], lines):
+                    behind.append(site_id)
                 if behind and time.monotonic() - written > 5:
-                    self._note(place, folder, lines)
-                    behind, written = False, time.monotonic()
+                    self._note(place, folder, lines, behind)
+                    behind, written = [], time.monotonic()
         finally:
             if behind:                              # also when the drive is full now
-                self._note(place, folder, lines)
+                self._note(place, folder, lines, behind)
 
     def _forget_no_more(self, site_ids):
         """These were deleted for good here, are here again, and the folder has no
@@ -529,19 +570,29 @@ class BackupFolder:
             with contextlib.closing(get_conn(str(self.db))) as conn:
                 conn.executemany("DELETE FROM forgotten_pits WHERE site_id=?", [(s,) for s in site_ids])
 
-    def _note(self, place, folder, lines):
+    def _note(self, place, folder, lines, copied):
         """Write down what is copied, there and here."""
         self._write_index(folder, lines)
         with self._lock:
             if self._settings["place"] is place:
-                self._settings["saved"] = {s: line["fingerprint"] for s, line in lines.items()}
+                self._settings["saved"].update({s: lines[s]["fingerprint"] for s in copied})
                 self._settings["saved_at"] = _now()
                 self._save_settings()
 
-    def _needs_copy(self, site_id, pit, line):
+    def _to_copy(self, pits, lines):
+        """The pits to copy now. A pit whose copy is gone, or no longer what is
+        here, does not count as saved until it is copied again."""
+        need = [s for s, pit in pits.items() if self._needs_copy(s, pit, lines.get(s))]
+        with self._lock:
+            self._settings["saved"] = {s: f for s, f in self._settings["saved"].items()
+                                       if s in lines and s not in need}
+        return [s for s in need if not self._just_failed(s, pits[s])]
+
+    def _just_failed(self, site_id, pit):
         failed = self._failed.get(site_id)
-        if failed and failed[0] == self._tried(pit) and time.monotonic() - failed[2] < AGAIN:
-            return False
+        return bool(failed) and failed[0] == self._tried(pit) and time.monotonic() - failed[2] < AGAIN
+
+    def _needs_copy(self, site_id, pit, line):
         return (line is None or not line["here"]
                 or self._settings["saved"].get(site_id) != pit["fingerprint"]
                 or line["revisions"][-1] != pit["revisions"][-1]        # an older index came back
@@ -569,7 +620,7 @@ class BackupFolder:
                 else:
                     _LOG.warning("backup folder: %s was not copied", pit["pit_id"], exc_info=True)
                     why = disk_problem(exc, self.data) or stop_reason(exc, self.data) or (
-                        "CryoPit could not copy it. It tries again.")
+                        f"It could not be copied. {self._again()}")
                 self._failed[site_id] = (tried, why, time.monotonic())
                 return False
             self._failed.pop(site_id, None)

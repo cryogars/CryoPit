@@ -135,13 +135,18 @@ id, the place and what is already copied are in `backup.json` in the data folder
 - **One file per pit**, its ZIP, so a change copies one pit.
   A pit is copied again when its fingerprint changes: its revision, its
   photographs, its folder name. One that could not be copied is tried again when
-  anything is saved, or after 5 minutes.
+  anything is saved, or after 5 minutes. Until its own copy is made, a pit does not
+  count as backed up (`_to_copy()`).
 - **A photograph whose file is gone** is left out, and the rest of its pit is copied.
   But a copy that still has the photograph is never replaced by one without it: it
   waits until the photograph is restored or deleted (`create_transfer(replaces=)`).
 - **One thread** does the work. It looks every 3 seconds at which drives are there
   and at least once a minute at the rest. Requests read its last status and leave
   word (`/api/backup`), so none waits for a drive.
+- **With `CRYOPIT_AUTO_BACKUP=false`** a round only looks (`_only_look()`): nothing is
+  written at the place, not even a folder. It copies when someone asked, by choosing a
+  place or with **Back up now** (`_asked`), and what went wrong then stays until they
+  ask again.
 - **A file gets its name when it is whole**, flushed to the drive and read back.
   The ZIPs count, not the index: lines it lacks are read from the ZIPs, so a drive
   can come out at any moment.

@@ -85,8 +85,8 @@
 
     <section class="home-page" id="backup-view" hidden aria-labelledby="backup-title">
       <button type="button" class="page-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
-      <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1></header>
-      <p class="page-note" id="backup-note">Choose a place once. CryoPit then copies every pit there by itself.</p>
+      <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1><button type="button" class="lib-new" id="backup-now" onclick="backupNow()" hidden>Back up now</button></header>
+      <p class="page-note" id="backup-note"></p>
       <p class="page-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
       <div class="lib-card" id="backup-places" role="group" aria-label="Where to keep the copies" hidden></div>
       <div class="lib-card" id="backup-picker" role="group" aria-label="Choose a folder" hidden></div>

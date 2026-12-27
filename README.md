@@ -36,7 +36,8 @@ window opens too: leave it open while you work, and close it to stop CryoPit.
 
 **5. Turn on the backup.** Press **Back up** at the top right and choose a place: a
 USB drive, or your iCloud, OneDrive, Dropbox or Google Drive. You do this once.
-CryoPit then keeps a copy of every pit there by itself. Back up is on by default, but you can turn it off
+CryoPit then keeps a copy of every pit there by itself. That is on by default, and you
+can [turn it off](docs/BACKUP_RESTORE.md#copy-only-when-you-press-a-button).
 
 Next, read the one-page **[field guide](docs/FIELD_GUIDE.md)**.
 

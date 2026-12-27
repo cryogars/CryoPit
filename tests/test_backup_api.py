@@ -66,7 +66,7 @@ def archive(site, date="2026-02-10"):
 def test_a_server_for_several_people_has_no_backup_folder():
     backup_folder.keeper = None
     assert get("/api/backup") == (200, {"ok": True, "state": "none"})
-    for path in ("place", "add", "hide"):
+    for path in ("place", "now", "add", "hide"):
         status, body = post(f"/api/backup/{path}", {"path": str(STICK), "source": "x"})
         assert status == 404 and not body["ok"] and body["msg"], body
     assert get("/api/backup/folders")[0] == 404
@@ -149,10 +149,33 @@ def test_every_change_is_copied_soon():
     assert len(list((STICK / "CryoPit backup/Field laptop").glob("*.zip"))) == 1
 
 
+def test_without_auto_backup_only_back_up_now_copies():
+    """CRYOPIT_AUTO_BACKUP=false: the page says so, and has the button."""
+    keeper = fresh()
+    assert get("/api/backup")[1]["auto"] is True, "it copies by itself unless told not to"
+    keeper.auto = False
+    keeper.choose(None)
+    status, body = post("/api/backup/now", {})
+    assert (status, body["msg"]) == (409, "Choose a place first."), body
+    assert post("/api/backup/place", {"path": str(STICK)})[0] == 200
+    keeper.round()
+    shelf = STICK / "CryoPit backup/Field laptop"
+    before = len(list(shelf.glob("*.zip")))
+    archive("By hand")
+    keeper.round()
+    body = get("/api/backup")[1]
+    assert (body["auto"], body["state"], body["waiting"]) == (False, "done", 1), body
+    assert len(list(shelf.glob("*.zip"))) == before
+    assert post("/api/backup/now", {}, environ_base=PHONE) == (200, {"ok": True}), "from a phone too"
+    assert get("/api/backup")[1]["state"] == "copying"
+    keeper.round()
+    assert get("/api/backup")[1]["waiting"] == 0 and len(list(shelf.glob("*.zip"))) == before + 1
+
+
 def test_a_request_needs_the_page_it_comes_from():
     keeper = fresh()
     keeper.choose(None)
-    for path in ("place", "add", "hide"):
+    for path in ("place", "now", "add", "hide"):
         r = client.post(f"/api/backup/{path}", json={"path": str(STICK), "source": "x"})
         assert r.status_code == 403, (path, r.status_code)
     assert get("/api/backup")[1]["state"] == "off"

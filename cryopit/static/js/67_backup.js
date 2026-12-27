@@ -62,6 +62,8 @@ function openBackup(){
   refreshBackup();
 }
 function closeBackup(){closeHomePage();_bkEl('backup-btn').focus();}
+// Only where CryoPit does not copy by itself (CRYOPIT_AUTO_BACKUP=false).
+function backupNow(){_bkEl('backup-now').disabled=true;_bkPost('now',{});}
 
 // Rows stay in place while what they say changes, so that asking again takes
 // away neither the focus nor a press.
@@ -91,6 +93,9 @@ const _bkTitle=p=>[p.site,p.date].filter(Boolean).join(' · ');
 // ---- the Backup page
 function _renderBackupPage(){
   _bkEl('backup-note').hidden=!_bk.here;_bkEl('backup-note-away').hidden=!!_bk.here;
+  _bkText(_bkEl('backup-note'),_bk.auto?'Choose a place once. CryoPit then copies every pit there by itself.'
+    :'Choosing a place copies every pit there. After that, press Back up now.');
+  const now=_bkEl('backup-now');now.hidden=_bk.auto;now.disabled=!['done','problem'].includes(_bk.state);
   _renderPlaces(_bkEl('backup-places'));
   _renderPicker(_bkEl('backup-picker'));
   const left=_bk.not_copied||[],sources=_bk.sources||[];
@@ -109,11 +114,12 @@ function _bkDay(iso){
 function _bkWhen(iso){return `${_bkDay(iso)} at ${new Date(iso).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;}
 // What the chosen place's row says under its name, and at its end.
 function _placeSays(){
-  const {state,pits,waiting,place,saved_at:at,message}=_bk,all=_bkPits(pits)+(at?`, ${_bkWhen(at)}`:'');
+  const {state,pits,waiting,place,saved_at:at,message,auto}=_bk,all=_bkPits(pits)+(at?`, ${_bkWhen(at)}`:'');
   if(state==='starting')return['',''];
   if(state==='copying')return[_bkPits(pits),_bk.of>1?_bkStep(_bk):'Copying'];
-  if(state==='away'||state==='strange')return[waiting?`${_bkPits(waiting)} to copy when it is back`:all,'Not connected'];
+  if(state==='away'||state==='strange')return[waiting?`${_bkPits(waiting)} to copy${auto?' when it is back':''}`:all,'Not connected'];
   if(state==='problem')return[message||`${_bkPits(waiting)} could not be copied. See below.`,''];
+  if(waiting)return[`${_bkPits(waiting)} to copy`,''];
   return[all+(place.kind==='cloud'?'. Uploads when this computer is online.'
     :place.kind==='folder'?'. On this computer’s own disk, so lost with it.':''),'Backed up'];
 }

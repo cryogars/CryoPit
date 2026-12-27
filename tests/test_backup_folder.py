@@ -1288,16 +1288,214 @@ def test_backed_up_is_said_only_when_it_is():
     with patch.object(mac.backup_folder.BackupFolder, "_where", autospec=True,
                       side_effect=mac.backup_folder.BackupFolder._where) as where, \
             patch.object(mac.backup_files, "put_json", slow_drive):
-        where.side_effect = lambda keeper, place, go=where.side_effect: (
-            said.append(keeper.status()["state"]), go(keeper, place))[1]
+        where.side_effect = lambda keeper, place, make=True, go=where.side_effect: (
+            said.append(keeper.status()["state"]), go(keeper, place, make))[1]
         status = mac.round()
     assert len(said) > 1 and set(said) == {"copying"}, said
     assert (status["state"], status["waiting"]) == ("done", 0), status
     # A round with nothing to do says nothing else in between.
     with patch.object(mac.backup_folder.BackupFolder, "_where", autospec=True) as where:
-        where.side_effect = lambda keeper, place: said.append(keeper.status()["state"]) or (None, "away")
+        where.side_effect = lambda keeper, place, make=True: (
+            said.append(keeper.status()["state"]) or (None, "away"))
         mac.keeper.round()
     assert said[-1] == "done", said
+
+
+def everything(folder):
+    """Each file and folder in there, with its size and when it was written."""
+    return {str(p.relative_to(folder)): (p.stat().st_size, p.stat().st_mtime_ns)
+            for p in Path(folder).rglob("*")}
+
+
+def by_hand(name):
+    """A laptop with CRYOPIT_AUTO_BACKUP=false."""
+    [laptop] = setup(name)
+    laptop.keeper.auto = False
+    return laptop
+
+
+def test_without_auto_backup_a_stick_is_only_looked_at():
+    """Ana plugs the stick in for something else: nothing on it changes."""
+    ana = by_hand("Ana")
+    first = ana.archive("Skyway")
+    drive = stick("KINGSTON")
+    before = everything(drive["path"])
+    ana.round(2)
+    assert everything(drive["path"]) == before == {}, "nor before a place was chosen"
+    ana.keeper.choose(drive["path"])
+    assert ana.keeper.status()["state"] == "copying"
+    status = ana.round()
+    assert (status["state"], status["waiting"], status["auto"]) == ("done", 0, False), status
+    before = everything(drive["path"])
+    assert len(zips(ana.shelf(drive["path"]))) == 1, "choosing the place makes the first copy"
+
+    ana.archive("Skyway", density=300, site_id=first)
+    ana.archive("County Line")
+    assert ana.keeper.status()["state"] != "copying", "nothing is about to be copied, so it is not said"
+    for _ in range(2):
+        status = ana.round()
+        assert (status["state"], status["waiting"]) == ("done", 2), status
+        pull(drive)
+        status = ana.round()
+        assert (status["state"], status["waiting"]) == ("away", 2), status
+        plug(drive)
+    ana.start()                     # and CryoPit is closed and opened again
+    ana.keeper.auto = False
+    ana.keeper._drives = None
+    ana.keeper._look()
+    assert (ana.keeper.status()["state"], ana.keeper.status()["waiting"]) == ("done", 2)
+    assert everything(drive["path"]) == before, "the stick stays as it is"
+
+    ana.keeper.now()
+    assert ana.keeper.status()["state"] == "copying", "said at once"
+    status = ana.round()
+    assert (status["state"], status["waiting"]) == ("done", 0), status
+    assert len(zips(ana.shelf(drive["path"]))) == 2
+
+
+def test_back_up_now_with_the_stick_away_is_not_kept_for_later():
+    ana = by_hand("Ana")
+    ana.archive("Skyway")
+    drive = stick("KINGSTON")
+    try:
+        ana.keeper.now()
+        raise AssertionError("there is no place yet")
+    except ana.backup_folder.PlaceError as exc:
+        assert str(exc) == "Choose a place first."
+    ana.keeper.choose(drive["path"])
+    ana.round()
+    ana.archive("County Line")
+    ana.round()
+    pull(drive)
+    ana.keeper.now()
+    assert ana.round()["state"] == "away"
+    before = everything(drive["path"] + "-out")
+    plug(drive)
+    status = ana.round(2)
+    assert (status["state"], status["waiting"]) == ("done", 1), status
+    assert everything(drive["path"]) == before, "it comes back for something else, perhaps"
+    # Pulled out in the middle: the rest waits for the next press as well.
+    ana.archive("Mores Creek")
+    copy = ana.backup_folder.BackupFolder._copy
+
+    def pulled(keeper, *args):
+        pull(drive)
+        return copy(keeper, *args)
+    with patch.object(ana.backup_folder.BackupFolder, "_copy", pulled):
+        ana.keeper.now()
+        assert ana.round()["state"] == "away"
+    plug(drive)
+    status = ana.round(2)
+    assert (status["state"], status["waiting"]) == ("done", 2), status
+    ana.keeper.now()
+    assert ana.round()["waiting"] == 0 and len(zips(ana.shelf(drive["path"]))) == 3
+
+
+def test_without_auto_backup_what_went_wrong_stays_until_the_next_try():
+    ana = by_hand("Ana")
+    ana.archive("Skyway")
+    drive = stick("KINGSTON")
+    full = patch.object(ana.backup_folder.shutil, "disk_usage", return_value=types.SimpleNamespace(free=0))
+    with full:
+        ana.keeper.choose(drive["path"])
+        status = ana.round()
+    said = "KINGSTON is full. Make room on it, or choose another place."
+    assert (status["state"], status["message"]) == ("problem", said), status
+    status = ana.round(2)           # a look does not take it away
+    assert (status["state"], status["message"], status["waiting"]) == ("problem", said, 1), status
+    ana.keeper.now()
+    status = ana.round()
+    assert (status["state"], status["message"], status["waiting"]) == ("done", None, 0), status
+
+    # A look that fails says why, and only until the next one that works.
+    ana.archive("County Line")
+    with patch.object(ana.backup_folder.BackupFolder, "_my_folder", side_effect=PermissionError(errno.EACCES, "no")):
+        assert ana.round()["state"] == "problem"
+    status = ana.round()
+    assert (status["state"], status["waiting"]) == ("done", 1), status
+
+    # One pit that cannot be copied is told apart from those that only wait.
+    make = ana.transfer.create_transfer
+
+    def broken(made, site_id, **kwargs):
+        raise RuntimeError("no figure")
+    with patch.object(ana.transfer, "create_transfer", broken):
+        ana.keeper.now()
+        status = ana.round()
+    [left] = status["not_copied"]
+    assert (status["state"], left["site"], left["message"]) == (
+        "problem", "County Line", "It could not be copied. Press Back up now to try again."), status
+    ana.archive("Mores Creek")
+    status = ana.round()
+    assert (status["state"], status["waiting"], len(status["not_copied"])) == ("done", 2, 1), status
+    assert ana.transfer.create_transfer is make
+    ana.keeper.now()
+    status = ana.round()
+    assert (status["state"], status["waiting"], status["not_copied"]) == ("done", 0, []), status
+
+
+def test_without_auto_backup_pits_of_others_are_added_and_wait():
+    ana = by_hand("Ana")
+    ana.archive("Skyway")
+    drive = stick("KINGSTON")
+    ana.keeper.choose(drive["path"])
+    ana.round()
+    ben = Computer("Ben")
+    ben.archive("County Line")
+    ben.keeper.choose(drive["path"])
+    assert ben.round()["waiting"] == 0
+    assert offers(ana.round())["Ben"] == 1
+    before = everything(drive["path"])
+    assert add_all(ana, "Ben")["added"] == 1
+    status = ana.round()
+    assert (len(ana.pits()), status["state"], status["waiting"]) == (2, "done", 1), status
+    assert everything(drive["path"]) == before
+    ana.keeper.now()
+    assert ana.round()["waiting"] == 0 and len(zips(ana.shelf(drive["path"]))) == 2
+
+
+def test_without_auto_backup_a_folder_that_was_emptied_stays_empty():
+    ana = by_hand("Ana")
+    ana.archive("Skyway")
+    cloud = place(TMP / f"cloud-{uuid.uuid4().hex[:6]}" / "OneDrive", "cloud")
+    CLOUDS.append(cloud)
+    ana.keeper.choose(cloud["path"])
+    assert ana.round()["waiting"] == 0
+    shutil.rmtree(ana.shelf(cloud["path"]).parent)
+    status = ana.round(2)
+    assert (status["state"], status["waiting"]) == ("done", 1), "and its pit is not called backed up"
+    assert everything(cloud["path"]) == {}
+    ana.keeper.now()
+    assert ana.round()["waiting"] == 0 and len(zips(ana.shelf(cloud["path"]))) == 1
+
+
+def test_a_copy_that_is_gone_is_not_called_backed_up():
+    """Its ZIP was deleted from the stick, and a new one cannot be made."""
+    [mac] = setup("Mac")
+    drive = stick("KINGSTON")
+    skyway = mac.archive("Skyway")
+    mac.archive("County Line")
+    mac.keeper.choose(drive["path"])
+    assert mac.round()["waiting"] == 0
+    [copy] = mac.shelf(drive["path"]).glob("*Skyway*.zip")
+    copy.unlink()
+    make = mac.transfer.create_transfer
+
+    def broken(made, site_id, **kwargs):
+        if site_id == skyway:
+            raise RuntimeError("no figure")
+        return make(made, site_id, **kwargs)
+    with patch.object(mac.transfer, "create_transfer", broken):
+        status = mac.round()
+        assert (status["state"], status["waiting"]) == ("problem", 1), status
+        assert [p["site"] for p in status["not_copied"]] == ["Skyway"]
+        mac.archive("Mores Creek")          # another that is copied does not hide it
+        status = mac.round()
+        assert (status["state"], status["waiting"]) == ("problem", 1), status
+    mac.keeper.changed()
+    status = mac.round()
+    assert (status["state"], status["waiting"]) == ("done", 0), status
+    assert len(zips(mac.shelf(drive["path"]))) == 3
 
 
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]

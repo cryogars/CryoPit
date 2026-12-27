@@ -6,6 +6,8 @@ started from; a setting already in the environment wins over the same line in
 `.env`. Only that one `.env` is read: python-dotenv's default search also
 climbs into parent folders, so a stray ~/.env used to configure CryoPit.
 """
+import difflib
+import logging
 import os
 import re
 import secrets
@@ -30,12 +32,31 @@ def current_water_year(today=None):
     return d.year + 1 if d.month >= 10 else d.year
 
 
+_NAMES = {"CRYOPIT_PYTHON", "CRYOPIT_NO_PAUSE"}     # the settings there are; these two are the installer's
+
+
+def _text(name, default=""):
+    """A setting as it was written. One left blank is one that is not set:
+    CRYOPIT_HOST= used to open CryoPit to the whole network."""
+    _NAMES.add(name)
+    return os.getenv(name, "").strip() or default
+
+
 def _bool(name, default):
-    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+    """True or false, and nothing else: "ture" used to count as false, so a server
+    with CRYOPIT_TRUST_PROXY_AUTH=ture ran without sign-in."""
+    raw = _text(name)
+    if raw.lower() in ("1", "true", "yes", "on"):
+        return True
+    if raw.lower() in ("0", "false", "no", "off"):
+        return False
+    if raw:
+        raise SystemExit(f"{name} must be true or false (got {raw!r}).")
+    return default
 
 
 def _int(name, default, minimum=None, maximum=None):
-    raw = os.getenv(name, str(default)).strip()
+    raw = _text(name, str(default))
     try:
         value = int(raw)
     except ValueError as exc:
@@ -48,12 +69,12 @@ def _int(name, default, minimum=None, maximum=None):
 
 
 # DATA FOLDER: everything CryoPit keeps lives in one folder: the database
-# (cryopit.db), the pit folders and photos (exports/) and the ZIPs from Back up
-# (backups/). Default: CryoPit-data in your home folder. Use real local disk,
-# not a synced folder (iCloud Desktop/Documents, Dropbox, OneDrive): syncing a
-# live database can lock or damage it.
+# (cryopit.db), the pit folders and photos (exports/) and the ZIPs of
+# `python -m cryopit.ops backup` (backups/). Default: CryoPit-data in your home
+# folder. Use real local disk, not a synced folder (iCloud Desktop/Documents,
+# Dropbox, OneDrive): syncing a live database can lock or damage it.
 DATA_DIR       = os.path.abspath(os.path.expanduser(
-    os.getenv("CRYOPIT_DATA_DIR", "").strip() or os.path.join("~", "CryoPit-data")))
+    _text("CRYOPIT_DATA_DIR", os.path.join("~", "CryoPit-data"))))
 DB_PATH        = os.path.join(DATA_DIR, "cryopit.db")
 EXPORT_DIR     = os.path.join(DATA_DIR, "exports")
 BACKUP_DIR     = os.path.join(DATA_DIR, "backups")
@@ -64,7 +85,7 @@ BACKUP_DIR     = os.path.join(DATA_DIR, "backups")
 # startup. The form fills the same value live; a campaign typed into the form
 # always wins.
 # CAMPAIGN remains as the value shown at startup and for a pit with no date.
-CAMPAIGN_CONFIGURED = (os.getenv("CRYOPIT_CAMPAIGN") or "").strip()
+CAMPAIGN_CONFIGURED = _text("CRYOPIT_CAMPAIGN")
 CAMPAIGN       = CAMPAIGN_CONFIGURED or f"WY{current_water_year()}"
 
 
@@ -83,16 +104,18 @@ def campaign_for(meta=None):
     except ValueError:
         day = None
     return f"WY{current_water_year(day)}"
+
+
 PORT           = _int("CRYOPIT_PORT", 8502, 1, 65535)
 # Bind address. Default 127.0.0.1 = local only (safe). Set 0.0.0.0 to accept
 # connections from other machines within network.
-HOST           = os.getenv("CRYOPIT_HOST", "127.0.0.1")
+HOST           = _text("CRYOPIT_HOST", "127.0.0.1")
 # Names CryoPit answers to besides localhost and IP addresses, comma-separated,
 # such as a shared server's name. A request made under any other name is
 # refused, as a web page could otherwise give a name of its own this
 # computer's address and use CryoPit through the browser (DNS rebinding).
 ALLOWED_HOSTS  = frozenset(h.strip().lower().rstrip(".")
-                           for h in os.getenv("CRYOPIT_ALLOWED_HOSTS", "").split(",") if h.strip())
+                           for h in _text("CRYOPIT_ALLOWED_HOSTS").split(",") if h.strip())
 # Number of concurrent requests Waitress will serve. Eight is deliberately the
 # default: expensive HEIC/profile work is bounded independently,
 # while those requests still occupy HTTP threads while active (and while waiting
@@ -102,10 +125,13 @@ ALLOWED_HOSTS  = frozenset(h.strip().lower().rstrip(".")
 THREADS        = _int("CRYOPIT_THREADS", 8, 1, 256)
 # Saved-pits / edit workflow. When disabled, the sidebar list and load route are
 # off. A deployer can set this false to disallow editing.
-ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", "true")
+ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", True)
 # The backup folder (backup_folder.py): Back up on Home, and other computers'
 # pits to add. Off hides both.
-ENABLE_BACKUP  = _bool("CRYOPIT_ENABLE_BACKUP", "true")
+ENABLE_BACKUP  = _bool("CRYOPIT_ENABLE_BACKUP", True)
+# Copy what changed by itself whenever the chosen place is there. Off, for a stick
+# that is used for other things too: copies are made with Back up now.
+AUTO_BACKUP    = _bool("CRYOPIT_AUTO_BACKUP", True)
 
 # ---------------------------------------------------------------------------
 # Identity.
@@ -119,23 +145,24 @@ ENABLE_BACKUP  = _bool("CRYOPIT_ENABLE_BACKUP", "true")
 # right setting for local use), every request is DEV_USER regardless of any
 # headers, so a spoofed X-Remote-User can't impersonate anyone.
 # ---------------------------------------------------------------------------
-DEV_USER         = os.getenv("CRYOPIT_DEV_USER", "local")
+DEV_USER         = _text("CRYOPIT_DEV_USER", "local")
 
 # Resolution of the PNG written into each pit's figures/ folder. The on-screen
-# preview is always 150 and is not affected. Resource measurements showed that 600+ DPI rasters can consume more than a GiB for a complex pit,
-# while every archive already includes a vector PDF. Keep the raster bounded:
-# 300 DPI is the highest supported PNG setting; use the PDF when a publication
-# workflow needs arbitrary scaling.
+# preview is always 150 and is not affected. Resource measurements showed that
+# 600+ DPI rasters can consume more than a GiB for a complex pit, while every
+# archive already includes a vector PDF. Keep the raster bounded: 300 DPI is the
+# highest supported PNG setting; use the PDF when a publication workflow needs
+# arbitrary scaling.
 FIGURE_DPI       = _int("CRYOPIT_FIGURE_DPI", 150, 72, 300)
-AUTH_HEADER      = os.getenv("CRYOPIT_AUTH_HEADER", "X-Remote-User").strip()
-TRUST_PROXY_AUTH = _bool("CRYOPIT_TRUST_PROXY_AUTH", "false")
+AUTH_HEADER      = _text("CRYOPIT_AUTH_HEADER", "X-Remote-User")
+TRUST_PROXY_AUTH = _bool("CRYOPIT_TRUST_PROXY_AUTH", False)
 IDENTITY_MAX_LENGTH = _int("CRYOPIT_IDENTITY_MAX_LENGTH", 255, 16, 1024)
 
 # CSRF tokens are stateless HMACs bound to the authenticated owner. A random
 # process-local secret is sufficient for a one-laptop deployment. SSO-backed
 # deployments must configure a stable secret so all workers validate the same
 # token and restarts do not invalidate an open form unexpectedly.
-_SECRET_FROM_ENV = os.getenv("CRYOPIT_SECRET_KEY", "").strip()
+_SECRET_FROM_ENV = _text("CRYOPIT_SECRET_KEY")
 SECRET_KEY = _SECRET_FROM_ENV or secrets.token_urlsafe(48)
 SECRET_KEY_CONFIGURED = bool(_SECRET_FROM_ENV)
 CSRF_TTL_SECONDS = _int("CRYOPIT_CSRF_TTL_SECONDS", 43200, 300, 86400)
@@ -159,8 +186,8 @@ RATE_LIMIT_UPLOADS_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_UPLOADS_PER_MINUTE", 20
 # view uses up nothing that Archive needs.
 RATE_LIMIT_PREVIEWS_PER_MINUTE = _int("CRYOPIT_RATE_LIMIT_PREVIEWS_PER_MINUTE", 60, 1, 10000)
 
-ENABLE_HSTS = _bool("CRYOPIT_ENABLE_HSTS", "false")
-LOG_LEVEL = os.getenv("CRYOPIT_LOG_LEVEL", "INFO").strip().upper()
+ENABLE_HSTS = _bool("CRYOPIT_ENABLE_HSTS", False)
+LOG_LEVEL = _text("CRYOPIT_LOG_LEVEL", "INFO").upper()
 
 NO_DATA        = -9999
 
@@ -172,14 +199,21 @@ SQLITE_JOURNAL_MODES = ("WAL", "DELETE", "TRUNCATE", "PERSIST", "MEMORY", "OFF")
 # to fall back to WAL silently: "DELET" on network storage (where WAL is
 # unreliable) would have run WAL with no hint. Tools that open the database
 # without starting the app still get the safe WAL fallback.
-SQLITE_JOURNAL_SETTING = (os.environ.get("CRYOPIT_SQLITE_JOURNAL") or "WAL").strip().upper()
+SQLITE_JOURNAL_SETTING = _text("CRYOPIT_SQLITE_JOURNAL", "WAL").upper()
 SQLITE_JOURNAL = SQLITE_JOURNAL_SETTING if SQLITE_JOURNAL_SETTING in SQLITE_JOURNAL_MODES else "WAL"
 
 
 _HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
+
 def validate_config():
     """Fail early on production settings that would weaken the SSO boundary."""
+    # A name with a slip in it does nothing, and nothing would say so: with
+    # CRYOPIT_AUTOBACKUP=false CryoPit goes on copying by itself.
+    for name in sorted(k for k in os.environ if k.startswith("CRYOPIT_") and k not in _NAMES):
+        close = difflib.get_close_matches(name, _NAMES, 1, 0.8)
+        logging.getLogger(__name__).warning("%s is not a setting, so it does nothing.%s", name,
+                                            f" Did you mean {close[0]}?" if close else "")
     # The deployment templates mark every value an operator must choose with
     # CHANGE_ME. Starting with one left in place put "CHANGE_ME" into
     # every archived folder name (the campaign) or the identity header name.
@@ -205,7 +239,7 @@ def validate_config():
             f"CRYOPIT_SQLITE_JOURNAL={SQLITE_JOURNAL_SETTING} is not a journal mode. "
             "Use one of: " + ", ".join(SQLITE_JOURNAL_MODES) + " (see docs/CONFIGURATION.md)."
         )
-    if not AUTH_HEADER or not _HEADER_NAME.fullmatch(AUTH_HEADER):
+    if not _HEADER_NAME.fullmatch(AUTH_HEADER):
         raise SystemExit("CRYOPIT_AUTH_HEADER must be one valid HTTP header name.")
     if TRUST_PROXY_AUTH and not SECRET_KEY_CONFIGURED:
         raise SystemExit(
