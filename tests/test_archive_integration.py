@@ -380,6 +380,26 @@ def test_rearchive_recovers_when_directory_rename_already_happened():
     assert one_site()[2:] == (desired, None)
 
 
+def test_a_kill_just_before_the_end_leaves_nothing_in_staging():
+    reset()
+    first = lifecycle.archive_payload(payload("SCRAP"), None, render_ok)
+    sid, staging = first["site_id"], Path(EXPORTS_DIR, ".staging")
+    remove = shutil.rmtree
+
+    def killed(path, *how, **more):
+        if Path(path).parent.name == ".staging":
+            raise KeyboardInterrupt
+        remove(path, *how, **more)
+    with patch.object(lifecycle.shutil, "rmtree", killed):
+        try:
+            lifecycle.archive_payload(payload("SCRAP", date="2026-02-12"), sid, render_ok)
+        except KeyboardInterrupt:
+            pass
+    assert list(staging.iterdir()), "it was killed when the files were in place already"
+    assert lifecycle.recover_pending(sid, render_ok)["ok"]
+    assert not list(staging.iterdir()), list(staging.iterdir())
+
+
 def test_rearchive_recovers_when_rename_has_not_happened():
     reset()
     first = lifecycle.archive_payload(payload("NOTMOVED"), None, render_ok)

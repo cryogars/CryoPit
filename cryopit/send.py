@@ -135,7 +135,7 @@ class Parcel:
                 if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
                     raise TransferError(DISK_FULL)
                 with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:
-                    if not self.inside:
+                    if not whole.namelist():
                         whole.writestr("Read me.txt", READ_ME.replace("\n", "\r\n"))
                     whole.write(made, f"{pit['folder']}.zip")   # stored: it is a ZIP already
         except Exception as exc:

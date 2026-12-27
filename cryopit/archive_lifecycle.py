@@ -258,6 +258,7 @@ def publish_pending(site_id, payload, render_figures):
     # A completed final marker means the filesystem side already finished; only
     # SQLite finalization remains.
     if final.is_dir() and _marker_matches(final, site_id, desired, payload):
+        shutil.rmtree(_stage(site_id), ignore_errors=True)      # what is left of it is scrap
         _finish(site_id, desired, final)
         return {"folder": str(final), "recovered": True}
 
@@ -278,8 +279,7 @@ def publish_pending(site_id, payload, render_figures):
         _replace_generated(final, stage, "figures")
         # uploads/ is deliberately untouched.
         _write_marker(final, _marker_data(site_id, desired, payload))
-        if stage.exists():
-            durable_rmtree(stage)
+        shutil.rmtree(stage, ignore_errors=True)    # the marker in it, which was copied
 
     _finish(site_id, desired, final)
     counts.update({"folder": str(final), "recovered": False})
@@ -327,10 +327,11 @@ def archive_payload(payload, site_id, render_figures):
                 except (ArchiveConflict, ArchiveIntegrityError) as exc:
                     return {"ok": False, "pending": True, "site_id": site_id,
                             "pit_id": prior["pit_id"], "msg": str(exc)}
-                except Exception:
+                except Exception as exc:
+                    said = unforeseen(logging.getLogger(__name__), "pending archive recovery failed")
                     return {"ok": False, "pending": True, "site_id": site_id,
                             "pit_id": prior["pit_id"],
-                            "msg": unforeseen(logging.getLogger(__name__), "pending archive recovery failed")}
+                            "msg": disk_problem(exc, EXPORT_DIR) or said}
 
         # Validate before the folder name is derived from meta: a malformed
         # payload (e.g. a numeric date) must be a 400, not a crash here.

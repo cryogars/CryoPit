@@ -6,6 +6,7 @@ skipped only when the deployment environment has not installed Flask.
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import io
 import os
@@ -45,6 +46,7 @@ os.environ.update({
 
 from cryopit import make_app  # noqa: E402
 import cryopit.web as web  # noqa: E402
+from cryopit.fileutil import DISK_FULL  # noqa: E402
 
 # Keep boundary tests fast and deterministic; plotting has its own suite.
 web._render_figures = lambda payload: (b"test-png", b"test-pdf")
@@ -399,6 +401,29 @@ def test_attachment_upload_streaming_route_stores_and_cleans_inbound_scratch():
 
     scratch = Path(EXPORTS_DIR) / ".upload-staging"
     assert not scratch.exists() or not list(scratch.glob("*.upload.part"))
+
+
+def test_a_photo_that_finds_no_room_says_so_and_can_be_sent_again():
+    data, queue_id = b"\xff\xd8\xff" + b"room" * 1000, str(uuid.uuid4())
+    payload = pit("NO-ROOM", "No Room")
+    payload["attachment_manifest"] = [{"queue_id": queue_id, "category": "pitwall", "filename": "wall.jpg"}]
+    site_id = archive("alice-subject", payload)
+
+    def post(path, **form):
+        return client.post(path, data=form or None, headers=headers("alice-subject", csrf=True),
+                           content_type="multipart/form-data" if form else None)
+
+    def send():
+        return post(f"/api/attach/{site_id}", category="pitwall", queue_id=queue_id, file=(io.BytesIO(data), "wall.jpg"))
+    full = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+    for step in ("adopt_staged_file", "recover_upload"):    # on its way in, and into the pit's folder
+        with patch.object(web, step, side_effect=full):
+            told = send()
+        assert told.status_code == 500 and told.get_json()["msg"] == DISK_FULL, (step, told.get_json())
+    stored = send().get_json()
+    assert stored["ok"], stored
+    with patch.object(web, "begin_delete", side_effect=full):
+        assert post(f"/api/attachment/{site_id}/{stored['attachment_id']}/delete").get_json()["msg"] == DISK_FULL
 
 
 def test_previews_and_changes_are_limited_separately():

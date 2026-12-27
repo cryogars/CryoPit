@@ -535,6 +535,25 @@ def test_a_pit_that_cannot_be_sent_says_why_and_stops_no_other():
             raise AssertionError(sites)
 
 
+def test_a_pit_that_could_not_be_put_in_leaves_a_whole_file():
+    ben, ana = setup("Ben", "Ana")
+    for n in range(2):
+        ben.archive(f"Pit {n}", f"2026-02-1{n}")
+    whole, tries = zipfile.ZipFile.write, []
+
+    def held(zf, path, name, *how):         # a virus scanner had the first one just then
+        tries.append(name)
+        if len([t for t in tries if t.startswith("WY")]) == 1:
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+        whole(zf, path, name, *how)
+    with patch.object(zipfile.ZipFile, "write", lambda zf, path, name, *how: (
+            held if name.startswith("WY") else whole)(zf, path, name, *how)):
+        path, made = send(ben)
+    assert len(made["pits"]) == len(made["left_out"]) == 1, made
+    assert len(zipfile.ZipFile(path).namelist()) == 2, "its Read me is in it once"
+    assert add(ana, path)[0] == {"added": 1}
+
+
 def test_a_disk_that_fills_up_while_the_file_is_made():
     ben, = setup("Ben")
     for n in range(3):

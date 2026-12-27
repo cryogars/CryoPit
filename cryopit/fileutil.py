@@ -27,6 +27,7 @@ def safe_name(value, fallback="unnamed"):
 DISK_FULL = "The disk with your pits is full. Make room, then try again."
 DISK_LOCKED = ("CryoPit could not write to the pits' folder. Close any of its files that are "
                "open, check that it is not locked, then try again.")
+DB_IN_USE = "Another program is using the pits' database. Close it, then try again."
 _FULL = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
 _LOCKED = {errno.EACCES, errno.EPERM, errno.EROFS}
 # The same three on Windows: disk full, access denied, open in another program.
@@ -44,7 +45,8 @@ def _errnos(exc):
 
 def disk_problem(exc, folder):
     """What to tell the person when the disk under ``folder`` did not take a
-    write, or None when ``exc`` is about something else. SQLite's own words for
+    write, or another program has the database, or None when ``exc`` is about
+    something else. SQLite's own words for
     it are vague ("disk I/O error"), so then a small write asks the disk."""
     while exc is not None:
         if isinstance(exc, OSError):
@@ -53,8 +55,11 @@ def disk_problem(exc, folder):
             if _errnos(exc) & _LOCKED:
                 return DISK_LOCKED
         elif isinstance(exc, sqlite3.OperationalError):
-            if (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF == sqlite3.SQLITE_READONLY:
-                return DISK_LOCKED
+            known = {sqlite3.SQLITE_FULL: DISK_FULL, sqlite3.SQLITE_READONLY: DISK_LOCKED,
+                     sqlite3.SQLITE_BUSY: DB_IN_USE, sqlite3.SQLITE_LOCKED: DB_IN_USE}.get(
+                         (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF)
+            if known:
+                return known
             try:
                 with tempfile.TemporaryFile(dir=folder) as probe:
                     probe.write(bytes(_CHUNK_BYTES))

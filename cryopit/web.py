@@ -849,9 +849,9 @@ def api_reconcile_attachments(site_id):
 def api_delete_attachment(site_id, attachment_id):
     try:
         result = begin_delete(site_id, attachment_id, current_user())
-    except Exception:
-        return jsonify({"ok": False, "recoverable": True,
-                        "msg": unforeseen(logging.getLogger(__name__), "attachment deletion failed")}), 500
+    except Exception as exc:
+        said = unforeseen(logging.getLogger(__name__), "attachment deletion failed")
+        return jsonify({"ok": False, "recoverable": True, "msg": disk_problem(exc, EXPORT_DIR) or said}), 500
     if not result.get("ok"):
         return jsonify(result), (404 if result.get("missing") else 409)
     return jsonify(result)
@@ -1138,7 +1138,8 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
             raise
         finally:
             conn.close()
-    except Exception:
+    except Exception as exc:
+        said = unforeseen(logging.getLogger(__name__), "attachment staging failed")
         if reserved:
             conn = get_conn()
             try:
@@ -1156,15 +1157,14 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
                     pass
             finally:
                 conn.close()
-        logging.getLogger(__name__).exception("attachment staging failed")
-        return jsonify({"ok": False, "queue_id": queue_id,
-                        "msg": "Could not stage attachment. The queued copy was retained for retry."}), 500
+        return jsonify({"ok": False, "queue_id": queue_id, "msg": disk_problem(exc, EXPORT_DIR) or said}), 500
 
     try:
         result = recover_upload(queue_id, current_user())
-    except Exception:
+    except Exception as exc:
+        said = unforeseen(logging.getLogger(__name__), "attachment publication recovery failed")
         return jsonify({"ok": False, "queue_id": queue_id, "recoverable": True,
-                        "msg": unforeseen(logging.getLogger(__name__), "attachment publication recovery failed")}), 500
+                        "msg": disk_problem(exc, EXPORT_DIR) or said}), 500
     if not result.get("ok"):
         return jsonify({"ok": False, "queue_id": queue_id,
                         "recoverable": True,

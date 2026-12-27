@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import builtins
+import contextlib
 import io
 import logging
 import os
@@ -225,7 +226,7 @@ def test_a_full_or_locked_disk_is_said_in_plain_words():
     import errno
     import os
     import sqlite3
-    from cryopit.fileutil import DISK_FULL, DISK_LOCKED, disk_problem
+    from cryopit.fileutil import DB_IN_USE, DISK_FULL, DISK_LOCKED, disk_problem
     here = str(TMP)
     os.makedirs(here, exist_ok=True)
     assert disk_problem(OSError(errno.ENOSPC, "No space left on device"), here) == DISK_FULL
@@ -241,6 +242,21 @@ def test_a_full_or_locked_disk_is_said_in_plain_words():
     # SQLite's "disk I/O error" says nothing: the disk is asked, and is fine here
     assert disk_problem(sqlite3.OperationalError("disk I/O error"), here) is None
     assert disk_problem(ValueError("something else"), here) is None
+    # what it does say counts at once: no room, or another program has the database
+    said = {}
+    with contextlib.closing(sqlite3.connect(TMP / "held.db", isolation_level=None)) as other, \
+            contextlib.closing(sqlite3.connect(TMP / "held.db", isolation_level=None, timeout=0)) as ours:
+        ours.execute("CREATE TABLE t(x)")
+        ours.execute(f"PRAGMA max_page_count={ours.execute('PRAGMA page_count').fetchone()[0]}")
+        other.execute("BEGIN EXCLUSIVE")
+        for what in (DB_IN_USE, DISK_FULL):
+            try:
+                ours.execute("INSERT INTO t VALUES (?)", ("x" * 50_000,))
+            except sqlite3.OperationalError as exc:
+                said[what] = disk_problem(exc, here)
+            if other.in_transaction:
+                other.execute("ROLLBACK")
+    assert said == {DB_IN_USE: DB_IN_USE, DISK_FULL: DISK_FULL}, said
     if os.name != "nt" and os.geteuid():
         locked = TMP / "locked"
         locked.mkdir(parents=True, exist_ok=True)
