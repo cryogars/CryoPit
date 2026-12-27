@@ -155,6 +155,7 @@ function initFormAutosave(){
   document.addEventListener('input',onEdit,true);
   document.addEventListener('change',onEdit,true);
   document.addEventListener('visibilitychange',draftNow);
+  window.addEventListener('pagehide',draftNow);   // all that a tab behind another one is told
   // A part-typed time (e.g. "83") is not flagged while its field has focus, nor
   // an emptied campaign filled in; leaving the field does it.
   document.addEventListener('focusout',e=>{
@@ -356,7 +357,8 @@ function stillWorking(){
 async function clearForm(toForm,note=''){
   try{
     if(typeof discardAttachmentQueue==='function')await discardAttachmentQueue({rotateDraft:true});
-    clearDraft();document.removeEventListener('visibilitychange',draftNow);   // discarded is discarded
+    clearDraft();   // discarded is discarded: not written again on the way out
+    document.removeEventListener('visibilitychange',draftNow);window.removeEventListener('pagehide',draftNow);
     if(toForm&&typeof openFormAfterReload==='function')openFormAfterReload();
     try{sessionStorage.setItem(_FRESH_KEY,'1');if(note)sessionStorage.setItem(_FLASH_KEY,note);}catch(e){}
     location.reload();

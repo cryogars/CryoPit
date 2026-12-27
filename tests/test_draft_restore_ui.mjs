@@ -232,7 +232,10 @@ for (const c of cases) {
   check(kept()?.startsWith("on on on"), "typing on and on is kept too");
   type("the last word"); doc.dispatchEvent(new w.Event("visibilitychange"));
   check(kept()?.endsWith("the last word"), "the last word is kept when the page is closed at once");
-  type("!"); await w.clearForm(true); type("!"); doc.dispatchEvent(new w.Event("visibilitychange"));
+  type(", in a tab behind"); w.dispatchEvent(new w.Event("pagehide"));
+  check(kept()?.endsWith("in a tab behind"), "and in a tab behind another one, which is told less");
+  type("!"); await w.clearForm(true); type("!");
+  doc.dispatchEvent(new w.Event("visibilitychange")); w.dispatchEvent(new w.Event("pagehide"));
   check(kept() === undefined, "a pit that is discarded is not written again on the way out");
   close();
 }
