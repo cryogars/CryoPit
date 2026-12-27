@@ -1,36 +1,28 @@
 # ❄ CryoPit
 
-CryoPit is a snow-pit notebook for your computer. Type in what you measure, and
-it checks your entries, works out density and snow water equivalent (SWE), draws
-the snow profile, and saves everything as files that open in Excel. It works in
-the field with no internet.
+CryoPit is a snow-pit data logger. Enter your measurements, and it checks your entries, calculates bulk density and snow water equivalent (SWE), draws the snow profile, and saves everything as files that open in Excel. It works in the field without an internet connection. The initial installation requires an internet connection.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cryopit-dark.gif">
   <img src="docs/images/cryopit-light.gif" alt="A new pit in CryoPit: the densities are typed in, SWE shows at once, the snow profile is drawn, and the pit is archived.">
 </picture>
 
-It was built by the [CryoGARS research group](https://www.cryogars.com/) at
-Boise State University, follows this
-[pit sheet](docs/reference/digitized_pit_sheet.pdf), and saves its files in the
-layout SnowEx uses.
+It was built by the [CryoGARS research group](https://www.cryogars.com/) in the Department of Geosciences at
+Boise State University.
 
-## Get started
+## Getting Started
 
-You need a Mac, Windows or Linux computer, and the internet while you set it up.
-After that, CryoPit works without it.
+You need a Mac, Windows or Linux computer, and the internet connection while you set it up.
+After that, CryoPit works without an internet connection.
 
 **1. Download.** Get the ZIP for your computer from the
 [latest release](https://github.com/cryogars/CryoPit/releases/latest). Unzip it
-somewhere it can stay, such as your home folder. Keep it out of iCloud,
-OneDrive and Dropbox. On many Windows computers, Desktop and Documents are in
-OneDrive.
+somewhere safe on your PC. Keep it out of iCloud, OneDrive and Dropbox. On many Windows computers, Desktop and Documents are in OneDrive.
 
-**2. Get Python**, the free program CryoPit runs on, if you do not have it:
-[python.org/downloads](https://www.python.org/downloads/). Versions 3.11 to 3.14
+**2. Install Python if you don't already have it.** If you do not have Python, download an installer for your OS here: [python.org/downloads](https://www.python.org/downloads/). Versions 3.11 to 3.14
 work.
 
-**3. Install.** Open the CryoPit folder, then:
+**3. Install CryoPit.** Open the CryoPit folder, then:
 
 - **Mac:** double-click `install/macOS/Install CryoPit.command`
 - **Windows:** double-click `install\Windows\Install CryoPit.bat`
@@ -38,13 +30,13 @@ work.
 
 This puts a new file in the CryoPit folder: **Start CryoPit**.
 
-**4. Start.** Double-click **Start CryoPit**. It opens in your browser. A small
+**4. Start CryoPit.** Double-click `Start CryoPit`. It opens in your browser. A small
 window opens too: leave it open while you work, and close it to stop CryoPit.
 (Linux: `./start-cryopit.sh`)
 
 **5. Turn on the backup.** Press **Back up** at the top right and choose a place: a
 USB drive, or your iCloud, OneDrive, Dropbox or Google Drive. You do this once.
-CryoPit then keeps a copy of every pit there by itself.
+CryoPit then keeps a copy of every pit there by itself. Back up is on by default, but you can turn it off
 
 Next, read the one-page **[field guide](docs/FIELD_GUIDE.md)**.
 
@@ -84,8 +76,7 @@ CryoPit runs on a computer, and a phone on the same Wi-Fi can use it.
    share unfinished pits, so do not switch between them.
 
 Anyone on that Wi-Fi can then see and change every pit, so use a network you
-trust, such as your team's own hotspot. The backup is turned on at the computer,
-not on the phone.
+trust, such as your team's own hotspot. Although, you may turn off edits (see [Settings](docs/CONFIGURATION.md)). The backup is turned on at the computer, not on the phone.
 
 ## All the guides
 
