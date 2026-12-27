@@ -8,7 +8,7 @@ Configuration is env-driven (CRYOPIT_*); see docs/CONFIGURATION.md.
 """
 from __future__ import annotations
 
-__version__ = "1.2.1"
+__version__ = "1.2.2"
 
 
 def make_app():
@@ -26,14 +26,14 @@ def make_app():
     from werkzeug.exceptions import HTTPException
 
     from .auth import current_user, unforeseen
-    from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, DATA_DIR, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
-                         LOG_LEVEL, MAX_BODY_MB,
+    from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, DATA_DIR, DB_PATH, ENABLE_HSTS, EXPORT_DIR,
+                         HOST, PORT, LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_PREVIEWS_PER_MINUTE,
                          RATE_LIMIT_UPLOADS_PER_MINUTE,
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
                          validate_config)
     from .db import get_conn, init_db, sqlite_problem
-    from .fileutil import disk_problem, stop_reason
+    from .fileutil import DISK_AWAY, disk_problem, stop_reason
     from .security import SlidingWindowLimiter, validate_csrf_token
     from .storage_lifecycle import hold_running_mark, in_maintenance
     from .web import _page, bp
@@ -151,6 +151,11 @@ def make_app():
         g.cryopit_user = user
 
         if request.path.startswith("/api/"):
+            # Its drive was pulled out, or someone moved it: say so, and make no
+            # second, empty one in its place.
+            if not os.path.isfile(DB_PATH):
+                from flask import abort
+                abort(503, description=DISK_AWAY)
             if request.method not in safe_methods:
                 # A backup keeps changes out for a few seconds: wait for it.
                 give_up = time.monotonic() + app.config["MAINTENANCE_WAIT_SECONDS"]

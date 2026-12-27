@@ -47,7 +47,7 @@ function closeTrash(){
 }
 function loadTrash(){
   return apiFetch('/api/deleted')
-    .then(r=>{if(!r.ok)throw new Error(`Recently Deleted could not be opened: error ${r.status}`);return r.json();})
+    .then(async r=>{if(!r.ok)throw await refusal(r,'Recently Deleted could not be opened');return r.json();})
     .then(d=>renderTrash(d.pits||[]))
     .catch(err=>toast(err.message,'err'));
 }

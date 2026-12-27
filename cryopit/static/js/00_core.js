@@ -56,6 +56,12 @@ function retryAfterSeconds(response){
   }
   return 5;
 }
+// What the server says of a request it did not do; without a word of its own, what
+// could not be done and the number.
+async function refusal(response,what){
+  const said=await response.json().catch(()=>({}));
+  return new Error(said.msg||`${what}: error ${response.status}`);
+}
 // A request that never arrived. Each browser words that its own way ("Failed to
 // fetch", "Load failed"); CryoPit says the one thing it means.
 async function _request(url,options){

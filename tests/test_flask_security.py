@@ -11,10 +11,12 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import time
 import sqlite3
 import sys
 import tempfile
+import threading
 import uuid
 import zipfile
 from pathlib import Path
@@ -46,7 +48,7 @@ os.environ.update({
 
 from cryopit import make_app  # noqa: E402
 import cryopit.web as web  # noqa: E402
-from cryopit.fileutil import DISK_FULL  # noqa: E402
+from cryopit.fileutil import DISK_AWAY, DISK_FULL  # noqa: E402
 
 # Keep boundary tests fast and deterministic; plotting has its own suite.
 web._render_figures = lambda payload: (b"test-png", b"test-pdf")
@@ -424,6 +426,38 @@ def test_a_photo_that_finds_no_room_says_so_and_can_be_sent_again():
     assert stored["ok"], stored
     with patch.object(web, "begin_delete", side_effect=full):
         assert post(f"/api/attachment/{site_id}/{stored['attachment_id']}/delete").get_json()["msg"] == DISK_FULL
+
+
+def test_a_data_folder_that_is_gone_is_said_and_none_is_made():
+    """Its drive was pulled out, or someone moved it while CryoPit was open. Home got no
+    answer at all, and Archive made a second, empty folder in its place."""
+    if os.name == "nt":
+        return                  # there, a folder in use cannot be moved
+    site_id = archive("alice-subject", pit("AWAY", "Away"))
+    h, elsewhere, told = headers("alice-subject", csrf=True), TMP.with_name(f"{TMP.name}-elsewhere"), []
+
+    def ask():
+        for path in ("pits", "earlier", "workspace", "deleted", "backup", "send", f"load/{site_id}", f"attachments/{site_id}"):
+            told.append(client.get(f"/api/{path}", headers=h))
+        told.append(client.post("/api/archive", json=pit("AWAY-2", "Away"), headers=h))
+        told.append(client.post(f"/api/attach/{site_id}", headers=h, content_type="multipart/form-data", data={
+            "category": "pitwall", "queue_id": str(uuid.uuid4()), "file": (io.BytesIO(b"\xff\xd8\xff"), "wall.jpg")}))
+        told.append(client.get("/", headers=h))
+    TMP.rename(elsewhere)
+    try:
+        asking = threading.Thread(target=ask, daemon=True)
+        asking.start()
+        asking.join(20)
+        assert len(told) == 11, f"no answer after {[r.request.path for r in told]}"
+        assert told.pop().status_code == 200                # the page itself, with its draft
+        assert {(r.status_code, r.get_json()["msg"]) for r in told} == {(503, DISK_AWAY)}, [
+            (r.request.path, r.status_code, r.get_json()) for r in told]
+        assert not TMP.exists(), sorted(os.listdir(TMP))
+    finally:
+        if TMP.exists():
+            shutil.rmtree(TMP)
+        elsewhere.rename(TMP)
+    assert "AWAY" in [p["pit_id"] for p in client.get("/api/pits", headers=h).get_json()["pits"]]
 
 
 def test_previews_and_changes_are_limited_separately():
