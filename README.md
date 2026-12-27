@@ -81,10 +81,12 @@ trust. You can also turn editing off ([Settings](docs/CONFIGURATION.md)). The ba
 turned on at the computer, not on the phone.
 
 **No Wi-Fi in the field?** The phone and the computer need no internet, only a network
-that both are on. A small travel router on a power bank makes one. A phone's own hotspot
+that both are on. A small travel router on a power bank makes one. Most travel routers are made for 0 to 40 °C, so keep yours warm in the backpack. See an example router: [https://mikrotik.com/product/RBmAPL-2nD](https://mikrotik.com/product/RBmAPL-2nD). A phone's own hotspot
 works with some phones and carriers and not with others, so try it at home first. On
 another network the computer has another address: archive what is on the phone before you
 change, and add the icon again.
+
+**Note**: I have not tried the router above, so use it at your own risk! I only kept it there because its tested ambient temperature is -30°C to 70°C.
 
 ## All the guides
 
