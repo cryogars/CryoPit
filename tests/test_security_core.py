@@ -84,6 +84,10 @@ def test_rate_limiter_is_sliding_and_reports_retry_after():
     assert allowed is False and retry == 40
     assert limiter.check("bob", 2, now=20) == (True, 0)
     assert limiter.check("alice", 2, now=61) == (True, 0)
+    for n in range(10001):
+        limiter.check(f"user {n}", 2, now=100)
+    assert limiter.check("alice", 2, now=170) == (True, 0)
+    assert set(limiter._events) == {"alice"}, "those who left are forgotten"
 
 
 def test_proxy_mode_requires_a_stable_secret():

@@ -84,8 +84,8 @@ class SlidingWindowLimiter:
                 retry = max(1, math.ceil(events[0] + self.window_seconds - now))
                 return False, retry
             events.append(now)
-            # Opportunistically remove empty keys left by other identities.
+            # Now and then, forget everyone who asked for nothing in this window.
             if len(self._events) > 10000:
-                for old_key in [k for k, q in self._events.items() if not q][:1000]:
-                    self._events.pop(old_key, None)
+                for old in [k for k, q in self._events.items() if not q or q[-1] <= cutoff]:
+                    del self._events[old]
             return True, 0

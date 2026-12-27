@@ -64,6 +64,41 @@ def test_backup_verify_and_restore_round_trip():
 
 
 
+def test_photographs_are_not_copied_while_changes_wait():
+    """3 GB of photographs kept everyone waiting for as long as it took to copy
+    them, and needed 3 GB more on the disk."""
+    data = TMP / "photographs"
+    photo = data / "exports" / "PIT" / "uploads" / "wall.jpg"
+    photo.parent.mkdir(parents=True)
+    photo.write_bytes(b"\xff\xd8\xff" + b"x" * 5000)
+    conn = sqlite3.connect(data / "cryopit.db")
+    conn.execute("CREATE TABLE note(t)")
+    conn.commit()
+    conn.close()
+    write, linked = ops._write_zip, []
+
+    def writing(stage, *args):
+        assert not in_maintenance(data / "exports"), "CryoPit goes on while the ZIP is written"
+        linked.append(os.path.samefile(stage / "exports/PIT/uploads/wall.jpg", photo))
+        # What is changed now is another file, and the backup has the one there was.
+        other = photo.with_name("new.tmp")
+        other.write_bytes(b"changed")
+        os.replace(other, photo)
+        return write(stage, *args)
+
+    for number, link in enumerate((os.link, None)):     # and on a disk without hard links
+        before = photo.read_bytes()
+        bundle = TMP / f"photographs-{number}.zip"
+        with patch.object(ops, "_write_zip", writing), \
+                patch.object(ops.os, "link", link or (lambda *a: (_ for _ in ()).throw(OSError("no links")))):
+            create_backup(bundle, db_path=data / "cryopit.db", export_dir=data / "exports", quiesce_seconds=0)
+        verify_backup(bundle)
+        with zipfile.ZipFile(bundle) as zf:
+            assert zf.read("exports/PIT/uploads/wall.jpg") == before
+    assert linked == [True, False] and photo.read_bytes() == b"changed"
+    assert not list(data.glob(".cryopit-copy-*"))
+
+
 def test_backup_excludes_download_staging_scratch():
     db, exports = source_dataset("download-scratch")
     scratch = exports / ".download-staging"
@@ -145,26 +180,35 @@ def test_someone_reading_is_not_a_change_and_someone_writing_is():
     """On a Mac's folder in Docker, the time of cryopit.db-shm moves when the
     database is only read. A pit written meanwhile must still stop the backup."""
     _root, db, exports = _idle_wal_dataset("read-meanwhile")
-    check = ops._validate_db        # runs after the database was copied, before the second look
+    look = ops._source_fingerprint
 
-    def someone_reads(path):
-        check(path)
+    def meanwhile(act):
+        """After the copy, just before the second look."""
+        looks = []
+
+        def second(*args):
+            looks.append(args)
+            if len(looks) == 2:
+                act()
+            return look(*args)
+        return patch.object(ops, "_source_fingerprint", second)
+
+    def someone_reads():
         shm = Path(f"{db}-shm")
         shm.touch()
         os.utime(shm, (1, 1))
 
-    def someone_writes(path):
-        check(path)
+    def someone_writes():
         conn = sqlite3.connect(db)
         conn.execute("INSERT INTO sites VALUES('site-2','WRITTEN-MEANWHILE')")
         conn.commit()
         conn.close()
     bundle = TMP / "read-meanwhile.zip"
-    with patch.object(ops, "_validate_db", someone_reads):
+    with meanwhile(someone_reads):
         create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
     verify_backup(bundle)
     try:
-        with patch.object(ops, "_validate_db", someone_writes):
+        with meanwhile(someone_writes):
             create_backup(TMP / "written-meanwhile.zip", db_path=db, export_dir=exports, quiesce_seconds=0)
         raise AssertionError("a change during the copy went unseen")
     except BackupError as exc:

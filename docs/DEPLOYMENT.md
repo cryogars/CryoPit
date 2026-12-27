@@ -198,8 +198,9 @@ able to write there, as in the data folder), and add this line on the machine th
   changes no new ZIP is made. Each holds everything, photographs included, so plan for
   14 times the size of the data folder.
 - **`/mnt/backups`** should be on another disk or machine, such as a network drive.
-- CryoPit stays open. Changes wait while the files are copied, for a few seconds or,
-  with many photographs, longer. `/readyz` answers `503` meanwhile.
+- CryoPit stays open. Changes wait for a few seconds, however many photographs there
+  are, and `/readyz` answers `503` meanwhile. (Longer when `exports` is on another disk
+  than the database: the files are copied first then.)
 - When it cannot make one, the command says `BACKUP FAILED` and why, and ends with an
   error. Let your monitoring watch for that.
 - Never copy the live database file instead.

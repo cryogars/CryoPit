@@ -183,11 +183,23 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
         with maintenance(export_dir), storage_lock(export_dir):
             time.sleep(max(0.0, quiesce_seconds))
             _copy_dataset(db_path, export_dir, stage)
+        _validate_db(stage / DB_ARCHIVE_NAME)
         return _write_zip(stage, output, {
             "source_database_name": db_path.name,
             "source_export_name": export_dir.name,
             "quiesce_seconds": quiesce_seconds,
         })
+
+
+def _second_name(source, target):
+    """Give a file a second name (a hard link) instead of copying it. Changes wait
+    meanwhile, and with thousands of photographs a copy took minutes and as much
+    room again. CryoPit never writes into a file that is in place, it puts another
+    there, so this one stays as it is now."""
+    try:
+        os.link(source, target)
+    except OSError:         # another disk, or one without such links
+        shutil.copy2(source, target)
 
 
 def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
@@ -208,9 +220,8 @@ def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
             src.backup(dst)
         finally:
             dst.close()
-        _validate_db(db_copy)
         shutil.copytree(
-            export_dir, stage / "exports", dirs_exist_ok=True, symlinks=True,
+            export_dir, stage / "exports", dirs_exist_ok=True, symlinks=True, copy_function=_second_name,
             ignore=shutil.ignore_patterns(DOWNLOAD_STAGING_DIRNAME, UPLOAD_STAGING_DIRNAME))
         if before != _source_fingerprint(db_path, export_dir):
             raise BackupError("CryoPit data changed while the backup was being copied. "

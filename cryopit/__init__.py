@@ -193,15 +193,14 @@ def make_app():
             "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
         )
         # The current no-build UI uses inline scripts, styles, and event
-        # handlers. CSP still closes every unneeded source and prevents framing,
-        # plugins, external connections, and arbitrary image/font origins.
+        # handlers. CSP still closes every other source: the page needs nothing
+        # from another server, so nothing may come from one.
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; base-uri 'none'; object-src 'none'; "
             "frame-ancestors 'none'; form-action 'self'; connect-src 'self'; "
             "script-src 'self' 'unsafe-inline'; "
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; "
+            "style-src 'self' 'unsafe-inline'; font-src 'self'; "
             "img-src 'self' data: blob:",
         )
         response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")

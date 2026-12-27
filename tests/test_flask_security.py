@@ -119,7 +119,8 @@ def test_security_headers_are_on_page_api_and_health():
     ):
         assert response.headers["X-Content-Type-Options"] == "nosniff"
         assert response.headers["X-Frame-Options"] == "DENY"
-        assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+        policy = response.headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in policy and "http" not in policy, "nothing from another server"
         assert response.headers["Referrer-Policy"] == "no-referrer"
         assert response.headers.get("X-Request-ID")
 
