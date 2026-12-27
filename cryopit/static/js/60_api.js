@@ -535,6 +535,9 @@ async function loadPit(siteId,pitId){
   if(stillWorking())return;
   const queued=(typeof _pendingTotal==='function')?_pendingTotal():0;
   const switching=_loaded_site_id!==siteId;
+  // The pit that is open already, with changes: they are what is wanted, not
+  // the version archived before them. Reading that again took them away unasked.
+  if(!switching&&hasUnarchivedWork()){openRecord();return;}
   if(switching&&queued&&_loaded_site_id&&typeof attachmentOutboxIsAvailable==='function'&&!attachmentOutboxIsAvailable()){
     setst('Cannot switch pits while photographs are queued only in memory. Archive them or remove them first.','err');
     return;

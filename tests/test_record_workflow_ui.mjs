@@ -194,6 +194,16 @@ context.setRecordMode('site-9','PIT-9',false);form='changed';fetched='';choice='
 await context.loadPit('site-8','PIT-8');
 check(asks.length===1&&asks[0][1]==='PIT-8'&&fetched==='','one with changes asks, and Cancel stays');
 
+// The open pit itself, pressed in the list with changes in it: back to them, and
+// nothing is read over them. With none, its newest version is opened.
+let back=0;context.openRecord=()=>{back++;};asks.length=0;fetched='';
+await context.loadPit('site-9','PIT-9');
+check(back===1&&fetched===''&&asks.length===0,'the open pit, pressed again, comes back with its changes');
+archivedAs('changed');
+await context.loadPit('site-9','PIT-9');
+check(fetched==='/api/load/site-9','with nothing changed it is read again');
+delete context.openRecord;
+
 // Replacing an unarchived draft never strands its durable photo queue.
 context.setRecordMode(null,null,false);
 els.pitid.textContent='DIRTY';
