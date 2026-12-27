@@ -89,7 +89,7 @@ body:has(.sending) .tb-mail{visibility:hidden}
    values read on snow, and keep iOS from zooming the page on every tap. */
 .ri input,.ri select,.ri textarea,.pitid{min-height:40px;padding:5px 14px 12px;font-size:16px;background-color:var(--surface-raised)}
 .ri textarea{width:auto;min-height:94px;margin:0 8px 8px 0;padding:7px 6px 4px 14px}   /* its grip clear of the card's round corner */
-.ri select{background-position:right 14px center}
+.ri select{background-position:right 14px center;padding-right:32px;text-overflow:ellipsis}   /* a long name ends before the arrow */
 /* The cell carries its field's focus ring, so the label and the value light
    together. It is inside the cell, because a card's round corner cuts a ring at
    the edge; there it is as round as the card, and square at the other corners
