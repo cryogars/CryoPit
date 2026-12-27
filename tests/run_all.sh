@@ -32,7 +32,7 @@ run() {
 run "density rules"        "$PYTHON_BIN" tests/test_density.py
 run "CSV export"           "$PYTHON_BIN" tests/test_csv_export.py
 run "sqlite guard"         "$PYTHON_BIN" tests/test_sqlite_guard.py
-run "one per data folder"  "$PYTHON_BIN" tests/test_one_per_folder.py
+run "starting and stopping" "$PYTHON_BIN" tests/test_start_and_stop.py
 run "density rail parity"  node tests/test_density_rail_parity.mjs
 run "density exact parity" node tests/test_density_exact_parity.mjs
 run "instrument states"     "$PYTHON_BIN" tests/test_instrument_state.py

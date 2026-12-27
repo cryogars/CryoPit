@@ -7,11 +7,14 @@ the server uses (environment, then .env), so the address opened is always the
 one being served.
 """
 import argparse
+import contextlib
 import errno
 import json
 import logging
 import os
+import signal
 import socket
+import sys
 import threading
 import time
 import urllib.request
@@ -164,12 +167,29 @@ def _one_log_handler(app):
     logging.basicConfig(format="[%(asctime)s] %(levelname)s in %(name)s: %(message)s")
 
 
+def _stop_like_control_c():
+    """Told to stop (docker stop, systemctl stop, the window closed), finish what is
+    under way first, as after Control-C. Otherwise the system ends CryoPit in the
+    middle of it, and in a container, where it is process 1, only by force."""
+    def stop(*_):
+        raise SystemExit(0)     # Waitress waits up to 5 s for what is under way
+    for name in ("SIGTERM", "SIGHUP"):
+        which = getattr(signal, name, None)         # Windows has no SIGHUP
+        if which and signal.getsignal(which) == signal.SIG_DFL:     # nohup ignores it: leave that
+            signal.signal(which, stop)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m cryopit", description="Start CryoPit.")
     parser.add_argument("--open", action="store_true",
                         help="also open CryoPit in the browser; if it is already running, only open it")
     args = parser.parse_args(argv)
+    # Into a log rather than a window, Python keeps back what is printed until
+    # there is a lot of it: docker logs and journalctl showed nothing.
+    with contextlib.suppress(AttributeError):       # no output at all, or a test's own
+        sys.stdout.reconfigure(line_buffering=True)
 
+    _stop_like_control_c()
     alone = hold_running_mark(DATA_DIR)
     # Start pressed twice: the first may need a moment before it answers.
     if args.open and _answers_within(0 if alone else 5):
@@ -221,7 +241,8 @@ def main(argv=None):
     except OSError as e:
         # Bind failures get a human answer instead of a traceback.
         raise _port_error(e) or e
-    print("\nCryoPit stopped.")
+    with contextlib.suppress(OSError):      # its window may be gone
+        print("\nCryoPit stopped.")
 
 
 if __name__ == "__main__":
