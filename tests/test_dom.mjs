@@ -414,6 +414,10 @@ if (window.collect) {
   [site.value, comments.value] = was;
 }
 
+// Chrome can translate a page. These two are read from the words on screen.
+check(["pitid", "loc"].every(id => document.getElementById(id).getAttribute("translate") === "no"),
+  "a translated page keeps the Pit ID and the Location as they were typed");
+
 // Text limits: a field takes its maxlength when it first takes focus, rows
 // added later included; the Pit ID, which is not an input, gets a ✖ in §1.
 {
