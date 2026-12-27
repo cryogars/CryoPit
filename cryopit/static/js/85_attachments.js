@@ -22,8 +22,8 @@ function _checklistYes(name){
 // shows the real numbers instead of a stale guess.
 let _attachInfo={counts:{},limits:__LIM_JSON__,total:__LIM_TOTAL__,stratPerLayer:__LIM_STRAT__,maxBytes:__LIM_BYTES__};
 // In-memory view of the durable IndexedDB outbox. Every entry is an object
-// carrying queue_id, File, category metadata and a queue status. The actual
-// recovery copy lives in IndexedDB until the server confirms storage.
+// carrying queue_id, what the file is, category metadata and a queue status. Its
+// bytes live in IndexedDB until the server confirms storage.
 let _pendingAttach={sheet:[],pitwall:[],stratigraphy:[]};
 function attachMsg(msg,kind){
   // §11-local message line: attachment problems belong next to the inputs,
@@ -258,7 +258,7 @@ async function _paintQueuedPhotos(){
   try{
     for(let left;(left=bare()).length;){
       const id=left[0].dataset.pic,item=_queuedPhoto(id);let made='';
-      if(item)try{made=await _smallPicture(item.file||item);}catch(e){}
+      if(item)try{made=await _smallPicture(await waitingPhoto(item));}catch(e){}
       _queuedPics.set(id,made);
     }
   }finally{_queuedPicBusy=false;}
@@ -280,17 +280,24 @@ async function _smallPicture(file){
 // The whole photograph, in the page. ← → go through the others beside it.
 let _shownPhoto=null,_shownUrl='';
 function _photosBeside(btn){return [...btn.closest('.photos').querySelectorAll('.photo-open:not([disabled])')].filter(b=>!/\.pdf$/i.test(b.dataset.name));}
-function showPhoto(btn){
-  const item=btn.dataset.queue&&_queuedPhoto(btn.dataset.queue),file=item&&(item.file||item);
-  if(!btn.dataset.full&&!file)return;
+async function showPhoto(btn){
+  const item=btn.dataset.queue&&_queuedPhoto(btn.dataset.queue),pdf=/\.pdf$/i.test(btn.dataset.name);
+  if(!btn.dataset.full&&!item)return;
+  if(pdf&&!item){window.open(btn.dataset.full,'_blank','noopener');return;}
+  const tab=pdf?window.open('','_blank'):null;   // at the press: later a browser refuses it
+  let file=null;
+  if(!pdf)_shownPhoto=btn;
+  if(item)try{file=await waitingPhoto(item);}
+  catch(e){if(tab)tab.close();attachMsg(`${btn.dataset.name}: ${e.message}`,'err');return;}
+  if(!pdf&&_shownPhoto!==btn)return;             // another was pressed, or it was closed
   const url=file?URL.createObjectURL(file):btn.dataset.full;
-  if(/\.pdf$/i.test(btn.dataset.name)){
-    window.open(url,'_blank','noopener');
-    if(file)setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(pdf){
+    if(tab)tab.location.replace(url);
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
     return;
   }
   if(_shownUrl)URL.revokeObjectURL(_shownUrl);
-  _shownPhoto=btn;_shownUrl=file?url:'';
+  _shownUrl=file?url:'';
   const all=_photosBeside(btn),i=all.indexOf(btn),layer=btn.closest('.photos').previousElementSibling;
   const where=[layer&&layer.classList.contains('lp-lbl')&&layer.textContent,all.length>1&&`${i+1} of ${all.length}`].filter(Boolean).join(' · ');
   _view(url,btn.dataset.name,where||btn.dataset.name,
@@ -365,21 +372,6 @@ async function deleteStoredAttachment(attachmentId,filename){
   }catch(e){attachMsg('Not deleted: '+e.message,'err');}
 }
 
-// Photographs are uploaded AS SHOT. An earlier version redrew anything over
-// 2000px through a canvas and re-encoded it as JPEG q0.8 — roughly a 75% cut in
-// pixels plus compression artefacts, applied silently, with the original never
-// leaving the phone. That is the app making a scientific decision: a pit-wall
-// overview survives it, but a crystal-card photo you would zoom into to argue
-// facets versus rounds does not.
-//
-// Dropping it also makes deduplication exact. The sha256 was computed on the
-// RE-ENCODED bytes, so the same photograph from two browsers produced two
-// fingerprints and looked like two different files. Sending the original means
-// the same picture is the same bytes everywhere.
-//
-// The 10 MB per-file limit still applies, and now applies to the real file — a
-// high-resolution camera can exceed it where a downscaled copy never would.
-function _downscale(file){ return Promise.resolve(file); }
 // What is wrong with a picked file, said while the camera is still at hand:
 // the server refuses what is no photo only at Archive, and one copied halfway
 // it keeps. 'none': no photo at all. 'cut': its end is missing; it is still
@@ -496,12 +488,17 @@ async function flushPendingAttachments(){
         item.status='uploading';item.error='';
         await updateQueuedAttachment(item,category).catch(()=>{});refreshAttachUI();
         attachMsg(`Uploading ${attempted} of ${total}…`,'');
-        let blob;
-        try{blob=(file.type==='application/pdf')?file:await _downscale(file);}catch(e){blob=file;}
+        let photo;
+        try{photo=await waitingPhoto(item);}
+        catch(e){
+          item.status='failed';item.error=e.message;
+          rejected.push({name:file.name,msg:item.error,category});b.rejected++;
+          await updateQueuedAttachment(item,category).catch(()=>{});continue;
+        }
         const fd=new FormData();
         fd.append('category',category);
         fd.append('queue_id',item.queue_id||'');
-        fd.append('file',blob,file.name);
+        fd.append('file',photo,file.name);
         try{
           const response=await apiFetch('/api/attach/'+encodeURIComponent(sid),{method:'POST',body:fd});
           const r=await response.json().catch(()=>({ok:false,msg:`upload failed (${response.status})`}));

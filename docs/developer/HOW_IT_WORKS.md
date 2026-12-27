@@ -41,7 +41,9 @@ knows it is the same pit.
 
 ## Photographs
 
-1. A chosen photo is kept in the browser (IndexedDB) with an id and a SHA-256.
+1. The bytes of a chosen photo are kept in the browser (IndexedDB), with an id and a
+   SHA-256. Not the file: it may be on a camera's card, and Safari cannot send a file
+   that comes out of IndexedDB.
 2. Archive sends the list of photos to expect (`attachment_uploads`), then each
    photo. Its id, size and SHA-256 say which one it is; its name is only shown.
 3. The server writes it to `.attachment-staging/`, moves it into `uploads/` and
@@ -51,7 +53,7 @@ knows it is the same pit.
 
 `/api/attachment/<site_id>/<attachment_id>` returns a stored file to its owner;
 with `?small`, a 320-pixel JPEG made on request and never stored. A browser that
-will not store photos (a private Safari window) keeps them in the page instead.
+will not store photos keeps them in the page instead.
 
 The type is read from the file's first bytes, not its name. HEIC becomes JPEG at
 quality 95 with no chroma subsampling, or is stored as it is if `pillow-heif` is

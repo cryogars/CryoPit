@@ -48,6 +48,7 @@ const dom = new JSDOM(html, {
 const { window } = dom;
 const { document } = window;
 window.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({ pits: [], attachments: [] }), blob: () => Promise.resolve(new window.Blob()) });
+window.File.prototype.arrayBuffer = async () => new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer;   // jsdom reads no files: each is a small photo
 // jsdom draws no dialogs: the page's question box is answered by reply(what it
 // says), true for its button (the red one when it has both) and false for Cancel.
 let reply = () => true, saidArchived = "";
@@ -2062,7 +2063,7 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   const keys = q.stratigraphy.map(x => x.key);
   check(keys.join(",") === "100 62,100 62,62 45",
         `each photo carries the layer it was attached from (got ${keys.join(",")})`);
-  check(q.stratigraphy.every(x => x.file instanceof window.File),
+  check(q.stratigraphy.every(x => x.file.name && x.chosen instanceof window.File),
         "the queue holds {file, top, bottom}, not bare Files");
   window.eval("refreshLayerCams()");
   check(cam(rows[0]).querySelector(".cam-n").textContent === "2" &&

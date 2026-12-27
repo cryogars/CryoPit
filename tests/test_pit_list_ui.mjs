@@ -105,6 +105,7 @@ function open(env, before = () => {}) {
     runScripts: "dangerously", url: "http://localhost:8502/", virtualConsole: vc, pretendToBeVisual: true,
     beforeParse(window) {
       window.fetch = stubFetch(window);
+      window.Blob.prototype.arrayBuffer ||= function () { return new Promise((done, fail) => { const r = new window.FileReader(); r.onload = () => done(r.result); r.onerror = () => fail(r.error); r.readAsArrayBuffer(this); }); };   // jsdom has none
       window.confirm = () => true;
       window.HTMLDialogElement.prototype.showModal = function () { this.returnValue = "discard"; this.dispatchEvent(new window.Event("close")); };
       window.IntersectionObserver = class {
@@ -372,7 +373,7 @@ check(errors.length === 0, "no runtime errors" + (errors.length ? " -> " + error
   const storage = {
     async open() { return true; },
     async getByContext(key) { return [...kept.values()].filter(r => r.context_key === key).map(r => ({ ...r })); },
-    async put(r) { kept.set(r.queue_id, { ...r }); }, async del(id) { kept.delete(id); },
+    async put(r, b) { kept.set(r.queue_id, { ...kept.get(r.queue_id), ...r, ...(b ? { bytes: b } : {}) }); }, async bytes(id) { return kept.get(id)?.bytes || null; }, async del(id) { kept.delete(id); },
     async clearContext(key) { for (const [id, r] of kept) if (r.context_key === key) kept.delete(id); },
     async rebind(from, to) { for (const [id, r] of kept) if (r.context_key === from) kept.set(id, { ...r, context_key: to }); },
   };

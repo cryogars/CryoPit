@@ -1,7 +1,7 @@
 // -------------------------------------------------------------------------
 // DURABLE PHOTO OUTBOX
 //
-// Selected files are first written to IndexedDB. IndexedDB is not the archive;
+// Selected photos are first written to IndexedDB. IndexedDB is not the archive;
 // it is a browser-side outbox that survives refreshes, browser restarts and a
 // temporary loss of connectivity. The server remains authoritative. A local
 // record is deleted only after the server confirms that the file is stored (or
@@ -55,7 +55,7 @@ function _nativeOutboxAdapter(){
   let dbp=null;
   function open(){
     if(dbp)return dbp;
-    dbp=new Promise((resolve,reject)=>{
+    const opening=new Promise((resolve,reject)=>{
       if(!globalThis.indexedDB){reject(new Error('IndexedDB is unavailable'));return;}
       const req=indexedDB.open(ATTACH_OUTBOX_DB,ATTACH_OUTBOX_VERSION);
       // Version 1 is the only one, so this runs once: on a new database.
@@ -63,71 +63,79 @@ function _nativeOutboxAdapter(){
         req.result.createObjectStore(ATTACH_OUTBOX_STORE,{keyPath:'queue_id'})
           .createIndex('context_key','context_key',{unique:false});
       };
-      req.onsuccess=()=>resolve(req.result);
+      req.onsuccess=()=>{req.result.onclose=()=>forget(opening);resolve(req.result);};
       req.onerror=()=>reject(req.error||new Error('Could not open IndexedDB'));
       req.onblocked=()=>reject(new Error('IndexedDB upgrade is blocked by another CryoPit tab'));
     });
-    return dbp;
+    opening.catch(()=>forget(opening));
+    return dbp=opening;
+  }
+  function forget(connection){if(dbp===connection)dbp=null;}
+  // One transaction. A phone closes the connection of a page that was away for a
+  // while; it is opened again then, once.
+  async function within(mode,work,again=true){
+    const connection=open();
+    try{
+      const tx=(await connection).transaction(ATTACH_OUTBOX_STORE,mode);
+      return await work(tx.objectStore(ATTACH_OUTBOX_STORE),tx);
+    }catch(e){
+      if(!again||!e||(e.name!=='InvalidStateError'&&!/connection/i.test(e.message)))throw e;
+      forget(connection);
+      return within(mode,work,false);
+    }
   }
   function reqp(req){return new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('IndexedDB request failed'));});}
   // A refused write names its error on the request; the transaction's own is
   // still empty then.
   function done(tx){return new Promise((resolve,reject)=>{
     const fail=e=>reject((e.target&&e.target.error)||tx.error||new Error('This browser did not store it'));
-    tx.oncomplete=resolve;tx.onerror=fail;tx.onabort=fail;
+    tx.oncomplete=()=>resolve();tx.onerror=fail;tx.onabort=fail;
   });}
-  async function getByContext(contextKey){
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readonly');
-    const req=tx.objectStore(ATTACH_OUTBOX_STORE).index('context_key').getAll(contextKey);
-    return reqp(req);
+  function getByContext(contextKey){
+    return within('readonly',store=>reqp(store.index('context_key').getAll(contextKey)));
   }
-  async function summarizeAll(){
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readonly');
-    const store=tx.objectStore(ATTACH_OUTBOX_STORE);
-    const total=reqp(store.count());
-    // Count distinct contexts with a key cursor. This deliberately avoids
-    // getAll(): queued records contain full-size File blobs, and the workspace
-    // needs counts only, not every photograph loaded into memory.
-    const contexts=new Promise((resolve,reject)=>{
-      let count=0;
-      const req=store.index('context_key').openKeyCursor(null,'nextunique');
-      req.onsuccess=()=>{const cursor=req.result;if(!cursor){resolve(count);return;}count++;cursor.continue();};
-      req.onerror=()=>reject(req.error||new Error('IndexedDB context summary failed'));
+  function summarizeAll(){
+    return within('readonly',async store=>{
+      const total=reqp(store.index('context_key').count());
+      const contexts=new Promise((resolve,reject)=>{
+        let count=0;
+        const req=store.index('context_key').openKeyCursor(null,'nextunique');
+        req.onsuccess=()=>{const cursor=req.result;if(!cursor){resolve(count);return;}count++;cursor.continue();};
+        req.onerror=()=>reject(req.error||new Error('IndexedDB context summary failed'));
+      });
+      const [totalCount,contextCount]=await Promise.all([total,contexts]);
+      return{total:totalCount,contexts:contextCount};
     });
-    const [totalCount,contextCount]=await Promise.all([total,contexts]);
-    return{total:totalCount,contexts:contextCount};
   }
-  async function put(record){
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
-    tx.objectStore(ATTACH_OUTBOX_STORE).put(record);
-    await done(tx);
+  // A photo is two records, written and deleted together: what is known about it,
+  // which changes, and its bytes, which are written once. They are bytes and not the
+  // file because Safari loses its hold on a stored file when the page was away, and
+  // of one that it has it sends nothing. Only the first record is in the index.
+  const itsBytes=id=>id+'/bytes';
+  function put(record,bytes){return within('readwrite',(store,tx)=>{
+    const old=store.get(record.queue_id);
+    old.onsuccess=()=>{store.put({...old.result,...record});};
+    if(bytes)store.put({queue_id:itsBytes(record.queue_id),bytes});
+    return done(tx);
+  });}
+  async function bytes(queueId){
+    const kept=await within('readonly',store=>reqp(store.get(itsBytes(queueId))));
+    return kept?kept.bytes:null;
   }
-  async function del(queueId){
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
-    tx.objectStore(ATTACH_OUTBOX_STORE).delete(queueId);
-    await done(tx);
-  }
+  function drop(store,queueId){store.delete(queueId);store.delete(itsBytes(queueId));}
+  function del(queueId){return within('readwrite',(store,tx)=>{drop(store,queueId);return done(tx);});}
   async function clearContext(contextKey){
     const rows=await getByContext(contextKey);
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
-    const store=tx.objectStore(ATTACH_OUTBOX_STORE);
-    rows.forEach(r=>store.delete(r.queue_id));
-    await done(tx);
+    return within('readwrite',(store,tx)=>{rows.forEach(r=>drop(store,r.queue_id));return done(tx);});
   }
   async function rebind(oldKey,newKey){
     const rows=await getByContext(oldKey);
-    const db=await open();
-    const tx=db.transaction(ATTACH_OUTBOX_STORE,'readwrite');
-    const store=tx.objectStore(ATTACH_OUTBOX_STORE);
-    rows.forEach(r=>store.put({...r,context_key:newKey,updated_at:new Date().toISOString()}));
-    await done(tx);
+    return within('readwrite',(store,tx)=>{
+      rows.forEach(r=>store.put({...r,context_key:newKey,updated_at:new Date().toISOString()}));
+      return done(tx);
+    });
   }
-  return{open,getByContext,summarizeAll,put,del,clearContext,rebind};
+  return{open,getByContext,summarizeAll,put,bytes,del,clearContext,rebind};
 }
 // Deliberately NOT spelled with leading-and-trailing double underscores in
 // upper case. The page is assembled by substituting tokens of exactly that
@@ -177,16 +185,20 @@ async function _checkAttachmentQuota(bytes){
     throw new Error(`Not enough browser storage to queue this file (${Math.ceil(bytes/1048576)} MB needed).`);
   }
 }
-async function _attachmentSha256(file){
-  if(!globalThis.crypto||!crypto.subtle||typeof file.arrayBuffer!=='function')return null;
-  const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+async function _attachmentSha256(bytes){
+  if(!globalThis.crypto||!crypto.subtle)return null;
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
   return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+const _aboutFile=f=>({name:f.name||'',type:f.type||'',size:f.size||0,lastModified:f.lastModified||0});
+// item.file says what the photo is. Its bytes are in the store; item.chosen is the
+// file as it was picked, for a browser that stores none.
 function _recordToPending(record){
   return{
     queue_id:record.queue_id,
     context_key:record.context_key,
-    file:record.file,
+    file:_aboutFile({name:record.filename,type:record.mime_type,size:record.size,lastModified:record.last_modified}),
+    chosen:record.file||null,
     top:record.top_cm,
     bottom:record.bottom_cm,
     key:record.layer_key||'',
@@ -202,7 +214,6 @@ function _pendingToRecord(item,category){
     queue_id:item.queue_id,
     context_key:item.context_key||_attachmentContextKey,
     category,
-    file:f,
     filename:f.name||'',
     mime_type:f.type||'',
     size:f.size||0,
@@ -236,6 +247,7 @@ async function restoreAttachmentQueue(siteId=_loaded_site_id,{announce=true}={})
   _attachmentRestoring=true;
   try{
     const key=_attachmentContextKey,rows=await _attachmentOutboxAdapter.getByContext(key);
+    for(const r of rows||[])await _takeOverFile(r);
     if(key!==_attachmentContextKey)return 0;   // another pit was opened meanwhile
     _replacePendingFromRecords(rows||[]);
     if(announce&&rows&&rows.length)attachMsg(`${rows.length} photograph${rows.length===1?'':'s'} restored from this browser.`,'ok');
@@ -252,7 +264,8 @@ async function bindAttachmentQueueToSite(siteId){
   const oldKey=_attachmentContextKey||attachmentContextKey(null);
   const newKey=attachmentContextKey(siteId);
   if(oldKey!==newKey&&_attachmentOutboxAvailable){
-    await _attachmentOutboxAdapter.rebind(oldKey,newKey);
+    // The pit is archived and the page has its photos: they are sent all the same.
+    try{await _attachmentOutboxAdapter.rebind(oldKey,newKey);}catch(e){console.warn(e);}
   }
   _attachmentContextKey=newKey;
   for(const category of ['sheet','pitwall','stratigraphy']){
@@ -304,9 +317,30 @@ async function confirmQueuedAttachment(item,category){
   const i=q.findIndex(x=>x===item||x.queue_id===item.queue_id);if(i>=0)q.splice(i,1);
 }
 
-// A private Safari window opens the database and then refuses every photo. It is
-// used as a browser without one: photos wait in the page, which says so. Not
-// for a full disk, nor once this browser has stored a photo.
+// Until 1.2.0 the store held the file itself.
+async function _takeOverFile(record){
+  if(!record.file)return;
+  try{
+    const bytes=await record.file.arrayBuffer();
+    await _queueWrite(()=>_attachmentOutboxAdapter.put({...record,file:null},bytes));
+    record.file=null;
+  }catch(e){}
+}
+// A waiting photo, to show or to send: as it was taken, never made smaller, which
+// could cost what a crystal card shows.
+async function waitingPhoto(item){
+  const f=item.file||item;let bytes=null;
+  if(item.queue_id&&_attachmentOutboxAvailable)try{bytes=await _attachmentOutboxAdapter.bytes(item.queue_id);}catch(e){}
+  if(!bytes)try{
+    bytes=await Promise.race([(item.chosen||item).arrayBuffer(),new Promise((_,late)=>setTimeout(late,30000))]);
+  }catch(e){}   // it was on a camera's card that is gone
+  if(!bytes)throw new Error('it can no longer be read. Remove it and add it again.');
+  return new File([bytes],f.name||'',{type:f.type||''});
+}
+
+// A browser can open the database and then refuse every photo. It is used as a
+// browser without one: photos wait in the page, which says so. Not for a full
+// disk, nor once this browser has stored a photo.
 async function _keepsNoPhotos(e){
   if(e&&e.name==='QuotaExceededError')return false;
   try{if((await _attachmentOutboxAdapter.summarizeAll()).total)return false;}catch(err){}
@@ -319,7 +353,7 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
   const added=[],duplicates=[],failed=[];
   for(const file of files){
     const item={
-      queue_id:_attachmentUuid(),context_key:_attachmentContextKey||attachmentContextKey(),file,
+      queue_id:_attachmentUuid(),context_key:_attachmentContextKey||attachmentContextKey(),file:_aboutFile(file),chosen:file,
       top:meta.top==null?null:meta.top,bottom:meta.bottom==null?null:meta.bottom,
       key:meta.key||'',checksum:null,status:'saving',error:'',created_at:new Date().toISOString(),
     };
@@ -329,7 +363,8 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
         throw new Error(`${file.name} is larger than the ${Math.floor(_attachInfo.maxBytes/1048576)} MB file limit.`);
       }
       await _checkAttachmentQuota(file.size||0);
-      item.checksum=await _attachmentSha256(file);
+      const bytes=await file.arrayBuffer().catch(()=>{throw new Error('it cannot be read');});
+      item.checksum=await _attachmentSha256(bytes);
       // the very same file, wherever it waits in this pit
       const as=item.checksum&&Object.keys(_pendingAttach)
         .find(c=>_pendingAttach[c].some(x=>x!==item&&x.checksum===item.checksum));
@@ -339,7 +374,7 @@ async function _queueAttachmentFilesImpl(category,files,meta={}){
       }
       item.status=_attachmentOutboxAvailable?'queued':'volatile';
       if(!_attachmentOutboxAvailable)item.error='IndexedDB unavailable; this file will be lost if the page closes.';
-      if(_attachmentOutboxAvailable)try{await _queueWrite(()=>_attachmentOutboxAdapter.put(_pendingToRecord(item,category)));}
+      if(_attachmentOutboxAvailable)try{await _queueWrite(()=>_attachmentOutboxAdapter.put(_pendingToRecord(item,category),bytes));}
       catch(e){if(!await _keepsNoPhotos(e))throw e;item.status='volatile';}
       added.push(item);
     }catch(e){

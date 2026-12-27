@@ -13,12 +13,13 @@ function check(cond,label){
   passed++;console.log('PASS',label);
 }
 
-const rows=new Map();
+const rows=new Map(),kept=new Map();   // what is known about a photo, and its bytes
 const adapter={
   async open(){return true;},
   async getByContext(key){return [...rows.values()].filter(r=>r.context_key===key).map(r=>({...r}));},
-  async put(record){rows.set(record.queue_id,{...record});},
-  async del(id){rows.delete(id);},
+  async put(record,bytes){rows.set(record.queue_id,{...rows.get(record.queue_id),...record});if(bytes)kept.set(record.queue_id,bytes);},
+  async bytes(id){return kept.get(id)||null;},
+  async del(id){rows.delete(id);kept.delete(id);},
   async summarizeAll(){return{total:rows.size,contexts:0};},
   async clearContext(key){for(const [id,r] of rows)if(r.context_key===key)rows.delete(id);},
   async rebind(oldKey,newKey){for(const [id,r] of rows)if(r.context_key===oldKey)rows.set(id,{...r,context_key:newKey});},
@@ -160,6 +161,69 @@ check(storageMap.get('cp-attachment-draft-id')!==oldDraft,'New pit rotates the d
   context.renderAttachmentOutboxState();
   check(/only while this page is open/.test(outboxEl.textContent),'and says it lasts only while the page is open');
   adapter.put=kept;
+}
+
+{ // The browser's own store. A phone closes its connection when the page was away for a while.
+  const kept=new Map(),connections=[],lost=()=>Object.assign(new Error('The database connection is closing.'),{name:'InvalidStateError'});
+  const request=work=>{const r={};queueMicrotask(()=>{try{r.result=work();}catch(e){r.error=e;r.onerror({target:r});return;}r.onsuccess();});return r;};
+  const connect=()=>{
+    const db={open:true,transaction(){
+      if(!db.open)throw lost();
+      const tx={};setTimeout(()=>tx.oncomplete&&tx.oncomplete());
+      tx.objectStore=()=>({get:id=>request(()=>kept.get(id)),put:r=>{kept.set(r.queue_id,r);},delete:id=>{kept.delete(id);},
+        index:()=>({getAll:key=>request(()=>[...kept.values()].filter(r=>r.context_key===key))})});
+      return tx;
+    }};
+    connections.push(db);return db;
+  };
+  context.indexedDB={open:()=>request(connect)};
+  const store=vm.runInContext('_nativeOutboxAdapter()',context),picture=new Uint8Array([1,2,3]).buffer;
+  await store.put({queue_id:'a',context_key:'draft:1'},picture);
+  connections[0].open=false;
+  await store.put({queue_id:'b',context_key:'draft:1'},picture);
+  check(kept.size===4&&connections.length===2,'a photo is stored though the connection was closed');
+  const own=kept.get('a/bytes');
+  await store.put({queue_id:'a',context_key:'draft:1',status:'failed'});
+  check(kept.get('a/bytes')===own&&kept.get('a').status==='failed','what is known about it changes, its bytes are not written again');
+  check(!('context_key'in own)&&await store.bytes('a')===picture&&await store.bytes('x')===null,'they are read by themselves, and not with the list');
+  connections[1].open=false;
+  await Promise.all([store.rebind('draft:1','site:1'),store.getByContext('site:1')]);
+  check(['a','b'].every(id=>kept.get(id).context_key==='site:1'),'the photos go along with their pit');
+  connections.at(-1).open=false;
+  await store.del('a');await store.clearContext('site:1');
+  check(!kept.size,'and are gone when they were sent or taken off');
+  context.indexedDB={open:()=>request(()=>{throw new Error('No store here');})};
+  const none=vm.runInContext('_nativeOutboxAdapter()',context);
+  check(await none.put({queue_id:'c'}).then(()=>false,e=>e.message==='No store here'),'a store that does not open says why');
+  context.indexedDB={open:()=>request(connect)};
+  await none.put({queue_id:'c',context_key:'draft:2'});
+  check(kept.has('c'),'and is tried again the next time');
+}
+
+{ // The pit is archived, but that its photos belong to it could not be noted.
+  const rebind=adapter.rebind,warn=console.warn;
+  vm.runInContext('_attachmentOutboxAvailable=true;_loaded_site_id=null;initAttachmentOutbox()',context);
+  await context.awaitAttachmentQueueReady();await context.discardAttachmentQueue({rotateDraft:true});
+  await context.queueAttachmentFiles('pitwall',[new File([new Uint8Array([4,2])],'last.jpg',{type:'image/jpeg'})]);
+  adapter.rebind=async()=>{throw new Error('disk full');};console.warn=()=>{};
+  await context.bindAttachmentQueueToSite('site-9');console.warn=warn;adapter.rebind=rebind;
+  check(context._pendingAttach.pitwall[0].context_key==='site:site-9','they are sent with the pit all the same');
+}
+
+{ // Waiting since 1.2.0, which stored the file itself.
+  await context.discardAttachmentQueue();
+  const file=new File([new Uint8Array([6,6,6])],'before.jpg',{type:'image/jpeg'});
+  const key=vm.runInContext('_attachmentContextKey',context),about={context_key:key,category:'pitwall',filename:'before.jpg',mime_type:'image/jpeg',size:3,status:'queued'};
+  rows.set('v1',{...about,queue_id:'v1',created_at:'1',file});
+  rows.set('v2',{...about,queue_id:'v2',created_at:'2',file:{arrayBuffer:async()=>{throw new Error('gone');}}});
+  await context.restoreAttachmentQueue('site-9');
+  const [one,two]=context._pendingAttach.pitwall;
+  check(!rows.get('v1').file&&kept.get('v1').byteLength===3,'its bytes are taken over');
+  const sent=await context.waitingPhoto(one);
+  check(sent.name==='before.jpg'&&sent.type==='image/jpeg'&&new Uint8Array(await sent.arrayBuffer()).join()==='6,6,6','and it can be sent');
+  await context.updateQueuedAttachment(two,'pitwall');
+  check(rows.get('v2').file,'one that cannot be read now is kept as it is');
+  check(await context.waitingPhoto(two).then(()=>false,e=>/no longer be read. Remove it/.test(e.message)),'and says what to do');
 }
 
 console.log(`${passed} durable attachment-outbox tests passed`);

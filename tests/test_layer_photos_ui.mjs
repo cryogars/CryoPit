@@ -43,7 +43,7 @@ async function open({ layers = [[62, 45], [45, 30], [30, 0]], photos = [], uploa
       w.cryopitOutboxAdapter__test = {
         async open() {}, async getByContext(key) { return [...page.rows.values()].filter(r => r.context_key === key).map(r => ({ ...r })); },
         async summarizeAll() { return { total: page.rows.size, contexts: 1 }; },
-        async put(r) { page.rows.set(r.queue_id, { ...r }); }, async del(id) { page.rows.delete(id); },
+        async put(r, b) { page.rows.set(r.queue_id, { ...page.rows.get(r.queue_id), ...r, ...(b ? { bytes: b } : {}) }); }, async bytes(id) { return page.rows.get(id)?.bytes || null; }, async del(id) { page.rows.delete(id); },
         async clearContext() {}, async rebind(from, to) { page.rows.forEach(r => { if (r.context_key === from) r.context_key = to; }); },
       };
       w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
@@ -193,7 +193,7 @@ async function open({ layers = [[62, 45], [45, 30], [30, 0]], photos = [], uploa
 
 // ---------- corrected on a laptop while a photograph waits in the phone
 {
-  const waits = { queue_id: "q1", context_key: "site:s1", category: "stratigraphy", file: { name: "p.jpg", size: 9 }, top_cm: 62, bottom_cm: 45, layer_key: "62 45", status: "queued", created_at: "1" };
+  const waits = { queue_id: "q1", context_key: "site:s1", category: "stratigraphy", filename: "p.jpg", mime_type: "image/jpeg", size: 9, bytes: Uint8Array.from(JPG).buffer, top_cm: 62, bottom_cm: 45, layer_key: "62 45", status: "queued", created_at: "1" };
   const p = await open({ layers: [[62, 40], [40, 0]], queue: [waits], uploads: [{ queue_id: "q1", category: "stratigraphy", filename: "p.jpg", top_cm: 62, bottom_cm: 40, status: "pending" }] });
   same([p.cams(), p.list()], [["62–40: 1", "40–0: 0"], ["62–40 cm: p"]], "the phone shows it under the layer as it is now");
   await p.archive();

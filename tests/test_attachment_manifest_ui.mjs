@@ -6,11 +6,11 @@ import { webcrypto } from 'node:crypto';
 let passed=0;
 function check(cond,label){if(!cond)throw new Error(`FAIL ${label}`);passed++;console.log('PASS',label);}
 
-const rows=new Map();
+const rows=new Map(),kept=new Map();   // what is known about a photo, and its bytes
 const adapter={
   async open(){return true;},
   async getByContext(key){return [...rows.values()].filter(r=>r.context_key===key).map(r=>({...r}));},
-  async put(r){rows.set(r.queue_id,{...r});},async del(id){rows.delete(id);},
+  async put(r,b){rows.set(r.queue_id,{...rows.get(r.queue_id),...r});if(b)kept.set(r.queue_id,b);},async bytes(id){return kept.get(id)||null;},async del(id){rows.delete(id);kept.delete(id);},
   async clearContext(key){for(const [id,r] of rows)if(r.context_key===key)rows.delete(id);},
   async rebind(oldKey,newKey){for(const [id,r] of rows)if(r.context_key===oldKey)rows.set(id,{...r,context_key:newKey});},
 };
