@@ -294,10 +294,7 @@ def test_manifest_fields_of_the_wrong_kind_are_refused_not_a_crash():
     reset()
     data = b"\xff\xd8\xffKIND"
     for field, value, text in (("category", 5, "invalid category"),
-                               ("filename", ["a.jpg"], "valid filename"),
-                               ("filename", "pit\ud800.jpg", "valid filename"),
-                               ("filename", "pit\x00.jpg", "valid filename"),
-                               ("filename", "pit\n.jpg", "valid filename")):
+                               ("filename", ["a.jpg"], "valid filename")):
         row = manifest_row(data, filename="ok.jpg")
         row[field] = value
         result = lifecycle.archive_payload(payload(pid="KIND", manifest=[row]), None, render_ok)
@@ -307,6 +304,29 @@ def test_manifest_fields_of_the_wrong_kind_are_refused_not_a_crash():
     row["mime_type"] = 7
     result = lifecycle.archive_payload(payload(pid="KINDMIME", manifest=[row]), None, render_ok)
     assert result["ok"], result
+
+
+def test_an_odd_name_never_keeps_a_photograph_or_its_pit_out():
+    # A line break in the name refused the whole pit, and a space at either end
+    # was cut from the manifest but not from the upload: it never matched.
+    reset()
+    for i, (name, kept) in enumerate({
+            "  spaced  .jpg": "spaced  .jpg", "wall.jpg ": "wall.jpg", "pit\n.jpg": "pit .jpg",
+            "pit\x00.jpg": "pit .jpg", "pit\ud800.jpg": "pit .jpg", "": "photo", "\n": "photo",
+            "a%22b.jpg": "a%22b.jpg", "Screenshot 9.41.07\u202fAM.png": "Screenshot 9.41.07\u202fAM.png",
+            "L" * 300 + ".jpg": "L" * 255}.items()):
+        data = b"\xff\xd8\xffODD" + bytes([i])
+        row = manifest_row(data, filename=name)
+        archived = lifecycle.archive_payload(payload(pid=f"ODD{i}", manifest=[row]), None, render_ok)
+        assert archived["ok"], (name, archived)
+        response, code = call_attach(archived["site_id"], dict(row, filename="as the browser writes it"), data)
+        assert code == 200 and response["ok"], (name, response)
+        conn = sqlite3.connect(DB_FILE)
+        try:
+            assert conn.execute("SELECT original_filename,status FROM attachment_uploads WHERE queue_id=?",
+                                (row["queue_id"],)).fetchone() == (kept, "stored"), name
+        finally:
+            conn.close()
 
 
 def test_manifest_file_cap_follows_configured_attachment_limit():

@@ -157,6 +157,14 @@ def normalize_queue_id(value):
         raise ValueError(f"invalid photo queue_id: {value!r}") from exc
 
 
+def _photo_name(text):
+    """A photograph's own name in one plain line. It is only shown, so an odd
+    one is no reason to refuse the photograph, or the pit."""
+    for odd in (_SURROGATE_RE, _CONTROL_RE, _LINE_BREAK_RE):
+        text = odd.sub(" ", text)
+    return text.strip()[:255].strip() or "photo"
+
+
 def _attachment_manifest(payload):
     """Validate and normalize the browser's durable photo-outbox manifest.
 
@@ -183,9 +191,9 @@ def _attachment_manifest(payload):
         if category not in ATTACH_CATEGORIES:
             raise ValueError(f"Photo manifest row {i} has an invalid category.")
         filename = item.get("filename")
-        filename = filename.strip() if isinstance(filename, str) else ""
-        if not filename or len(filename) > 255 or not _one_plain_line(filename):
+        if not isinstance(filename, str):
             raise ValueError(f"Photo manifest row {i} needs a valid filename.")
+        filename = _photo_name(filename)
         mime = item.get("mime_type")
         mime = mime[:127] if isinstance(mime, str) and _one_plain_line(mime) else None
         size = item.get("size_bytes")

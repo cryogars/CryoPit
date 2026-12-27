@@ -885,7 +885,6 @@ def _api_attach(site_id):
 
     converted = None
     try:
-        original_filename = os.path.basename(f.filename or "")
         ext = _sniff(inbound.head)
         if ext is None:
             return jsonify({"ok": False,
@@ -914,7 +913,7 @@ def _api_attach(site_id):
         with attachment_lock():
             return _api_attach_prepared_locked(
                 site_id, category, queue_id,
-                original_filename, inbound, source_path, digest, ext, converted_from
+                inbound, source_path, digest, ext, converted_from
             )
     finally:
         # Conversion output is either atomically adopted below or remains a
@@ -925,8 +924,7 @@ def _api_attach(site_id):
 
 
 def _api_attach_prepared_locked(site_id, category, queue_id,
-                                original_filename, inbound, source_path, digest, ext,
-                                converted_from):
+                                inbound, source_path, digest, ext, converted_from):
     """Validate/publish one prepared disk-staged upload; caller holds lifecycle lock."""
     client_digest = inbound.sha256
     original_size = inbound.size_bytes
@@ -1004,10 +1002,8 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
         # Its layer is the one the pit was archived with. Its depth may have been
         # corrected since, on another device (layer_photos.py).
         top_cm, bottom_cm = expected[6], expected[7]
-        if expected[3] != original_filename:
-            conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Upload filename does not match its archive manifest."}), 409
+        # Not its name: browsers write a quote, a space or a line break in it each
+        # their own way, and the photograph would wait for ever.
         if expected[4] is not None and expected[4] != original_size:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,
