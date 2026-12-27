@@ -3300,6 +3300,28 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   paint([], []); check(box.style.display === "none", "and goes when there is nothing to say");
   delete cell.getBoundingClientRect; delete main.scrollBy;
 }
+// A screen reader has a name for every control, in rows that came later too; the
+// boxes of one table are told apart, and a layer's photos do not count as a row.
+{
+  window.eval("['t','d','l','s','s','sa'].forEach(t=>addRow(t))");
+  const layers = [...document.querySelectorAll("#sb tr:not(.lp-row)")];
+  const photos = document.createElement("tr"); photos.className = "lp-row"; layers[0].after(photos);
+  window.eval("enhanceCryoPitUI()");
+  const byId = id => document.getElementById(id), text = el => el ? el.textContent.trim() : "";
+  const named = el => el.getAttribute("aria-label") || (el.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => text(byId(id))).join(" ").trim()
+    || text(el.closest("label")) || (el.id && text(document.querySelector(`label[for="${el.id}"]`))) || (el.tagName === "BUTTON" && (text(el) || el.title)) || "";
+  const all = [...document.querySelectorAll("button,input:not([type=hidden]),select,textarea")].filter(el => !el.closest("dialog,[hidden]") && el.style.display !== "none");
+  const none = all.filter(el => !named(el)).map(el => el.outerHTML.slice(0, 90));
+  check(all.length > 150 && !none.length, `every control has a name (${all.length}; without: ${none.slice(0, 3)})`);
+  const twice = [...document.querySelectorAll("table")].flatMap(t => {
+    const names = [...t.querySelectorAll("input,select,.del")].map(named);
+    return names.filter((n, i) => names.indexOf(n) !== i);
+  });
+  check(!twice.length, `no two boxes of a table have the same (${[...new Set(twice)].slice(0, 4)})`);
+  check(byId("ib-s-b").getAttribute("aria-label") === "SWE (mm), Sample B", byId("ib-s-b").getAttribute("aria-label"));
+  check(layers.at(-1).querySelector(".del").getAttribute("aria-label") === `Remove row ${layers.length}`, "the row's number is the layer's");
+  photos.remove(); window.eval("['tb','db','lb','sb','ssab'].forEach(id=>document.getElementById(id).replaceChildren());tick()");
+}
 // A placeholder collision once made this file exit before a single assertion,
 // and a later synchronous loop made it hang before the final count. Keep a
 // floor below the current ~320 assertions so CI cannot report a misleading

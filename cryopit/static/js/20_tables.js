@@ -216,7 +216,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.1"></td>
       <td><input type="number" step="0.1"></td>
       <td><input type="number" step="0.1"></td>
-      <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
+      <td><select class="gsel">${grainOptions()}</select></td>
       <td><select>${so(H)}</select></td>
       <td><select>${so(W)}</select></td>
       ${dcell}
@@ -231,7 +231,7 @@ function addRow(t,focus){
       <td><input type="number" step="0.001"></td>
       <td><input type="number" step="0.01"></td>
       <td><input type="number" step="0.01"></td>
-      <td><select class="gsel" aria-label="Grain type">${grainOptions()}</select></td>
+      <td><select class="gsel">${grainOptions()}</select></td>
       <td><input type="text"></td>
       <td><button class="del" onclick="delRow(this)">${DEL_ICON}</button></td>`;
   }

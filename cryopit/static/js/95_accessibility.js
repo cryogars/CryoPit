@@ -15,7 +15,7 @@
       // so that "Yes" is heard as Standing water's
       card.querySelectorAll('.toggles').forEach(set=>{set.setAttribute('role','group');set.setAttribute('aria-labelledby',label.id);});
       card.querySelectorAll('input,select,textarea,[contenteditable="true"]').forEach(control=>{
-        const wrapped=control.closest&&control.closest('label');
+        const wrapped=control.closest&&control.closest('label,table');   // a table's: labelTableControls()
         if(!wrapped&&!control.getAttribute('aria-label')&&!control.getAttribute('aria-labelledby')){
           control.setAttribute('aria-labelledby',label.id);
         }
@@ -27,13 +27,19 @@
     document.querySelectorAll('table').forEach(table=>{
       // a hidden heading (density per layer, when it is off) has no cell under it
       const headers=[...table.querySelectorAll('thead th')].filter(h=>h.style.display!=='none').map(h=>cleanLabel(h.textContent));
-      table.querySelectorAll('tbody tr').forEach((row,rowIndex)=>{
+      let number=0;
+      table.querySelectorAll('tbody tr').forEach(row=>{
+        if(!row.classList.contains('lp-row'))number++;   // a layer's photos are not a row of their own
+        const first=row.firstElementChild,named=first&&!first.querySelector('input,select,textarea,button')&&cleanLabel(first.textContent);
+        const which=named?`${headers[0]||''} ${named}`.trim():`row ${number}`;   // "Sample A" of the interval board
         [...row.children].forEach((cell,colIndex)=>{
-          const heading=headers[colIndex];if(!heading)return;
+          const heading=headers[colIndex],del=cell.querySelector('.del');
+          if(del)del.setAttribute('aria-label',`Remove row ${number}`);
+          if(!heading)return;
           if(!cell.dataset.h&&!row.classList.contains('lp-row'))cell.dataset.h=heading;   // its label when the row is a card
           cell.querySelectorAll('input,select,textarea,button').forEach(control=>{
             // its own row's number still, after rows are removed or sorted
-            const name=`${heading}, row ${rowIndex+1}`,had=control.getAttribute('aria-label');
+            const name=`${heading}, ${which}`,had=control.getAttribute('aria-label');
             if(had===name||had&&control.dataset.rowName!==had||control.getAttribute('aria-labelledby'))return;
             control.setAttribute('aria-label',name);control.dataset.rowName=name;
           });
