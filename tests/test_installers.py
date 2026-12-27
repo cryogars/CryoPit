@@ -230,6 +230,24 @@ def test_cryopit_python_is_used_as_given_or_the_install_stops():
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_a_folder_python_cannot_work_in_is_named_before_anything_is_made():
+    # "Field 12/27" in Finder is "Field 12:27" to every program, and Python's
+    # own words were "contains the PATH separator".
+    import shutil
+    import tempfile
+    for installer, shown in ((MAC_INSTALLER, "has a / in its name"), (LINUX_INSTALLER, "has a : in its name")):
+        tmp = Path(tempfile.mkdtemp(prefix="cryopit-colon-"))
+        try:
+            app = tmp / "Field 12:27" / "CryoPit"
+            (app / "install/x").mkdir(parents=True)
+            shutil.copy(installer, app / "install/x" / installer.name)
+            rc, out = _python_choice(app / "install/x" / installer.name, app)
+            assert rc == 1 and "INSTALL STOPPED" in out and shown in out and "Rename that folder" in out, out
+            assert not (app / ".venv").exists(), out
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 def test_windows_installer_uses_cryopit_python_as_given_or_stops():
     bat = WIN_INSTALLER.read_text()
     assert 'set "CP_PY=%CRYOPIT_PYTHON%"' in bat

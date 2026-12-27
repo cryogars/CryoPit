@@ -21,6 +21,9 @@ fail() { echo; echo "INSTALL STOPPED: $*"; [ "${CRYOPIT_NO_PAUSE:-}" ] || read -
 
 echo "Installing CryoPit in $APP"
 echo
+# Python refuses such a path. Finder shows a colon in a folder's name as a slash.
+case "$APP" in *:*) fail "a folder that CryoPit is in has a / in its name, which Python does not allow.
+Rename that folder and run this installer again." ;; esac
 
 # 1. The Python to build CryoPit's environment from. CRYOPIT_PYTHON, when set
 #    (in the environment, else in this CryoPit folder's .env), names it: a full
