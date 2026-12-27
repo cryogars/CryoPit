@@ -331,6 +331,12 @@ check(["tb-st", "archive-btn"].every(id => document.getElementById(id).classList
   window.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) });
   await window.loadTrash();
   check(said("Recently Deleted could not be opened: error 500"), "a list that cannot be read says so in a sentence");
+  window.fetch = async () => ({ ok: false, status: 503, json: async () => ({ ok: false, msg: "The server knows why." }) });
+  for (const load of ["loadTrash", "loadWorkspaceSummary", "loadPitList"]) {
+    document.querySelectorAll("#toasts .toast").forEach(t => t.remove());
+    await window[load]();
+    check(said("The server knows why."), `and ${load} passes on what the server says of it`);
+  }
   window.fetch = async () => { throw new window.TypeError("Failed to fetch"); };
   check((await window._trashPost("/api/deleted/d2/restore")).msg === "CryoPit is not answering.",
     "and a server that is off is said the way the rest of the app says it");
