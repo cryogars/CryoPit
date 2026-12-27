@@ -20,6 +20,8 @@ oldest. Each command works on the data folder set by CRYOPIT_DATA_DIR (default
 from __future__ import annotations
 
 import argparse
+import contextlib
+import errno
 import json
 import os
 import re
@@ -40,8 +42,9 @@ from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
 from .storage_lifecycle import (MaintenanceBusy, cryopit_is_open, durable_replace,
                                 durable_unlink, fsync_directory, fsync_file, maintenance,
-                                scratch, scratch_file, storage_lock, sync_tree)
+                                SCRATCH, scratch, scratch_file, storage_lock, sync_tree)
 
+KEPT = ".pre-restore-"          # in the name of what a restore replaced
 MANIFEST_NAME = "cryopit-backup-manifest.json"
 DB_ARCHIVE_NAME = "database/cryopit.db"
 EXPORT_PREFIX = "exports/"
@@ -68,6 +71,36 @@ def _safe_members(zf: zipfile.ZipFile):
         yield info
 
 
+def _only_passing(name: str) -> bool:
+    """What lies in exports and is no part of the pits: a photograph on its way in,
+    a file on its way out, a copy in progress, what a restore replaced, and the
+    folder every Linux disk has."""
+    return (name in {DOWNLOAD_STAGING_DIRNAME, UPLOAD_STAGING_DIRNAME, "lost+found"}
+            or name.startswith((SCRATCH, KEPT)))
+
+
+def _workplace(export_dir: Path) -> Path:
+    """The folder for a copy in progress: the one exports is in, so that the two can
+    change places by renaming. But exports can be a disk or a Docker mount of its
+    own. That cannot be renamed, and nothing outside can be renamed or linked into
+    it, so then the place is exports itself."""
+    if not export_dir.is_dir():
+        return export_dir.parent
+    trial = scratch_file(export_dir.parent, "")
+    moved = export_dir / trial.name
+    try:
+        trial.touch()
+        os.rename(trial, moved)
+        return export_dir.parent
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+        return export_dir
+    finally:
+        trial.unlink(missing_ok=True)
+        moved.unlink(missing_ok=True)
+
+
 def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int, int]]:
     result: dict[str, tuple[int, int]] = {}
     # The database and its log. Not the -shm beside them: it holds no data, and
@@ -81,10 +114,7 @@ def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int,
     if export_dir.exists():
         for path in sorted(export_dir.rglob("*")):
             rel = path.relative_to(export_dir)
-            # Browser download/upload scratch is disposable request state, not
-            # part of the scientific dataset. It may appear/disappear while a
-            # backup is running and must never be fingerprinted or copied.
-            if rel.parts and rel.parts[0] in {DOWNLOAD_STAGING_DIRNAME, UPLOAD_STAGING_DIRNAME}:
+            if _only_passing(rel.parts[0]):     # may come and go during a backup
                 continue
             if path.is_symlink():
                 raise BackupError(f"Symlinks are not supported in the export tree: {path}")
@@ -120,7 +150,7 @@ def _validate_db(path: Path):
         conn.close()
 
 
-def _write_zip(stage: Path, output: Path, metadata: dict):
+def _files_in(stage: Path) -> list[dict]:
     files = []
     db_copy = stage / "database" / "cryopit.db"
     files.append({"path": DB_ARCHIVE_NAME, "size": db_copy.stat().st_size,
@@ -134,6 +164,10 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
                 rel = EXPORT_PREFIX + path.relative_to(export_copy).as_posix()
                 files.append({"path": rel, "size": path.stat().st_size,
                               "sha256": sha256_file(path)})
+    return files
+
+
+def _write_zip(stage: Path, files: list[dict], output: Path, metadata: dict):
     manifest = {
         "format": "cryopit-backup-v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -147,9 +181,9 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
     try:
         with zipfile.ZipFile(temp_output, "w", compression=zipfile.ZIP_DEFLATED,
                              compresslevel=6, allowZip64=True) as zf:
-            zf.write(db_copy, DB_ARCHIVE_NAME)
+            zf.write(stage / DB_ARCHIVE_NAME, DB_ARCHIVE_NAME)
             for item in files[1:]:
-                add_to_zip(zf, export_copy / item["path"][len(EXPORT_PREFIX):], item["path"])
+                add_to_zip(zf, stage / item["path"], item["path"])
             zf.writestr(MANIFEST_NAME,
                         json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         fsync_file(temp_output)
@@ -160,7 +194,9 @@ def _write_zip(stage: Path, output: Path, metadata: dict):
 
 
 def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
-                  quiesce_seconds=2.0):
+                  quiesce_seconds=2.0, unless=None):
+    """Write a backup and return its manifest. Or None, with nothing written, when
+    the earlier backup ``unless`` holds the very same files and is still intact."""
     db_path = Path(db_path).resolve()
     export_dir = Path(export_dir).resolve()
     output = Path(output).resolve()
@@ -175,7 +211,7 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
         raise BackupError(f"Write backups outside {export_dir} to avoid recursive backups.")
     if output == db_path:
         raise BackupError("Backup output cannot overwrite the active SQLite database.")
-    with scratch(export_dir.parent) as temp:
+    with scratch(_workplace(export_dir)) as temp:
         stage = Path(temp)
         # maintenance() turns new changes away; the storage lock waits for an
         # archive or a photo that is being saved already. Where there is no such
@@ -184,11 +220,27 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
             time.sleep(max(0.0, quiesce_seconds))
             _copy_dataset(db_path, export_dir, stage)
         _validate_db(stage / DB_ARCHIVE_NAME)
-        return _write_zip(stage, output, {
+        files = _files_in(stage)
+        if unless is not None and _holds(unless, files):
+            return None
+        return _write_zip(stage, files, output, {
             "source_database_name": db_path.name,
             "source_export_name": export_dir.name,
             "quiesce_seconds": quiesce_seconds,
         })
+
+
+def _holds(bundle, files: list[dict]) -> bool:
+    """True when this backup holds exactly these files and is still intact. A
+    damaged or unreadable one never counts: then a fresh backup is made."""
+    def contents(listed):
+        return {(f["path"], f["size"], f["sha256"]) for f in listed}
+    try:
+        with zipfile.ZipFile(bundle) as zf:
+            same = contents(json.loads(zf.read(MANIFEST_NAME))["files"]) == contents(files)
+        return same and bool(verify_backup(bundle))
+    except Exception:
+        return False
 
 
 def _second_name(source, target):
@@ -198,7 +250,7 @@ def _second_name(source, target):
     there, so this one stays as it is now."""
     try:
         os.link(source, target)
-    except OSError:         # another disk, or one without such links
+    except OSError:         # a disk without such links
         shutil.copy2(source, target)
 
 
@@ -222,7 +274,7 @@ def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
             dst.close()
         shutil.copytree(
             export_dir, stage / "exports", dirs_exist_ok=True, symlinks=True, copy_function=_second_name,
-            ignore=shutil.ignore_patterns(DOWNLOAD_STAGING_DIRNAME, UPLOAD_STAGING_DIRNAME))
+            ignore=lambda where, names: [n for n in names if Path(where) == export_dir and _only_passing(n)])
         if before != _source_fingerprint(db_path, export_dir):
             raise BackupError("CryoPit data changed while the backup was being copied. "
                               "No backup was made; run it again.")
@@ -347,11 +399,13 @@ def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=Fals
                           "they are kept beside the restored ones.")
     manifest = verify_backup(bundle)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    kept_db = _unique_sibling(db_path.with_name(f"{db_path.name}.pre-restore-{stamp}"))
-    kept_exports = _unique_sibling(export_dir.with_name(f"{export_dir.name}.pre-restore-{stamp}"))
+    place = _workplace(export_dir)
+    kept_db = _unique_sibling(db_path.with_name(f"{db_path.name}{KEPT}{stamp}"))
+    kept_exports = _unique_sibling(place / (f"{KEPT}{stamp}" if place == export_dir
+                                            else f"{export_dir.name}{KEPT}{stamp}"))
 
-    # Each beside where it goes, so moving it there is only a rename.
-    with scratch(export_dir.parent) as folder, scratch(db_path.parent) as db_folder:
+    # Each on the disk where it goes, so moving it there is only a rename.
+    with scratch(place) as folder, scratch(db_path.parent) as db_folder:
         staged_exports = Path(folder) / "exports"
         staged_db = Path(db_folder) / "cryopit.db"
         staged_exports.mkdir()
@@ -371,11 +425,21 @@ def restore_backup(bundle, *, db_path=DB_PATH, export_dir=EXPORT_DIR, force=Fals
             if cryopit_is_open(db_path.parent):   # opened while the ZIP was read
                 raise BackupError(CRYOPIT_OPEN)
             _fold_in_log(db_path)
-            _move_all([(Path(f"{db_path}{end}"), Path(f"{kept_db}{end}"))
-                       for end in ("-wal", "-shm", "")]
-                      + [(export_dir, kept_exports),
-                         (staged_db, db_path), (staged_exports, export_dir)])
-            for parent in {db_path.parent, export_dir.parent}:
+            old, new = [(export_dir, kept_exports)], [(staged_exports, export_dir)]
+            if place == export_dir:     # it stays, and what is in it changes places
+                old = [(p, kept_exports / p.name) for p in export_dir.iterdir() if not _only_passing(p.name)]
+                new = [(p, export_dir / p.name) for p in staged_exports.iterdir()]
+                if old:
+                    kept_exports.mkdir()
+            try:
+                _move_all([(Path(f"{db_path}{end}"), Path(f"{kept_db}{end}"))
+                           for end in ("-wal", "-shm", "")]
+                          + old + [(staged_db, db_path)] + new)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    kept_exports.rmdir()        # made above, and empty again
+                raise
+            for parent in {db_path.parent, place}:
                 fsync_directory(parent)
     return {"ok": True, "manifest": manifest,
             "previous_database": str(kept_db) if kept_db.exists() else None,
@@ -405,20 +469,6 @@ def _parser():
     restore.add_argument("bundle")
     restore.add_argument("--force", action="store_true")
     return parser
-
-
-def _contents(manifest):
-    return {(f["path"], f["size"], f["sha256"]) for f in manifest["files"]}
-
-
-def _unchanged_since(previous, manifest):
-    """True when the backup `previous` holds exactly the files in `manifest`
-    and is itself still intact. A damaged or unreadable one never counts, so
-    a fresh backup is kept instead of trusting it."""
-    try:
-        return _contents(verify_backup(previous)) == _contents(manifest)
-    except Exception:
-        return False
 
 
 _NAMED = re.compile(r"cryopit-(\d{4}-\d\d-\d\d-\d{6})(?:-(\d+))?\.zip")
@@ -470,14 +520,13 @@ def main(argv=None):
                 previous = existing[-1] if existing else None
                 output = _new_name(folder)
             manifest = create_backup(output, db_path=db_path, export_dir=export_dir,
-                                     quiesce_seconds=args.quiesce_seconds)
-            verify_backup(output)
-            if previous is not None and _unchanged_since(previous, manifest):
-                output.unlink()
+                                     quiesce_seconds=args.quiesce_seconds, unless=previous)
+            if manifest is None:
                 print(f"Nothing has changed since the last backup:\n  {previous}")
                 print("It was checked again and is intact, so no new backup was made.")
                 output = previous
             else:
+                verify_backup(output)
                 print(f"Backup created and verified: {output}")
                 print(f"Files: {len(manifest['files'])}")
                 print("Copy it off this computer too (external drive or institutional storage).")
@@ -493,9 +542,9 @@ def main(argv=None):
             result = restore_backup(args.bundle, db_path=db_path, export_dir=export_dir,
                                     force=args.force)
             print(f"Restore complete: {data}")
-            if result["previous_database"] or result["previous_exports"]:
-                print("What was there before is kept beside it, with .pre-restore- and the "
-                      "time in its name.")
+            kept = [p for p in (result["previous_database"], result["previous_exports"]) if p]
+            if kept:
+                print("What was there before is kept:", *kept, sep="\n  ")
     except Exception as exc:
         reason = (str(exc) if isinstance(exc, (BackupError, MaintenanceBusy))
                   else stop_reason(exc, data))

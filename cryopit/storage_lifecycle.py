@@ -268,7 +268,7 @@ def in_maintenance(export_root) -> bool:
         return got is False
 
 
-_SCRATCH = ".cryopit-copy-"
+SCRATCH = ".cryopit-copy-"
 _SCRATCH_SECONDS = 24 * 3600
 
 
@@ -280,20 +280,20 @@ def scratch_file(folder: str | os.PathLike[str], suffix: str) -> Path:
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob(_SCRATCH + "*"):
+    for old in folder.glob(SCRATCH + "*"):
         with contextlib.suppress(OSError):      # another task's, which was done with it just then
             if time.time() - old.stat().st_mtime > _SCRATCH_SECONDS:
                 shutil.rmtree(old, ignore_errors=True)
                 if old.is_file():
                     old.unlink()
-    return folder / f"{_SCRATCH}{uuid.uuid4().hex[:8]}{suffix}"
+    return folder / f"{SCRATCH}{uuid.uuid4().hex[:8]}{suffix}"
 
 
 def scratch(folder: str | os.PathLike[str]):
     """A private folder for a copy in progress, gone when the work is done. On
     the same disk as the data, so putting it in place is only a rename."""
     scratch_file(folder, "")
-    return tempfile.TemporaryDirectory(prefix=_SCRATCH, dir=folder)
+    return tempfile.TemporaryDirectory(prefix=SCRATCH, dir=folder)
 
 
 def ensure_directory(path: str | os.PathLike[str]) -> Path:

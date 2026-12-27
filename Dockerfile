@@ -6,14 +6,14 @@
 # database and exports are visible in your file browser and your backup
 # scripts work on them directly:
 #
-#   docker run -p 8502:8502 -v "$HOME/cryopit-data:/data" cryopit
+#   docker run --restart unless-stopped -p 8502:8502 -v "$HOME/cryopit-data:/data" cryopit
 #   (Windows PowerShell:  -v "$env:USERPROFILE\cryopit-data:/data")
 #
 # SHARED SERVER variant — keep the DATABASE in a Docker-managed named volume
 # (protected from sync clients and accidental deletion) and bind-mount only
 # the exports where people browse them:
 #
-#   docker run -p 8502:8502 \
+#   docker run --restart unless-stopped -p 8502:8502 \
 #     -v cryopit-db:/data \
 #     -v /srv/snow/exports:/data/exports \
 #     cryopit

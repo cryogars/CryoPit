@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import io
 import os
 import sqlite3
@@ -410,6 +411,9 @@ def test_back_up_keeps_a_new_zip_only_when_something_changed():
     out = back_up()
     assert "Nothing has changed since the last backup" in out and str(day1[0]) in out, out
     assert zips() == day1
+    with patch.object(ops, "_write_zip", side_effect=AssertionError("written only to be deleted")):
+        assert create_backup(backups / "same.zip", db_path=data / "cryopit.db", export_dir=data / "exports",
+                             quiesce_seconds=0, unless=day1[0]) is None
 
     # Day 2's session adds a pit: a second ZIP, and day 1's is kept.
     _cryopit(data, "-c", _SESSION, "DAY2-PIT")
@@ -558,6 +562,66 @@ def test_a_restore_that_fails_gives_everything_back():
         assert _files(db.parent) == before, sorted(_files(db.parent))
     restore_backup(bundle, db_path=db, export_dir=exports, force=True)
     assert not (exports / "WY2026_PIT-001" / "note.txt").exists()
+
+
+def test_exports_can_be_a_mount_of_its_own():
+    """In Docker on a server the database is in a volume and exports is mounted
+    into it (docs/DEPLOYMENT.md). Such a folder cannot be renamed, and nothing can
+    be renamed or linked across its edge: backups were made there, and none of
+    them could be brought back."""
+    db, exports = source_dataset("mount-source")
+    db, exports = db.resolve(), exports.resolve()
+    (exports / "lost+found").mkdir()
+    linked = []
+
+    def at_the_edge(real):
+        def act(source, target):
+            ends = [exports in Path(p).parents for p in (source, target)]
+            if exports in (Path(source), Path(target)):
+                raise OSError(errno.EBUSY, "Device or resource busy", str(source))
+            if ends[0] != ends[1]:
+                raise OSError(errno.EXDEV, "Invalid cross-device link", str(source))
+            linked.append(real is link)
+            return real(source, target)
+        return act
+    link = os.link
+    with patch.multiple(os, replace=at_the_edge(os.replace), rename=at_the_edge(os.rename), link=at_the_edge(link)):
+        bundle = TMP / "mount.zip"
+        create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
+        assert True in linked, "nor are photographs copied there while changes wait"
+        before = _files(db.parent)
+        photo = exports / "WY2026_PIT-001" / "uploads" / "pitwall" / "photo.jpg"
+        photo.write_bytes(b"changed since")
+        (exports / "WY2026_NEW").mkdir()
+        (exports / "WY2026_NEW" / "note.txt").write_text("mine")
+        changed = _files(db.parent)
+
+        really, tries = os.replace, []
+        def fails_late(source, target):
+            tries.append(source)
+            if len(tries) == 3:
+                raise PermissionError(13, "in use by another program", str(source))
+            return really(source, target)
+        with patch("os.replace", fails_late):
+            try:
+                restore_backup(bundle, db_path=db, export_dir=exports, force=True)
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("the restore went on")
+        assert _files(db.parent) == changed, "all as it was"
+
+        for _ in range(2):      # and a second time, beside what the first one kept
+            result = restore_backup(bundle, db_path=db, export_dir=exports, force=True)
+            assert photo.read_bytes() == b"field-photo" and not (exports / "WY2026_NEW").exists()
+        kept = sorted(exports.glob(".pre-restore-*"))
+        assert len(kept) == 2 and result["previous_exports"] == str(kept[1])
+        assert (kept[0] / "WY2026_NEW" / "note.txt").read_text() == "mine"
+        # What was kept is not a pit: not in the next backup, and no reason to ask for --force.
+        create_backup(TMP / "mount-2.zip", db_path=db, export_dir=exports, quiesce_seconds=0)
+        assert verify_backup(TMP / "mount-2.zip")["files"] == verify_backup(bundle)["files"]
+    assert not list(db.parent.rglob(".cryopit-copy-*")) and (exports / "lost+found").is_dir()
+    assert before.keys() <= _files(db.parent).keys()
 
 
 def test_a_restore_keeps_the_pits_still_in_the_log():

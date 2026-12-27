@@ -132,8 +132,8 @@ a server it is [the way to back up](DEPLOYMENT.md#backups).
 .venv/bin/python -m cryopit.ops backup
 ```
 
-**Bring it back.** Close CryoPit first. What you have now is kept beside it, with
-`.pre-restore-` and the time in its name:
+**Bring it back.** Close CryoPit first. What you have now is kept, and the command
+says where:
 
 ```bash
 .venv/bin/python -m cryopit.ops restore ~/CryoPit-data/backups/cryopit-DATE.zip --force

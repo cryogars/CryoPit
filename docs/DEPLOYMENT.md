@@ -54,16 +54,17 @@ sudo systemctl enable --now cryopit
 
 ```bash
 docker build -t cryopit .
-docker run -d --name cryopit -p 8502:8502 -v "$HOME/cryopit-data:/data" cryopit
+docker run -d --name cryopit --restart unless-stopped -p 8502:8502 -v "$HOME/cryopit-data:/data" cryopit
 ```
 
-In Windows PowerShell, mount `-v "$env:USERPROFILE\cryopit-data:/data"`. The
+It starts again whenever the computer does, and `docker logs cryopit` shows what it
+says. In Windows PowerShell, mount `-v "$env:USERPROFILE\cryopit-data:/data"`. The
 data folder is an ordinary folder you can browse and back up. On a shared
 server, the database can live in a Docker volume instead, and the pit folders
 somewhere operators can inspect:
 
 ```bash
-docker run -d --name cryopit -p 8502:8502 \
+docker run -d --name cryopit --restart unless-stopped -p 8502:8502 \
   -v cryopit-db:/data -v /srv/snow/exports:/data/exports cryopit
 ```
 
@@ -199,8 +200,7 @@ able to write there, as in the data folder), and add this line on the machine th
   14 times the size of the data folder.
 - **`/mnt/backups`** should be on another disk or machine, such as a network drive.
 - CryoPit stays open. Changes wait for a few seconds, however many photographs there
-  are, and `/readyz` answers `503` meanwhile. (Longer when `exports` is on another disk
-  than the database: the files are copied first then.)
+  are, and `/readyz` answers `503` meanwhile.
 - When it cannot make one, the command says `BACKUP FAILED` and why, and ends with an
   error. Let your monitoring watch for that.
 - Never copy the live database file instead.
@@ -212,8 +212,16 @@ python -m cryopit.ops verify /mnt/backups/cryopit-2027-02-14-020001.zip
 python -m cryopit.ops --data-dir /var/lib/cryopit restore /mnt/backups/cryopit-2027-02-14-020001.zip
 ```
 
-- Stop CryoPit before a restore. `--force` replaces the data that is there, and
-  keeps it beside the new with `.pre-restore-` in its name. Afterwards check
+With Docker:
+
+```bash
+docker stop cryopit
+docker run --rm --volumes-from cryopit cryopit python -m cryopit.ops restore /backups/cryopit-2027-02-14-020001.zip
+docker start cryopit
+```
+
+- Stop CryoPit before a restore. `--force` replaces the data that is there, keeps
+  the old, and says where. Afterwards check
   `/readyz`, **Needs attention** on Home and a few pits with photographs, make a
   fresh backup, and only then delete the old.
 - Practice a restore on another machine before you need one.
