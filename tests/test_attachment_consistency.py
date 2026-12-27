@@ -51,6 +51,7 @@ repository = importlib.import_module(f"{PKG}.repository")
 lifecycle = importlib.import_module(f"{PKG}.archive_lifecycle")
 storage = importlib.import_module(f"{PKG}.attachment_storage")
 stage_upload_stream = importlib.import_module(f"{PKG}.upload_staging").stage_upload_stream
+copy_name = importlib.import_module(f"{PKG}.storage_lifecycle").copy_name
 web = importlib.import_module(f"{PKG}.web")
 send = importlib.import_module(f"{PKG}.send")
 
@@ -195,6 +196,26 @@ def test_a_start_clears_what_a_crash_left_of_an_upload():
     assert not half.exists()
     response, code = call_attach(site_id, item, data)      # and the browser's copy goes in at once
     assert code == 200 and response["ok"], response
+
+
+def test_a_start_clears_what_a_power_cut_left_of_an_import():
+    reset(); data = b"\xff\xd8\xffWHOLE"; site_id, item = archive_one(data)
+    assert call_attach(site_id, item, data)[1] == 200
+    whole = next((site_folder(site_id) / "uploads").rglob("*.jpg"))
+    half = copy_name(whole); half.write_bytes(data[:4])
+    staged = Path(EXPORTS_DIR) / storage.IMPORT_STAGING / str(uuid.uuid4()) / site_id / "uploads/pitwall/a.jpg"
+    staged.parent.mkdir(parents=True); staged.write_bytes(data)
+    storage.reconcile_all()                 # while CryoPit runs, one can be at work
+    assert half.exists() and staged.exists()
+    conn = sqlite3.connect(DB_FILE)
+    try:
+        conn.execute("UPDATE sites SET pending_export_folder=export_folder"); conn.commit()
+        storage.reconcile_all(none_arriving=True)
+        assert staged.exists(), "a pit that waits on Home still needs it"
+        conn.execute("UPDATE sites SET pending_export_folder=NULL"); conn.commit()
+    finally: conn.close()
+    storage.reconcile_all(none_arriving=True)
+    assert not half.exists() and not staged.parents[3].exists() and whole.read_bytes() == data
 
 
 def test_a_start_keeps_a_photo_that_had_fully_arrived():

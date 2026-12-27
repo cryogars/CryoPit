@@ -384,10 +384,13 @@ def durable_replace(source: str | os.PathLike[str], target: str | os.PathLike[st
         fsync_directory(src.parent)
 
 
+COPYING = ".transfer.tmp"       # how the name of a file ends while it is copied
+
+
 def copy_name(target: Path) -> Path:
     """A short name beside target: the target's own name in it would make a
     long photo's path too long for Windows."""
-    return target.with_name(f".{uuid.uuid4().hex[:12]}.transfer.tmp")
+    return target.with_name(f".{uuid.uuid4().hex[:12]}{COPYING}")
 
 
 def durable_copy(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:

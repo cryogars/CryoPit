@@ -137,7 +137,9 @@ class Parcel:
                 transfer.create_transfer(made, pit["site_id"], owner=owner, **self._how)
                 if shutil.disk_usage(self.output.parent).free < made.stat().st_size:
                     raise TransferError(DISK_FULL)
-                with zipfile.ZipFile(self.output, "a", strict_timestamps=False) as whole:
+                # Opened here: ZipFile empties a file that it may not open just then.
+                with open(self.output, "r+b" if self.output.exists() else "w+b") as fh, \
+                        zipfile.ZipFile(fh, "a", strict_timestamps=False) as whole:
                     if not whole.namelist():
                         whole.writestr("Read me.txt", READ_ME.replace("\n", "\r\n"))
                     whole.write(made, f"{pit['folder']}.zip")   # stored: it is a ZIP already

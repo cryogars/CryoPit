@@ -14,8 +14,8 @@ from pathlib import Path
 from .config import DB_PATH, EXPORT_DIR
 from .db import get_conn
 from .fileutil import is_desktop_file, sha256_file
-from .storage_lifecycle import (durable_copy, durable_replace, durable_rmtree, durable_unlink,
-                                ensure_directory, storage_lock)
+from .storage_lifecycle import (COPYING, durable_copy, durable_replace, durable_rmtree,
+                                durable_unlink, ensure_directory, storage_lock)
 
 
 class AttachmentConflict(RuntimeError):
@@ -403,9 +403,9 @@ def reconcile_site(site_id, owner=None, *, full=True, stale_seconds=24 * 3600, n
 
 
 def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
-    """Remove half-received and already deleted photo files that no upload or
-    deletion still names. The browser keeps a photo until CryoPit says it is
-    stored, so none of these is anybody's only copy."""
+    """Remove half-received, half-copied and already deleted photo files that no
+    upload or deletion still names. The browser keeps a photo until CryoPit says it
+    is stored, so none of these is anybody's only copy."""
     root = _pit_root(export_folder)
     named = {r[0] for r in conn.execute(
         """SELECT staged_relpath FROM attachment_uploads
@@ -413,11 +413,12 @@ def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
            UNION SELECT trash_relpath FROM attachments
             WHERE site_id=? AND trash_relpath IS NOT NULL""", (site_id, site_id))}
     cutoff = time.time() - stale_seconds
-    for dirname in (".attachment-staging", ".attachment-trash"):
+    for dirname, what in ((".attachment-staging", "*"), (".attachment-trash", "*"),
+                          ("uploads", ".*" + COPYING)):
         folder = root / dirname
         if not folder.is_dir():
             continue
-        for path in [p for p in folder.rglob("*") if p.is_file()]:
+        for path in [p for p in folder.rglob(what) if p.is_file()]:
             rel = path.relative_to(root).as_posix()
             if rel in named or path.stat().st_mtime > cutoff:
                 continue
@@ -570,7 +571,11 @@ def reconcile_all(*, full=False, none_arriving=False):
             "SELECT site_id FROM sites WHERE export_folder IS NOT NULL AND pending_export_folder IS NULL")]
     finally:
         conn.close()
-    return [reconcile_site(site_id, full=full, none_arriving=none_arriving) for site_id in sites]
+    reports = [reconcile_site(site_id, full=full, none_arriving=none_arriving) for site_id in sites]
+    if none_arriving:       # CryoPit starts: an import can have stopped as it cleared up
+        with storage_lock(_root()):
+            clear_import_staging(_root())
+    return reports
 
 
 IMPORT_STAGING = ".transfer-staging"

@@ -556,6 +556,28 @@ def test_a_pit_that_could_not_be_put_in_leaves_a_whole_file():
     assert add(ana, path)[0] == {"added": 1}
 
 
+def test_a_file_that_is_held_for_a_moment_keeps_the_pits_in_it():
+    ben, ana = setup("Ben", "Ana")
+    for n in range(3):
+        ben.archive(f"Pit {n}", f"2026-02-1{n}")
+    parcel = ben.send.Parcel(ben.data / "x.zip")
+    parcel.add(0)
+    really, held = open, []
+
+    def once(path, mode="r", *how, **more):     # Windows, while a virus scanner reads it
+        if mode == "r+b" and not held:
+            held.append(path)
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+        return really(path, mode, *how, **more)
+    with patch("builtins.open", once), patch("io.open", once):
+        parcel.add(1)
+    parcel.add(2)
+    made = parcel.finish()
+    assert held and len(made["pits"]) == 2, made
+    assert [pit["message"][:23] for pit in made["left_out"]] == ["CryoPit could not write"], made
+    assert add(ana, parcel.output)[0] == {"added": 2}
+
+
 def test_a_disk_that_fills_up_while_the_file_is_made():
     ben, = setup("Ben")
     for n in range(3):
