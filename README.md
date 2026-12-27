@@ -50,7 +50,7 @@ does not touch it.
 ## If your computer will not open the installer
 
 - **Mac says it cannot verify the file:** right-click it and choose **Open**. If
-  there is no Open button, go to **System Settings → Privacy & Security**, scroll
+  there is no Open button or if it doesn't solve your problem, go to **System Settings → Privacy & Security**, scroll
   down, and press **Open Anyway**.
 - **Mac says it could not be executed:** open Terminal, type `chmod +x ` with a
   space after it, drag the installer into the window, and press Return. Then
