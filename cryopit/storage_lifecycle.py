@@ -291,9 +291,11 @@ def scratch_file(folder: str | os.PathLike[str], suffix: str) -> Path:
 
 def scratch(folder: str | os.PathLike[str]):
     """A private folder for a copy in progress, gone when the work is done. On
-    the same disk as the data, so putting it in place is only a rename."""
+    the same disk as the data, so putting it in place is only a rename. What cannot
+    go (Windows keeps a photograph that someone is looking at) goes a day later:
+    the work is done all the same."""
     scratch_file(folder, "")
-    return tempfile.TemporaryDirectory(prefix=SCRATCH, dir=folder)
+    return tempfile.TemporaryDirectory(prefix=SCRATCH, dir=folder, ignore_cleanup_errors=True)
 
 
 def ensure_directory(path: str | os.PathLike[str]) -> Path:

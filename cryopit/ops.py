@@ -101,7 +101,9 @@ def _workplace(export_dir: Path) -> Path:
         moved.unlink(missing_ok=True)
 
 
-def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int, int]]:
+def _source_fingerprint(db_path: Path, export_dir: Path, *, moving=False) -> dict[str, tuple[int, int]]:
+    """Every file with its size and time. With ``moving``, CryoPit is at work
+    meanwhile, and what goes just then is left out."""
     result: dict[str, tuple[int, int]] = {}
     # The database and its log. Not the -shm beside them: it holds no data, and
     # whoever only reads leaves a mark in it. On a Mac's folder in Docker that
@@ -111,18 +113,24 @@ def _source_fingerprint(db_path: Path, export_dir: Path) -> dict[str, tuple[int,
         if path.exists():
             stat = path.stat()
             result[key] = (stat.st_size, stat.st_mtime_ns)
-    if export_dir.exists():
-        for path in sorted(export_dir.rglob("*")):
-            rel = path.relative_to(export_dir)
-            if _only_passing(rel.parts[0]):     # may come and go during a backup
-                continue
-            if path.is_symlink():
-                raise BackupError(f"Symlinks are not supported in the export tree: {path}")
-            if not path.is_file():
-                continue
-            stat = path.stat()
-            result[f"exports/{rel.as_posix()}"] = (
-                stat.st_size, stat.st_mtime_ns)
+    folders = [""] if export_dir.exists() else []
+    while folders:
+        folder = folders.pop()
+        try:
+            with os.scandir(export_dir / folder) as entries:
+                for entry in entries:
+                    if not folder and _only_passing(entry.name):    # may come and go during a backup
+                        continue
+                    if entry.is_symlink():
+                        raise BackupError(f"Symlinks are not supported in the export tree: {entry.path}")
+                    if entry.is_dir():
+                        folders.append(f"{folder}{entry.name}/")
+                    elif entry.is_file():
+                        stat = entry.stat()
+                        result[f"{EXPORT_PREFIX}{folder}{entry.name}"] = (stat.st_size, stat.st_mtime_ns)
+        except FileNotFoundError:
+            if not moving:
+                raise
     return result
 
 
@@ -215,12 +223,17 @@ def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
         raise BackupError("Backup output cannot overwrite the active SQLite database.")
     with scratch(_workplace(export_dir)) as temp:
         stage = Path(temp)
+        # Every file once while CryoPit goes on, and then, while changes wait, only
+        # what changed since. 3,000 pits are 30,000 files: changes waited 15 seconds,
+        # which is when they are refused.
+        have = _bring_over(export_dir, stage, {}, _source_fingerprint(db_path, export_dir, moving=True),
+                           moving=True)
         # maintenance() turns new changes away; the storage lock waits for an
         # archive or a photo that is being saved already. Where there is no such
         # lock (Windows), comparing before and after finds the change.
         with maintenance(export_dir), storage_lock(export_dir):
             time.sleep(max(0.0, quiesce_seconds))
-            _copy_dataset(db_path, export_dir, stage)
+            _copy_dataset(db_path, export_dir, stage, have)
         _validate_db(stage / DB_ARCHIVE_NAME)
         files = _files_in(stage)
         if unless is not None and _holds(unless, files):
@@ -245,20 +258,40 @@ def _holds(bundle, files: list[dict]) -> bool:
         return False
 
 
-def _second_name(source, target):
-    """Give a file a second name (a hard link) instead of copying it. Changes wait
-    meanwhile, and with thousands of photographs a copy took minutes and as much
-    room again. CryoPit never writes into a file that is in place, it puts another
-    there, so this one stays as it is now."""
-    try:
-        os.link(source, target)
-    except OSError:         # a disk without such links
-        shutil.copy2(source, target)
+def _bring_over(export_dir: Path, stage: Path, have: dict, want: dict, *, moving=False) -> dict:
+    """Give stage, which has the files ``have``, the ones in ``want``, and return
+    what it has then. Each is a second name (a hard link) where the disk can do that,
+    not a copy, which would need as much room again. CryoPit never writes into a file
+    that is in place, it puts another there, so this one stays as it is now. Only
+    with ``moving`` may one be missing: else the backup would be without it."""
+    has = {}
+    for name in have.keys() - want.keys():
+        (stage / name).unlink()
+        with contextlib.suppress(OSError):      # and its folder, if empty: to a Mac, Site and site are one
+            os.removedirs((stage / name).parent)
+    for name, state in want.items():
+        if not name.startswith(EXPORT_PREFIX):
+            continue
+        if have.get(name) != state:
+            source, target = export_dir / name[len(EXPORT_PREFIX):], stage / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.unlink(missing_ok=True)
+            try:
+                try:
+                    os.link(source, target)
+                except OSError:
+                    shutil.copy2(source, target)
+            except FileNotFoundError:       # on Windows also a path that is too long
+                if not moving:
+                    raise
+                continue
+        has[name] = state
+    return has
 
 
-def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
-    """Copy the database and every pit folder to stage, or raise when they
-    changed meanwhile."""
+def _copy_dataset(db_path: Path, export_dir: Path, stage: Path, have: dict):
+    """Copy the database to stage, and what changed in the pit folders since it has
+    the files `have`. Or raise, when something changes meanwhile."""
     (stage / "database").mkdir()
     db_copy = stage / DB_ARCHIVE_NAME
     # Open the source BEFORE fingerprinting and keep it open through the
@@ -274,9 +307,7 @@ def _copy_dataset(db_path: Path, export_dir: Path, stage: Path):
             src.backup(dst)
         finally:
             dst.close()
-        shutil.copytree(
-            export_dir, stage / "exports", dirs_exist_ok=True, symlinks=True, copy_function=_second_name,
-            ignore=lambda where, names: [n for n in names if Path(where) == export_dir and _only_passing(n)])
+        _bring_over(export_dir, stage, have, before)
         if before != _source_fingerprint(db_path, export_dir):
             raise BackupError("CryoPit data changed while the backup was being copied. "
                               "No backup was made; run it again.")

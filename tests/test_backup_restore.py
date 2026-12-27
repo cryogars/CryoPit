@@ -5,6 +5,7 @@ import contextlib
 import errno
 import io
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -98,6 +99,113 @@ def test_photographs_are_not_copied_while_changes_wait():
             assert zf.read("exports/PIT/uploads/wall.jpg") == before
     assert linked == [True, False] and photo.read_bytes() == b"changed"
     assert not list(data.glob(".cryopit-copy-*"))
+
+
+def test_changes_wait_only_for_what_changed_meanwhile():
+    """3,000 pits are 30,000 files. Changes waited 15 seconds for all of them, and are
+    refused after 15. Now the files are taken while CryoPit goes on, and what changed
+    by then once more."""
+    data = (TMP / "meanwhile").resolve()
+    exports = data / "exports"
+
+    def put(name, text):
+        (exports / name).parent.mkdir(parents=True, exist_ok=True)
+        new = (exports / name).with_name("new.tmp")
+        new.write_text(text)
+        os.replace(new, exports / name)
+
+    def there():
+        return {p.relative_to(data).as_posix(): p.read_text() for p in exports.rglob("*")
+                if p.is_file() and ".locks" not in p.parts}
+    for name in ("Same/csv/a.csv", "Same/csv/b.csv", "Edited/csv/a.csv", "Deleted/csv/a.csv", "Site/csv/a.csv",
+                 "Going/csv/a.csv"):
+        put(name, "first " + name)
+    conn = sqlite3.connect(data / "cryopit.db")
+    conn.execute("CREATE TABLE note(t)")
+    conn.commit()
+    conn.close()
+    scandir, link, hold, waiting, taken = os.scandir, os.link, ops.maintenance, [], []
+
+    def looking(folder):        # a pit is deleted between two looks
+        if folder == exports / "Going":
+            shutil.rmtree(folder)
+        return scandir(folder)
+
+    def linking(source, target):
+        if waiting:
+            taken.append(Path(source).relative_to(exports).as_posix())
+        return link(source, target)
+
+    @contextlib.contextmanager
+    def after_the_first_time(*args):
+        put("Edited/csv/a.csv", "other " + "Edited/csv/a.csv")      # as long as it was
+        put("New/csv/a.csv", "new")
+        shutil.rmtree(exports / "Deleted")
+        os.rename(exports / "Site", exports / "site")
+        with hold(*args):
+            waiting.append(True)
+            yield
+    bundle = TMP / "meanwhile.zip"
+    with patch.object(ops.os, "scandir", looking), patch.object(ops.os, "link", linking), \
+            patch.object(ops, "maintenance", after_the_first_time):
+        create_backup(bundle, db_path=data / "cryopit.db", export_dir=exports, quiesce_seconds=0)
+    verify_backup(bundle)
+    with zipfile.ZipFile(bundle) as zf:
+        held = {n: zf.read(n).decode() for n in zf.namelist() if n.startswith("exports/") and ".locks" not in n}
+    assert held == there() and "exports/site/csv/a.csv" in held, held
+    assert sorted(t for t in taken if ".locks" not in t) == ["Edited/csv/a.csv", "New/csv/a.csv", "site/csv/a.csv"], taken
+
+
+def test_a_file_that_cannot_be_taken_stops_the_backup():
+    """Windows says "not found" of a path that is too long. A backup without that
+    photograph must not look like a good one."""
+    data = TMP / "too-long"
+    photo = data / "exports" / "PIT" / "uploads" / "wall.jpg"
+    photo.parent.mkdir(parents=True)
+    photo.write_bytes(b"\xff\xd8\xff")
+    conn = sqlite3.connect(data / "cryopit.db")
+    conn.execute("CREATE TABLE note(t)")
+    conn.commit()
+    conn.close()
+    copy = shutil.copy2
+
+    def too_long(source, target, **kwargs):
+        if Path(source).name == "wall.jpg":
+            raise FileNotFoundError(2, "No such file or directory", str(target))
+        return copy(source, target, **kwargs)
+    bundle = TMP / "too-long.zip"
+    try:
+        with patch.object(ops.os, "link", too_long), patch.object(ops.shutil, "copy2", too_long):
+            create_backup(bundle, db_path=data / "cryopit.db", export_dir=data / "exports", quiesce_seconds=0)
+        raise AssertionError("a backup without the photograph was made")
+    except FileNotFoundError as exc:
+        assert "wall.jpg" in str(exc)
+    assert not bundle.exists() and not list(data.glob(".cryopit-copy-*"))
+
+
+def test_a_photograph_someone_is_looking_at_does_not_fail_the_backup():
+    """Windows deletes no name of a file that is open. The second name in the copy
+    stayed, and a finished backup was called failed."""
+    data = TMP / "looked-at"
+    photo = data / "exports" / "PIT" / "uploads" / "wall.jpg"
+    photo.parent.mkdir(parents=True)
+    photo.write_bytes(b"\xff\xd8\xff")
+    conn = sqlite3.connect(data / "cryopit.db")
+    conn.execute("CREATE TABLE note(t)")
+    conn.commit()
+    conn.close()
+    unlink = os.unlink
+
+    def in_use(path, **kwargs):
+        if Path(path).name == "wall.jpg":
+            os.stat(path, **kwargs)
+            raise PermissionError(13, "The file is in use", str(path))
+        return unlink(path, **kwargs)
+    bundle = TMP / "looked-at.zip"
+    with patch.object(os, "unlink", in_use):
+        create_backup(bundle, db_path=data / "cryopit.db", export_dir=data / "exports", quiesce_seconds=0)
+    verify_backup(bundle)
+    assert photo.is_file()
 
 
 def test_only_a_checked_zip_gets_a_backups_name():
@@ -205,15 +313,16 @@ def test_someone_reading_is_not_a_change_and_someone_writing_is():
     look = ops._source_fingerprint
 
     def meanwhile(act):
-        """After the copy, just before the second look."""
+        """After the copy, just before the last look: one while CryoPit goes on, and
+        one before and one after the copy that changes wait for."""
         looks = []
 
-        def second(*args):
+        def last(*args, **kwargs):
             looks.append(args)
-            if len(looks) == 2:
+            if len(looks) == 3:
                 act()
-            return look(*args)
-        return patch.object(ops, "_source_fingerprint", second)
+            return look(*args, **kwargs)
+        return patch.object(ops, "_source_fingerprint", last)
 
     def someone_reads():
         shm = Path(f"{db}-shm")
@@ -648,7 +757,6 @@ def test_exports_can_be_a_mount_of_its_own():
 def test_a_restore_keeps_the_pits_still_in_the_log():
     """After a crash the newest pits can be in the database's -wal only. The
     restore deleted it, so the copy it keeps lacked them."""
-    import shutil
     db, exports = source_dataset("crash-source")
     bundle = TMP / "crash.zip"
     create_backup(bundle, db_path=db, export_dir=exports, quiesce_seconds=0)
