@@ -1,9 +1,9 @@
 """Backup, verification, and restore tools for CryoPit's logical dataset.
 
-The SQLite database and export tree are one dataset. The backup command keeps
-changes out for as long as it takes to copy both (storage_lifecycle.maintenance),
-checks that nothing changed during the copy, and then writes the copy to a
-checksummed ZIP while CryoPit goes on.
+The SQLite database and export tree are one dataset. The backup command takes the
+files while CryoPit goes on. Then it keeps changes out (storage_lifecycle.maintenance)
+while it copies the database and what changed since, checks that nothing changed
+meanwhile, and writes a checksummed ZIP while CryoPit goes on again.
 
 Usage:
     python -m cryopit.ops backup        # into backups/ in the data folder

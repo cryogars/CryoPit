@@ -99,8 +99,10 @@ releases a lock when its program ends, so a killed backup blocks nothing. A
 running CryoPit holds `.cryopit-running` in the same way, so a restore can tell
 that it is open.
 
-They copy into `.cryopit-copy-…` beside the data, then rename. A restore moves
-everything or, when one move fails, nothing.
+They copy into `.cryopit-copy-…` beside the data, then rename. A server backup takes
+every file there before it asks for the locks, as a hard link where the disk can, and
+again only what changed by then: with 3,000 pits, changes wait 3 seconds, not 15. A
+restore moves everything or, when one move fails, nothing.
 
 ## Pits as files
 
