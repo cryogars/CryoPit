@@ -46,8 +46,9 @@ def _errnos(exc):
 def disk_problem(exc, folder):
     """What to tell the person when the disk under ``folder`` did not take a
     write, or another program has the database, or None when ``exc`` is about
-    something else. SQLite's own words for
-    it are vague ("disk I/O error"), so then a small write asks the disk."""
+    something else. SQLite's own words for it can be vague ("disk I/O error"),
+    so then a small write asks the disk. What did not fit may have been cleared
+    away by now: next to no room counts as none."""
     while exc is not None:
         if isinstance(exc, OSError):
             if _errnos(exc) & _FULL:
@@ -55,14 +56,16 @@ def disk_problem(exc, folder):
             if _errnos(exc) & _LOCKED:
                 return DISK_LOCKED
         elif isinstance(exc, sqlite3.OperationalError):
+            code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
             known = {sqlite3.SQLITE_FULL: DISK_FULL, sqlite3.SQLITE_READONLY: DISK_LOCKED,
-                     sqlite3.SQLITE_BUSY: DB_IN_USE, sqlite3.SQLITE_LOCKED: DB_IN_USE}.get(
-                         (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF)
+                     sqlite3.SQLITE_BUSY: DB_IN_USE, sqlite3.SQLITE_LOCKED: DB_IN_USE}.get(code)
             if known:
                 return known
             try:
                 with tempfile.TemporaryFile(dir=folder) as probe:
                     probe.write(bytes(_CHUNK_BYTES))
+                if code in (sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN) and shutil.disk_usage(folder).free < 32 << 20:
+                    return DISK_FULL
             except OSError as asked:
                 exc = asked
                 continue

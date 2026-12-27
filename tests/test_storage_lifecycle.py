@@ -6,6 +6,7 @@ import contextlib
 import io
 import logging
 import os
+import shutil
 import sqlite3
 import sys
 import tempfile
@@ -242,6 +243,13 @@ def test_a_full_or_locked_disk_is_said_in_plain_words():
     # SQLite's "disk I/O error" says nothing: the disk is asked, and is fine here
     assert disk_problem(sqlite3.OperationalError("disk I/O error"), here) is None
     assert disk_problem(ValueError("something else"), here) is None
+    # with next to no room it is that, though what did not fit was cleared away
+    vague = sqlite3.OperationalError("disk I/O error")
+    vague.sqlite_errorcode = 4874                       # SQLITE_IOERR_SHMSIZE
+    usage = shutil.disk_usage(here)
+    with mock.patch("cryopit.fileutil.shutil.disk_usage", lambda _: usage._replace(free=2 << 20)):
+        assert disk_problem(vague, here) == DISK_FULL
+        assert disk_problem(sqlite3.OperationalError("no such table: t"), here) is None
     # what it does say counts at once: no room, or another program has the database
     said = {}
     with contextlib.closing(sqlite3.connect(TMP / "held.db", isolation_level=None)) as other, \
