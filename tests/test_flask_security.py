@@ -431,6 +431,33 @@ def test_oversized_body_and_internal_errors_are_safe():
     assert boom.get_json()["request_id"] == boom.headers["X-Request-ID"]
 
 
+def test_an_unforeseen_error_says_where_to_look():
+    """On a laptop, the window with the error. On a server, a number, and the log has it."""
+    import logging
+    import cryopit.auth as auth
+    import cryopit.repository as repository
+    seen, log = io.StringIO(), logging.getLogger("cryopit.repository")
+    handler = logging.StreamHandler(seen)
+    log.addHandler(handler)
+    try:
+        with patch.object(repository, "record_revision", side_effect=RuntimeError("unforeseen")):
+            lost = client.post("/api/archive", json=pit("LOST-01", "Lost Lake"),
+                               headers=headers("alice-subject", csrf=True))
+    finally:
+        log.removeHandler(handler)
+    told = lost.get_json()["msg"]
+    number = re.fullmatch(r"Something went wrong, but your work is still here\. "
+                          r"To report it, give this number: (\w{8})\.", told)
+    assert number and lost.headers["X-Request-ID"].startswith(number[1]), told
+    assert f"request_id={number[1]}" in seen.getvalue() and "unforeseen" in seen.getvalue(), seen.getvalue()
+    with patch.object(app.logger, "exception"), patch.object(auth, "TRUST_PROXY_AUTH", False):
+        told = client.get("/api/test-boom").get_json()["msg"]
+    assert told == "Something went wrong. To report it, copy the error from CryoPit's small window."
+    for f in (ROOT / "cryopit").rglob("*"):
+        if f.suffix in (".py", ".js", ".html"):
+            assert not re.search(r"contacting support|review the server log", f.read_text(encoding="utf-8")), f
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_")]
 if __name__ == "__main__":
     failures = 0

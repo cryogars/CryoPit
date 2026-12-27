@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .attachment_storage import check_files, clear_import_staging, finish_imported_photos
+from .auth import unforeseen
 from .config import EXPORT_DIR, campaign_for
 from .db import get_conn
 from .export import _fname, export_from_payload, save_csvs_at_folder
@@ -324,10 +325,9 @@ def archive_payload(payload, site_id, render_figures):
                     return {"ok": False, "pending": True, "site_id": site_id,
                             "pit_id": prior["pit_id"], "msg": str(exc)}
                 except Exception:
-                    logging.getLogger(__name__).exception("pending archive recovery failed")
                     return {"ok": False, "pending": True, "site_id": site_id,
                             "pit_id": prior["pit_id"],
-                            "msg": "Archive recovery failed. Retry or review the server log."}
+                            "msg": unforeseen(logging.getLogger(__name__), "pending archive recovery failed")}
 
         # Validate before the folder name is derived from meta: a malformed
         # payload (e.g. a numeric date) must be a 400, not a crash here.
@@ -367,11 +367,10 @@ def archive_payload(payload, site_id, render_figures):
                     "pit_id": info["pit_id"], "revision_id": info["revision_id"],
                     "msg": str(exc)}
         except Exception as exc:
-            logging.getLogger(__name__).exception("archive publication failed")
+            said = unforeseen(logging.getLogger(__name__), "archive publication failed")
             return {"ok": False, "pending": True, "site_id": site_id,
                     "pit_id": info["pit_id"], "revision_id": info["revision_id"],
-                    "msg": disk_problem(exc, EXPORT_DIR)
-                    or "Archive publication failed. Retry or review the server log."}
+                    "msg": disk_problem(exc, EXPORT_DIR) or said}
         # An archive with nothing changed (only photographs added, say) finds its
         # files in place, as a recovery does; only a recovery is called one.
         return {"ok": True, **info, **result, "recovered": interrupted,

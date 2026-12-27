@@ -340,7 +340,7 @@ A laptop's or CI's figures do not size a server.
 `GET /healthz` answers while CryoPit runs. `GET /readyz` also checks the
 database and the export folder, and returns `503` during maintenance (a
 backup, a transfer) or a storage fault. Neither shows any pit data. An
-unexpected server error gives a request ID, which is also in the log.
+unexpected error shows the person a number: the start of its request ID in the log.
 
 Before going live, complete [RELEASE_CHECKLIST.md](developer/RELEASE_CHECKLIST.md), run
 `bash tests/run_all.sh`, and practise a restore.

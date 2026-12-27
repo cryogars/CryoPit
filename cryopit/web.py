@@ -14,7 +14,7 @@ import socket
 
 from flask import Blueprint, Response, abort, jsonify, request, send_file
 
-from .auth import current_user
+from .auth import current_user, unforeseen
 from .config import (ALLOWED_HOSTS, ATTACHMENT_MAX_MB, AUTH_HEADER, CAMPAIGN, CAMPAIGN_CONFIGURED,
                      CSRF_TTL_SECONDS, ENABLE_EDIT, SECRET_KEY, TRUST_PROXY_AUTH)
 from .config import EXPORT_DIR, FIGURE_DPI, campaign_for
@@ -615,9 +615,8 @@ def api_recover(site_id):
         logging.getLogger(__name__).warning("archive recovery of %s: %s", site_id, exc)
         return jsonify({"ok": False, "msg": str(exc)}), 409
     except Exception as exc:
-        logging.getLogger(__name__).exception("archive recovery failed")
-        return jsonify({"ok": False, "msg": disk_problem(exc, EXPORT_DIR)
-                        or "Recovery could not be completed. Retry or review the server log."}), 409
+        said = unforeseen(logging.getLogger(__name__), "archive recovery failed")
+        return jsonify({"ok": False, "msg": disk_problem(exc, EXPORT_DIR) or said}), 409
 
 
 @bp.post("/api/archive")
@@ -710,8 +709,8 @@ def api_profile():
     except DensityValidationError as e:
         return jsonify({"ok": False, "msg": str(e)}), 400
     except Exception:
-        logging.getLogger(__name__).exception("profile rendering failed")
-        return jsonify({"ok": False, "msg": "Profile rendering failed. Use the request ID when contacting support."}), 500
+        return jsonify({"ok": False, "msg": unforeseen(logging.getLogger(__name__), "profile rendering failed",
+                                                       "The figure could not be drawn.")}), 500
     from flask import Response
     return Response(png, mimetype="image/png")
 
@@ -848,9 +847,8 @@ def api_delete_attachment(site_id, attachment_id):
     try:
         result = begin_delete(site_id, attachment_id, current_user())
     except Exception:
-        logging.getLogger(__name__).exception("attachment deletion failed")
         return jsonify({"ok": False, "recoverable": True,
-                        "msg": "Attachment deletion needs recovery. Retry or review the server log."}), 500
+                        "msg": unforeseen(logging.getLogger(__name__), "attachment deletion failed")}), 500
     if not result.get("ok"):
         return jsonify(result), (404 if result.get("missing") else 409)
     return jsonify(result)
@@ -1162,10 +1160,8 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
     try:
         result = recover_upload(queue_id, current_user())
     except Exception:
-        logging.getLogger(__name__).exception("attachment publication recovery failed")
-        return jsonify({"ok": False, "queue_id": queue_id,
-                        "recoverable": True,
-                        "msg": "Attachment publication needs recovery. Retry or review the server log."}), 500
+        return jsonify({"ok": False, "queue_id": queue_id, "recoverable": True,
+                        "msg": unforeseen(logging.getLogger(__name__), "attachment publication recovery failed")}), 500
     if not result.get("ok"):
         return jsonify({"ok": False, "queue_id": queue_id,
                         "recoverable": True,

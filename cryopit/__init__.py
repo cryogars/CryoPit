@@ -25,7 +25,7 @@ def make_app():
     from flask import Flask, Response, g, jsonify, request
     from werkzeug.exceptions import HTTPException
 
-    from .auth import current_user
+    from .auth import current_user, unforeseen
     from .config import (ALLOWED_HOSTS, CSRF_TTL_SECONDS, DATA_DIR, ENABLE_HSTS, EXPORT_DIR, HOST, PORT,
                          LOG_LEVEL, MAX_BODY_MB,
                          RATE_LIMIT_PREVIEWS_PER_MINUTE,
@@ -239,13 +239,11 @@ def make_app():
 
     @app.errorhandler(Exception)
     def _unexpected_error(exc):
-        app.logger.exception("unhandled request error request_id=%s path=%s",
-                             getattr(g, "request_id", "unknown"), request.path)
+        said = unforeseen(app.logger, f"unhandled request error path={request.path}")
         if request.path.startswith("/api/"):
             return jsonify({
                 "ok": False,
-                "msg": disk_problem(exc, DATA_DIR) or
-                       "The request could not be completed. Use the request ID when contacting support.",
+                "msg": disk_problem(exc, DATA_DIR) or said,
                 "request_id": getattr(g, "request_id", None),
             }), 500
         return Response("500 Internal Server Error\n", status=500, mimetype="text/plain")

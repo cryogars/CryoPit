@@ -20,7 +20,7 @@ from datetime import date as _date
 from .text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
                                 ATTACH_TOTAL, STRAT_PER_LAYER)
-from .auth import current_user
+from .auth import current_user, unforeseen
 from .config import ATTACHMENT_MAX_MB, DATA_DIR, EXPORT_DIR, campaign_for
 from .db import get_conn
 from .fileutil import disk_problem
@@ -1218,13 +1218,13 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
             pass
         return "error", str(exc)
     except Exception as exc:
-        logging.getLogger(__name__).exception("pit persistence failed")
+        said = unforeseen(logging.getLogger(__name__), "pit persistence failed",
+                          "Something went wrong, but your work is still here.")
         try:
             conn.execute("ROLLBACK")
         except Exception:
             pass
-        return "error", (disk_problem(exc, DATA_DIR) or
-                         "The pit could not be saved. Use the request ID when contacting support.")
+        return "error", disk_problem(exc, DATA_DIR) or said
     finally:
         conn.close()
 
