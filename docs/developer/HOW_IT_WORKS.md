@@ -35,6 +35,10 @@ from. **Archive Changes** sends the revision the form opened
 (`base_revision_id`). If the pit was archived elsewhere since, with other
 content, nothing is saved until the user agrees to replace it.
 
+A new pit's form chooses the `site_id` itself (`new_site_id`), before it first
+sends the pit. When the answer gets lost and the form sends it again, the server
+knows it is the same pit.
+
 ## Photographs
 
 1. A chosen photo is kept in the browser (IndexedDB) with an id and a SHA-256.

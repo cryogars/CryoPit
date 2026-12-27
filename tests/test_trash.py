@@ -83,6 +83,21 @@ def new_pit(pid=None, date="2026-02-10"):
     return r
 
 
+def test_a_form_whose_pit_was_deleted_makes_a_new_one():
+    # The answer to its first archive got lost; the pit was seen on Home, and
+    # deleted there. Its id stays with the deleted one, which can come back.
+    p = {**payload("LOSTTHENDELETED"), "new_site_id": str(uuid.uuid4())}
+    first = archive(p)
+    assert first["ok"] and first["site_id"] == p["new_site_id"], first
+    for step in ("delete", "delete for good"):
+        path = f"/api/pit/{first['site_id']}/delete" if step == "delete" else f"/api/deleted/{first['site_id']}/delete"
+        assert client.post(path, headers=HEADERS).status_code == 200, step
+        made = archive(p)
+        assert made["ok"] and made["site_id"] != first["site_id"], (step, made)
+        for gone in (f"/api/pit/{made['site_id']}/delete", f"/api/deleted/{made['site_id']}/delete"):
+            assert client.post(gone, headers=HEADERS).status_code == 200
+
+
 def attach_photo(site_id, data=JPEG, name="wall.jpg"):
     qid = str(uuid.uuid4())
     conn = sqlite3.connect(DB_FILE)

@@ -473,8 +473,8 @@ def _value_error(payload):
 
 # Keys of a payload that say how to archive it, not what was observed: they
 # stay out of raw_json, the revision's hash and the archive marker's digest.
-NOT_RECORD = frozenset({"overwrite", "site_id", "base_revision_id", "attachment_manifest",
-                        "photo_moves"})
+NOT_RECORD = frozenset({"overwrite", "site_id", "new_site_id", "base_revision_id",
+                        "attachment_manifest", "photo_moves"})
 
 
 def payload_shape_error(payload):
@@ -1126,6 +1126,31 @@ def _write_children(conn, payload, site_id):
              calv[i] if i < len(calv) else None,
              sc.get("measured_at"), sc.get("notes") if i == 0 else ""))
 
+
+def _new_site_id(payload):
+    """The site_id a new pit's form chose for it, or None."""
+    try:
+        return str(uuid.UUID(payload.get("new_site_id")))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def sent_before(payload):
+    """The pit this very form archived already, as its site_id, when the answer
+    to that never came: a phone put away, weak Wi-Fi, a browser that sends a
+    request again by itself. Else None. Another Pit ID is another pit, whatever
+    the form says: two tabs can start from one draft."""
+    site_id = _new_site_id(payload)
+    conn = get_conn()
+    try:
+        known = site_id and conn.execute(
+            "SELECT 1 FROM sites WHERE site_id=? AND owner=? AND pit_id=?",
+            (site_id, current_user(), (payload["meta"].get("pit_id") or "").strip())).fetchone()
+    finally:
+        conn.close()
+    return site_id if known else None
+
+
 def save_pit(payload, site_id=None, pending_export_folder=None):
     """Create a pending first archive or update a loaded pit in place.
 
@@ -1173,7 +1198,12 @@ def save_pit(payload, site_id=None, pending_export_folder=None):
             if duplicate:
                 conn.execute("ROLLBACK")
                 return "exists", {"site_id": duplicate[0], "pit_id": pid}
-            site_id = str(uuid.uuid4())
+            site_id = _new_site_id(payload)
+            if not site_id or conn.execute(     # never one that was somebody's, or was deleted
+                    """SELECT 1 FROM sites WHERE site_id=:id UNION ALL
+                       SELECT 1 FROM deleted_pits WHERE site_id=:id UNION ALL
+                       SELECT 1 FROM forgotten_pits WHERE site_id=:id""", {"id": site_id}).fetchone():
+                site_id = str(uuid.uuid4())
 
         camp_name = campaign_for(m)
         conn.execute("INSERT OR IGNORE INTO campaigns (name) VALUES (?)", (camp_name,))

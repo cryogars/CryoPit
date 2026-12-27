@@ -83,7 +83,7 @@ rows.clear();context._pendingAttach.pitwall.length=0;
 // The archive button registers metadata before it sends the form payload.
 let sent=null;
 const apiContext={
-  console,setTimeout,clearTimeout,AbortController,API:'',_archiveBusy:false,_loaded_site_id:null,_loaded_revision_id:null,
+  console,setTimeout,clearTimeout,AbortController,API:'',_archiveBusy:false,_loaded_site_id:null,_loaded_revision_id:null,_newSiteId:null,_attachmentUuid:()=>'new-pit',
   async awaitAttachmentQueueReady(){},attachmentUploadManifest(){return[{queue_id:'q'}];},layerMoves(){return[[62,45,62,40]];},
   validate(){return{p:{meta:{pit_id:'P'}},e:[]};},_archive(p){sent=p;},
   document:{getElementById(){return null;}},window:{},localStorage:{},location:{},
@@ -96,6 +96,7 @@ apiContext.confirmDate=async()=>true;   // the date is not what is tested here
 apiContext._archive=p=>{sent=p;};
 await apiContext.doArchive();
 check(sent&&sent.attachment_manifest?.[0].queue_id==='q','Archive sends the expected-photo manifest with the pit payload');
+check(sent.new_site_id==='new-pit','and the identity that the form gave its new pit');
 check(sent.photo_moves.layers.length===1&&sent.photo_moves.since===null,'and which layers have another depth now, since the version it opened');
 
 // A pending expectation from another/lost browser remains visible after loading.

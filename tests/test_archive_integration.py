@@ -7,14 +7,17 @@ instrument contract.
 """
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
 import types
+import uuid
 from unittest.mock import patch
 from pathlib import Path
 
@@ -266,6 +269,44 @@ def test_new_form_cannot_overwrite_existing_pit_id():
         assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 1
     finally:
         conn.close()
+
+
+def test_a_first_archive_sent_twice_is_one_pit():
+    # The answer to a first archive got lost (a phone put away, weak Wi-Fi), so
+    # the form sends it again. The form names its new pit before it sends it.
+    reset()
+    form = payload("LOST"); form["new_site_id"] = str(uuid.uuid4())
+    first = lifecycle.archive_payload(json.loads(json.dumps(form)), None, render_ok)
+    assert first["ok"] and first["site_id"] == form["new_site_id"], first
+    again = lifecycle.archive_payload(json.loads(json.dumps(form)), None, render_ok)
+    assert again["ok"] and again["site_id"] == first["site_id"], again
+    assert again["revision_id"] == first["revision_id"], "the same again is no new version"
+    assert "new_site_id" not in repository.load_pit(first["site_id"])[0], "it is no part of the record"
+
+    # Written on in between: it asks, as it does for a version from elsewhere.
+    form["meta"]["comments"] = "one more line"
+    asks = lifecycle.archive_payload(json.loads(json.dumps(form)), None, render_ok)
+    assert not asks["ok"] and asks["changed"] and asks["site_id"] == first["site_id"], asks
+    assert re.fullmatch(r"LOST was archived at \d\d:\d\d, and this form has changed since\.", asks["msg"]), asks["msg"]
+    form["base_revision_id"] = asks["revision_id"]
+    assert lifecycle.archive_payload(json.loads(json.dumps(form)), asks["site_id"], render_ok)["ok"]
+
+    # Another form with this Pit ID is another pit, and so is another Pit ID in
+    # this form: a second tab can start from the same draft.
+    other = payload("LOST"); other["new_site_id"] = str(uuid.uuid4())
+    assert lifecycle.archive_payload(other, None, render_ok).get("exists")
+    other = payload("SECOND"); other["new_site_id"] = first["site_id"]
+    second = lifecycle.archive_payload(other, None, render_ok)
+    assert second["ok"] and second["site_id"] != first["site_id"], second
+    # Nor does it reach another account's pit, or take an id that is none.
+    with patch.object(repository, "current_user", lambda: "someone else"):
+        assert repository.sent_before(form) is None
+    for wrong in ("../../etc", "", 7, None, ["x"]):
+        odd = payload(f"ODD{wrong!r}"); odd["new_site_id"] = wrong
+        made = lifecycle.archive_payload(odd, None, render_ok)
+        assert made["ok"] and str(uuid.UUID(made["site_id"])) == made["site_id"] != str(wrong), made
+    with contextlib.closing(sqlite3.connect(DB_FILE)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM sites WHERE pit_id='LOST'").fetchone()[0] == 1
 
 
 def test_instrument_three_states_survive_cumulative_build():

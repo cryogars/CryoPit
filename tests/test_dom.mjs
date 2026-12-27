@@ -1674,7 +1674,22 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
           said.test(document.querySelector('#toasts [data-tid="archive"]')?.textContent || ""),
           `${name}: the outcome replaces "Archiving…" (shown: ${JSON.stringify(shown)})`);
   }
-  window.fetch = realFetch;
+  // It may have been archived all the same: it is sent again as the same new pit,
+  // also after a reload. The next new pit is another one.
+  const kept = window.eval("ask"), sends = []; window.ask = async () => "";
+  const tries = async reply => { window.fetch = (u, o) => String(u).includes("/api/archive") ? (sends.push(JSON.parse(o.body)), reply()) : realFetch(u, o);
+    await window.eval("doArchive()"); };
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+  await tries(lost); const drafted = JSON.parse(window.localStorage.getItem("cp-draft"));
+  await tries(lost); window.eval("_newSiteId=null;restoreDraft()"); await tries(lost);
+  const [a, b, c] = sends.map(p => p.new_site_id);
+  check(/^[0-9a-f-]{36}$/.test(a) && a === b && b === c && drafted.new_site_id === a, `a pit whose answer got lost is sent again as the same pit (${[a, b, c]})`);
+  const asks = []; window.ask = async q => { asks.push(q.title); return "discard"; };
+  await tries(() => Promise.resolve({ ok: sends.length > 4, json: async () => sends.length > 4 ? { ok: true, site_id: a, pit_id: "P", revision_id: "r2" }
+    : { ok: false, changed: true, site_id: a, pit_id: "P", revision_id: "r1", msg: "P was archived at 10:42, and this form has changed since." } }));
+  check(asks[0] === "Replace the archived version?" && sends[4]?.site_id === a && sends[4].base_revision_id === "r1", `and when it has changed since, CryoPit asks (${asks})`);
+  check(window.eval("_newSiteId") === null && window.eval("_loaded_site_id") === a, "from then on it is an archived pit like any other");
+  window.ask = kept; window.fetch = realFetch; window.eval("setRecordMode(null,null)");
 }
 
 // The Pit ID is an editable box, so Enter, bold and pasted formatting reached

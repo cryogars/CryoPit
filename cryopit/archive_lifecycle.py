@@ -23,7 +23,7 @@ from .export import _fname, export_from_payload, save_csvs_at_folder
 from .fileutil import disk_problem, safe_name
 from .repository import (NOT_RECORD, _validate_payload, attachment_upload_summary,
                          changed_since, finalize_export, folder_holder, get_site_state,
-                         save_pit)
+                         save_pit, sent_before)
 from .storage_lifecycle import (durable_rename, durable_replace, durable_rmtree,
                                 fsync_file, storage_lock, sync_tree)
 _MARKER = ".cryopit-archive.json"
@@ -308,6 +308,9 @@ def archive_payload(payload, site_id, render_figures):
     """Create/update the DB pending state, publish it, and return API data."""
     with archive_lock():
         interrupted = False   # this pit's last archive, finished here first
+        again = not site_id and sent_before(payload)
+        if again:
+            site_id = again
         if site_id:
             prior = get_site_state(site_id, include_raw=True)
             if not prior:
@@ -340,13 +343,16 @@ def archive_payload(payload, site_id, render_figures):
         payload["meta"]["campaign"] = campaign_for(payload["meta"])
         # Archived elsewhere since this form opened the pit (another tab, a
         # phone on the same Wi-Fi): say so rather than replace it unseen.
-        if site_id and "base_revision_id" in payload:
+        # Its own first archive, sent again, is no change either.
+        if site_id and (again or "base_revision_id" in payload):
             changed = changed_since(site_id, payload.get("base_revision_id"), payload)
             if changed:
+                when = _when(changed["created_at"])
                 return {"ok": False, "changed": True, "site_id": site_id,
                         "pit_id": prior["pit_id"], "revision_id": changed["revision_id"],
-                        "msg": f"{prior['pit_id']} was archived from another window or device "
-                               f"{_when(changed['created_at'])}, after this form opened it."}
+                        "msg": f"{prior['pit_id']} was archived {when}, and this form has changed since."
+                        if again else f"{prior['pit_id']} was archived from another window or device "
+                                      f"{when}, after this form opened it."}
         desired = derive_export_folder(payload)
         clash = folder_clash(site_id, ((payload.get("meta") or {}).get("pit_id") or "").strip(),
                              desired)

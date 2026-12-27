@@ -159,6 +159,10 @@ let _loaded_pit_id=null;  /* human identifier at the last successful load/archiv
 /* the revision of the pit this form opened or last archived: Archive Changes
    names it, so a version archived elsewhere since is not replaced unseen */
 let _loaded_revision_id=null;
+/* the site_id a new pit is going to have. The form chooses it when it first
+   sends the pit, so that CryoPit knows the same pit when it is sent again
+   because the answer got lost. */
+let _newSiteId=null;
 let _restoring=false;   /* true while populate() runs; suppresses draft churn   */
 let _openingPit=false;  /* true while loadPit() swaps pits: §9 leaves its photo rows alone */
 

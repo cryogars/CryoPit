@@ -91,13 +91,9 @@ function post(path,payload,timeoutMs){
 function fetchErr(err,opts={}){
   if(err.offline)return err.message+(opts.write?'. Nothing typed is lost.':'.');
   if(err.name!=='AbortError')return 'That did not work: '+err.message;
-  // An abort means WE stopped waiting — not that the server stopped working.
-  // For a write endpoint that distinction decides whether re-clicking Archive
-  // is safe, so never imply the work didn't happen.
-  return opts.write
-    ? 'CryoPit did not answer in time. The pit may be archived all the same: '
-      + 'look on Home before you archive again.'
-    : 'CryoPit did not answer in time.';
+  // An abort means WE stopped waiting, not that the server stopped working. A
+  // pit that was archived all the same is known when it is sent again.
+  return 'CryoPit did not answer in time.'+(opts.write?' Nothing typed is lost: try again.':'');
 }
 
 // Draft autosave: the form state survives refreshes/crashes ----------
@@ -125,7 +121,7 @@ function writeDraft(){
   // Nor is a blank form, whose draft would replace another tab's.
   if(!hasUnarchivedWork()){clearDraft();return;}
   try{
-    const text=JSON.stringify({...draftOf(),layers_at:layersAt()});
+    const text=JSON.stringify({...draftOf(),layers_at:layersAt(),new_site_id:_newSiteId});
     localStorage.setItem('cp-draft',text);_myDraft=text;
     if(_draftFailing){
       _draftFailing=false;
@@ -216,6 +212,7 @@ function restoreDraft(){
     if(!_draftDiffersFromBlank(p,blank))return;
     populate(p);rememberLayers(p.layers_at||[]);_myDraft=d;
     if(p.site_id){setRecordMode(p.site_id,p.meta.pit_id,false);_loaded_revision_id=p.base_revision_id||null;}
+    else _newSiteId=p.new_site_id||null;
     refreshArchiveState();
     if(typeof refreshWorkspaceCurrent==='function')refreshWorkspaceCurrent();
     setst('Draft restored. Not archived yet.');
@@ -225,7 +222,8 @@ let _archiveBusy=false;
 function setRecordMode(siteId,pitId,pending=false,refreshAttachments=true){
   _loaded_site_id=siteId||null;
   _loaded_pit_id=pitId||null;
-  if(!_loaded_site_id)_loaded_revision_id=null;
+  if(_loaded_site_id)_newSiteId=null;
+  else _loaded_revision_id=null;
   const banner=document.getElementById('record-mode');
   const title=document.getElementById('record-mode-title');
   const detail=document.getElementById('record-mode-detail');
@@ -396,6 +394,10 @@ async function doArchive({leaving=false}={}){
     if(typeof confirmUnmeasured==='function'&&!await confirmUnmeasured())return;
     if(typeof attachmentUploadManifest==='function')p.attachment_manifest=attachmentUploadManifest();
     p.photo_moves={since:_loaded_revision_id,layers:layerMoves()};
+    if(first){   // in the draft too, before it is sent: the page may be gone when the answer comes
+      p.new_site_id=_newSiteId||(_newSiteId=_attachmentUuid());
+      writeDraft();
+    }
     done=await _archive(p,undefined,first&&!leaving);
   }finally{_archiveBusy=false;}
   if(done)await askNext(done);
@@ -434,15 +436,15 @@ function _archive(p,sent=_formText(),asking=false){
         setst('Not archived: that Pit ID already exists. Open it from Home to edit it.','err',{id:'archive'});
         return;
       }
-      // Archived elsewhere since this form opened it: replace that version
-      // only when asked to.
+      // Archived elsewhere since this form opened it, or by this form when the
+      // answer got lost: replace that version only when asked to.
       if(r.changed){
-        if(!await askFirst({title:'Replace the newer version?',lose:'Replace it',
+        if(!await askFirst({title:p.site_id?'Replace the newer version?':'Replace the archived version?',lose:'Replace it',
           text:r.msg+' Cancel archives nothing; your edits stay here.'})){
           setst('Not archived: '+r.msg+' Your edits are still here.','err',{id:'archive'});
           return;
         }
-        return _archive({...p,base_revision_id:r.revision_id},sent,asking);
+        return _archive({...p,site_id:r.site_id,base_revision_id:r.revision_id},sent,asking);
       }
       if(!r.ok){
         if(r.pending&&r.site_id){
@@ -468,7 +470,7 @@ function _archive(p,sent=_formText(),asking=false){
       clearDraft();
       if(typeof pitsChanged==='function')pitsChanged();
       refreshArchiveState();   // archived, unless typed into meanwhile
-      const lines=[again?'Archived again':r.updated?'Changes archived':'Pit archived'];
+      const lines=[again?'Archived again':p.site_id?'Changes archived':'Pit archived'];
       if(r.recovered)lines[0]+=' (recovered interrupted operation)';
       if(r.folder)lines.push('Export: '+shortPath(r.folder));
       if(r.csv_count!=null){

@@ -24,7 +24,7 @@ const els={
 let confirmText=''; let reloaded=false; let populated=null; let fetched=''; let discarded=0; let switched=null;
 const context={
   console, setTimeout, clearTimeout, AbortController,
-  API:'', ENABLE_EDIT:true, _loaded_site_id:null, _loaded_pit_id:null, _loaded_revision_id:null, _restoring:false,
+  API:'', ENABLE_EDIT:true, _loaded_site_id:null, _loaded_pit_id:null, _loaded_revision_id:null, _newSiteId:null, _restoring:false,
   document:{
     getElementById:id=>els[id]||null,
     createElement:tag=>el({tagName:tag.toUpperCase()}),
