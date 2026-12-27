@@ -57,9 +57,6 @@ does not touch it.
   double-click it again.
 - **Windows says it protected your PC:** choose **More info**, then **Run
   anyway**.
-- **CryoPit says SQLite must be updated** (Mac or Linux): do what the message
-  says. Two versions of SQLite, the database CryoPit uses, have a fault that can
-  freeze it.
 
 ## On a phone or tablet
 
