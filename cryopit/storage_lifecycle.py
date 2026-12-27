@@ -328,8 +328,14 @@ def fsync_file(path: str | os.PathLike[str]) -> None:
     """Flush one closed regular file to stable storage when supported."""
     # Windows flushes only a file that is open for writing; elsewhere one that
     # may only be read is flushed too.
-    with open(path, "r+b" if os.name == "nt" else "rb") as fh:
-        fsync_handle(fh)
+    windows = os.name == "nt"
+    try:
+        with open(path, "r+b" if windows else "rb") as fh:
+            fsync_handle(fh)
+    except PermissionError as exc:
+        if not windows:
+            raise
+        _warn_file_sync_once(exc)       # read-only, or another program has it open
 
 
 def fsync_directory(path: str | os.PathLike[str]) -> None:

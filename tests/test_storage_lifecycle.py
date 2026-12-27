@@ -162,6 +162,34 @@ def test_durable_replace_syncs_the_published_directory_entry():
     assert root in synced
 
 
+def test_windows_flushes_through_a_handle_that_can_write():
+    """Through one that only reads, Windows flushes nothing. But a file that is
+    read-only, or open in Excel, is no reason for an archive to fail."""
+    free, held, modes = TMP / "free.csv", TMP / "held.csv", []
+    TMP.mkdir(parents=True, exist_ok=True)
+    for path in (free, held):
+        path.write_bytes(b"1,2")
+    free, held = str(free), str(held)
+
+    def opening(path, mode):
+        modes.append(mode)
+        if path == held:
+            raise PermissionError(13, "in use", path)
+        return builtins.open(path, mode)
+    with mock.patch.object(lifecycle, "open", opening, create=True):
+        with mock.patch.object(os, "name", "nt"):
+            lifecycle.fsync_file(free)
+            lifecycle.fsync_file(held)
+        with mock.patch.object(os, "name", "posix"):
+            lifecycle.fsync_file(free)
+            try:
+                lifecycle.fsync_file(held)
+                raise AssertionError("a file that cannot be read was passed over")
+            except PermissionError:
+                pass
+    assert modes == ["r+b", "r+b", "rb", "rb"]
+
+
 def test_a_full_or_locked_disk_is_said_in_plain_words():
     import errno
     import os
