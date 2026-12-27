@@ -203,6 +203,7 @@ def test_a_start_clears_what_a_power_cut_left_of_an_import():
     assert call_attach(site_id, item, data)[1] == 200
     whole = next((site_folder(site_id) / "uploads").rglob("*.jpg"))
     half = copy_name(whole); half.write_bytes(data[:4])
+    record = copy_name(site_folder(site_id) / ".cryopit-archive.json"); record.write_bytes(b"{")
     staged = Path(EXPORTS_DIR) / storage.IMPORT_STAGING / str(uuid.uuid4()) / site_id / "uploads/pitwall/a.jpg"
     staged.parent.mkdir(parents=True); staged.write_bytes(data)
     storage.reconcile_all()                 # while CryoPit runs, one can be at work
@@ -215,7 +216,7 @@ def test_a_start_clears_what_a_power_cut_left_of_an_import():
         conn.execute("UPDATE sites SET pending_export_folder=NULL"); conn.commit()
     finally: conn.close()
     storage.reconcile_all(none_arriving=True)
-    assert not half.exists() and not staged.parents[3].exists() and whole.read_bytes() == data
+    assert not half.exists() and not record.exists() and not staged.parents[3].exists() and whole.read_bytes() == data
 
 
 def test_a_start_keeps_a_photo_that_had_fully_arrived():

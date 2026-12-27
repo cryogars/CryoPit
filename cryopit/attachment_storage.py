@@ -413,17 +413,17 @@ def _sweep_scratch(conn, site_id, export_folder, report, stale_seconds):
            UNION SELECT trash_relpath FROM attachments
             WHERE site_id=? AND trash_relpath IS NOT NULL""", (site_id, site_id))}
     cutoff = time.time() - stale_seconds
+    found = [*root.glob(".*" + COPYING)] if root.is_dir() else []
     for dirname, what in ((".attachment-staging", "*"), (".attachment-trash", "*"),
                           ("uploads", ".*" + COPYING)):
-        folder = root / dirname
-        if not folder.is_dir():
+        if (root / dirname).is_dir():
+            found += (root / dirname).rglob(what)
+    for path in [p for p in found if p.is_file()]:
+        rel = path.relative_to(root).as_posix()
+        if rel in named or path.stat().st_mtime > cutoff:
             continue
-        for path in [p for p in folder.rglob(what) if p.is_file()]:
-            rel = path.relative_to(root).as_posix()
-            if rel in named or path.stat().st_mtime > cutoff:
-                continue
-            durable_unlink(path, missing_ok=True)
-            report["removed_temps"].append(rel)
+        durable_unlink(path, missing_ok=True)
+        report["removed_temps"].append(rel)
 
 
 def check_files(conn, site_id, folder):
