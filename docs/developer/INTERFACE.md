@@ -120,10 +120,11 @@ Home prints its list.
 
 ## Drafts
 
-Every edit is saved in the browser half a second after typing stops, and restored
-at the next visit. Archive and New pit clear it. If the browser cannot save, the
-page says so. The browser keeps one draft, so a second tab with work of its own says
-that too.
+Every edit is saved in the browser within half a second, at once when the page is
+left, and restored at the next visit. Archive and New pit clear it. If the browser
+cannot save, the page says so. The browser keeps one draft, so a second tab with work
+of its own says that too. What a browser puts back into the boxes by itself, after
+Back or with yesterday's tabs, is never used: it can be another pit's.
 
 ## Accessibility
 
