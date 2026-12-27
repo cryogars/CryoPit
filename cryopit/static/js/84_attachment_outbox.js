@@ -164,17 +164,14 @@ async function awaitAttachmentQueueReady(){
 function attachmentQueueIsBusy(){return _attachmentUploadBusy;}
 function attachmentOutboxIsAvailable(){return _attachmentOutboxAvailable;}
 
+// Nothing waits for the answer: Firefox asks the person, who may never give one.
+let _askedToKeep=false;
 async function _requestPersistentAttachmentStorage(){
-  if(!navigator.storage){_attachmentOutboxPersistence='best-effort';return false;}
+  if(_askedToKeep||!navigator.storage)return;
+  _askedToKeep=true;
   try{
-    if(await navigator.storage.persisted()){
-      _attachmentOutboxPersistence='persistent';return true;
-    }
-    if(typeof navigator.storage.persist==='function'&&await navigator.storage.persist()){
-      _attachmentOutboxPersistence='persistent';return true;
-    }
-    _attachmentOutboxPersistence='best-effort';return false;
-  }catch(e){_attachmentOutboxPersistence='best-effort';return false;}
+    if(await navigator.storage.persisted()||await navigator.storage.persist())_attachmentOutboxPersistence='persistent';
+  }catch(e){}
 }
 async function _checkAttachmentQuota(bytes){
   if(!navigator.storage||typeof navigator.storage.estimate!=='function')return;
@@ -356,7 +353,7 @@ async function _keepsNoPhotos(e){
 }
 async function _queueAttachmentFilesImpl(category,files,meta={}){
   await _attachmentOutboxReady;
-  await _requestPersistentAttachmentStorage();
+  _requestPersistentAttachmentStorage();
   const added=[],duplicates=[],failed=[];
   for(const file of files){
     const item={

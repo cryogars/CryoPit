@@ -26,7 +26,7 @@ const adapter={
 };
 const storageMap=new Map();
 const outboxEl={textContent:'',className:''};
-let quota=1024*1024*1024,usage=0;
+let quota=1024*1024*1024,usage=0,asked=0,allow=null;
 const context={
   console,Blob,File,crypto:webcrypto,setTimeout,clearTimeout,Date,Uint8Array,
   cryopitOutboxAdapter__test:adapter,
@@ -38,7 +38,7 @@ const context={
     setItem:(k,v)=>storageMap.set(k,String(v)),removeItem:k=>storageMap.delete(k),
   },
   navigator:{storage:{
-    async persisted(){return false;},async persist(){return true;},
+    async persisted(){return false;},persist(){asked++;return new Promise(yes=>{allow=()=>yes(true);});},   // as Firefox asks
     async estimate(){return{quota,usage};},
   }},
   document:{getElementById:id=>id==='attach-outbox-state'?outboxEl:null},
@@ -70,6 +70,8 @@ check(/1 waiting/.test(outboxEl.textContent),'retry wait remains visible in the 
 context._pendingAttach.pitwall[0].status='queued';
 context.renderAttachmentOutboxState();
 check(context._pendingAttach.pitwall[0].checksum?.length===64,'SHA-256 is recorded');
+check(asked===1&&vm.runInContext('_attachmentOutboxPersistence',context)==='best-effort','no photo waits for the person to answer the browser');
+allow();await new Promise(r=>setTimeout(r));
 check(vm.runInContext('_attachmentOutboxPersistence',context)==='persistent','persistent-storage grant is recorded');
 
 // Simulated page/browser restart: memory disappears, durable row survives.
