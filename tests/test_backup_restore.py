@@ -100,6 +100,27 @@ def test_photographs_are_not_copied_while_changes_wait():
     assert not list(data.glob(".cryopit-copy-*"))
 
 
+def test_only_a_checked_zip_gets_a_backups_name():
+    """Someone changes a CSV by hand while the ZIP is written, or the disk writes
+    something else than it was given. The ZIP stood there, looking like a backup."""
+    db, exports = source_dataset("changed-by-hand")
+    photo = next(exports.rglob("photo.jpg"))
+    listed = ops._files_in
+
+    def then_changed(stage):
+        files = listed(stage)
+        photo.write_bytes(b"field-phot0")
+        return files
+    with patch.object(ops, "_files_in", then_changed):
+        try:
+            create_backup(TMP / "changed-by-hand.zip", db_path=db, export_dir=exports, quiesce_seconds=0)
+        except BackupError as exc:
+            assert "checksum mismatch" in str(exc)
+        else:
+            raise AssertionError("a ZIP that is not what it says was called a backup")
+    assert not (TMP / "changed-by-hand.zip").exists() and not list(TMP.glob(".cryopit-copy-*"))
+
+
 def test_backup_excludes_download_staging_scratch():
     db, exports = source_dataset("download-scratch")
     scratch = exports / ".download-staging"

@@ -187,6 +187,7 @@ def _write_zip(stage: Path, files: list[dict], output: Path, metadata: dict):
             zf.writestr(MANIFEST_NAME,
                         json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         fsync_file(temp_output)
+        verify_backup(temp_output)      # what has a backup's name is one
         durable_replace(temp_output, output)
     finally:
         durable_unlink(temp_output, missing_ok=True)
@@ -195,8 +196,9 @@ def _write_zip(stage: Path, files: list[dict], output: Path, metadata: dict):
 
 def create_backup(output, *, db_path=DB_PATH, export_dir=EXPORT_DIR,
                   quiesce_seconds=2.0, unless=None):
-    """Write a backup and return its manifest. Or None, with nothing written, when
-    the earlier backup ``unless`` holds the very same files and is still intact."""
+    """Write a backup, check it, and return its manifest. Or None, with nothing
+    written, when the earlier backup ``unless`` holds the very same files and is
+    still intact."""
     db_path = Path(db_path).resolve()
     export_dir = Path(export_dir).resolve()
     output = Path(output).resolve()
@@ -526,7 +528,6 @@ def main(argv=None):
                 print("It was checked again and is intact, so no new backup was made.")
                 output = previous
             else:
-                verify_backup(output)
                 print(f"Backup created and verified: {output}")
                 print(f"Files: {len(manifest['files'])}")
                 print("Copy it off this computer too (external drive or institutional storage).")
