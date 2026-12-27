@@ -844,6 +844,7 @@ def _validate_payload(payload):
                if not (m.get(key) or "").strip()]
     if missing:
         return "Missing required field(s): " + ", ".join(missing) + "."
+    m["pit_id"] = m["pit_id"].strip()       # as save_pit() files it: a copy's two must agree
     if m.get("density_resolution_method") not in DENSITY_METHODS:
         return METHOD_REQUIRED
     date_text = m["date"].strip()

@@ -418,6 +418,18 @@ def test_different_site_with_same_human_pit_id_is_conflict():
     assert plan["summary"] == {"conflict": 1}
 
 
+def test_a_pit_id_with_a_space_around_it_can_still_be_sent():
+    # Archived without its spaces, but recorded with them: every copy of it was
+    # refused as changed, in Send and in the backup.
+    reset_source(); archived = archive_source(payload(" SPACED "))
+    assert archived["ok"], archived
+    bundle = TMP / "spaced.zip"; bundle_for(bundle)
+    dst_db, dst_exports = new_destination("spaced")
+    result = SRC.transfer.import_transfer(
+        bundle, destination_owner="alice", db_path=dst_db, export_dir=dst_exports)
+    assert result["summary"] == {"imported": 1}, result
+
+
 def test_attachments_and_pending_expectations_transfer_by_stable_identity():
     reset_source(); first = archive_source()
     stored_qid, pending_qid, digest = add_source_attachment(first["site_id"], pending=True)
