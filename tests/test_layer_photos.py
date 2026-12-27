@@ -284,7 +284,7 @@ def test_a_photo_still_waiting_goes_along():
     assert "category" in archive(mac, [(62, 40), B], pit, waiting=[{**wait, "category": "pitwall"}], ok=False)
     for n in range(20):
         photo(mac, pit, B, f"b{n}")
-    assert "20-photo limit" in archive(mac, [(62, 40), B], pit, waiting=[{**wait, "top_cm": 45, "bottom_cm": 30.5}], ok=False)
+    assert "A layer can have 20 photos" in archive(mac, [(62, 40), B], pit, waiting=[{**wait, "top_cm": 45, "bottom_cm": 30.5}], ok=False)
 
 
 def test_a_backup_copy_with_the_photo_is_not_replaced_by_one_without():

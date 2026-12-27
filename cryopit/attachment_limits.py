@@ -25,3 +25,11 @@ ATTACH_TOTAL = 150
 
 # One file, before any HEIC conversion.
 ATTACH_MAX_BYTES = ATTACHMENT_MAX_MB * 1024 * 1024
+
+
+def no_room(category=None):
+    """What is said when a pit, or a layer of it, can take no more photographs."""
+    if category == "stratigraphy":
+        return f"A layer can have {STRAT_PER_LAYER} photos. Remove one first."
+    kind = {"sheet": "pit sheet ", "pitwall": "pit wall "}.get(category, "")
+    return f"A pit can have {ATTACH_PIT_LIMITS.get(category, ATTACH_TOTAL)} {kind}photos. Remove one first."

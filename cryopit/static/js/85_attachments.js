@@ -209,7 +209,7 @@ function _queuedTile(it,category,i){
 }
 const _expectedTile=it=>_photoTile({name:it.filename,cls:'server-pending',state:'in another browser',
   note:'Added there and not uploaded yet: archive the pit there.',
-  remove:`cancelServerExpected('${esc(it.queue_id)}')`,removeLabel:'Cancel expected photograph '+it.filename});
+  remove:`cancelServerExpected('${esc(it.queue_id)}')`,removeLabel:'Do not wait for '+it.filename});
 // The tiles of one category, or of one of its layers.
 const _photoTiles=(category,[stored,here,elsewhere])=>stored.map(_storedTile).join('')
   +here.map(it=>_queuedTile(it,category,_pendingAttach[category].indexOf(it))).join('')+elsewhere.map(_expectedTile).join('');
@@ -348,9 +348,9 @@ async function cancelServerExpected(queueId){
     const response=await apiFetch('/api/attachment-queue/'+encodeURIComponent(_loaded_site_id)
       +'/'+encodeURIComponent(queueId)+'/cancel',{method:'POST'});
     const r=await response.json().catch(()=>({ok:false,msg:'cancel failed ('+response.status+')'}));
-    if(!response.ok||!r.ok)throw new Error(r.msg||'Could not cancel expected photograph.');
-    attachMsg('Expected photograph cancelled.','ok');loadAttachList();
-  }catch(e){attachMsg('Not cancelled: '+e.message,'err');}
+    if(!response.ok||!r.ok)throw new Error(r.msg||'that did not work.');
+    attachMsg('Not waiting for that photo any more.','ok');loadAttachList();
+  }catch(e){attachMsg('Not removed: '+e.message,'err');}
 }
 
 async function deleteStoredAttachment(attachmentId,filename){

@@ -27,7 +27,7 @@ from .archive_lifecycle import (ArchiveConflict, ArchiveIntegrityError, archive_
 from . import backup_folder, backup_places, receive, send, thumbnails, transfer, trash
 from .text_limits import TEXT_LIMITS
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
-                                ATTACH_TOTAL, STRAT_PER_LAYER)
+                                ATTACH_TOTAL, STRAT_PER_LAYER, no_room)
 from .attachment_storage import (adopt_staged_file, attachment_lock, begin_delete, layer_folder,
                                  reconcile_site, recover_upload, remove_relpath, target_relpath)
 from .security import issue_csrf_token
@@ -948,7 +948,7 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
                             or "Archive the pit before attaching files."}), 404
         if row[2] is not None or not row[1]:
             conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "msg": "Finish archive recovery before attaching files."}), 409
+            return jsonify({"ok": False, "msg": "This pit's archive was interrupted. Archive it again first."}), 409
         export_folder = row[1]
 
         expected = conn.execute(
@@ -962,25 +962,25 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
         if expected is None:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "expected": False, "queue_id": queue_id,
-                            "msg": "This photograph is not registered. Archive Changes first, then retry."}), 409
+                            "msg": "Archive the changes first: the photo goes with them."}), 409
         if expected[0] != site_id:
             conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "msg": "This photo queue item belongs to another pit."}), 409
+            return jsonify({"ok": False, "msg": "This photo belongs to another pit."}), 409
         if expected[1] == "cancelled":
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "cancelled": True, "queue_id": queue_id,
-                            "msg": "This queued photograph was cancelled."}), 409
+                            "msg": "This photo had been removed."}), 409
         if expected[1] == "stored":
             if expected[8] is None or expected[9] is None:
                 conn.execute("ROLLBACK")
                 return jsonify({"ok": False, "queue_id": queue_id,
-                                "msg": "Stored upload metadata is missing its attachment; recovery is required."}), 409
+                                "msg": "The record of this photo is not whole. Remove it and add it again."}), 409
             if expected[10] != "missing":
                 conn.execute("ROLLBACK")
                 return jsonify({"ok": True, "duplicate": True, "idempotent": True,
                                 "queue_id": queue_id, "attachment_id": expected[8],
                                 "filename": expected[9], "category": expected[2],
-                                "msg": "This queued photograph was already stored."})
+                                "msg": "This photo is stored already."})
             # Reconciliation found that the DB row survived but its file did
             # not. The same queue ID may now repair that attachment in place.
             conn.execute(
@@ -993,25 +993,21 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
         if expected[11] is not None:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "This upload has an unresolved publication operation; retry recovery first."}), 409
+                            "msg": "This photo is only half stored. Archive again to finish it."}), 409
 
-        if expected[2] != category:
+        # Not its name: browsers write a quote, a space or a line break in it each
+        # their own way, and the photograph would wait for ever.
+        other = ("place" if expected[2] != category
+                 else "size" if expected[4] not in (None, original_size)
+                 else "content" if expected[5] and expected[5] != client_digest else "")
+        if other:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Upload category does not match its archive manifest."}), 409
+                            "msg": f"This is not the photo the pit was archived with: its {other} is different. "
+                                   "Remove it and add it again."}), 409
         # Its layer is the one the pit was archived with. Its depth may have been
         # corrected since, on another device (layer_photos.py).
         top_cm, bottom_cm = expected[6], expected[7]
-        # Not its name: browsers write a quote, a space or a line break in it each
-        # their own way, and the photograph would wait for ever.
-        if expected[4] is not None and expected[4] != original_size:
-            conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Upload size does not match its archive manifest."}), 409
-        if expected[5] and expected[5] != client_digest:
-            conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Upload checksum does not match its archive manifest."}), 409
 
         m = (json.loads(row[0]) or {}).get("meta") or {}
         missing_match = conn.execute(
@@ -1033,14 +1029,14 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
             if n_here - (1 if repairing_missing else 0) >= STRAT_PER_LAYER:
                 conn.execute("ROLLBACK")
                 return jsonify({"ok": False,
-                                "msg": f"Limit reached for this layer ({STRAT_PER_LAYER} photos)."}), 409
+                                "msg": no_room("stratigraphy")}), 409
         elif counts.get(category, 0) - (1 if repairing_missing else 0) >= _FORM_LIMITS[category]:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False,
-                            "msg": f"Limit reached for {category} ({_FORM_LIMITS[category]} files)."}), 409
+                            "msg": no_room(category)}), 409
         if sum(counts.values()) - (1 if repairing_missing else 0) >= ATTACH_TOTAL:
             conn.execute("ROLLBACK")
-            return jsonify({"ok": False, "msg": "Attachment limit reached for this pit."}), 409
+            return jsonify({"ok": False, "msg": no_room()}), 409
         if category == "sheet" and counts.get("sheet", 0) >= 1:
             prev_pdf = conn.execute(
                 "SELECT 1 FROM attachments WHERE site_id=? AND category='sheet' "
@@ -1048,7 +1044,7 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
             if prev_pdf or ext == "pdf":
                 conn.execute("ROLLBACK")
                 return jsonify({"ok": False,
-                                "msg": "The sheet is either one PDF or up to three images."}), 409
+                                "msg": "The pit sheet is one PDF or up to three images, never a mix."}), 409
 
         already = conn.execute(
             "SELECT attachment_id,filename FROM attachments WHERE site_id=? AND category=? "
@@ -1098,7 +1094,7 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
         if cur.rowcount != 1:
             conn.execute("ROLLBACK")
             return jsonify({"ok": False, "queue_id": queue_id,
-                            "msg": "Another request is already publishing this photograph."}), 409
+                            "msg": "This photo is being stored already."}), 409
         conn.execute("COMMIT")
         reserved = True
     except Exception:
@@ -1165,7 +1161,7 @@ def _api_attach_prepared_locked(site_id, category, queue_id,
     if not result.get("ok"):
         return jsonify({"ok": False, "queue_id": queue_id,
                         "recoverable": True,
-                        "msg": result.get("msg") or "Attachment publication remains pending."}), 409
+                        "msg": result.get("msg") or "This photo is not stored yet. Archive again."}), 409
     response_data = {"ok": True, "queue_id": queue_id,
                      "attachment_id": result["attachment_id"],
                      "filename": result.get("filename"), "category": category}

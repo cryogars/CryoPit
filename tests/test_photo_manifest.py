@@ -279,7 +279,7 @@ def test_manifest_enforces_category_and_sheet_limits_before_upload():
     data = b"\xff\xd8\xffLIMIT"
     too_many = [manifest_row(data + bytes([i]), filename=f"p{i}.jpg") for i in range(7)]
     result = lifecycle.archive_payload(payload(manifest=too_many), None, render_ok)
-    assert result["ok"] is False and "6-file pitwall limit" in result["msg"]
+    assert result["ok"] is False and "can have 6 pit wall photos" in result["msg"]
     conn = sqlite3.connect(DB_FILE)
     try:
         assert conn.execute("SELECT COUNT(*) FROM sites").fetchone()[0] == 0

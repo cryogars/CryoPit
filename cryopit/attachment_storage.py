@@ -115,11 +115,9 @@ def adopt_staged_file(export_folder, queue_id, source_path, *, site_id=None, own
                 raise AttachmentIntegrityError("Pit no longer exists or is not owned by this account.")
             current_folder, pending_folder = row
             if pending_folder or not current_folder:
-                raise AttachmentConflict("Finish archive recovery before attaching files.")
+                raise AttachmentConflict("This pit's archive was interrupted. Archive it again first.")
             if current_folder != export_folder:
-                raise AttachmentConflict(
-                    "Pit folder moved while the upload was waiting; retry from the browser outbox."
-                )
+                raise AttachmentConflict("The pit was archived again meanwhile. Send the photo once more.")
 
         rel = stage_relpath(queue_id)
         final = _resolve(export_folder, rel)

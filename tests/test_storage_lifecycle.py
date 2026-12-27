@@ -106,7 +106,7 @@ def test_stale_export_folder_is_rejected_before_any_old_path_is_created():
             site_id=site_id, owner="local",
         )
     except attachments.AttachmentConflict as exc:
-        assert "moved" in str(exc)
+        assert "archived again meanwhile" in str(exc)
     else:
         raise AssertionError("stale export folder was accepted")
     assert not (Path(EXPORTS_DIR) / "old-folder").exists()

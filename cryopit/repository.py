@@ -19,7 +19,7 @@ from datetime import date as _date
 
 from .text_limits import NAME_MAX, NOTE_MAX, TEXT_MAX
 from .attachment_limits import (ATTACH_CATEGORIES, ATTACH_MAX_BYTES, ATTACH_PIT_LIMITS,
-                                ATTACH_TOTAL, STRAT_PER_LAYER)
+                                ATTACH_TOTAL, STRAT_PER_LAYER, no_room)
 from .auth import current_user, unforeseen
 from .config import ATTACHMENT_MAX_MB, DATA_DIR, EXPORT_DIR, campaign_for
 from .db import get_conn
@@ -238,7 +238,7 @@ def _assert_room_in_layer(conn, site_id, item):
              AND top_cm IS ? AND bottom_cm IS ?""",
         (site_id, item["top_cm"], item["bottom_cm"])).fetchone()[0]
     if stored + pending >= STRAT_PER_LAYER:
-        raise ValueError(f"Expected photographs exceed the {STRAT_PER_LAYER}-photo limit for this layer.")
+        raise ValueError(no_room("stratigraphy"))
 
 
 def _assert_manifest_capacity(conn, site_id, item):
@@ -248,7 +248,7 @@ def _assert_manifest_capacity(conn, site_id, item):
         "SELECT COUNT(*) FROM attachment_uploads WHERE site_id=? AND status='pending'",
         (site_id,)).fetchone()[0]
     if stored_total + pending_total >= ATTACH_TOTAL:
-        raise ValueError(f"Expected photographs exceed the {ATTACH_TOTAL}-file pit limit.")
+        raise ValueError(no_room())
 
     category = item["category"]
     if category == "stratigraphy":
@@ -262,7 +262,7 @@ def _assert_manifest_capacity(conn, site_id, item):
         "SELECT COUNT(*) FROM attachment_uploads WHERE site_id=? AND category=? AND status='pending'",
         (site_id, category)).fetchone()[0]
     if stored + pending >= ATTACH_PIT_LIMITS[category]:
-        raise ValueError(f"Expected photographs exceed the {ATTACH_PIT_LIMITS[category]}-file {category} limit.")
+        raise ValueError(no_room(category))
 
     if category == "sheet":
         stored_pdf = conn.execute(
@@ -1415,11 +1415,11 @@ def cancel_attachment_upload(site_id, queue_id):
         if row[0] == "stored":
             conn.execute("ROLLBACK")
             return {"ok": False, "stored": True, "queue_id": qid,
-                    "msg": "This photograph is already stored; use attachment deletion instead."}
+                    "msg": "This photo is stored already."}
         if row[1] is not None:
             conn.execute("ROLLBACK")
             return {"ok": False, "recoverable": True, "queue_id": qid,
-                    "msg": "This photograph has an unfinished storage operation. Retry recovery first."}
+                    "msg": "This photo is only half stored. Archive again, then remove it."}
         conn.execute(
             """UPDATE attachment_uploads SET status='cancelled',last_error=NULL,
                publication_state=NULL,staged_relpath=NULL,target_relpath=NULL,

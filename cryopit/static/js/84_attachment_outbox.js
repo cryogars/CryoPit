@@ -383,7 +383,7 @@ async function cancelExpectedAttachment(item){
   // already stored the attachment. That is safe to remove locally even though
   // the server correctly refuses to cancel the completed attachment itself.
   if(result.stored)return{...result,ok:true,confirmedStored:true};
-  if(!response.ok||!result.ok)throw new Error(result.msg||'Could not cancel expected photograph.');
+  if(!response.ok||!result.ok)throw new Error(result.msg||'that did not work.');
   return result;
 }
 
