@@ -1,18 +1,18 @@
 # Recording a pit
 
-One page for the person with the pit book. To install CryoPit, see the
+This is for the person with the pit book. To install CryoPit, see the
 [README](../README.md).
 
 ## Fill it in
 
-CryoPit opens on **Home**, the list of your pits. The snowflake at the top takes you
+CryoPit opens on **Home**, where all your pits are listed. The snowflake at the top takes you
 back there from anywhere.
 
 Press **New pit**. Do the sections in any order; the list on the left takes you to
 each one.
 
 - **Same crew as last time?** Press **Same as last pit** in the Field observers
-  box. It fills in the names, GPS and instruments, and only what is still empty.
+  box. It fills in the names, GPS and instruments.
 - **Location.** Pick it from the list. For a new place choose **Other…** and type
   it. Once you archive the pit, that place is in the list for next time. If you
   type a place you have used before, three letters are enough for CryoPit to
@@ -39,7 +39,7 @@ message that appears. It stays for 12 seconds.
 | Mark | Meaning |
 |---|---|
 | ⚠ | Unusual. Have a look; you can still archive. |
-| ✖ | Cannot be right, such as a layer above the surface. Fix it before you archive. |
+| ✖ | Cannot be right; Fix it before you archive. |
 | % at the top | How much of a full pit you have recorded. Press it to see what is left. |
 
 You can archive once the pit has a location, site, date, Pit ID, who recorded it
