@@ -332,9 +332,12 @@ async function _takeOverFile(record){
 async function waitingPhoto(item){
   const f=item.file||item;let bytes=null;
   if(item.queue_id&&_attachmentOutboxAvailable)try{bytes=await _attachmentOutboxAdapter.bytes(item.queue_id);}catch(e){}
-  if(!bytes)try{
-    bytes=await Promise.race([(item.chosen||item).arrayBuffer(),new Promise((_,late)=>setTimeout(late,30000))]);
-  }catch(e){}   // it was on a camera's card that is gone
+  if(!bytes){
+    let timer;
+    try{bytes=await Promise.race([(item.chosen||item).arrayBuffer(),new Promise((_,late)=>{timer=setTimeout(late,30000);})]);}
+    catch(e){}   // it was on a camera's card that is gone
+    clearTimeout(timer);
+  }
   if(!bytes)throw new Error('it can no longer be read. Remove it and add it again.');
   return new File([bytes],f.name||'',{type:f.type||''});
 }
