@@ -39,7 +39,7 @@ USB drive, or your iCloud, OneDrive, Dropbox or Google Drive. You do this once.
 CryoPit then keeps a copy of every pit there by itself. That is on by default, and you
 can [turn it off](docs/BACKUP_RESTORE.md#copy-only-when-you-press-a-button).
 
-Next, read the one-page **[field guide](docs/FIELD_GUIDE.md)**.
+Next, read the **[field guide](docs/FIELD_GUIDE.md)**.
 
 ## Your data
 
