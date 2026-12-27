@@ -194,12 +194,12 @@ def _attachment_manifest(payload):
                 raise ValueError(f"Photo manifest row {i} has an invalid size.")
             if size > ATTACH_MAX_BYTES:
                 raise ValueError(f"Photo manifest row {i} exceeds the {ATTACHMENT_MAX_MB} MB limit.")
-        digest = (item.get("sha256") or "").lower() or None
-        if digest and not _SHA256_RE.fullmatch(digest):
+        digest = item.get("sha256") or None
+        if digest and not (isinstance(digest, str) and _SHA256_RE.fullmatch(digest := digest.lower())):
             raise ValueError(f"Photo manifest row {i} has an invalid SHA-256.")
         top, bottom = item.get("top_cm"), item.get("bottom_cm")
         for value, label in ((top, "top_cm"), (bottom, "bottom_cm")):
-            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            if value is not None and not (_is_number(value) and abs(value) <= NUMBER_LIMIT):
                 raise ValueError(f"Photo manifest row {i} has an invalid {label}.")
         if category == "stratigraphy":
             if top is None or bottom is None or top <= bottom:
@@ -388,14 +388,14 @@ _DROPDOWNS = (("stratigraphy", "Layer", "gtype", "grain type", GRAIN_TYPES),
               ("stratigraphy", "Layer", "wetness", "wetness", WETNESS),
               ("ssa", "SSA row", "grain_type", "grain type", GRAIN_TYPES))
 
-_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_HHMM_RE = re.compile(r"^\d{4}$")
+# 0 to 9 only: \d also takes the digits of other alphabets.
+_ISO_DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_HHMM_RE = re.compile(r"^[0-9]{4}$")
 
 
 def _is_number(v):
     """A real, finite JSON number. bool is excluded although it subclasses int."""
-    return (isinstance(v, (int, float)) and not isinstance(v, bool)
-            and math.isfinite(v))
+    return isinstance(v, int) and not isinstance(v, bool) or isinstance(v, float) and math.isfinite(v)
 
 
 def _field_label(key):
@@ -420,7 +420,9 @@ _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _LINE_BREAK_RE = re.compile(r"[\r\n]")
 _MULTILINE = {("meta", key) for key in
               ("comments", "comment_weather", "comment_hardness", "comment_misc")}
+# - lists in lists without end: they stop the JSON reader and writer.
 NUMBER_LIMIT = 1e9
+NESTED = 20         # a pit from the form is 4 deep
 _NAMES = {("meta", "pit_id"), ("meta", "campaign")}
 
 
@@ -450,6 +452,8 @@ def _value_error(payload):
     stack = [((), {k: v for k, v in payload.items() if k != "attachment_manifest"})]
     while stack:
         path, value = stack.pop()
+        if len(path) > NESTED:
+            return f"{_path_label(path[:1])} is not something the form sends."
         if isinstance(value, dict):
             if not all(_one_plain_line(key) for key in value):
                 return "A field name contains characters no field can hold."
@@ -571,7 +575,7 @@ def payload_shape_error(payload):
 
 def _num_text(v):
     """Format a number the way the browser prints it: 1300, not 1300.0."""
-    return str(int(v)) if float(v).is_integer() else str(v)
+    return str(int(v)) if isinstance(v, int) or v.is_integer() and abs(v) < 1e21 else str(v)
 
 
 def _place_list(places, unit=" cm"):

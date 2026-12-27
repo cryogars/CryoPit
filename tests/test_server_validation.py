@@ -483,8 +483,34 @@ def test_values_no_field_can_hold_are_refused():
          "Layer 1: comments contains a control character."),
         (lambda p: p["meta"].__setitem__("location", "Ridge\nNorth"), "Location must be one line."),
         (lambda p: p["meta"].__setitem__("figure_title", "Two\rlines"), "Figure title must be one line."),
+        (lambda p: p["meta"].__setitem__("elevation", 10 ** 400), "Elevation (1000"),
+        (lambda p: p.__setitem__("photo_moves", {"since": "x", "layers": [[10 ** 400] * 4]}), "is out of range."),
+        (lambda p: p["meta"].__setitem__("pit_open_time", "٠٩٣٠"), "must be a valid 24-hour time"),
+        (lambda p: p.__setitem__("extra", nested(100)), "Extra is not something the form sends."),
     ):
         assert_refused(edit, text)
+
+
+def nested(deep):
+    value = 1
+    for _ in range(deep):
+        value = [value]
+    return value
+
+
+def test_lists_in_lists_without_end_are_no_json():
+    for path in ("/api/archive", "/api/profile", "/api/send"):
+        r = client.post(path, data="[" * 100_000 + "]" * 100_000, content_type="application/json", headers=HEADERS)
+        assert r.status_code == 400, (path, r.status_code)
+
+
+def test_what_is_said_of_a_photo_is_checked():
+    photo = {"queue_id": "11111111-1111-4111-8111-111111111111", "category": "stratigraphy",
+             "filename": "a.jpg", "top_cm": 100, "bottom_cm": 0}
+    for key, value, text in (("sha256", 5, "has an invalid SHA-256."), ("sha256", ["x"], "has an invalid SHA-256."),
+                             ("top_cm", float("nan"), "has an invalid top_cm."), ("top_cm", 10 ** 400, "has an invalid top_cm."),
+                             ("bottom_cm", float("-inf"), "has an invalid bottom_cm.")):
+        assert_refused(lambda p: p.__setitem__("attachment_manifest", [{**photo, key: value}]), text)
 
 
 def test_tabs_and_comment_line_breaks_are_kept():

@@ -253,8 +253,11 @@ def _json_or_400():
     """Reject non-JSON bodies. Browsers can't send Content-Type:
     application/json cross-origin without a CORS preflight (which we never
     grant), so requiring it blocks simple cross-site form POSTs."""
-    data = request.get_json(silent=True)
-    if data is None or not isinstance(data, dict):
+    try:
+        data = request.get_json(silent=True)
+    except RecursionError:      # lists in lists without end
+        data = None
+    if not isinstance(data, dict):
         abort(400, description="Expected a JSON object body")
     return data
 
