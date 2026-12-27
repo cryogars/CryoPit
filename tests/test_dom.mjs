@@ -2908,6 +2908,56 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   window.eval("[...LATLON,...UTM].forEach(id=>_coordNote(id,''));zoneHint();refreshPlace();tick()");
 }
 
+// A number box shows "0.5-1" and gives the page nothing, so the reading was left
+// out without a word. The same went for a zone with no N or S, and for whatever
+// followed the first space in §8's lists.
+{
+  const el = id => document.getElementById(id), blocks = () => window.validate().e.join(" | ");
+  const box = id => { window.densityWarnings(); return el(id).textContent; };
+  const put = (x, v) => { x.value = v; x.dispatchEvent(new window.Event("input", { bubbles: true })); };
+  const range = (x, bad) => { Object.defineProperty(x, "validity", { configurable: true, value: { badInput: bad } }); put(x, ""); };
+  const was = window.collect(), sb = el("sb"), tb = el("tb");
+  sb.innerHTML = tb.innerHTML = "";
+  window.addRow("s", false); window.addRow("t", false);
+  const cell = n => sb.rows[0].querySelectorAll("input")[n], temp = tb.rows[0].querySelectorAll("input")[1];
+  put(cell(0), "100"); put(cell(1), "90"); put(tb.rows[0].querySelector("input"), "40");
+  document.activeElement.blur();
+  range(cell(2), true);
+  check(/Blocks archive: Grain min at 100–90 cm must be a single number/.test(box("s-warn")) && cell(2).classList.contains("inp-odd"),
+        `a range typed as a grain size is red and named (got ${box("s-warn")})`);
+  check(/Grain min at 100–90 cm must be a single number/.test(blocks()), "and Archive waits for it");
+  range(temp, true); range(el("slope"), true);
+  check(/Temperature at 40 cm must be a single number/.test(box("t-warn")) && /Slope must be a single number/.test(box("time-warn")), "so for a temperature, and the slope");
+  temp.focus(); put(temp, "");
+  check(!/single number/.test(box("t-warn")) && !temp.classList.contains("inp-odd") && /Temperature at 40 cm/.test(blocks()), "a minus just typed is not called wrong, but would not be archived");
+  [cell(2), temp, el("slope")].forEach(x => range(x, false));
+  check(!/single number/.test(blocks() + box("s-warn") + box("t-warn") + box("time-warn")) && !document.querySelector(".inp-odd"), "a number again, and it is gone");
+  document.activeElement.blur();
+
+  put(el("utmz"), "12");
+  check(/UTM zone \(12\) must be a number from 1 to 60 and N or S, such as 12N/.test(box("time-warn")) && /UTM zone/.test(blocks()), "a zone with no hemisphere says what is missing");
+  put(el("utmz"), "12N");
+  check(!/UTM zone/.test(box("time-warn") + blocks()), "and with one it is fine");
+
+  put(el("ssa-inst"), "IceCube");
+  for (const [text, want] of [["99, 50, 20", [99, 50, 20]], ["99 50 20", [99, 50, 20]], ["99%; 50,5 %;20", [99, 50.5, 20]], ["1.1 V,\n2.2 V", [1.1, 2.2]], [" ", []]]) {
+    put(el("ssa-spec"), text);
+    check(JSON.stringify(window.collect().ssa_calibration.spectralon) === JSON.stringify(want) && !/must be numbers/.test(blocks()), `"${text}" is ${JSON.stringify(want)}`);
+  }
+  put(el("ssa-spec"), "99, fifty, 20");
+  check(/Spectralon levels \(fifty\) must be numbers, such as 99, 50, 20/.test(box("ssa-warn")) && /fifty/.test(blocks()), "what is no number in the list is named");
+  put(el("ssa-spec"), "");
+
+  const other = [...document.querySelectorAll("#ig tr")].find(tr => tr.querySelector(".on-name"));
+  const kept = () => window.collect().instruments.find(i => i.name === "Other");
+  other.querySelector("button.y").click(); put(other.querySelector(".sn"), "A-77");
+  check(kept()?.used === "Y" && kept()?.sn === "A-77", "Other, answered Yes with a serial and no name, is recorded");
+  window.populate(window.collect());
+  check(other.querySelector(".on-name").value === "Other" && other.querySelector(".sn").value === "A-77", "and comes back");
+  window.populate(was);
+  check(!kept(), "without an answer there is nothing to record");
+}
+
 // A phone's keyboard covers half the form. Its own key puts it away, or goes a
 // row down where there is one, and so does a tap beside the fields.
 {

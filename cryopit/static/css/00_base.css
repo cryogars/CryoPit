@@ -617,7 +617,7 @@ input.is-derived{background:color-mix(in srgb,var(--acc) 8%,var(--w));
 .inp-warn{background:color-mix(in srgb,var(--amber) 11%,transparent)!important;
   box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--amber) 65%,transparent)!important}
 /* invalid cells keep their red ring above the new backgrounds */
-.inp-bad{background:color-mix(in srgb,var(--red) 10%,transparent)!important;
+.inp-bad,.inp-odd{background:color-mix(in srgb,var(--red) 10%,transparent)!important;
   box-shadow:inset 0 0 0 1.5px var(--red)!important}
 
 

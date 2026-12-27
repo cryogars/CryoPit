@@ -16,6 +16,15 @@ function plainText(v){
   }
   return v;
 }
+// §8's two lists: "99, 50, 20", with spaces or semicolons between them as well.
+// Those used to end the list: "99 50 20" was kept as 99. Between semicolons a
+// comma is a decimal one. What is no number is named in §8's box.
+function numList(text){
+  const t=text.replace(/\s*(%|v\b)/gi,'').replace(/\u2212/g,'-');
+  const parts=(t.includes(';')?t.split(';').map(s=>s.trim().replace(',','.')):t.split(/[\s,]+/)).filter(Boolean);
+  const isNumber=s=>/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s);
+  return{values:parts.filter(isNumber).map(Number),odd:parts.filter(s=>!isNumber(s))};
+}
 // Stratigraphy's layers, each row with what it says. One with nothing in it is none.
 function layerRows(){
   const layers=[];
@@ -79,7 +88,6 @@ function collect(){
     if(r.height===null&&r.signal===null&&r.reflectance===null&&r.ssa===null&&!r.comments)return;
     ssa.push(r);
   });
-  const specStr=gv('ssa-spec'),calvStr=gv('ssa-calv');
   // Collect the instrument checklist without inventing answers.
   // Y and N are both explicit choices; neither button lit means unanswered and
   // is sent as null. Serial is meaningful only for Y (the field is disabled in
@@ -90,9 +98,10 @@ function collect(){
   INST.forEach((it)=>{
     if(it.g)return;
     const i=di++;
-    const name=it.w?(document.getElementById('on'+i)?.value||'').trim():it.n;
-    if(it.w&&!name)return;   // empty write-in row -> nothing to record
     const yOn=!!document.getElementById('yy'+i)?.classList.contains('on');
+    // the write-in: a Yes with no name is still a Yes, for "Other"
+    const name=(it.w&&(document.getElementById('on'+i)?.value||'').trim())||(it.w&&!yOn?'':it.n);
+    if(!name)return;   // nothing in it to record
     const nOn=!!document.getElementById('yn'+i)?.classList.contains('on');
     const used=yOn?'Y':(nOn?'N':null);
     const sn=(used==='Y' ? (document.getElementById('sn'+i)?.value||'') : '').trim();
@@ -148,8 +157,8 @@ function collect(){
     ssa_calibration:{
       instrument:gv('ssa-inst'),
       operator:ssaOp,
-      spectralon:specStr?specStr.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x)):[],
-      calib_values:calvStr?calvStr.split(',').map(s=>parseFloat(s.trim())).filter(x=>!isNaN(x)):[],
+      spectralon:numList(gv('ssa-spec')).values,
+      calib_values:numList(gv('ssa-calv')).values,
       measured_at:gv('ssa-cal-time'),notes:gv('ssa-notes')}
   });
 }
@@ -328,8 +337,8 @@ function populate(p){
     const sc=p.ssa_calibration||{};
     sv('ssa-inst',sc.instrument);sv('ssa-cal-time',sc.measured_at);
     sv('ssa-operator',sc.operator);
-    sv('ssa-spec',(sc.spectralon||[]).join(','));
-    sv('ssa-calv',(sc.calib_values||[]).join(','));
+    sv('ssa-spec',(sc.spectralon||[]).join(', '));
+    sv('ssa-calv',(sc.calib_values||[]).join(', '));
     sv('ssa-notes',sc.notes);
     refreshTogs();
     ['t','d','l','s','sa'].forEach(cnt);

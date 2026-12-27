@@ -20,7 +20,7 @@ function validate(){
   });
   _physicalBounds().forEach(x=>e.push(x));
   // Calibration data must name its device — the DB never guesses one.
-  ssaCalibrationErrors().forEach(x=>e.push(x));
+  ssaCalibrationErrors(true).forEach(x=>e.push(x));
   return{p,e};
 }
 
@@ -153,7 +153,7 @@ function initFormAutosave(){
   document.addEventListener('focusout',e=>{
     const id=e.target&&e.target.id;
     if(id==='campaign')setTimeout(tick,0);
-    if(TIME_FIELDS.some(f=>f[0]===id))setTimeout(()=>{
+    if(TIME_FIELDS.some(f=>f[0]===id)||['utmz','ssa-spec','ssa-calv'].includes(id)||e.target?.validity?.badInput)setTimeout(()=>{
       if(typeof densityWarnings==='function')densityWarnings();},0);
   },true);
 }

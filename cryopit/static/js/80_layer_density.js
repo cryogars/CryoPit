@@ -59,7 +59,7 @@ const SITE_RANGES=[
   ['lon','Longitude',-180,180,'°'],
   ['elev','Elevation',-430,8850,' m'],
 ];
-function siteChecks(){
+function siteChecks(gate){
   const hard=[],soft=[];
   const pid=(document.getElementById('pitid')?.textContent||'').trim();
   if(pid.length>TEXT_LIMITS.name)hard.push(`Pit ID is longer than ${TEXT_LIMITS.name} characters`);
@@ -85,6 +85,9 @@ function siteChecks(){
     const v=num(gv(id));
     if(v!==null&&(v<lo||v>hi))hard.push(`${lbl} (${v}${unit}) must be between ${lo} and ${hi}${unit}`);
   });
+  const zone=gv('utmz').trim();
+  if(zone&&!parseZone(zone)&&(gate||!_typingIn('utmz')))
+    hard.push(`UTM zone (${zone}) must be a number from 1 to 60 and N or S, such as 12N`);
   // coordinates far from the Location, at sea, or easting and northing
   // swapped (31_place.js; the readout under them offers the fix)
   const place=typeof placeCheck==='function'?placeCheck():null;
@@ -130,7 +133,8 @@ function loneSwe(){
 // once and read by both this gate and the section's own box, so the two cannot
 // drift; the server mirrors them word for word.
 function _physicalBounds(){
-  return [...siteChecks().hard,
+  return [...['s1','s3','s4','s5','s6','s7','s8'].flatMap(sec=>numberErrors(sec,true)),
+          ...siteChecks(true).hard,
           ...sweSampleChecks().hard,
           ...['db','lb','sb'].flatMap(id=>intervalChecks(id).hard),
           ...temperatureChecks().hard,
@@ -251,10 +255,48 @@ function timeErrors(boxId){
     return[`${lbl} (${v}) must be a valid 24-hour time such as 0830`];
   });
 }
+const _typingIn=id=>document.activeElement===document.getElementById(id);
+
+// WHAT IS NO NUMBER. A number box shows "0.5-1", and gives the page nothing: the
+// reading was left out without a word. It is red now, its section names it, and
+// Archive waits. Not while it is typed, since a minus comes before its digits;
+// `gate` asks about that one too. The server never sees any of this.
+const _CELL_NAMES={
+  tb:['temperature height','temperature'],
+  db:['density top','density bottom','density A','density B','extra density'],
+  lb:['LWC top','LWC bottom','permittivity A','permittivity B'],
+  sb:['layer top','layer bottom','grain min','grain max','grain avg','layer density A','layer density B'],
+  ssab:['SSA height','signal','reflectance','SSA'],
+};
+const _FIELD_NAMES={depth:'total depth',slope:'slope','gps-unc':'GPS uncertainty',elev:'elevation',
+  lat:'latitude',lon:'longitude',vh:'vegetation height'};
+const _noNumber=el=>!!(el.validity&&el.validity.badInput);
+function _numberName(el){
+  const body=el.closest('tbody')?.id,tr=el.closest('tr');
+  if(_CELL_NAMES[body]){
+    const place=rowPlace(body,tr);
+    return _CELL_NAMES[body][_rowCells(tr).indexOf(el)]+(/\d/.test(place)?` at ${place} cm`:'');
+  }
+  const[,f,k]=/^ib-(.)-(.)$/.exec(el.id)||[];
+  return f?`interval board sample ${k.toUpperCase()} ${{d:'depth',s:'SWE',r:'density'}[f]}`:_FIELD_NAMES[el.id]||'a value';
+}
+function numberErrors(sec,gate){
+  const names=[...document.querySelectorAll(`#${sec} input[type=number]`)]
+    .filter(el=>_noNumber(el)&&(gate||el!==document.activeElement)).map(_numberName);
+  if(!names.length)return[];
+  const says=`${andList(names)} must be ${names.length>1?'single numbers':'a single number'}`;
+  return[says[0].toUpperCase()+says.slice(1)];
+}
+
 // §8 calibration data must name its device; validate() and the §8 box share it.
-function ssaCalibrationErrors(){
-  return ((gv('ssa-spec').trim()||gv('ssa-calv').trim())&&!gv('ssa-inst'))
+function ssaCalibrationErrors(gate){
+  const out=((gv('ssa-spec').trim()||gv('ssa-calv').trim())&&!gv('ssa-inst'))
     ? ['Select the SSA instrument before archiving calibration data'] : [];
+  [['ssa-spec','Spectralon levels','99, 50, 20'],['ssa-calv','Calibration values','1.1, 2.2']].forEach(([id,name,such])=>{
+    const{odd}=numList(gv(id));
+    if(odd.length&&(gate||!_typingIn(id)))out.push(`${name} (${andList(odd)}) must be numbers, such as ${such}`);
+  });
+  return out;
 }
 
 // Cells are coloured from the same checks as the messages, so a cell is red or
@@ -371,6 +413,8 @@ function densityWarnings(){
   });
   const iv={db:intervalChecks('db'),lb:intervalChecks('lb'),sb:intervalChecks('sb'),ssab:ssaChecks()};
   _markCells(iv);
+  document.querySelectorAll('.sec input[type=number]').forEach(el=>
+    el.classList.toggle('inp-odd',_noNumber(el)&&el!==document.activeElement));
   // Every time warning is rendered in the section that owns the field, so §1
   // shows only Pit open. §4 appends its two to the temperature box below, and
   // §8 has its own. See timeWarnings() in 20_tables.js.
@@ -379,7 +423,7 @@ function densityWarnings(){
   const gEl=document.getElementById('g-warn');
   if(gEl){
     const g=sweSampleChecks();
-    _paintBox(gEl,g.hard,g.soft);
+    _paintBox(gEl,[...numberErrors('s3'),...g.hard],g.soft);
     document.querySelectorAll('#s3 [id^="ib-"]').forEach(inp=>{
       inp.classList.toggle('inp-bad',g.red.includes(inp));inp.classList.toggle('inp-warn',g.amber.includes(inp));
     });
@@ -387,13 +431,13 @@ function densityWarnings(){
   const tmEl=document.getElementById('time-warn');
   if(tmEl){
     const site=siteChecks();
-    _paintBox(tmEl,[...site.hard,...timeErrors('time-warn')],[...site.soft,...timeWarnings('time-warn')]);
+    _paintBox(tmEl,[...numberErrors('s1'),...site.hard,...timeErrors('time-warn')],[...site.soft,...timeWarnings('time-warn')]);
   }
   // §8: the calibration time, the calibration device, and unfinished rows.
   // A height with no values is quiet (it is left out at Archive); values with
   // no height are not.
   const saEl=document.getElementById('ssa-warn');
-  if(saEl)_paintBox(saEl,[...iv.ssab.hard,...timeErrors('ssa-warn'),...ssaCalibrationErrors()],
+  if(saEl)_paintBox(saEl,[...numberErrors('s8'),...iv.ssab.hard,...timeErrors('ssa-warn'),...ssaCalibrationErrors()],
                     [...iv.ssab.soft,...timeWarnings('ssa-warn'),...unplacedWarnings('ssab')]);
   const tEl=document.getElementById('t-warn');
   if(tEl){
@@ -416,7 +460,7 @@ function densityWarnings(){
     const reach=hts.length?_reach('Temperature readings',Math.min(...hts),Math.max(...hts),hs):[];
     // §4 owns Profile start/end, so their time warnings belong here rather
     // than under Identity.
-    _paintBox(tEl,[...hard,...timeErrors('t-warn')],
+    _paintBox(tEl,[...numberErrors('s4'),...hard,...timeErrors('t-warn')],
               [...soft,...unplacedWarnings('tb'),...reach,...timeWarnings('t-warn'),...timeOrderWarnings()]);
   }
   // LWC readings with no sensor at all: none chosen in §6, and Digital LWC not
@@ -429,18 +473,18 @@ function densityWarnings(){
     const named=typeof gv==='function'&&gv('lwc-inst');
     const noInstrument=rows.length&&!declared&&!named
       ? ['LWC readings recorded, but no sensor is given. Choose it above, or for another sensor mark Digital LWC in Instruments.'] : [];
-    _paintBox(lEl,iv.lb.hard,[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb'),..._coverage('lb','LWC intervals')]);
+    _paintBox(lEl,[...numberErrors('s6'),...iv.lb.hard],[...iv.lb.soft,...noInstrument,...unplacedWarnings('lb'),..._coverage('lb','LWC intervals')]);
   }
   // A stratigraphy profile describes the WHOLE pack, so it is not finished
   // until the layers reach the ground, and the first layer starts at the
   // surface. Without this, 112–96 of a 130 cm pit read as complete.
   const sEl=document.getElementById('s-warn');
-  if(sEl)_paintBox(sEl,iv.sb.hard,[...iv.sb.soft,..._coverage('sb','Stratigraphy layers'),
+  if(sEl)_paintBox(sEl,[...numberErrors('s7'),...iv.sb.hard],[...iv.sb.soft,..._coverage('sb','Stratigraphy layers'),
     ...unplacedWarnings('sb'),..._stratUnset()]);
   // An interval with no reading is quiet (it is left out at Archive); a
   // reading whose interval lacks a top or a bottom is not.
   const el=document.getElementById('d-warn');
-  if(el)_paintBox(el,iv.db.hard,[...iv.db.soft,...unplacedWarnings('db'),..._coverage('db','Density intervals')]);
+  if(el)_paintBox(el,[...numberErrors('s5'),...iv.db.hard],[...iv.db.soft,...unplacedWarnings('db'),..._coverage('db','Density intervals')]);
   // the boxes just changed; the header glyphs must not wait for the next tick()
   if(typeof refreshStatusGlyphs==='function')refreshStatusGlyphs();
   return iv.db.soft;
