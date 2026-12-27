@@ -14,7 +14,8 @@ a list opens with everything it is waiting for, and each line takes you there.
 **Archive needs** a location, site, date, Pit ID, who recorded the pit and who
 observed it, and no ✖. Everything else can be added later.
 
-A value exactly on a limit is accepted.
+A value exactly on a limit is accepted. Something that is no number where one is
+expected, such as `0.5-1`, is ✖.
 
 ## Identity
 
@@ -32,6 +33,7 @@ A value exactly on a limit is accepted.
 | Slope outside 0–90° | ✖ | |
 | Elevation outside −430 to 8850 m | ✖ | |
 | Latitude beyond 90° or longitude beyond 180° | ✖ | Often the two are swapped. |
+| A UTM zone without N or S | ✖ | Type it as `12N`. |
 | Coordinates more than 50 km from the Location | ⚠ | When you pick the Location from the list. |
 | Coordinates in another state or country than the Location | ⚠ | When you type the Location with its state or country at the end, as in *Togwotee Pass, WY*. |
 | Coordinates at sea | ⚠ | |

@@ -43,7 +43,7 @@ knows it is the same pit.
 
 1. A chosen photo is kept in the browser (IndexedDB) with an id and a SHA-256.
 2. Archive sends the list of photos to expect (`attachment_uploads`), then each
-   photo.
+   photo. Its id, size and SHA-256 say which one it is; its name is only shown.
 3. The server writes it to `.attachment-staging/`, moves it into `uploads/` and
    records it, with a journal at each step. A crash is finished or undone at the
    next start.
@@ -65,7 +65,8 @@ Files the database does not know are left out of every copy;
 - **A photo that is deleted** waits in `.attachment-trash/` until the database has
   forgotten it. Its row in `attachment_uploads` stays, as `cancelled` and with the
   file's fingerprint, so that adding another laptop's copy of the pit does not bring
-  the photo back (`transfer.deleted_photos()`).
+  the photo back (`transfer.deleted_photos()`). When another tab still has it waiting,
+  the archive goes on without it.
 
 ### A layer's photographs
 
@@ -130,7 +131,8 @@ time.
   say. `differences.py` lists what differs. The choice becomes a revision that continues
   both, so the next copy from either computer knows it. The same typed twice is no choice.
 - **Work in progress** is in `exports/.transfer-staging/`, where **Recover** on Home finds
-  the photographs of an import that was cut off. The record of each import is in
+  the photographs of an import that was cut off. What no pit waits for is cleared at the
+  next start. The record of each import is in
   `transfer_imports` and `transfer_import_items`.
 
 ## Backup folder
