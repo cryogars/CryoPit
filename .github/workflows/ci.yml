@@ -181,5 +181,21 @@ jobs:
           done
           curl -sf -o /dev/null -w "GET /healthz -> %{http_code}\\n" http://127.0.0.1:8502/healthz
           curl -sf -o /dev/null -w "GET /readyz -> %{http_code}\\n" http://127.0.0.1:8502/readyz
-          docker logs cryopit-ci
-          docker rm -f cryopit-ci
+          docker logs cryopit-ci | grep serving       # what it says is in the log at once
+          docker stop cryopit-ci
+          [ "$(docker inspect -f '{{.State.ExitCode}}' cryopit-ci)" = 0 ]    # it stopped, and was not ended by force
+          docker rm cryopit-ci
+      # docs/DEPLOYMENT.md's layout for a shared server: the database in a
+      # volume, exports a mount of its own. Backups made there could not be restored.
+      - name: Back up and restore as the guide says
+        run: |
+          mkdir exports backups && chmod 777 exports backups
+          docker run -d --name cryopit -v cryopit-db:/data -v "$PWD/exports:/data/exports" -v "$PWD/backups:/backups" cryopit:ci
+          for i in $(seq 1 30); do
+            docker exec cryopit python -m cryopit.ops backup --output /backups --keep 14 && break
+            sleep 2
+          done
+          docker exec cryopit sh -c 'mkdir /data/exports/later && echo later > /data/exports/later/note.txt'
+          docker stop cryopit
+          docker run --rm --volumes-from cryopit cryopit:ci python -m cryopit.ops restore /backups/$(ls backups) --force
+          [ ! -e exports/later ] && ls -d exports/.pre-restore-*/later
