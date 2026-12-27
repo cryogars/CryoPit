@@ -77,8 +77,14 @@ CryoPit runs on a computer, and a phone on the same Wi-Fi can use it.
    share unfinished pits, so do not switch between them.
 
 Anyone on that Wi-Fi can then see and change every pit, so use a network you
-trust, such as your team's own hotspot. You can also turn editing off
-([Settings](docs/CONFIGURATION.md)). The backup is turned on at the computer, not on the phone.
+trust. You can also turn editing off ([Settings](docs/CONFIGURATION.md)). The backup is
+turned on at the computer, not on the phone.
+
+**No Wi-Fi in the field?** The phone and the computer need no internet, only a network
+that both are on. A small travel router on a power bank makes one. A phone's own hotspot
+works with some phones and carriers and not with others, so try it at home first. On
+another network the computer has another address: archive what is on the phone before you
+change, and add the icon again.
 
 ## All the guides
 

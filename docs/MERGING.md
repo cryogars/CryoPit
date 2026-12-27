@@ -2,14 +2,24 @@
 
 Did several laptops record pits? Bring them all together on one computer:
 
-- [By email](#by-email): send a copy, as you would send a photo.
-- [With a USB drive](#with-a-usb-drive), which goes from laptop to laptop. It works
-  anywhere.
-- [With a cloud folder](#with-a-cloud-folder) that you share. Then there is nothing to
-  send.
-- [On a server](#on-a-server) where everyone signs in, if your team has one.
+1. **Choose the main computer:** someone's laptop, or a computer in the lab.
+2. **Bring the others' pits to it:** [by email](#by-email), with a
+   [USB drive](#with-a-usb-drive), or through a [cloud folder](#with-a-cloud-folder) that
+   you share. Mix them as you like.
+3. **Add them there.** Home, the list of pits, shows what is new on the drive or in the
+   cloud folder: press **Add**. For a file from an email, press **Add from file**. The
+   pits are now in the main computer's database, with their photographs and history.
+4. **Nothing is there twice.** A pit that is there already is replaced only by a newer
+   version of itself. Was it changed on two laptops? CryoPit asks
+   [which one counts](#when-a-pit-was-changed-on-two-laptops).
+5. **Back up the main computer, too.** Press **Back up** there and choose a place. This
+   backup has everyone's pits. If the computer is lost, they all
+   [come back from it](BACKUP_RESTORE.md#get-your-pits-back).
 
-Mix them as you like. A pit that arrives twice is there once.
+Do the same again when there are new pits. The other laptops keep theirs.
+
+Does your team have a server where everyone signs in? Then each person
+[adds their own pits there](#on-a-server).
 
 ## By email
 
@@ -122,10 +132,9 @@ Then add it again.
 
 ## Good to know
 
-- **It is as if you had typed the pits in here.** They are in this computer's database,
-  and their files in `exports`. So this is also the way to a central computer in the lab.
-  Is that a server where people sign in? See
-  [DEPLOYMENT.md](DEPLOYMENT.md#pits-from-field-laptops).
+- **Is the main computer a server where people sign in?** Whoever runs it can take in
+  whole laptops [with one command](DEPLOYMENT.md#pits-from-field-laptops), and another
+  [backs it up every night](DEPLOYMENT.md#backups).
 - Deleting a pit, or a photograph, on a laptop does not delete it on the main computer.
 - What you deleted does not come back by itself: not a photograph, and not a pit that you
   deleted for good. Was it a mistake? Ask someone for the pit's file, and add it.

@@ -5,9 +5,18 @@ lost, broken or replaced.
 
 ## How it works
 
-You choose a place once: a USB drive or a cloud folder. CryoPit makes a folder
-there called **CryoPit backup** and copies every pit into it by itself. When you
-change a pit, it copies that pit again.
+1. **Choose a place, once.** Press **Back up** at the top right of Home, the list of your
+   pits, and choose a USB drive or a cloud folder. CryoPit copies every pit there.
+2. **Archive pits as usual.** Each one is copied within seconds, and again when you
+   change it.
+3. **Is the drive out?** Home says how many pits are waiting: **1 pit not backed up**.
+   Plug it in, and CryoPit catches up. When it says **✓ Backed up**, you can take it out.
+4. **Plug the drive into another laptop.** Home there shows which pits are new. Press
+   **Add**, and both laptops have them. A new laptop gets your pits back the same way.
+5. **Was a pit changed on both laptops?** CryoPit shows what differs and asks which one
+   counts.
+
+This is what is on the drive:
 
 ```text
 KINGSTON                    the USB drive
@@ -19,20 +28,32 @@ KINGSTON                    the USB drive
         └── WY2027_PINEFLAT20261221_20261221.zip
 ```
 
-Each ZIP is one whole pit: its measurements, CSV files, figures and photographs.
-The CryoPit program and its database are not in there. They stay on the laptop.
-
-Any laptop with CryoPit can add the pits in that folder to its own. This is how a
-new laptop gets your pits back, and one way for
-[several laptops to bring theirs together](MERGING.md). Nothing is added by itself:
-Home, the page CryoPit opens on, shows what is there, and you press **Add**.
+**Each ZIP is one whole pit:** all that the database holds about it, with its history, and
+its CSV files, figures and photographs. The database file itself is not copied, and you do
+not need it. **Add** writes the pits into the database of the computer you press it on.
+This is also how [several laptops bring their pits together](MERGING.md).
 
 CryoPit finds a **CryoPit backup** folder by itself on any drive you plug in. It looks
 nowhere else on the computer, only in the place you chose.
 
-## Turn it on
+## Copy only when you press a button
 
-Press **Back up** at the top right of Home and choose a place from the list.
+Ana's USB drive has her music on it, too. When she plugs it in for that, she does not want
+CryoPit to start copying. So she turns **Back up automatically** off:
+
+1. **Choose a place, once,** as above. CryoPit copies every pit there.
+2. **Turn the switch off.** It is under the list of places. Now there is a button at the
+   top right: **Back up now**.
+3. **Archive pits as usual.** The button at the top right of Home counts those that are
+   not copied yet: **3 pits not backed up**.
+4. **Plug the drive in for anything you like.** CryoPit changes nothing on it.
+5. **Back up when you want to.** Press that button, then **Back up now**. When it says
+   **✓ Backed up**, you can take the drive out.
+
+Turn the switch on again, and CryoPit copies what was waiting. Other laptops' pits are
+offered on Home either way.
+
+## Which place to choose
 
 - **In the field, use a USB drive.** It needs no internet. Plug it in, and it
   appears in the list.
@@ -46,19 +67,11 @@ Press **Back up** at the top right of Home and choose a place from the list.
 A Mac may ask whether **Terminal**, the window CryoPit runs in, may use the
 place. Choose **Allow**.
 
-**To turn it off,** choose **Off** in the same list. The copies stay where they are.
+**To change the place,** choose another one in the same list. CryoPit copies every pit
+there, and from then on keeps only that place up to date. The copies in the old place
+stay where they are.
 
-## Copy only when you press a button
-
-Ana's USB drive has her music on it, too. She often plugs it in for that, and does not
-want CryoPit to start copying. So under the list of places she turns off
-**Back up automatically**.
-
-Now nothing on the drive changes when she plugs it in. At the end of a field day she
-presses the backup button at the top right of Home, then **Back up now**.
-
-Choosing a place still copies every pit there once. And Home still says how many pits
-are not backed up.
+**To turn the backup off,** choose **Off** in the same list. The copies stay, too.
 
 ## What the button says
 
