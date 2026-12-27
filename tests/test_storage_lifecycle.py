@@ -275,6 +275,45 @@ def test_a_full_or_locked_disk_is_said_in_plain_words():
             locked.chmod(0o700)
 
 
+def test_a_folder_that_is_gone_is_said_at_once():
+    """Its drive was pulled out, or someone moved it. The error of the small write that
+    asks the disk led back to SQLite's, and so round for ever, at full speed."""
+    import errno
+    from cryopit.fileutil import DISK_AWAY, DISK_LOCKED, disk_problem, stop_reason
+    gone, really = TMP / "pulled out" / "CryoPit-data", open
+
+    def said(how, folder):
+        answers = []
+
+        def ask():
+            try:
+                sqlite3.connect(gone / "cryopit.db")    # "unable to open database file"
+            except sqlite3.OperationalError as exc:
+                answers.append(how(exc, str(folder)))
+        asking = threading.Thread(target=ask, daemon=True)
+        asking.start()
+        asking.join(10)
+        return answers
+
+    assert said(disk_problem, gone) == [DISK_AWAY]
+    assert said(stop_reason, gone) == [DISK_AWAY]
+    assert not gone.parent.exists()
+    # A folder that takes no file is asked once: on Windows, tempfile would try for days.
+    for number, answer in ((errno.EACCES, DISK_LOCKED), (errno.EIO, None)):
+        tried = []
+
+        def refuse(path, *how, **more):
+            if Path(path).parent != TMP:
+                return really(path, *how, **more)
+            tried.append(path)
+            raise OSError(number, os.strerror(number), str(path))
+        with mock.patch("builtins.open", refuse):
+            assert said(disk_problem, TMP) == [answer], number
+        assert len(tried) == 1, tried
+    before = sorted(os.listdir(TMP))
+    assert said(disk_problem, TMP) == [None] and sorted(os.listdir(TMP)) == before     # it leaves nothing
+
+
 def test_a_copy_that_is_done_just_then_stops_no_other():
     """Each task clears its own folder away, also while another one looks for
     what a crash left behind."""

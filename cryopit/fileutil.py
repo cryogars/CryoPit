@@ -2,13 +2,15 @@
 
 Standard library only, so any module can import it without an import cycle.
 """
+import contextlib
 import errno
 import hashlib
+import os
 import re
 import shutil
 import sqlite3
 import struct
-import tempfile
+import uuid
 import zipfile
 import zlib
 
@@ -27,6 +29,8 @@ def safe_name(value, fallback="unnamed"):
 DISK_FULL = "The disk with your pits is full. Make room, then try again."
 DISK_LOCKED = ("CryoPit could not write to the pits' folder. Close any of its files that are "
                "open, check that it is not locked, then try again.")
+DISK_AWAY = ("CryoPit cannot find the folder with your pits. Connect its drive, or put the folder "
+             "back, then try again.")
 DB_IN_USE = "Another program is using the pits' database. Close it, then try again."
 _FULL = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
 _LOCKED = {errno.EACCES, errno.EPERM, errno.EROFS}
@@ -43,18 +47,36 @@ def _errnos(exc):
             for kind, n in re.findall(r"\[(Errno|WinError) (\d+)\]", str(exc))}
 
 
+def _refused(exc):
+    """DISK_FULL or DISK_LOCKED when that is what an OSError says, else None."""
+    numbers = _errnos(exc)
+    return DISK_FULL if numbers & _FULL else DISK_LOCKED if numbers & _LOCKED else None
+
+
+def _write_a_little(folder):
+    """Raise what the disk says to a new file in ``folder``, and leave none there. Not
+    with tempfile: where Windows lets nobody write, that tries for days. (One that a
+    power cut leaves goes a day later, by its name: storage_lifecycle.SCRATCH.)"""
+    probe = os.path.join(folder, f".cryopit-copy-{uuid.uuid4().hex[:8]}")
+    try:
+        with open(probe, "xb") as fh:
+            fh.write(bytes(_CHUNK_BYTES))
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(probe)
+
+
 def disk_problem(exc, folder):
     """What to tell the person when the disk under ``folder`` did not take a
-    write, or another program has the database, or None when ``exc`` is about
-    something else. SQLite's own words for it can be vague ("disk I/O error"),
-    so then a small write asks the disk. What did not fit may have been cleared
-    away by now: next to no room counts as none."""
+    write, or is not there any more, or another program has the database, or None
+    when ``exc`` is about something else. SQLite's own words for it can be vague
+    ("disk I/O error"), so then a small write asks the disk. What did not fit may
+    have been cleared away by now: next to no room counts as none."""
     while exc is not None:
         if isinstance(exc, OSError):
-            if _errnos(exc) & _FULL:
-                return DISK_FULL
-            if _errnos(exc) & _LOCKED:
-                return DISK_LOCKED
+            known = _refused(exc)
+            if known:
+                return known
         elif isinstance(exc, sqlite3.OperationalError):
             code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
             known = {sqlite3.SQLITE_FULL: DISK_FULL, sqlite3.SQLITE_READONLY: DISK_LOCKED,
@@ -62,13 +84,15 @@ def disk_problem(exc, folder):
             if known:
                 return known
             try:
-                with tempfile.TemporaryFile(dir=folder) as probe:
-                    probe.write(bytes(_CHUNK_BYTES))
+                _write_a_little(folder)
                 if code in (sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN) and shutil.disk_usage(folder).free < 32 << 20:
                     return DISK_FULL
-            except OSError as asked:
-                exc = asked
-                continue
+            except FileNotFoundError:
+                return DISK_AWAY
+            except OSError as asked:        # not to be followed: exc is its context
+                known = _refused(asked)
+                if known:
+                    return known
         exc = exc.__cause__ or exc.__context__
     return None
 
