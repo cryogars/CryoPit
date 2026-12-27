@@ -129,9 +129,6 @@ ENABLE_EDIT    = _bool("CRYOPIT_ENABLE_EDIT", True)
 # The backup folder (backup_folder.py): Back up on Home, and other computers'
 # pits to add. Off hides both.
 ENABLE_BACKUP  = _bool("CRYOPIT_ENABLE_BACKUP", True)
-# Copy what changed by itself whenever the chosen place is there. Off, for a stick
-# that is used for other things too: copies are made with Back up now.
-AUTO_BACKUP    = _bool("CRYOPIT_AUTO_BACKUP", True)
 
 # ---------------------------------------------------------------------------
 # Identity.
@@ -209,7 +206,7 @@ _HEADER_NAME = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 def validate_config():
     """Fail early on production settings that would weaken the SSO boundary."""
     # A name with a slip in it does nothing, and nothing would say so: with
-    # CRYOPIT_AUTOBACKUP=false CryoPit goes on copying by itself.
+    # CRYOPIT_ENABLEBACKUP=false the button is still there.
     for name in sorted(k for k in os.environ if k.startswith("CRYOPIT_") and k not in _NAMES):
         close = difflib.get_close_matches(name, _NAMES, 1, 0.8)
         logging.getLogger(__name__).warning("%s is not a setting, so it does nothing.%s", name,

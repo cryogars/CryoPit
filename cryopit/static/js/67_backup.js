@@ -6,6 +6,7 @@
 let _bk=null,_bkTimer=null;   // the last answer of /api/backup, and when to ask again
 let _bkAdded;                 // the last adding that was told about
 let _bkChoosing;              // the place just pressed, until the server answers
+let _bkAuto;                  // and what the switch was just set to
 let _bkFolder=null;           // the folder "Another folder" is looking into
 
 const _bkEl=id=>document.getElementById(id);
@@ -34,7 +35,7 @@ async function _bkPost(path,body){
     const r=await (await post('/api/backup/'+path,body,120000)).json();
     if(!r.ok)toast(r.msg,'err');
   }catch(e){toast(fetchErr(e),'err');}
-  _bkChoosing=undefined;
+  _bkChoosing=_bkAuto=undefined;
   await refreshBackup();
 }
 
@@ -62,7 +63,8 @@ function openBackup(){
   refreshBackup();
 }
 function closeBackup(){closeHomePage();_bkEl('backup-btn').focus();}
-// Only where CryoPit does not copy by itself (CRYOPIT_AUTO_BACKUP=false).
+function backupAuto(on){_bkAuto=on;_renderBackupPage();_bkPost('auto',{on});}
+// Only where CryoPit does not copy by itself.
 function backupNow(){_bkEl('backup-now').disabled=true;_bkPost('now',{});}
 
 // Rows stay in place while what they say changes, so that asking again takes
@@ -93,9 +95,9 @@ const _bkTitle=p=>[p.site,p.date].filter(Boolean).join(' · ');
 // ---- the Backup page
 function _renderBackupPage(){
   _bkEl('backup-note').hidden=!_bk.here;_bkEl('backup-note-away').hidden=!!_bk.here;
-  _bkText(_bkEl('backup-note'),_bk.auto?'Choose a place once. CryoPit then copies every pit there by itself.'
-    :'Choosing a place copies every pit there. After that, press Back up now.');
-  const now=_bkEl('backup-now');now.hidden=_bk.auto;now.disabled=!['done','problem'].includes(_bk.state);
+  const auto=_bkAuto??_bk.auto,off=_bk.state==='off',now=_bkEl('backup-now');
+  _bkEl('backup-switch').checked=auto;_bkEl('backup-auto').hidden=off||!_bk.here||!!_bkFolder;
+  now.hidden=auto||off;now.disabled=!['done','problem'].includes(_bk.state);
   _renderPlaces(_bkEl('backup-places'));
   _renderPicker(_bkEl('backup-picker'));
   const left=_bk.not_copied||[],sources=_bk.sources||[];

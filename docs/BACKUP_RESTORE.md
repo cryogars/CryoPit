@@ -51,12 +51,8 @@ place. Choose **Allow**.
 ## Copy only when you press a button
 
 Ana's USB drive has her music on it, too. She often plugs it in for that, and does not
-want CryoPit to start copying. So in the file `.env` ([how](CONFIGURATION.md)) she adds
-this line, and starts CryoPit again:
-
-```text
-CRYOPIT_AUTO_BACKUP=false
-```
+want CryoPit to start copying. So under the list of places she turns off
+**Back up automatically**.
 
 Now nothing on the drive changes when she plugs it in. At the end of a field day she
 presses the backup button at the top right of Home, then **Back up now**.
@@ -71,7 +67,7 @@ are not backed up.
 | **Back up** | It is off. Press it to choose a place. |
 | **Backing up** | Copying. Leave the drive in. |
 | **✓ Backed up** | Every pit is there. You can take the drive out. |
-| **2 pits not backed up** | The drive is not connected. Plug it in and they are copied. (With `CRYOPIT_AUTO_BACKUP=false`, press this, then **Back up now**.) |
+| **2 pits not backed up** | The drive is not connected. Plug it in and they are copied. (With **Back up automatically** off, press this, then **Back up now**.) |
 | **Check backup**, or a dot in front | Something needs you. Press it to see what. |
 
 If the drive comes out too early, or the power goes, nothing is damaged. CryoPit

@@ -86,10 +86,11 @@
     <section class="home-page" id="backup-view" hidden aria-labelledby="backup-title">
       <button type="button" class="page-back" onclick="closeBackup()"><svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="M6.5 1.5 1.5 7l5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pits</button>
       <header class="lib-head"><h1 id="backup-title" tabindex="-1">Backup</h1><button type="button" class="lib-new" id="backup-now" onclick="backupNow()" hidden>Back up now</button></header>
-      <p class="page-note" id="backup-note"></p>
+      <p class="page-note" id="backup-note">Choose a place for a copy of every pit.</p>
       <p class="page-note" id="backup-note-away" hidden>The place is chosen on the computer CryoPit runs on.</p>
       <div class="lib-card" id="backup-places" role="group" aria-label="Where to keep the copies" hidden></div>
       <div class="lib-card" id="backup-picker" role="group" aria-label="Choose a folder" hidden></div>
+      <div class="lib-card" id="backup-auto" hidden><label class="bk-row">Back up automatically<input type="checkbox" role="switch" class="switch" id="backup-switch" onchange="backupAuto(this.checked)"></label></div>
       <section class="lib-section" id="backup-left" hidden aria-labelledby="backup-left-title">
         <h2 class="lib-group" id="backup-left-title">Not copied</h2>
         <div class="lib-card" id="backup-left-list"></div>
@@ -108,7 +109,7 @@ __SSO_SCOPE_NOTE__
 <!-- Send a copy (68_send.js): what goes, and how -->
 <div class="send-bar" id="send-bar" role="group" aria-label="The copy" hidden>
   <p class="send-say" role="status"><strong id="send-count"></strong><span id="send-note"></span></p>
-  <label class="send-photos" id="send-photos">Photos<input type="checkbox" role="switch" id="send-switch" checked onchange="sendPhotos(this.checked)"></label>
+  <label class="send-photos" id="send-photos">Photos<input type="checkbox" role="switch" class="switch" id="send-switch" checked onchange="sendPhotos(this.checked)"></label>
   <button type="button" class="bk-btn" id="send-stop" onclick="stopSend()" hidden>Stop</button>
   <button type="button" class="lib-new" id="send-down" onclick="sendCopy()">Download</button>
   <button type="button" class="lib-new" id="send-share" onclick="sendCopy(true)" hidden>Share…</button>

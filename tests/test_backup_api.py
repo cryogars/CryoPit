@@ -150,11 +150,18 @@ def test_every_change_is_copied_soon():
 
 
 def test_without_auto_backup_only_back_up_now_copies():
-    """CRYOPIT_AUTO_BACKUP=false: the page says so, and has the button."""
+    """Back up automatically is off: the page says so, and has the button."""
     keeper = fresh()
     assert get("/api/backup")[1]["auto"] is True, "it copies by itself unless told not to"
-    keeper.auto = False
+    status, body = post("/api/backup/auto", {"on": False}, environ_base=PHONE)
+    assert status == 403 and "computer CryoPit runs on" in body["msg"], "set where the place is chosen"
+    assert get("/api/backup")[1]["auto"] is True
+    for on in (False, True, False):
+        assert post("/api/backup/auto", {"on": on}) == (200, {"ok": True})
+        assert get("/api/backup")[1]["auto"] is on
     keeper.choose(None)
+    keeper.round()
+    assert (get("/api/backup")[1]["state"], keeper.auto) == ("off", False)
     status, body = post("/api/backup/now", {})
     assert (status, body["msg"]) == (409, "Choose a place first."), body
     assert post("/api/backup/place", {"path": str(STICK)})[0] == 200
@@ -175,8 +182,8 @@ def test_without_auto_backup_only_back_up_now_copies():
 def test_a_request_needs_the_page_it_comes_from():
     keeper = fresh()
     keeper.choose(None)
-    for path in ("place", "now", "add", "hide"):
-        r = client.post(f"/api/backup/{path}", json={"path": str(STICK), "source": "x"})
+    for path in ("place", "auto", "now", "add", "hide"):
+        r = client.post(f"/api/backup/{path}", json={"path": str(STICK), "source": "x", "on": True})
         assert r.status_code == 403, (path, r.status_code)
     assert get("/api/backup")[1]["state"] == "off"
 

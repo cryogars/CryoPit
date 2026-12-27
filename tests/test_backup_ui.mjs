@@ -51,6 +51,7 @@ async function open(state, { pits = [{ site_id: "s1", pit_id: "SKYWAY20261218", 
         if (u.pathname.startsWith("/api/backup/")) {
           page.posts.push([u.pathname.slice(12), JSON.parse(options.body)]);
           if (page.then) page.then();
+          if (page.hold) await page.hold;
           return page.refuse ? json({ ok: false, msg: page.refuse }, 409) : json({ ok: true });
         }
         if (u.pathname === "/api/pits") return json({ pits, total: pits.length });
@@ -107,7 +108,7 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
     "the drives, the cloud folders, any other folder, and off");
   same(p.all("#backup-places [aria-pressed]").map(r => r.getAttribute("aria-pressed")), ["false", "false", "true"],
     "which one is chosen is said to a screen reader too");
-  check(!p.all("#backup-view input").length, "no radio buttons: there an arrow key alone would start a copy");
+  check(!p.all("#backup-places input").length, "no radio buttons: there an arrow key alone would start a copy");
 
   const [stick] = p.all("#backup-places .bk-place");
   stick.focus();
@@ -188,15 +189,16 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   await p.close();
 }
 
-// ---------- CRYOPIT_AUTO_BACKUP=false: a stick plugged in for something else stays as it is
+// ---------- Back up automatically, off: a stick plugged in for something else stays as it is
 {
   const stick = place("KINGSTON"), chosen = { place: stick, places: [{ ...stick, chosen: true }] };
   const p = await open({ auto: false, state: "done", pits: 3, waiting: 2, ...chosen });
   same(p.button(), "2 pits not backed up [wait]", "Home says what is not copied");
   p.$("#backup-btn").click(); await settle();
   const now = p.$("#backup-now"), how = () => (p.shown(now) ? (now.disabled ? "off" : "on") : "none");
-  same([how(), text(now), text(p.$("#backup-note")), p.rows()[0]],
-    ["on", "Back up now", "Choosing a place copies every pit there. After that, press Back up now.", "✓ KINGSTON / 2 pits to copy"],
+  const sw = p.$("#backup-switch"), set = () => (p.shown(sw) ? (sw.checked ? "on" : "off") : "none");
+  same([how(), set(), text(now), text(p.$("#backup-auto")), p.rows()[0]],
+    ["on", "off", "Back up now", "Back up automatically", "✓ KINGSTON / 2 pits to copy"],
     "the Backup page has the button that copies them");
   p.say({ auto: false, state: "copying", done: 0, of: 2, pits: 3, waiting: 2, ...chosen });
   now.click(); now.click(); await settle();
@@ -208,10 +210,24 @@ const same = (a, b, label) => check(JSON.stringify(a) === JSON.stringify(b), `${
   await p.now({ auto: false, state: "problem", pits: 3, waiting: 1, message: "KINGSTON is full. Make room on it, or choose another place.", ...chosen });
   same(how(), "on", "after a problem it can be pressed again");
   await p.now({ auto: false, state: "off", pits: 3, places: [stick] });
-  same(how(), "off", "before a place is chosen there is nowhere to copy to");
+  same([how(), set()], ["none", "none"], "with Backup off there is nothing to press, and nothing to do by itself");
   await p.now({ state: "done", pits: 3, waiting: 1, ...chosen });
-  same([how(), text(p.$("#backup-note"))], ["none", "Choose a place once. CryoPit then copies every pit there by itself."],
-    "where CryoPit copies by itself there is no such button");
+  same([how(), set()], ["none", "on"], "where CryoPit copies by itself there is no such button");
+
+  // The switch. What it was just set to shows at once, also while an older answer comes in.
+  let answer; p.posts.length = 0; p.hold = new Promise(r => { answer = r; });
+  sw.click();
+  same([p.posts, how(), set()], [[["auto", { on: false }]], "on", "off"], "turned off, Back up now is there at once");
+  await p.now({ state: "done", pits: 3, ...chosen });
+  same([how(), set()], ["on", "off"], "and stays while the page asks how things are");
+  p.say({ auto: false, state: "done", pits: 3, ...chosen }); answer(); await settle();
+  same([how(), set()], ["on", "off"], "it is off");
+  p.hold = null; p.refuse = "Do this on the computer CryoPit runs on."; p.posts.length = 0;
+  sw.click(); await settle();
+  same([p.posts, set(), p.toasts().includes(p.refuse)], [[["auto", { on: true }]], "off", true], "when it cannot be set, it goes back and says why");
+  p.refuse = null;
+  await p.now({ here: false, auto: false, state: "done", pits: 3, waiting: 1, place: { name: "KINGSTON", kind: "drive", in: "" } });
+  same([how(), set()], ["on", "none"], "from a phone, a backup can be asked for; the switch is on the computer");
   same(p.errors, [], "no script errors");
   await p.close();
 }

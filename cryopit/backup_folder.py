@@ -26,8 +26,8 @@ What keeps the copies safe:
 One thread does all the work, because a drive can be slow, or gone. Requests
 read the last status() and leave word of what is wanted.
 
-With CRYOPIT_AUTO_BACKUP off nothing is copied by itself: a stick plugged in for
-something else is only looked at. Choosing a place makes a copy, and so does
+With Back up automatically off nothing is copied by itself: a stick plugged in
+for something else is only looked at. Choosing a place makes a copy, and so does
 Back up now.
 """
 from __future__ import annotations
@@ -50,7 +50,7 @@ from pathlib import Path
 from . import __version__, backup_places, transfer
 from .backup_files import (TEMP, Reader, Unread, as_record, file_name, line_from_zip, put,
                            put_json, read_json, write_index)
-from .config import AUTO_BACKUP, DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
+from .config import DATA_DIR, DB_PATH, DEV_USER, EXPORT_DIR
 from .db import get_conn
 from .fileutil import DISK_FULL, disk_problem, sha256_file, stop_reason
 from .revisions import PAYLOAD_VERSION, ensure_installation_id
@@ -104,10 +104,9 @@ def _now():
 class BackupFolder:
     """What one CryoPit keeps in the backup folder, and what it finds there."""
 
-    def __init__(self, *, data_dir=DATA_DIR, db_path=DB_PATH, export_dir=EXPORT_DIR, owner=DEV_USER,
-                 auto=AUTO_BACKUP):
+    def __init__(self, *, data_dir=DATA_DIR, db_path=DB_PATH, export_dir=EXPORT_DIR, owner=DEV_USER):
         self.data, self.db, self.exports = Path(data_dir), Path(db_path), Path(export_dir)
-        self.owner, self.auto = owner, auto
+        self.owner = owner
         self._reader = Reader()
         self._lock = threading.RLock()      # everything below, between the thread and the requests
         self._bell = threading.Event()
@@ -125,11 +124,17 @@ class BackupFolder:
         place = saved.get("place")
         self._settings = {"writer": str(saved.get("writer") or uuid.uuid4()),
                           "place": place if isinstance(place, dict) else None,
+                          "auto": saved.get("auto") is not False,
                           "folder": str(saved.get("folder") or ""),
                           "saved": dict(saved.get("saved") or {}),      # site_id -> fingerprint
                           "saved_at": saved.get("saved_at"),
                           "hidden": dict(saved.get("hidden") or {})}    # site_id -> revision
         self._status = {"state": "starting" if place else "off", "pits": 0, "waiting": 0}
+
+    @property
+    def auto(self):
+        """Whether what changed is copied by itself, whenever the place is there."""
+        return self._settings["auto"]
 
     # -- What requests ask for ------------------------------------------------
 
@@ -179,6 +184,14 @@ class BackupFolder:
             self._failed.clear()
             self._asked = True
             self._status = {"state": "copying", "pits": self._status["pits"], "waiting": 0}
+            self._save_settings()
+        self._ring()
+
+    def automatic(self, on):
+        """Copy by itself from now on, or only when someone presses Back up now."""
+        with self._lock:
+            self._settings["auto"] = on
+            self._failed.clear()
             self._save_settings()
         self._ring()
 
@@ -451,7 +464,8 @@ class BackupFolder:
                 self._status["pits"] = len(pits)
             return
         with self._lock:
-            copying, self._asked = self.auto or self._asked, False
+            asked, self._asked = self._asked, False
+            copying = asked or self.auto
         folder = None
         try:
             folder, missing = self._where(place, make=copying)
@@ -460,13 +474,15 @@ class BackupFolder:
             if not copying:
                 return self._only_look(place, folder, pits)
             self._trouble = None
-            self._bring_up_to_date(place, folder, pits, deleted, forgotten)
+            self._bring_up_to_date(place, folder, pits, deleted, forgotten, asked)
             waiting = self._waiting(pits)
             if set(waiting) <= set(self._failed):
                 self._stand(place, "problem" if waiting else "done", pits)
-            else:                               # changed while it was copied: once more
-                self._due, self._asked = 0.0, True
+            elif asked or self.auto:            # changed while it was copied: once more
+                self._due, self._asked = 0.0, asked
                 self._stand(place, "copying", pits)
+            else:                               # automatic was turned off meanwhile
+                self._stand(place, "done", pits)
         except OSError as exc:
             offline = isinstance(exc, Unread) and place["kind"] == "cloud"
             if offline or self._gone(folder or place["path"]):      # or pulled out in the middle
@@ -510,7 +526,7 @@ class BackupFolder:
                                for s in waiting if s in self._failed]}
             self._save_settings()
 
-    def _bring_up_to_date(self, place, folder, pits, deleted, forgotten):
+    def _bring_up_to_date(self, place, folder, pits, deleted, forgotten, asked):
         holds = self._reader.read(folder)
         if holds is None:
             raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(folder))
@@ -550,7 +566,7 @@ class BackupFolder:
         try:
             for done, site_id in enumerate(todo):
                 with self._lock:
-                    if self._settings["place"] is not place:
+                    if self._settings["place"] is not place or not (asked or self.auto):
                         return
                     self._status.update(state="copying", message=None, done=done, of=len(todo))
                 self._quietly(self._add_wished)     # someone may be waiting for theirs

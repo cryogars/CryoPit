@@ -1308,9 +1308,10 @@ def everything(folder):
 
 
 def by_hand(name):
-    """A laptop with CRYOPIT_AUTO_BACKUP=false."""
+    """A laptop with Back up automatically turned off."""
     [laptop] = setup(name)
-    laptop.keeper.auto = False
+    laptop.keeper.automatic(False)
+    laptop.keeper.round()
     return laptop
 
 
@@ -1340,7 +1341,7 @@ def test_without_auto_backup_a_stick_is_only_looked_at():
         assert (status["state"], status["waiting"]) == ("away", 2), status
         plug(drive)
     ana.start()                     # and CryoPit is closed and opened again
-    ana.keeper.auto = False
+    assert ana.keeper.auto is False, "the switch stays as it was left"
     ana.keeper._drives = None
     ana.keeper._look()
     assert (ana.keeper.status()["state"], ana.keeper.status()["waiting"]) == ("done", 2)
@@ -1389,6 +1390,89 @@ def test_back_up_now_with_the_stick_away_is_not_kept_for_later():
     assert (status["state"], status["waiting"]) == ("done", 2), status
     ana.keeper.now()
     assert ana.round()["waiting"] == 0 and len(zips(ana.shelf(drive["path"]))) == 3
+
+
+def test_the_switch_counts_at_once():
+    """On, what waited is copied. Off, copying stops after the pit it is at."""
+    ana = by_hand("Ana")
+    drive = stick("KINGSTON")
+    ana.keeper.choose(drive["path"])
+    ana.round()
+    for site in ("Skyway", "County Line", "Mores Creek"):
+        ana.archive(site)
+    assert ana.round()["waiting"] == 3
+    copy, folder = ana.backup_folder.BackupFolder._copy, ana.shelf(drive["path"])
+
+    def turned_off(keeper, *args):
+        done = copy(keeper, *args)
+        keeper.automatic(False)
+        return done
+    with patch.object(ana.backup_folder.BackupFolder, "_copy", turned_off):
+        ana.keeper.automatic(True)
+        assert ana.keeper.status()["state"] == "copying", "said at once"
+        ana.keeper.round()
+    status = ana.keeper.status()
+    assert (status["auto"], status["state"], status["waiting"]) == (False, "done", 2), status
+    before = everything(drive["path"])
+    assert len(zips(folder)) == 1 and ana.round(2)["waiting"] == 2
+    assert everything(drive["path"]) == before, "and nothing more is copied"
+
+    # Back up now is somebody's wish: it is finished, whatever the switch says meanwhile.
+    with patch.object(ana.backup_folder.BackupFolder, "_copy", turned_off):
+        ana.keeper.now()
+        ana.keeper.round()
+    status = ana.keeper.status()
+    assert (status["auto"], status["waiting"], len(zips(folder))) == (False, 0, 3), status
+    ana.archive("Banner Summit")
+    assert ana.round()["waiting"] == 1
+    ana.keeper.automatic(True)
+    status = ana.round()
+    assert (status["auto"], status["state"], status["waiting"]) == (True, "done", 0), status
+    assert len(zips(folder)) == 4
+
+    # Changed just before its copy, which is then left for the next round. Turned off
+    # by then, it waits.
+    site_id = ana.archive("Long Draw")
+
+    def changed(keeper, *args):
+        ana.archive("Long Draw", density=310, site_id=site_id)
+        return copy(keeper, *args)
+    with patch.object(ana.backup_folder.BackupFolder, "_copy", changed):
+        ana.keeper.round()
+    assert ana.keeper.status()["state"] == "copying"
+    ana.keeper.automatic(False)
+    status = ana.round(2)
+    assert (status["auto"], status["state"], status["waiting"]) == (False, "done", 1), status
+
+
+def test_the_switch_and_what_went_wrong():
+    """It never leaves a promise standing that is not true any more."""
+    [ana] = setup("Ana")
+    drive = stick("KINGSTON")
+    ana.keeper.choose(drive["path"])
+    ana.round()
+    ana.archive("Skyway")
+    with patch.object(ana.transfer, "create_transfer", side_effect=RuntimeError("no figure")):
+        [left] = ana.round()["not_copied"]
+        assert left["message"] == "It could not be copied. CryoPit tries again."
+        ana.keeper.automatic(False)
+        status = ana.round()
+        assert (status["state"], status["waiting"], status["not_copied"]) == ("done", 1, []), status
+        ana.keeper.now()
+        [left] = ana.round()["not_copied"]
+        assert left["message"] == "It could not be copied. Press Back up now to try again."
+    ana.keeper.automatic(True)
+    status = ana.round()
+    assert (status["state"], status["waiting"], status["not_copied"]) == ("done", 0, []), "tried again at once"
+
+    # A full stick is still full when the switch is turned off.
+    ana.archive("County Line")
+    with patch.object(ana.backup_folder.shutil, "disk_usage", return_value=types.SimpleNamespace(free=0)):
+        said = ana.round()["message"]
+    assert said == "KINGSTON is full. Make room on it, or choose another place."
+    ana.keeper.automatic(False)
+    status = ana.round()
+    assert (status["state"], status["message"], status["waiting"]) == ("problem", said, 1), status
 
 
 def test_without_auto_backup_what_went_wrong_stays_until_the_next_try():

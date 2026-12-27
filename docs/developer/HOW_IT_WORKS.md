@@ -133,7 +133,8 @@ time.
 
 `backup_folder.py` keeps a copy of every pit where the user chose. Each computer
 writes only in its own folder there, which `pits.json` marks with a random id; the
-id, the place and what is already copied are in `backup.json` in the data folder.
+id, the place, the switch and what is already copied are in `backup.json` in the data
+folder.
 
 - **One file per pit**, its ZIP, so a change copies one pit.
   A pit is copied again when its fingerprint changes: its revision, its
@@ -146,10 +147,11 @@ id, the place and what is already copied are in `backup.json` in the data folder
 - **One thread** does the work. It looks every 3 seconds at which drives are there
   and at least once a minute at the rest. Requests read its last status and leave
   word (`/api/backup`), so none waits for a drive.
-- **With `CRYOPIT_AUTO_BACKUP=false`** a round only looks (`_only_look()`): nothing is
-  written at the place, not even a folder. It copies when someone asked, by choosing a
-  place or with **Back up now** (`_asked`), and what went wrong then stays until they
-  ask again.
+- **With Back up automatically off** (`automatic()`) a round only looks (`_only_look()`):
+  nothing is written at the place, not even a folder. It copies when someone asked, by
+  choosing a place or with **Back up now** (`_asked`), and what went wrong then stays
+  until they ask again. Turned off while it copies, it stops after the pit it is at,
+  unless someone asked for that copy.
 - **A file gets its name when it is whole**, flushed to the drive and read back.
   The ZIPs count, not the index: lines it lacks are read from the ZIPs, so a drive
   can come out at any moment.

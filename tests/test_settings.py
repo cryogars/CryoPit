@@ -96,7 +96,7 @@ def test_a_setting_left_blank_is_not_set():
         for blank in ("", '"  "'):
             (app / ".env").write_text("".join(f"{name}={blank}\n" for name in names))
             assert _settings(app, "c.validate_config(); " + show) == (0, unset)
-        rc, out = _settings(app, "print(c.HOST, c.DEV_USER, c.ENABLE_EDIT, c.AUTO_BACKUP, c.TRUST_PROXY_AUTH)")
+        rc, out = _settings(app, "print(c.HOST, c.DEV_USER, c.ENABLE_EDIT, c.ENABLE_BACKUP, c.TRUST_PROXY_AUTH)")
         assert out == "127.0.0.1 local True True False", out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -107,25 +107,25 @@ def test_true_or_false_and_nothing_else():
     tmp, app = _app()
     try:
         for name, value, said in (("CRYOPIT_TRUST_PROXY_AUTH", "ture", "'ture'"),
-                                  ("CRYOPIT_AUTO_BACKUP", "flase", "'flase'"),
+                                  ("CRYOPIT_ENABLE_BACKUP", "flase", "'flase'"),
                                   ("CRYOPIT_ENABLE_EDIT", "2", "'2'")):
             rc, out = _settings(app, "print('read')", **{name: value})
             assert rc == 1 and f"{name} must be true or false (got {said})." in out, out
         for value, read in (("Yes", True), (" on ", True), ("1", True), ("FALSE", False), ("off", False), ("0", False)):
-            rc, out = _settings(app, "print(c.AUTO_BACKUP)", CRYOPIT_AUTO_BACKUP=value)
+            rc, out = _settings(app, "print(c.ENABLE_BACKUP)", CRYOPIT_ENABLE_BACKUP=value)
             assert (rc, out) == (0, str(read)), (value, out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
 def test_a_name_with_a_slip_in_it_is_mentioned():
-    tmp, app = _app("CRYOPIT_AUTOBACKUP=false\nCRYOPIT_DB_PATH=/elsewhere/x.db\nCRYOPIT_PYTHON=/usr/bin/python3\n")
+    tmp, app = _app("CRYOPIT_ENABLEBACKUP=false\nCRYOPIT_DB_PATH=/elsewhere/x.db\nCRYOPIT_PYTHON=/usr/bin/python3\n")
     try:
-        rc, out = _settings(app, "c.validate_config(); print(c.AUTO_BACKUP)")
+        rc, out = _settings(app, "c.validate_config(); print(c.ENABLE_BACKUP)")
         assert rc == 0 and out.splitlines()[0] == "True", out
         assert out.splitlines()[1:] == [
-            "CRYOPIT_AUTOBACKUP is not a setting, so it does nothing. Did you mean CRYOPIT_AUTO_BACKUP?",
-            "CRYOPIT_DB_PATH is not a setting, so it does nothing."], out
+            "CRYOPIT_DB_PATH is not a setting, so it does nothing.",
+            "CRYOPIT_ENABLEBACKUP is not a setting, so it does nothing. Did you mean CRYOPIT_ENABLE_BACKUP?"], out
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
