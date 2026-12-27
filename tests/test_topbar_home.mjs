@@ -28,6 +28,7 @@ const dom = new JSDOM(html, {
   runScripts: "dangerously", url: "http://localhost:8502/",
   pretendToBeVisual: true, virtualConsole: vc,
   beforeParse(w) {
+    w.localStorage.setItem("cp-theme", "light");      // left by 1.0.0, which did not follow the device
     w.matchMedia = q => /prefers-color-scheme/.test(q) ? device : { matches: false, addEventListener() {}, removeEventListener() {} };
     w.fetch = () => Promise.resolve({ ok: true,
       json: () => Promise.resolve({ pits: [], total: 0, attachments: [], recovery: [] }) });
@@ -149,8 +150,8 @@ check(await photoState({ total: 0, contexts: 0, available: false }) &&
 // Light or dark follows the device until the button is pressed, and again once
 // it is pressed back.
 {
-  const theme = () => doc.documentElement.dataset.theme, kept = () => w.localStorage.getItem("cp-theme");
-  check(theme() === "dark" && kept() === null, "on a dark device the page starts dark, and nothing is stored");
+  const theme = () => doc.documentElement.dataset.theme, kept = () => w.localStorage.getItem("cp-look");
+  check(theme() === "dark" && kept() === null, "on a dark device the page starts dark, whatever 1.0.0 kept, and nothing is stored");
   check(html.indexOf("prefers-color-scheme") < html.indexOf("<style>"), "decided before the page is drawn: no white flash");
   device.matches = false; device.changed();
   check(theme() === "light", "the device turns light, and so does an open page");

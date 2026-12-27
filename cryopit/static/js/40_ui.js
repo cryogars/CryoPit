@@ -2,6 +2,8 @@
 // Light or dark as the device is, and changing with it, until the button says
 // otherwise. Pressed back to what the device has, it follows the device again.
 // base.html sets the first one before anything is drawn, by the same rule.
+// The choice is not kept as 'cp-theme': 1.0.0 did not follow the device and kept
+// every press there, so those browsers would stay light or dark for good.
 const _deviceDark=window.matchMedia?.('(prefers-color-scheme:dark)');
 function _setTheme(dark){
   document.documentElement.dataset.theme=dark?'dark':'light';
@@ -12,12 +14,12 @@ function toggleTheme(){
   const dark=document.documentElement.dataset.theme!=='dark';
   _setTheme(dark);
   try{
-    if(dark===!!_deviceDark?.matches)localStorage.removeItem('cp-theme');
-    else localStorage.setItem('cp-theme',dark?'dark':'light');
+    if(dark===!!_deviceDark?.matches)localStorage.removeItem('cp-look');
+    else localStorage.setItem('cp-look',dark?'dark':'light');
   }catch(e){}
 }
 function followDevice(){
-  let mine=null;try{mine=localStorage.getItem('cp-theme');}catch(e){}
+  let mine=null;try{mine=localStorage.getItem('cp-look');}catch(e){}
   _setTheme(mine?mine==='dark':!!_deviceDark?.matches);
 }
 followDevice();

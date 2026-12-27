@@ -8,7 +8,7 @@
 <title>CryoPit</title>
 <script>
 // before anything is drawn, so a dark device sees no white flash (followDevice, 40_ui.js)
-(()=>{let t=null;try{t=localStorage.getItem('cp-theme');}catch(e){}
+(()=>{let t=null;try{t=localStorage.getItem('cp-look');}catch(e){}
   if(t?t==='dark':window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.dataset.theme='dark';})();
 </script>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
