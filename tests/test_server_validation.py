@@ -720,6 +720,14 @@ def test_server_vocabularies_match_the_form_and_the_figure():
     assert set(plot.WET_COLOR) == set(WETNESS), "profile figure wetness colours differ"
 
 
+def test_a_number_in_an_address_that_the_database_cannot_hold():
+    for number in (2**63, 10**30):
+        page = client.get(f"/api/pits?offset={number}")
+        assert page.status_code == 200 and page.get_json()["pits"] == [], "a page far past the end is empty"
+        assert client.get(f"/api/attachment/x/{number}").status_code == 404
+        assert client.post(f"/api/attachment/x/{number}/delete", headers=HEADERS).status_code == 404
+
+
 if __name__ == "__main__":
     fns = [v for k, v in globals().items() if k.startswith("test_") and callable(v)]
     failed = 0

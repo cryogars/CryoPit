@@ -791,7 +791,7 @@ _MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
          "webp": "image/webp", "heic": "image/heic", "pdf": "application/pdf"}
 
 
-@bp.get("/api/attachment/<site_id>/<int:attachment_id>")
+@bp.get("/api/attachment/<site_id>/<int(max=9223372036854775807):attachment_id>")
 def api_attachment_file(site_id, attachment_id):
     """One stored file of the owner's pit, as it was uploaded; with ?small, a
     small picture of it. ?v, the start of its fingerprint, makes the address
@@ -846,7 +846,7 @@ def api_reconcile_attachments(site_id):
     return jsonify(result), code
 
 
-@bp.post("/api/attachment/<site_id>/<int:attachment_id>/delete")
+@bp.post("/api/attachment/<site_id>/<int(max=9223372036854775807):attachment_id>/delete")
 def api_delete_attachment(site_id, attachment_id):
     try:
         result = begin_delete(site_id, attachment_id, current_user())

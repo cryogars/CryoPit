@@ -1492,7 +1492,7 @@ def search_pits(*, limit=PIT_PAGE, offset=0, query=""):
     predicate is always present and cannot be supplied by the client.
     """
     limit = max(1, min(int(limit), PIT_PAGE))
-    offset = max(0, int(offset))
+    offset = min(max(0, int(offset)), 2**63 - 1)   # the largest that SQLite takes
     query = (query or "").strip()[:200]
 
     where = ["s.owner=?", "s.pending_export_folder IS NULL"]
