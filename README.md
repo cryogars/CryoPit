@@ -86,7 +86,7 @@ works with some phones and carriers and not with others, so try it at home first
 another network the computer has another address: archive what is on the phone before you
 change, and add the icon again.
 
-**Note**: I have not tried the router above, so use it at your own risk! I only kept it there because its tested ambient temperature is -30°C to 70°C.
+**Note**: I have not tested the router above, so use it at your own risk! I only kept it there because its tested ambient temperature is -30°C to 70°C.
 
 ## All the guides
 
