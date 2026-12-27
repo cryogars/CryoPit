@@ -157,6 +157,11 @@ def move_to_trash(site_id):
                 """SELECT pit_id, site, location, date, export_folder, pending_export_folder
                    FROM sites WHERE site_id=? AND owner=?""", (site_id, owner)).fetchone()
             if not row:
+                # The answer to the first try got lost, or another window was first.
+                there = conn.execute("SELECT pit_id FROM deleted_pits WHERE site_id=? AND owner=?",
+                                     (site_id, owner)).fetchone()
+                if there:
+                    return {"pit_id": there[0], "keep_days": KEEP_DAYS}
                 raise TrashError("That pit is not in the database: it may have been "
                                  "deleted already.", 404)
             pit_id, site, location, date, folder, pending = row
@@ -238,6 +243,10 @@ def restore(site_id):
                 "SELECT pit_id, export_folder, rows_json FROM deleted_pits WHERE site_id=? AND owner=?",
                 (site_id, owner)).fetchone()
             if not rec:
+                back = conn.execute("SELECT pit_id FROM sites WHERE site_id=? AND owner=?",
+                                    (site_id, owner)).fetchone()
+                if back:            # already: the answer got lost, or another window was first
+                    return {"pit_id": back[0]}
                 raise TrashError("That pit is no longer in Recently Deleted.", 404)
             pit_id, folder, rows_json = rec
             if conn.execute("SELECT 1 FROM sites WHERE site_id=?", (site_id,)).fetchone():
@@ -290,9 +299,12 @@ def delete_now(site_id, owner=None):
             if gone:   # its copy leaves the backup folder too
                 conn.execute("INSERT OR REPLACE INTO forgotten_pits(site_id) VALUES (?)", (site_id,))
             conn.execute("COMMIT")
+            already = conn.execute(     # the answer got lost, or another window was first
+                """SELECT 1 FROM forgotten_pits WHERE site_id=:id
+                    AND NOT EXISTS (SELECT 1 FROM sites WHERE site_id=:id)""", {"id": site_id}).fetchone()
         finally:
             conn.close()
-        if not gone:
+        if not (gone or already):
             raise TrashError("That pit is no longer in Recently Deleted.", 404)
         settle(site_id)
 

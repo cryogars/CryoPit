@@ -296,9 +296,10 @@ def begin_delete(site_id, attachment_id, owner):
                    FROM attachments a JOIN sites s ON s.site_id=a.site_id
                    WHERE a.site_id=? AND a.attachment_id=? AND s.owner=?""",
                 (site_id, attachment_id, owner)).fetchone()
-            if row is None:
+            if row is None:         # deleted already, when the pit is there
+                mine = conn.execute("SELECT 1 FROM sites WHERE site_id=? AND owner=?", (site_id, owner)).fetchone()
                 conn.execute("ROLLBACK")
-                return {"ok": False, "missing": True}
+                return {"ok": True, "already_deleted": True} if mine else {"ok": False, "missing": True}
             category, filename, top_cm, bottom_cm, pending, trash_rel, export_folder, pending_export = row
             if pending_export or not export_folder:
                 conn.execute("ROLLBACK")

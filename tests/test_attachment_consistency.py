@@ -411,6 +411,9 @@ def test_delete_enforces_owner():
     reset(); data = b"\xff\xd8\xffOWNER"; site_id, item = archive_one(data)
     response, _ = call_attach(site_id, item, data)
     assert storage.begin_delete(site_id, response["attachment_id"], "someone-else")["missing"]
+    # a browser that got no answer asks again
+    assert all(storage.begin_delete(site_id, response["attachment_id"], "local")["ok"] for _ in range(2))
+    assert storage.begin_delete(site_id, response["attachment_id"], "someone-else")["missing"]
 
 
 if __name__ == "__main__":

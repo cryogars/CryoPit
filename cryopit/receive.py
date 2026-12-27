@@ -261,7 +261,7 @@ def _choice(file, site_id, db_path):
 class _Arrival:
     def __init__(self, owner, folder):
         self.owner, self.folder, self.used = owner, folder, time.monotonic()
-        self.lock, self.pits = threading.Lock(), []
+        self.lock, self.pits, self.said = threading.Lock(), [], {}
         self.file = Path(folder.name) / "arrived"
         self.file.touch()
 
@@ -352,10 +352,15 @@ class Arrivals:
         with arrival.lock:
             if not 0 <= number < len(arrival.pits):
                 raise TransferError("CryoPit does not have that file any more. Choose it again.")
+            if (number, keep) in arrival.said:      # the answer got lost: the same one again
+                return arrival.said[number, keep]
             pit = arrival.pits[number]
             if shutil.disk_usage(self._data).free < 2 * pit["line"]["size"] + SPARE:
                 return {"result": "left", "message": DISK_FULL}
-            return add(pit["file"], owner, keep, **self._where)
+            said = add(pit["file"], owner, keep, **self._where)
+            if said["result"] != "left":            # that can be tried again
+                arrival.said[number, keep] = said
+            return said
 
 
 def _part(path, start, size):

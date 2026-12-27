@@ -118,13 +118,16 @@ class Parcel:
                            for s in dict.fromkeys(site_ids)), key=lambda p: p["date"])
         if not pits:
             raise TransferError(f"There are no archived pits{'' if owner is EVERYONE else f' of {owner}'} here.")
-        self.output, self.pits, self.inside, self.left_out = Path(output), pits, [], []
+        self.output, self.pits, self.inside, self.left_out, self._tried = Path(output), pits, [], [], set()
         self._owner, self._made_on, self._data = owner, made_on, Path(export_dir).resolve().parent
         self._how = {"photos": photos, "made_on": made_on, "replaces": set(),
                      "db_path": db_path, "export_dir": export_dir, "gate": gate}
 
     def add(self, number):
-        """Put one pit in. What stops it is noted, and stops no other."""
+        """Put one pit in. What stops it is noted, and stops no other. A browser asks
+        again when the answer got lost: it goes in once."""
+        if number in self._tried:
+            return
         pit = self.pits[number]
         # A pit asked for by its ID may be another person's: only the name of who asks counts.
         owner = pit.get("owner", DEV_USER) if self._owner is EVERYONE else self._owner
@@ -148,6 +151,7 @@ class Parcel:
                                   "date": pit["date"], "message": why})
         else:
             self.inside.append(pit)
+        self._tried.add(number)
 
     def finish(self):
         """{"name", "size", "pits": those in it, "left_out": the others, and why}"""

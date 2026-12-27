@@ -188,6 +188,20 @@ def test_delete_now_removes_it_for_good():
     assert code == 404 and "no longer in Recently Deleted" in out["msg"]
 
 
+def test_what_is_done_already_is_no_error():
+    """A browser that got no answer asks again, by itself. "It may have been deleted
+    already" was all it said then, with the deleted pit still open."""
+    r = new_pit()
+    sid, pid = r["site_id"], r["pit_id"]
+    for path, answer in ((f"/api/pit/{sid}/delete", {"pit_id": pid, "keep_days": 30}),
+                         (f"/api/deleted/{sid}/restore", {"pit_id": pid})):
+        assert post(path) == post(path) == (200, {"ok": True, **answer}), path
+    assert sid in [p["site_id"] for p in client.get("/api/pits?offset=0").get_json()["pits"]]
+    post(f"/api/pit/{sid}/delete")
+    assert post(f"/api/deleted/{sid}/delete") == post(f"/api/deleted/{sid}/delete") == (200, {"ok": True})
+    assert post(f"/api/deleted/{sid}/restore")[0] == post(f"/api/pit/{sid}/delete")[0] == 404
+
+
 def test_pits_older_than_30_days_are_removed():
     r = new_pit()
     sid = r["site_id"]

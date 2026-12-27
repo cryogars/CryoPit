@@ -336,6 +336,7 @@ def test_a_file_that_would_fill_the_disk():
         search.zip(path, "x.zip")
         assert [x["message"] for x in search.unread] == [full]
     assert arrivals.add("local", key, 0)["result"] == "added", "once there is room it goes on"
+    assert arrivals.add("local", key, 0)["result"] == "added", "asked again, for the answer got lost"
     arrivals.close("local", key)
     # ZIPs in ZIPs without an end, and one that says it is enormous
     deep = path
@@ -391,11 +392,12 @@ def test_the_outbox_makes_a_file_a_pit_at_a_time():
                                  for p in (ben.folder_of(sites[0]) / part).iterdir())
     made = boxes.open("local", sites, **how)
     assert made["of"] == 3
-    for n in range(3):
+    for n in (0, 0, 1, 2, 1):       # a browser that got no answer asks again
         boxes.add("local", made["id"], n)
     told = boxes.finish("local", made["id"])
     path, name = boxes.find("local", made["id"])
     assert name == told["name"] and path.stat().st_size == told["size"]
+    assert " 3 pits " in name and len(told["pits"]) == 3 and len(zipfile.ZipFile(path).namelist()) == 4, name
     assert boxes.find("local", made["id"])[0] == path, "Safari asks a second time to share it"
     for call in (lambda: boxes.find("eve", made["id"]), lambda: boxes.add("eve", made["id"], 0),
                  lambda: boxes.finish("eve", made["id"]), lambda: boxes.add("local", made["id"], 0),
