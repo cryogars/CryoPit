@@ -53,6 +53,8 @@ def disk_problem(exc, folder):
             if _errnos(exc) & _LOCKED:
                 return DISK_LOCKED
         elif isinstance(exc, sqlite3.OperationalError):
+            if (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF == sqlite3.SQLITE_READONLY:
+                return DISK_LOCKED
             try:
                 with tempfile.TemporaryFile(dir=folder) as probe:
                     probe.write(bytes(_CHUNK_BYTES))

@@ -41,8 +41,9 @@ from .fileutil import (add_to_zip, is_desktop_file, sha256_file, stop_reason,
 from .download_staging import DOWNLOAD_STAGING_DIRNAME
 from .upload_staging import UPLOAD_STAGING_DIRNAME
 from .storage_lifecycle import (MaintenanceBusy, cryopit_is_open, durable_replace,
-                                durable_unlink, fsync_directory, fsync_file, maintenance,
-                                SCRATCH, scratch, scratch_file, storage_lock, sync_tree)
+                                durable_unlink, fsync_directory, fsync_file,
+                                give_to_its_account, maintenance, SCRATCH, scratch,
+                                scratch_file, storage_lock, sync_tree)
 
 KEPT = ".pre-restore-"          # in the name of what a restore replaced
 MANIFEST_NAME = "cryopit-backup-manifest.json"
@@ -585,6 +586,8 @@ def main(argv=None):
         failed = ("BACKUP FAILED: {}\nDo not rely on it; keep these messages."
                   if args.command == "backup" else "NOT DONE: {}")
         raise SystemExit(failed.format(reason)) from exc
+    finally:
+        give_to_its_account(data)
 
 
 if __name__ == "__main__":

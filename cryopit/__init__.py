@@ -17,6 +17,7 @@ def make_app():
     import logging
     import os
     import re
+    import sqlite3
     import time
     import uuid
     from pathlib import Path
@@ -32,7 +33,7 @@ def make_app():
                          RATE_LIMIT_WRITES_PER_MINUTE, SECRET_KEY,
                          validate_config)
     from .db import get_conn, init_db, sqlite_problem
-    from .fileutil import disk_problem
+    from .fileutil import disk_problem, stop_reason
     from .security import SlidingWindowLimiter, validate_csrf_token
     from .storage_lifecycle import hold_running_mark, in_maintenance
     from .web import _page, bp
@@ -47,7 +48,13 @@ def make_app():
     if not hold_running_mark(DATA_DIR):
         raise SystemExit(f"\nCryoPit is already running with the pits in {DATA_DIR}.\n"
                          "Close that one first, then start CryoPit again.")
-    init_db()
+    try:
+        init_db()
+    except (OSError, sqlite3.Error) as exc:
+        reason = stop_reason(exc, DATA_DIR)
+        if reason is None:
+            raise
+        raise SystemExit(f"\nCryoPit cannot use its data in {DATA_DIR}.\n{reason}") from exc
 
     app = Flask(__name__)
     app.config.update(

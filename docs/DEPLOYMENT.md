@@ -224,6 +224,8 @@ docker start cryopit
   the old, and says where. Afterwards check
   `/readyz`, **Needs attention** on Home and a few pits with photographs, make a
   fresh backup, and only then delete the old.
+- With `sudo` or without: what a command writes belongs to the account that has the
+  data folder, so CryoPit can use it.
 - Practice a restore on another machine before you need one.
 
 ## Pits from field laptops

@@ -425,6 +425,22 @@ def durable_unlink(path: str | os.PathLike[str], *, missing_ok: bool = False) ->
     fsync_directory(p.parent)
 
 
+def give_to_its_account(data_dir: str | os.PathLike[str]) -> None:
+    """What a command run as root (with sudo) left in the data folder goes to the
+    account that has the folder. CryoPit runs as that one, and may not change what is
+    root's: after a restore it did not start."""
+    if not hasattr(os, "geteuid") or os.geteuid() != 0 or not os.path.isdir(data_dir):
+        return
+    whose = os.stat(data_dir)
+    if whose.st_uid == 0:
+        return
+    for _, folders, files, here in os.fwalk(data_dir):
+        for name in folders + files:
+            with contextlib.suppress(OSError):      # gone just then: CryoPit can be open
+                if os.stat(name, dir_fd=here, follow_symlinks=False).st_uid == 0:
+                    os.chown(name, whose.st_uid, whose.st_gid, dir_fd=here, follow_symlinks=False)
+
+
 def durable_rmtree(path: str | os.PathLike[str]) -> None:
     """Remove a directory tree and sync its parent directory."""
     p = Path(path)

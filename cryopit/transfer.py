@@ -53,8 +53,8 @@ from .layer_photos import depths, filed_as, filed_here, filed_there, followed, r
 from .repository import _site_values, _validate_payload, _write_children
 from .revisions import PAYLOAD_VERSION, canonical_json, ensure_installation_id, record_hash
 from .storage_lifecycle import (MaintenanceBusy, durable_copy, durable_rename, durable_replace,
-                                durable_rmtree, fsync_file, maintenance, scratch, scratch_file,
-                                storage_lock, sync_tree)
+                                durable_rmtree, fsync_file, give_to_its_account, maintenance,
+                                scratch, scratch_file, storage_lock, sync_tree)
 
 FORMAT = "cryopit-pit-v1"
 MANIFEST = "cryopit.json"
@@ -1381,6 +1381,8 @@ def main(argv=None):
             raise
         print(f"NOT DONE: {reason}", file=sys.stderr)
         return 2
+    finally:
+        give_to_its_account(data)
 
 
 if __name__ == "__main__":

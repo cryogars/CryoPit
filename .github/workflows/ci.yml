@@ -199,3 +199,12 @@ jobs:
           docker stop cryopit
           docker run --rm --volumes-from cryopit cryopit:ci python -m cryopit.ops restore /backups/$(ls backups) --force
           [ ! -e exports/later ] && ls -d exports/.pre-restore-*/later
+          # And as root, as with sudo on a server without Docker: CryoPit starts all the same.
+          docker run --rm -u 0 --volumes-from cryopit cryopit:ci python -m cryopit.ops restore /backups/$(ls backups) --force
+          docker start cryopit
+          for i in $(seq 1 30); do
+            docker exec cryopit python -c 'import urllib.request as u; u.urlopen("http://127.0.0.1:8502/readyz")' 2>/dev/null && break
+            sleep 2
+          done
+          docker exec cryopit python -m cryopit.ops backup --output /backups
+          [ -z "$(docker exec cryopit find /data -user root)" ]

@@ -143,6 +143,28 @@ def test_told_to_stop_it_finishes_what_is_under_way():
             server.kill()
 
 
+def test_data_that_cannot_be_used_is_said_in_a_sentence():
+    """It was a page of Python, in the window that Start opens."""
+    damaged = TMP / "damaged"
+    damaged.mkdir()
+    (damaged / "cryopit.db").write_bytes(b"not a database at all" * 200)
+    a_file = TMP / "a-file"
+    a_file.write_text("x")
+    cases = {damaged: "The database cannot be read (file is not a database).", a_file: str(a_file)}
+    if os.name != "nt" and os.geteuid():        # root may write everywhere
+        whole = TMP / "whole"
+        server = _answers(_start(whole, port := _port()), port)
+        server.terminate()
+        server.communicate(timeout=30)
+        (whole / "cryopit.db").chmod(0o400)
+        cases[whole] = "could not write to the pits' folder"
+    for data, reason in cases.items():
+        server = _start(data, _port())
+        said = server.communicate(timeout=30)[0]
+        assert server.returncode == 1 and "Traceback" not in said, said
+        assert f"CryoPit cannot use its data in {data}." in said and reason in said, said
+
+
 def test_start_pressed_twice_opens_the_one_there_is():
     data, port = TMP / "twice", _port()
     pressed = [_start(data, port, "-c", LAUNCHER) for _ in range(2)]

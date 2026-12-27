@@ -190,6 +190,37 @@ def test_windows_flushes_through_a_handle_that_can_write():
     assert modes == ["r+b", "r+b", "rb", "rb"]
 
 
+def test_what_root_leaves_goes_to_the_account_that_has_the_folder():
+    """After a restore with sudo everything was root's, and CryoPit, which runs as
+    another account, did not start. Who is root is pretended here; CI does it for real."""
+    if os.name == "nt":
+        return
+    data = TMP / "account"
+    pit = data / "exports" / "PIT"
+    pit.mkdir(parents=True)
+    for name in ("cryopit.db", "exports/PIT/roots.csv", "exports/PIT/ours.csv"):
+        (data / name).write_text("x")
+    (pit / "link").symlink_to("/etc/hosts")
+    stat, given = os.stat, []
+
+    def pretend(path, **kwargs):
+        real = stat(path, **kwargs)
+        uid = 0 if kwargs.get("dir_fd") is not None and path != "ours.csv" else 1234
+        return types.SimpleNamespace(st_uid=uid, st_gid=99, st_mode=real.st_mode, st_dev=real.st_dev, st_ino=real.st_ino)
+
+    def chown(name, uid, gid, *, dir_fd, follow_symlinks):
+        assert (uid, gid, follow_symlinks) == (1234, 99, False)
+        given.append(name)
+    with mock.patch.object(os, "chown", chown), mock.patch.object(os, "stat", pretend):
+        with mock.patch.object(os, "geteuid", lambda: 501):
+            lifecycle.give_to_its_account(data)
+            assert not given, "only root can, and only root needs to"
+        with mock.patch.object(os, "geteuid", lambda: 0):
+            lifecycle.give_to_its_account(data / "not there")
+            lifecycle.give_to_its_account(data)
+    assert sorted(given) == ["PIT", "cryopit.db", "exports", "link", "roots.csv"], given
+
+
 def test_a_full_or_locked_disk_is_said_in_plain_words():
     import errno
     import os
