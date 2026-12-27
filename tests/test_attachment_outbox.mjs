@@ -190,13 +190,15 @@ check(storageMap.get('cp-attachment-draft-id')!==oldDraft,'New pit rotates the d
   await Promise.all([store.rebind('draft:1','site:1'),store.getByContext('site:1')]);
   check(['a','b'].every(id=>kept.get(id).context_key==='site:1'),'the photos go along with their pit');
   connections.at(-1).open=false;
-  await store.del('a');await store.clearContext('site:1');
+  await store.del('a');await store.put({queue_id:'a',context_key:'site:1',status:'uploading'});
+  check(!kept.has('a'),'one that another tab has sent does not come back');
+  await store.clearContext('site:1');
   check(!kept.size,'and are gone when they were sent or taken off');
   context.indexedDB={open:()=>request(()=>{throw new Error('No store here');})};
   const none=vm.runInContext('_nativeOutboxAdapter()',context);
   check(await none.put({queue_id:'c'}).then(()=>false,e=>e.message==='No store here'),'a store that does not open says why');
   context.indexedDB={open:()=>request(connect)};
-  await none.put({queue_id:'c',context_key:'draft:2'});
+  await none.put({queue_id:'c',context_key:'draft:2'},picture);
   check(kept.has('c'),'and is tried again the next time');
 }
 

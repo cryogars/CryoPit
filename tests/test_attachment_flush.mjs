@@ -9,7 +9,7 @@ function check(cond,label){if(!cond)throw new Error(`FAIL ${label}`);passed++;co
 const rows=new Map(),kept=new Map();   // what is known about a photo, and its bytes
 const adapter={
   async open(){},async getByContext(k){return [...rows.values()].filter(r=>r.context_key===k).map(r=>({...r}));},
-  async put(r,b){rows.set(r.queue_id,{...rows.get(r.queue_id),...r});if(b)kept.set(r.queue_id,b);},async bytes(id){return kept.get(id)||null;},async del(id){rows.delete(id);kept.delete(id);},
+  async put(r,b){if(!b&&!rows.has(r.queue_id))return;rows.set(r.queue_id,{...rows.get(r.queue_id),...r});if(b)kept.set(r.queue_id,b);},async bytes(id){return kept.get(id)||null;},async del(id){rows.delete(id);kept.delete(id);},
   async clearContext(k){for(const[id,r]of rows)if(r.context_key===k)rows.delete(id);},
   async rebind(a,b){for(const[id,r]of rows)if(r.context_key===a)rows.set(id,{...r,context_key:b});},
 };
@@ -101,10 +101,20 @@ await context.discardAttachmentQueue();
 const card=(n,name)=>{const f=new File([new Uint8Array([5,n])],name,{type:'image/jpeg'});let reads=0;f.arrayBuffer=async()=>{if(reads++)throw new Error('NotFoundError');return new Uint8Array([5,n]).buffer;};return f;};
 await context.queueAttachmentFiles('pitwall',[card(1,'one.jpg'),card(2,'two.jpg'),card(3,'three.jpg')]);
 kept.delete(vm.runInContext('_pendingAttach.pitwall[1].queue_id',context));
-const arrived=[];
-context.fetch=async(url,o)=>{const f=o.body.get('file');arrived.push([f.name,f.type,[...new Uint8Array(await f.arrayBuffer())]]);return{ok:true,status:200,headers:{get:()=>null},json:async()=>({ok:true})};};
+const arrived=[],listed={uploads:[{queue_id:vm.runInContext('_pendingAttach.pitwall[1].queue_id',context),status:'pending'}]};
+context.fetch=async(url,o)=>{if(!o||!o.body)return{ok:true,status:200,headers:{get:()=>null},json:async()=>listed};const f=o.body.get('file');arrived.push([f.name,f.type,[...new Uint8Array(await f.arrayBuffer())]]);return{ok:true,status:200,headers:{get:()=>null},json:async()=>({ok:true})};};
 result=await context.flushPendingAttachments();
 check(JSON.stringify(arrived)==='[["one.jpg","image/jpeg",[5,1]],["three.jpg","image/jpeg",[5,3]]]','the photos of a card that is out are sent from the browser\u2019s copy');
 check(result.done===2&&result.failed===1&&result.rejected[0].name==='two.jpg'&&/no longer be read/.test(result.rejected[0].msg),'one that cannot be read holds up no other');
+
+// Two tabs: the other one has sent this photo, and taken the next one off.
+context.fetch=async()=>({ok:true,status:200,headers:{get:()=>null},json:async()=>({ok:true})});
+await context.discardAttachmentQueue();
+await context.queueAttachmentFiles('pitwall',[card(8,'sent.jpg'),card(9,'off.jpg')]);
+const [sentId,offId]=vm.runInContext('_pendingAttach.pitwall.map(x=>x.queue_id)',context);
+for(const id of [sentId,offId]){rows.delete(id);kept.delete(id);}
+context.fetch=async()=>({ok:true,status:200,headers:{get:()=>null},json:async()=>({uploads:[{queue_id:sentId,status:'stored'}]})});
+result=await context.flushPendingAttachments();
+check(result.duplicates.length===1&&result.gone===1&&result.failed===0&&vm.runInContext('_pendingTotal()',context)===0,'what another tab sent or took off waits here no longer');
 
 console.log(`${passed} attachment upload/outbox tests passed`);

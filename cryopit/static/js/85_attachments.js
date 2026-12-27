@@ -465,6 +465,17 @@ function _scheduleAttachmentRetry(seconds){
   },wait*1000);
 }
 
+// Of a photo that this browser no longer has: 'pending', the server still waits
+// for it; 'stored'; or 'cancelled'.
+async function _whatBecameOf(sid,queueId){
+  try{
+    const response=await apiFetch('/api/attachments/'+encodeURIComponent(sid));
+    if(!response.ok)return'pending';
+    const upload=((await response.json()).uploads||[]).find(u=>u.queue_id===queueId);
+    return upload?upload.status:'cancelled';
+  }catch(e){return'pending';}
+}
+
 async function flushPendingAttachments(){
   clearTimeout(_attachmentRetryTimer);
   _attachmentRetryTimer=null;
@@ -491,9 +502,16 @@ async function flushPendingAttachments(){
         let photo;
         try{photo=await waitingPhoto(item);}
         catch(e){
-          item.status='failed';item.error=e.message;
-          rejected.push({name:file.name,msg:item.error,category});b.rejected++;
-          await updateQueuedAttachment(item,category).catch(()=>{});continue;
+          // Another tab may have sent it meanwhile, or taken it off.
+          const is=await _whatBecameOf(sid,item.queue_id);
+          if(is==='pending'){
+            item.status='failed';item.error=e.message;
+            rejected.push({name:file.name,msg:item.error,category});b.rejected++;
+            await updateQueuedAttachment(item,category).catch(()=>{});continue;
+          }
+          if(is==='stored'){duplicates.push({name:file.name,category,layer:category==='stratigraphy'?_layerName(item):''});b.dups++;}
+          else{gone++;b.gone++;}
+          await confirmQueuedAttachment(item,category);continue;
         }
         const fd=new FormData();
         fd.append('category',category);

@@ -114,7 +114,8 @@ function _nativeOutboxAdapter(){
   const itsBytes=id=>id+'/bytes';
   function put(record,bytes){return within('readwrite',(store,tx)=>{
     const old=store.get(record.queue_id);
-    old.onsuccess=()=>{store.put({...old.result,...record});};
+    // gone, and no bytes given: another tab has sent it or taken it off
+    old.onsuccess=()=>{if(old.result||bytes)store.put({...old.result,...record});};
     if(bytes)store.put({queue_id:itsBytes(record.queue_id),bytes});
     return done(tx);
   });}
