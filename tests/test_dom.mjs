@@ -3081,6 +3081,12 @@ check(document.getElementById("toasts").getAttribute("aria-live") !== null,
   check(heights() === "30,20,10" && body.rows[1].querySelectorAll("input")[1].value === "-2", "Undo puts it back where it was");
   window.addRow("t", false).querySelector(".del").click();
   check(!document.querySelector("#toasts .toast-act"), "a blank row goes without a word");
+
+  // another pit opened: a row of this one has no way into its table
+  body.querySelector(".del").click();
+  check(!!document.querySelector("#toasts .toast-act"), "a row removed just before another pit is opened");
+  window.populate(JSON.parse(JSON.stringify({ ...window.collect(), temperature: [{ height: 5, temp: -4 }] })));
+  check(heights() === "5" && !document.querySelector("#toasts .toast-act"), "cannot be put into that one");
 }
 
 // Each cell is named by the heading above it, hidden headings not counted:

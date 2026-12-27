@@ -174,6 +174,7 @@ function clearTables(){['tb','db','lb','sb','ssab'].forEach(id=>document.getElem
 
 function populate(p){
   if(!p||!p.meta)return;
+  if(typeof forgetUndo==='function')forgetUndo();
   _restoring=true;
   try{withoutTicks(()=>{
     const m=p.meta||{},wx=p.weather||{},g=p.ground||{};

@@ -66,6 +66,10 @@ function toast(msg,kind,opts={}){
   t.onmouseleave=arm;
 }
 
+// Undo belongs to the pit it was offered in. Pressed after another was opened, it
+// put a row removed from the first into the second's table.
+function forgetUndo(){document.querySelectorAll('#toasts .toast-act').forEach(b=>b.parentNode.remove());}
+
 // Per-endpoint timeouts. A flat 15 s covered every call, but the two heavy
 // endpoints do real work: /api/archive writes the DB, builds seven CSVs AND
 // renders the matplotlib figure (whose first call also pays the import cost),
