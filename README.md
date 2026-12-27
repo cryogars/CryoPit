@@ -12,15 +12,15 @@ Boise State University.
 
 ## Getting Started
 
-You need a Mac, Windows or Linux computer, and the internet connection while you set it up.
+You need a Mac, Windows or Linux computer, and an internet connection while you set it up.
 After that, CryoPit works without an internet connection.
 
 **1. Download.** Get the ZIP for your computer from the
 [latest release](https://github.com/cryogars/CryoPit/releases/latest). Unzip it
-somewhere safe on your PC. Keep it out of iCloud, OneDrive and Dropbox. On many Windows computers, Desktop and Documents are in OneDrive.
+somewhere safe on your computer. Keep it out of iCloud, OneDrive and Dropbox. On many Windows computers, Desktop and Documents are in OneDrive.
 
-**2. Install Python if you don't already have it.** If you do not have Python, download an installer for your OS here: [python.org/downloads](https://www.python.org/downloads/). Versions 3.11 to 3.14
-work.
+**2. Install Python if you don't already have it,** from
+[python.org/downloads](https://www.python.org/downloads/). Versions 3.11 to 3.14 work.
 
 **3. Install CryoPit.** Open the CryoPit folder, then:
 
@@ -77,7 +77,8 @@ CryoPit runs on a computer, and a phone on the same Wi-Fi can use it.
    share unfinished pits, so do not switch between them.
 
 Anyone on that Wi-Fi can then see and change every pit, so use a network you
-trust, such as your team's own hotspot. Although, you may turn off edits (see [Settings](docs/CONFIGURATION.md)). The backup is turned on at the computer, not on the phone.
+trust, such as your team's own hotspot. You can also turn editing off
+([Settings](docs/CONFIGURATION.md)). The backup is turned on at the computer, not on the phone.
 
 ## All the guides
 

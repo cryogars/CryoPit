@@ -17,10 +17,9 @@ To settle:
 
 ## Filling in the location
 
-Latitude and longitude are typed by hand today. In the order worth trying:
+Latitude and longitude are typed by hand today, or pasted, both at once as a map app
+copies them. In the order worth trying:
 
-- **Paste both at once.** `39.0317, -108.0629`, as CalTopo and other map apps
-  copy it, pasted in Latitude fills both fields.
 - **From a photo.** A phone can store where a photo was taken inside the photo.
   CryoPit could offer that place when one is attached. It needs no signal. To
   settle: which phones and browsers pass the place on.

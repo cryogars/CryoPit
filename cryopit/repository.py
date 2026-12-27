@@ -788,7 +788,7 @@ def _good_hhmm(value):
 # A row that holds a position and nothing recorded at it is not a measurement:
 # the form's "Fill every" and "Copy intervals" make them, and a skipped height
 # leaves one. They are not saved or exported. The form names them before
-# Archive or Download and applies the same rule (rowState() in 20_tables.js).
+# Archive and applies the same rule (rowState() in 20_tables.js).
 # SSA's grain type is not counted: with no reading beside it, there is no SSA
 # measurement to describe.
 _RECORDED = {
