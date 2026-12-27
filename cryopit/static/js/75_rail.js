@@ -179,7 +179,7 @@ function drawMini(){
   const ink3=css.getPropertyValue('--ink3').trim()||'#56697d';
   const rule2=css.getPropertyValue('--rule2').trim()||'#c3d1de';
   const Wm=84,Hm=252,cx=22,cw=40,pad=10,col=Hm-2*pad;
-  if(!strat.length){
+  if(!strat.length||!from){
     el.innerHTML=`<svg width="${Wm}" height="${Hm}" viewBox="0 0 ${Wm} ${Hm}" xmlns="http://www.w3.org/2000/svg">`+
       `<rect x="${cx}" y="${pad}" width="${cw}" height="${col}" fill="none" stroke="${rule2}" stroke-width="1" stroke-dasharray="3,3" rx="2"/>`+
       `<text x="${cx+cw/2}" y="${Hm/2}" text-anchor="middle" font-size="8" font-family="var(--sans)" fill="${ink3}">empty</text></svg>`;
