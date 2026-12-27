@@ -26,15 +26,16 @@ function check(cond, label) {
   else { console.log("FAIL " + label); fail++; }
 }
 
-async function openPage(draft) {
+async function openPage(draft, { page = html, safari = false } = {}) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(e.message));
-  const dom = new JSDOM(html, {
+  const dom = new JSDOM(page, {
     runScripts: "dangerously", url: "http://localhost:8502/",
     pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
       if (draft !== undefined) w.localStorage.setItem("cp-draft", JSON.stringify(draft));
+      if (safari) w.GestureEvent = class {};
       w.fetch = () => Promise.resolve({ ok: true,
         json: () => Promise.resolve({ pits: [], attachments: [] }) });
     },
@@ -219,6 +220,37 @@ for (const c of cases) {
   check(JSON.parse(w.localStorage.getItem("cp-draft") || "{}").meta?.recorded_by === "FULL-4",
     "the draft is saved again once storage allows it");
   page.close();
+}
+
+// What the boxes held when the page was left is put back by the browser: before the
+// page's own script in Firefox, after it in Chrome, which only asking prevents.
+{
+  const at = html.indexOf("<script>", html.indexOf("<body"));
+  const left = script => html.slice(0, at) + `<script>${script}</script>` + html.slice(at);
+  const none = await openPage(undefined, { page: left(`
+    for (const e of document.querySelectorAll("input,select,textarea"))
+      if (e.options) e.selectedIndex = e.options.length - 1;
+      else if (/checkbox|radio/.test(e.type)) e.checked = !e.checked;
+      else if (e.type !== "file") e.value = e.type === "number" ? "7" : "another pit's";`) });
+  check(JSON.stringify(none.w.collect()) === JSON.stringify(blank) && !none.w.formDirty() && !none.saved,
+    "a new pit takes over nothing from the page that was left");
+  none.w.addRow("t");
+  await new Promise(r => setTimeout(r));
+  const boxes = [...none.doc.querySelectorAll("input,select,textarea")];
+  check(boxes.length > 100 && boxes.every(e => e.getAttribute("autocomplete") === "off"),
+    "the browser is asked to remember no box, nor one of a new row");
+  none.close();
+  const typed = JSON.parse(JSON.stringify(blank));
+  typed.meta.site = "Half typed"; typed.meta.comments = "Do not lose me";
+  const half = await openPage(typed, { page: left(`
+    document.getElementById("site").value = "Half typed"; document.getElementById("comments").value = "Do not lose me";`) });
+  check(half.w.formDirty() && half.toast.includes("Draft restored") && half.doc.getElementById("comments").value === "Do not lose me",
+    "a pit half typed is known as a draft");
+  half.close();
+  const safari = await openPage(undefined, { safari: true });
+  check(!safari.doc.querySelector("#site[autocomplete],#comments[autocomplete]"),
+    "Safari is not asked: it would empty the boxes on the way Back");
+  safari.close();
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

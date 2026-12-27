@@ -201,6 +201,21 @@ function _draftDiffersFromBlank(draft,blank){
 // The form as it starts, before a draft is restored: what formDirty() and
 // restoreDraft() compare against.
 let _blankForm=null;
+// A browser puts back what the boxes held when the page was left: after Back, or
+// with yesterday's tabs. That is another pit's numbers, over the draft's. So the
+// page starts with empty boxes and asks the browser to remember none of them. In
+// Safari the asking would empty them on the way Back.
+function startWithEmptyBoxes(){
+  const page=document.body,boxes=()=>page.querySelectorAll('input,select,textarea');
+  for(const e of boxes()){
+    if(e.options)for(const o of e.options)o.selected=o.defaultSelected;
+    else if(/checkbox|radio/.test(e.type))e.checked=e.defaultChecked;
+    else e.value=e.defaultValue;
+  }
+  if('GestureEvent' in window)return;
+  const ask=()=>{for(const e of boxes())if(!e.hasAttribute('autocomplete'))e.setAttribute('autocomplete','off');};
+  ask();new MutationObserver(ask).observe(page,{childList:true,subtree:true});
+}
 const _FRESH_KEY='cryopit-fresh';   // set by clearForm(): this load starts blank
 function restoreDraft(){
   try{
