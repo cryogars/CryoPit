@@ -488,21 +488,20 @@ function _archive(p,sent=_formText(),asking=false){
       const unavailable=Math.max(0,registered-localManifest);
       if(unavailable)lines.push(`Photos: ${unavailable} in another browser`);
       const a=await flushPendingAttachments();
-      const dup=(a.duplicates||[]).length, rej=(a.rejected||[]).length;
-      if(a.done||dup||rej||a.failed||a.queued){
+      const dup=(a.duplicates||[]).length;
+      if(a.done||dup||a.gone||a.failed||a.queued){
         const bits=[a.done+' attached'];
         if(dup)bits.push(dup+' skipped (duplicate)');
-        if(rej)bits.push(rej+' failed');
+        if(a.gone)bits.push(a.gone+' had been removed');
         if(a.failed)bits.push(a.failed+' failed, kept here');
         if(a.queued)bits.push(a.queued+(a.throttled?' waiting for automatic retry':' still queued'));
         lines.push('Photos: '+bits.join('; '));
       }
-      const bad=a.failed||rej;
-      if(asking&&!bad&&!a.queued&&!hasUnarchivedWork()){
+      if(asking&&!a.failed&&!a.queued&&!hasUnarchivedWork()){
         document.querySelector('#toasts [data-tid="archive"]')?.remove();
         return {lines,folder:r.folder};
       }
-      toast(lines.join('\n'),bad?'err':'ok',{id:'archive'});
+      toast(lines.join('\n'),a.failed?'err':'ok',{id:'archive'});
     })
     .catch(err=>{
       setst(fetchErr(err,{write:true}),'err',{id:'archive'});

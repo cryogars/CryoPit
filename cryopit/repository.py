@@ -294,7 +294,7 @@ def _sync_attachment_manifest(conn, site_id, manifest):
         if existing and existing[0] != site_id:
             raise ValueError(f"Photo queue_id {item['queue_id']} already belongs to another pit.")
         if existing and existing[1] == "cancelled":
-            raise ValueError(f"Photo queue_id {item['queue_id']} was cancelled and cannot be reused.")
+            continue    # taken off, in another tab or with the answer lost: it stays off
         if existing and existing[2] != item["category"]:
             raise ValueError(f"Photo queue_id {item['queue_id']} changed category.")
         if existing and existing[5] != item["filename"]:

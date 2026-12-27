@@ -483,8 +483,8 @@ async function flushPendingAttachments(){
   if(!attachmentsEnabled())return{done:0,failed:0,queued:_pendingTotal(),rejected:[],duplicates:[],deferred:[],by:{}};
   const sid=_loaded_site_id;   // every photograph goes to the pit it was taken at
   let done=0,netErr=null,throttled=null;
-  const rejected=[],duplicates=[],deferred=[],by={};
-  const bucket=c=>(by[c]=by[c]||{done:0,dups:0,rejected:0});
+  const rejected=[],duplicates=[],deferred=[],by={};let gone=0;
+  const bucket=c=>(by[c]=by[c]||{done:0,dups:0,gone:0,rejected:0});
   const total=_pendingTotal();let attempted=0;
   _attachmentUploadBusy=true;
   try{
@@ -515,6 +515,9 @@ async function flushPendingAttachments(){
             _scheduleAttachmentRetry(retryAfter);
             break;
           }
+          if(r.cancelled){   // taken off in another tab, or the answer to its × got lost
+            gone++;b.gone++;await confirmQueuedAttachment(item,category);continue;
+          }
           if(!response.ok||!r.ok){
             item.status='failed';item.error=r.msg||`upload failed (${response.status})`;
             rejected.push({name:file.name,msg:item.error,category});b.rejected++;
@@ -536,12 +539,13 @@ async function flushPendingAttachments(){
   const LABEL={sheet:'Pit sheet',pitwall:'Pit wall',stratigraphy:'Stratigraphy'};
   const lines=[];
   for(const c of ['sheet','pitwall','stratigraphy']){
-    const b=by[c];if(!b||(!b.done&&!b.dups&&!b.rejected))continue;
+    const b=by[c];if(!b||(!b.done&&!b.dups&&!b.gone&&!b.rejected))continue;
     const bits=[b.done+' uploaded'];
     if(b.dups){
       const where=[...new Set(duplicates.filter(x=>x.category===c&&x.layer).map(x=>x.layer))];
       bits.push(b.dups+' skipped (already on '+(where.length?where.join(', '):'this pit')+')');
     }
+    if(b.gone)bits.push(b.gone+' had been removed');
     if(b.rejected)bits.push(b.rejected+' failed, kept here');
     lines.push(LABEL[c]+': '+bits.join(', '));
   }
@@ -554,7 +558,7 @@ async function flushPendingAttachments(){
   const remaining=[..._pendingAttach.sheet,..._pendingAttach.pitwall,..._pendingAttach.stratigraphy];
   const failed=remaining.filter(x=>x.status==='failed').length;
   const queued=remaining.length-failed;
-  return{done,failed,queued,rejected,duplicates,deferred,by,err:netErr,throttled:!!throttled};
+  return{done,failed,queued,gone,rejected,duplicates,deferred,by,err:netErr,throttled:!!throttled};
 }
 
 window.addEventListener('beforeunload',e=>{

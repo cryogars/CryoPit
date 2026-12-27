@@ -260,6 +260,12 @@ def test_cancellation_is_explicit_and_stored_items_cannot_be_cancelled():
     assert cancelled["ok"] and cancelled["cancelled"]
     response, code = call_attach(site_id, pending, data)
     assert code == 409 and response["cancelled"]
+    # Another tab still shows it, or the answer to its × got lost: Archive Changes
+    # said "Photo queue_id … cannot be reused" and the pit was stuck.
+    again = lifecycle.archive_payload(payload(manifest=[pending]), site_id, render_ok)
+    assert again["ok"], again
+    response, code = call_attach(site_id, pending, data)
+    assert code == 409 and response["cancelled"], "it stays off"
 
     stored = manifest_row(data + b"2", filename="stored.jpg")
     lifecycle.archive_payload(payload(manifest=[stored]), site_id, render_ok)

@@ -80,6 +80,15 @@ result=await context.flushPendingAttachments();
 check(result.duplicates.length===1,'server duplicate confirmation is surfaced');
 check(rows.size===0 && vm.runInContext('_pendingAttach.pitwall.length',context)===0,'confirmed duplicate also clears local outbox');
 
+// Taken off with × in another tab, or here with the answer lost: it is not sent
+// for ever, and is no failure.
+await context.queueAttachmentFiles('pitwall',[new File([new Uint8Array([3,3])],'gone.jpg',{type:'image/jpeg'})]);
+reply={ok:false,cancelled:true,msg:'This photo was removed.'};
+context.fetch=async()=>({ok:false,status:409,headers:{get:()=>null},json:async()=>reply});
+result=await context.flushPendingAttachments();
+check(result.gone===1&&result.failed===0&&!result.rejected.length,'a photo that was taken off elsewhere is no failure');
+check(rows.size===0 && vm.runInContext('_pendingAttach.pitwall.length',context)===0,'and it is off this page and its outbox too');
+
 await context.queueAttachmentFiles('pitwall',[new File([new Uint8Array([7,7])],'network.jpg',{type:'image/jpeg'})]);
 context.fetch=async()=>{throw new Error('offline');};
 result=await context.flushPendingAttachments();
