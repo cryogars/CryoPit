@@ -215,8 +215,12 @@ function startWithEmptyBoxes(){
     else e.value=e.defaultValue;
   }
   if('GestureEvent' in window)return;
-  const ask=()=>{for(const e of boxes())if(!e.hasAttribute('autocomplete'))e.setAttribute('autocomplete','off');};
+  const asked=new WeakSet(),ask=()=>{for(const e of boxes())if(!e.hasAttribute('autocomplete')){e.setAttribute('autocomplete','off');asked.add(e);}};
   ask();new MutationObserver(ask).observe(page,{childList:true,subtree:true});
+  // Chrome does it only as the page opens. In a box used after that it may suggest
+  // what was typed there for the last pit: the same names, all week.
+  const allow=e=>{if(asked.has(e.target))e.target.setAttribute('autocomplete','on');};
+  if(window.chrome)window.addEventListener('load',()=>setTimeout(()=>page.addEventListener('focusin',allow),500));
 }
 const _FRESH_KEY='cryopit-fresh';   // set by clearForm(): this load starts blank
 function restoreDraft(){

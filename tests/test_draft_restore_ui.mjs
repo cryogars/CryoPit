@@ -26,7 +26,7 @@ function check(cond, label) {
   else { console.log("FAIL " + label); fail++; }
 }
 
-async function openPage(draft, { page = html, safari = false } = {}) {
+async function openPage(draft, { page = html, safari = false, chrome = false } = {}) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => errors.push(e.message));
@@ -36,6 +36,7 @@ async function openPage(draft, { page = html, safari = false } = {}) {
     beforeParse(w) {
       if (draft !== undefined) w.localStorage.setItem("cp-draft", JSON.stringify(draft));
       if (safari) w.GestureEvent = class {};
+      if (chrome) w.chrome = {};
       w.fetch = () => Promise.resolve({ ok: true,
         json: () => Promise.resolve({ pits: [], attachments: [] }) });
     },
@@ -269,6 +270,18 @@ for (const c of cases) {
   check(!safari.doc.querySelector("#site[autocomplete],#comments[autocomplete]"),
     "Safari is not asked: it would empty the boxes on the way Back");
   safari.close();
+  // Names typed for the last pit: Chrome suggests them in a box that it may remember.
+  const used = async chrome => {
+    const { w, doc, close } = await openPage(undefined, { chrome });
+    doc.body.insertAdjacentHTML("beforeend", '<input id="own-list" autocomplete="off">');
+    const now = id => doc.getElementById(id).getAttribute("autocomplete"), before = now("recby");
+    for (const id of ["recby", "own-list"]) doc.getElementById(id).dispatchEvent(new w.Event("focusin", { bubbles: true }));
+    const said = [before, now("recby"), now("surv"), now("own-list")].join();
+    close();
+    return said;
+  };
+  check(await used(true) === "off,on,off,off", "Chrome may suggest again in a box that is used, not over a list of our own");
+  check(await used(false) === "off,off,off,off", "Firefox may not: it keeps the box as it is left");
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
